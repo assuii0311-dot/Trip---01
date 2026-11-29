@@ -1,5 +1,6 @@
 // 2판 지도에 그릴 값을 만드는 순수 함수(T-078 2단계, docs/04-design-rules.md 2판 6절·7절). DOM과 네트워크를 모른다(규칙 11).
 // 여행 개요의 경로 모양(묵는 도시, 당일 여행지 가지), 이름표 배치(겹침 피하기), 축척, 지도 밖 장소의 가장자리 자리, 하루 핀, 장면(scene) 만들기.
+// T-078 7단계: 여행 만들기·고치기 시트의 여행지 고르기 장면(pickScene).
 // 화면 좌표는 지도 상자 왼쪽 위가 (0, 0)인 CSS px다. 테스트는 tests/app/ui2_map.test.js
 import { dayRangeText, nightsText } from "./model.js";
 import { hav } from "../data/places.js";
@@ -307,3 +308,27 @@ export function stayScene({ city, zones = [], dots = [] }) {
 }
 /** 숙박 구역 원의 반지름(m). 구역 경계 데이터가 아니라 위치를 보이려는 표시용 크기(추정, 시안 B2와 같은 값) */
 export const ZONE_RADIUS_M = 400;
+
+/**
+ * 여행지 고르기 지도의 틀 반지름(m): 후보의 가운데(위도·경도 중앙값)에서 이 거리 안의 점에 지도를 맞춘다.
+ * 본토와 발레아레스 제도는 들고, 카나리아 제도(마드리드에서 약 1,700km)는 빠진다(그곳은 지도를 움직이거나 "목록에서 찾기"로 고른다). 추정값
+ */
+export const PICK_FRAME_M = 1200000;
+/**
+ * 여행지 고르기 지도의 장면(T-078 7단계, 문서 03 2판 4.2·4.4, 문서 04 10절). cands: tripmodel.pickCandidates의 결과,
+ * selected: 고른 여행지(고른 순서), taste: 취향에 맞는 도시 ID(옅은 원), readOnly: 고르기 없이 보기만.
+ * 점마다 order(고른 순서, 고르지 않았으면 0), taste, pop(참고 순위 1~20위: 조금 크게). route: 고른 순서대로 이을 점(좌표가 있는 곳만).
+ * frame: 지도를 맞출 점(PICK_FRAME_M 안). 고르거나 취향을 바꿔도 틀이 같아 지도는 움직이지 않는다.
+ * hidePlaces: 바탕 지도의 장소 이름(나라·도시)을 모두 감춘다(후보 도시 점과 이름표만 보인다, 시안 B2)
+ */
+export function pickScene({ cands = [], selected = [], taste = [], readOnly = false, frameRadius = PICK_FRAME_M } = {}) {
+  const order = new Map(selected.map((id, i) => [id, i + 1]));
+  const tset = new Set(taste);
+  const points = cands.filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lon)).map((c) => ({ ...c, order: order.get(c.id) || 0, taste: tset.has(c.id) }));
+  const has = new Set(points.map((p) => p.id));
+  const route = selected.filter((id) => has.has(id));
+  const near = splitNearFar(points, frameRadius).near;
+  const frame = (near.length ? near : points).map((p) => ({ lat: p.lat, lon: p.lon }));
+  const key = `k|${points.length}|${route.join(",")}|${[...tset].join(",")}|${readOnly ? "r" : "w"}`;
+  return { kind: "pick", key, points, route, frame, hideNames: [], hidePlaces: true, readOnly: !!readOnly };
+}

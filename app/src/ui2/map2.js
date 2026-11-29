@@ -3,7 +3,9 @@
 // 새 외부 호출은 없다(규칙 11: tiles.openfreemap.org, 폴백 tile.openstreetmap.org). 2판은 벡터 타일의 색을 mapstyle.js로 바꾼다.
 // 지도 위 그림(경로선, 깃발, 핀, 이름표, 숙박 구역 원)은 지도 캔버스 위의 SVG·HTML 층에 그리고, 지도가 움직일 때마다 위도·경도를 화면 좌표로 다시 옮긴다.
 // 이 층은 누름을 받지 않는다(지도가 끌기·확대를 받게). 핀·도시를 누르면 지도의 누름 자리에서 가장 가까운 대상을 고른다. 키보드는 각 단추로 오간다.
-// 장면(scene, mapmodel.js): overview(여행 개요, 숙박 모드에서 고른 대안의 경로), day(하루), places(장소 모드: T-078 5단계에서 연결), stay(숙박 모드: T-078 6단계에서 연결).
+// 장면(scene, mapmodel.js): overview(여행 개요, 숙박 모드에서 고른 대안의 경로), day(하루), places(장소 모드: T-078 5단계에서 연결), stay(숙박 모드: T-078 6단계에서 연결),
+// pick(여행 만들기·고치기 시트의 여행지 고르기: T-078 7단계). pick은 지도 위의 도시 점을 누른 채 이름과 한 줄 소개를 띄우고(가장 가까운 점, 30px 안), 떼면 고르거나 뺀다(문서 04 10절).
+// 점 위에서 누른 손가락을 바로 움직이면 지도를 끄는 것으로 보고 고르지 않는다. 잠깐 누르고 있으면 지도 끌기를 멈추고 손가락을 따라 가장 가까운 점이 바뀐다.
 /* global maplibregl */
 import { html, useEffect, useRef } from "../lib.js";
 import { recolorStyle } from "./mapstyle.js";
@@ -37,7 +39,11 @@ const FOCUS_FOOT = 54;
 /** 숙박 모드 지도가 맞출 고른 장소 점의 거리(구역 가운데에서, m). 추정: 걸어서 30분 안팎. 그 밖의 점은 지도를 움직이면 보인다 */
 const STAY_NEAR_M = 2500;
 /** 장면 종류마다 처음 한 번만 등장 움직임을 보인다(문서 04 7절: 날짜를 바꾸거나 다시 그릴 때 되풀이하지 않는다). 앱을 새로 열면 다시 */
-const played = { overview: false, day: false, places: false, stay: false };
+const played = { overview: false, day: false, places: false, stay: false, pick: false };
+/** 여행지 고르기(pick): 누른 자리에서 이 거리(px) 안의 가장 가까운 점을 잡는다(문서 04 10절) */
+const PICK_HIT = 30;
+/** 점 위에서 이만큼(ms) 누르고 있으면 지도 끌기를 멈추고 손가락을 따라 점을 바꾼다. 추정: 끌기와 누르기를 가르는 짧은 시간. 기기에서 확인 필요 */
+const PICK_HOLD_MS = 220;
 
 // ── DOM 도구 ──
 const SVGNS = "http://www.w3.org/2000/svg";
@@ -67,7 +73,7 @@ function unmaskWhenDrawn(g, mask, last) {
 /**
  * 지도를 만든다. host는 지도 상자(.u2-map). 돌려주는 값: {show(scene), setFocus(id), setBottom(px), destroy()}. MapLibre가 없거나 WebGL을 못 쓰면 null.
  * @param {HTMLElement} host
- * @param {{onPin?: (id: string) => void, onCity?: (id: string) => void}} cb
+ * @param {{onPin?: (id: string) => void, onCity?: (id: string) => void, onPick?: (id: string) => void}} cb
  */
 export function createTripMap(host, cb = {}) {
   if (typeof maplibregl === "undefined" || !host) return null;
@@ -94,15 +100,19 @@ export function createTripMap(host, cb = {}) {
     }
   });
   // 바탕 지도의 장소 이름 가운데 여행 도시의 이름(원어)을 감춘다(우리 이름표와 두 번 보이지 않게). 스타일을 읽을 때마다 원래 거르개를 적어 둔다
-  let baseFilters = null, hideNames = [];
+  // 여행지 고르기(pick)는 바탕 지도의 장소 이름(나라·도시)을 모두 감춘다(T-078 7단계: 후보 도시 점과 우리 이름표만, 시안 B2처럼)
+  let baseFilters = null, baseVis = {}, hideNames = [], hidePlaces = false;
   const applyHide = () => {
     if (!baseFilters) return;
     const not = ["!", ["any", ["in", ["get", "name"], ["literal", hideNames]], ["in", ["coalesce", ["get", "name_en"], ""], ["literal", hideNames]]]];
-    for (const [id, f] of Object.entries(baseFilters)) { try { map.setFilter(id, hideNames.length ? (f ? ["all", f, not] : not) : f); } catch {} }
+    for (const [id, f] of Object.entries(baseFilters)) {
+      try { map.setLayoutProperty(id, "visibility", hidePlaces ? "none" : baseVis[id] || "visible"); } catch {}
+      try { map.setFilter(id, hideNames.length ? (f ? ["all", f, not] : not) : f); } catch {}
+    }
   };
   map.on("style.load", () => {
-    baseFilters = {};
-    for (const l of (map.getStyle() || {}).layers || []) if (l["source-layer"] === "place") baseFilters[l.id] = l.filter || null;
+    baseFilters = {}; baseVis = {};
+    for (const l of (map.getStyle() || {}).layers || []) if (l["source-layer"] === "place") { baseFilters[l.id] = l.filter || null; baseVis[l.id] = (l.layout && l.layout.visibility) || "visible"; }
     applyHide();
   });
   // --- 1판 components/map.js에서 복사(T-078): 지도 영역의 두 손가락 동작은 화면 확대가 아니라 지도가 받는다(아이패드 사파리, 문서 03 4.3) ---
@@ -117,12 +127,18 @@ export function createTripMap(host, cb = {}) {
   // 지도 아래 줄 오른쪽: 축척, 숙박 구역 안내, 출처
   const foot = el("div", "u2m-foot", host);
   const note = el("p", "u2m-note", foot); note.hidden = true;
+  // 여행지 고르기의 범례(시안 B2 #s1): 고른 곳 · 취향에 맞는 도시. 그 장면에서만 보이고, 그때는 축척을 감춘다(나라 전체라 축척이 뜻이 적다)
+  const legend = el("p", "u2m-legend", foot); legend.hidden = true;
+  { const item = (cls, text) => { const sp = el("span", cls, legend); const s = sv("svg", { viewBox: "-7 -7 14 14", width: 14, height: 14, "aria-hidden": "true", focusable: "false" }, sp);
+      if (cls === "is-sel") sv("circle", { r: 6 }, s); else { sv("circle", { class: "halo", r: 6 }, s); sv("circle", { r: 2.2 }, s); }
+      sp.appendChild(document.createTextNode(text)); };
+    item("is-sel", "고른 곳"); item("is-taste", "취향에 맞는 도시"); }
   const scale = el("div", "u2m-scale", foot); scale.setAttribute("aria-hidden", "true");
   const scaleText = el("span", "", scale), scaleBarEl = el("i", "", scale);
   const attr = el("a", "u2m-attr", foot);
   attr.href = OSM_COPYRIGHT; attr.target = "_blank"; attr.rel = "noopener"; setAttrText(attr, ATTR.ofm);
 
-  const S = { scene: null, layer: null, fading: [], bottom: 0, userMoved: false, focus: null, layoutZoom: null, pendingLayout: false, edgeKey: "" };
+  const S = { scene: null, layer: null, fading: [], bottom: 0, userMoved: false, focus: null, layoutZoom: null, pendingLayout: false, edgeKey: "", hot: null, hotType: "mouse", pickSel: null };
   const reduced = prefersReducedMotion();
   const size = () => ({ W: host.clientWidth || 390, H: host.clientHeight || 844 });
   /** 위 단추 아래부터 시트 위까지가 보이는 지도다 */
@@ -172,6 +188,7 @@ export function createTripMap(host, cb = {}) {
       for (const c of L.circles) { const q = map.project(c.lngLat); c.xy = [q.x, q.y]; c.r = c.radius / mpp; c.el.setAttribute("cx", q.x.toFixed(1)); c.el.setAttribute("cy", q.y.toFixed(1)); c.el.setAttribute("r", c.r.toFixed(1)); }
     }
     for (const l of L.labels) if (l.cand) { const [x, y] = l.pos(l.cand); l.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; }
+    if (L === S.layer && L.peek) placePeek();
   }
   /** 막아 둘 자리: 떠 있는 단추, 지도 아래 줄(전체 경로 단추, 나침반, 축척·출처) */
   function uiObstacles() {
@@ -226,7 +243,7 @@ export function createTripMap(host, cb = {}) {
     const { W, H } = size();
     // 위: 떠 있는 단추(16+44) 아래에 깃발·⚠ 높이. 아래: 지도 아래 줄(나침반, 축척·출처) 위
     // 숙박은 지도 아래 줄에 구역 안내 한 줄이 더 있어 그만큼(20px) 더 띄운다(T-078 6단계)
-    let top = kind === "overview" ? 96 : 104, bottom = S.bottom + (kind === "stay" ? 86 : 66), side = W < 600 ? 50 : 90;
+    let top = kind === "overview" ? 96 : kind === "pick" ? 80 : 104, bottom = S.bottom + (kind === "stay" ? 86 : 66), side = kind === "pick" ? (W < 600 ? 30 : 80) : W < 600 ? 50 : 90;
     // 보이는 칸이 너무 좁으면 위·아래 여백을 줄인다(시트를 높게 올렸을 때)
     const room = H - top - bottom;
     if (room < 60) { const k = Math.max(0, (H - 60) / (top + bottom)); top = Math.round(top * k); bottom = Math.round(bottom * k); }
@@ -236,6 +253,7 @@ export function createTripMap(host, cb = {}) {
   function sceneBounds(scene) {
     const pts = [];
     if (scene.kind === "overview") scene.cities.forEach((c) => pts.push([c.lon, c.lat]));
+    else if (scene.kind === "pick") (scene.frame || []).forEach((p) => pts.push([p.lon, p.lat]));
     else if (scene.kind === "day") { (scene.pins.length ? scene.pins : scene.city ? [scene.city] : []).forEach((p) => pts.push([p.lon, p.lat])); }
     else if (scene.kind === "places") { placesFrame(scene.pins || []).forEach((p) => pts.push([p.lon, p.lat])); if (!pts.length && scene.city) pts.push([scene.city.lon, scene.city.lat]); }
     else if (scene.kind === "stay") {
@@ -250,6 +268,7 @@ export function createTripMap(host, cb = {}) {
   }
   function maxZoom(scene, n) {
     if (scene.kind === "overview") return n > 1 ? 11 : 9;
+    if (scene.kind === "pick") return 8;
     if (scene.kind === "day") return scene.pins.length > 1 ? 16 : scene.pins.length ? 14 : 12.5; // 핀이 하나면 둘레가 조금 보이게
     // 숙박: 구역 원이 있으면 원에 맞춘다. 원 없이(박 수 0, 구역 자료 없음) 고른 장소 점만 있으면 조금 멀리, 점도 없으면 도시 둘레(T-078 6단계)
     if (scene.kind === "stay") return (scene.zones || []).length ? 16 : (scene.dots || []).length > 1 ? 15 : 12.5;
@@ -431,6 +450,97 @@ export function createTripMap(host, cb = {}) {
     note.textContent = "구역 원은 위치 표시(경계 아님)"; note.hidden = !(scene.zones || []).length;
   }
 
+  /**
+   * 여행지 고르기(T-078 7단계, 시안 B2 #s1): 후보 도시 점(참고 순위 1~20위는 조금 크게), 취향에 맞는 도시는 옅은 원, 고른 곳은 번호 원과 고른 순서의 점선.
+   * 점은 누름을 받지 않고(aria-hidden) 지도 층의 누르기 처리(아래)가 가장 가까운 점을 잡는다. 키보드·읽기 프로그램은 시트의 "목록에서 찾기"로 고른다.
+   * 이름표는 고른 곳(늘)과 취향에 맞는 곳(자리가 있을 때만). 처음 한 번은 점이 차례로 놓이고, 새로 고른 점은 튀고 반짝이며 그 점까지의 점선이 그려진다(문서 04 7절)
+   */
+  function buildPick(L, scene, intro) {
+    const prev = S.pickSel, sel = scene.route || [];
+    const fresh = prev && !reduced ? sel.filter((id) => !prev.includes(id)) : [];
+    S.pickSel = sel.slice();
+    const lv = (p) => (p.order ? 2 : p.taste ? 1 : 0);
+    const pts = scene.points.map((p, i) => ({ p, i })).sort((a, b) => lv(a.p) - lv(b.p) || a.i - b.i).map((x) => x.p); // 고른 점이 위에 오게 나중에 놓는다
+    const byId = new Map(), info = new Map(scene.points.map((p) => [p.id, p]));
+    pts.forEach((p, i) => {
+      const node = el("div", "u2m-cand" + (p.pop ? " is-pop" : "") + (p.taste ? " is-taste" : "") + (p.order ? " is-sel" : ""));
+      node.setAttribute("aria-hidden", "true");
+      const s = sv("svg", { viewBox: "-22 -22 44 44", width: 44, height: 44, "aria-hidden": "true", focusable: "false" }, node);
+      sv("circle", { class: "hot", r: 13 }, s);
+      if (p.order) { const g = sv("g", { class: "sd" }, s); sv("circle", { r: 9.5 }, g); const tx = sv("text", { y: 0.5 }, g); tx.textContent = String(p.order); }
+      else { if (p.taste) sv("circle", { class: "halo", r: 10 }, s); sv("circle", { class: "cdot", r: p.pop ? 4.2 : 3 }, s); }
+      if (intro) { node.classList.add("u2m-pop"); delay(node, 0.1 + (i / Math.max(1, pts.length)) * 0.5); }
+      byId.set(p.id, addPoint(L, { id: p.id, owner: "k:" + p.id, lat: p.lat, lon: p.lon, node, half: 22, hit: PICK_HIT,
+        obst: p.order ? [[-11, -11, 11, 11]] : p.taste ? [[-9, -9, 9, 9, 12]] : [[-4, -4, 4, 4, 4]] }));
+    });
+    // 고른 순서의 점선(시안 B2): 새로 고른 점까지의 마지막 구간만 그려 나간다
+    const last = sel[sel.length - 1], drawLast = fresh.length === 1 && fresh[0] === last;
+    for (let k = 1; k < sel.length; k++) {
+      const a = byId.get(sel[k - 1]), b = byId.get(sel[k]); if (!a || !b) continue;
+      let g = L.lines, mask = null;
+      if (drawLast && k === sel.length - 1) { const mid = `u2m-k${Math.random().toString(36).slice(2, 8)}`; mask = sv("mask", { id: mid, maskUnits: "userSpaceOnUse", x: -5000, y: -5000, width: 10000, height: 10000 }, L.defs); g = sv("g", { mask: `url(#${mid})` }, L.lines); }
+      const els = [sv("path", { class: "u2m-route is-glow is-thin" }, g), sv("path", { class: "u2m-route is-pick" }, g)];
+      if (mask) { const mp = sv("path", { class: "u2m-draw", pathLength: 1 }, mask); mp.style.setProperty("--d", "0.05s"); mp.style.setProperty("--t", "0.45s"); els.push(mp); unmaskWhenDrawn(g, mask, mp); }
+      L.paths.push({ els, d: () => `M${a.xy[0].toFixed(1)} ${a.xy[1].toFixed(1)}L${b.xy[0].toFixed(1)} ${b.xy[1].toFixed(1)}` });
+    }
+    // 이름표: 고른 곳은 크림 바탕(늘 보인다), 취향에 맞는 곳은 옅은 글(자리가 없으면 감춘다)
+    sel.forEach((id, k) => {
+      const pt = byId.get(id); if (!pt) return;
+      const node = el("div", "u2m-klab is-sel"); node.textContent = info.get(id).name;
+      if (intro || fresh.includes(id)) { node.classList.add("u2m-rise"); delay(node, intro ? 0.65 + k * 0.05 : 0.2); }
+      const l = addLabel(L, { id: "k:" + id, node, cands: around(pt, { gap: 12 }), pos: null, prio: k });
+      l.pos = posAround(pt, l);
+    });
+    scene.points.filter((p) => p.taste && !p.order).forEach((p, k) => {
+      const pt = byId.get(p.id);
+      const node = el("div", "u2m-klab"); node.textContent = p.name;
+      if (intro) { node.classList.add("u2m-rise"); delay(node, 0.6); }
+      const l = addLabel(L, { id: "k:" + p.id, node, optional: true, cands: around(pt, { gap: 10 }), pos: null, prio: 50 + k });
+      l.pos = posAround(pt, l);
+    });
+    L.pick = { byId, info, sel: new Set(sel), flash: fresh.length === 1 ? fresh[0] : null };
+  }
+  /** 새로 고른 점: 번호 원이 튀고(시안 B2 toggleCity의 곡선) 둘레에 반짝임. 점의 자리를 잡은 뒤(reposition) 부른다 */
+  function flashPick(L) {
+    const id = L.pick && L.pick.flash; if (!id) return;
+    L.pick.flash = null;
+    const pt = L.pick.byId.get(id), g = pt && pt.el.querySelector(".sd"); if (!g) return;
+    if (g.animate) g.animate([{ transform: "scale(.3)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 420, easing: "cubic-bezier(.34,1.56,.64,1)" });
+    sparkle(g);
+  }
+  /**
+   * 누르는 동안 보이는 이름과 한 줄 소개(문서 03 2판 4.2). type: 누르는 도구(mouse면 "누르면", 손가락이면 "손을 떼면").
+   * 고른 곳이면 몇 번째인지와 "뺌"을 적는다. 보기만 하는 역할이면 안내 글을 붙이지 않는다
+   */
+  function setHot(id, type = S.hotType) {
+    const L = S.layer;
+    if (S.hot === (id || null) && S.hotType === type) return;
+    S.hot = id || null; S.hotType = type;
+    if (!L || !L.pick) return;
+    L.pick.byId.forEach((pt, k) => pt.el.classList.toggle("is-hot", k === S.hot));
+    if (!S.hot) { if (L.peek) { L.peek.remove(); L.peek = null; } return; }
+    const p = L.pick.info.get(S.hot); if (!p) return;
+    if (!L.peek) L.peek = el("div", "u2m-peek", L.labs);
+    L.peek.textContent = "";
+    el("b", "", L.peek).textContent = p.name;
+    if (p.line) el("span", "", L.peek).textContent = p.line;
+    if (!S.scene.readOnly) {
+      const act = type === "mouse" ? "누르면" : "손을 떼면";
+      el("small", "", L.peek).textContent = p.order ? `${p.order}번째 여행지 · ${act} 뺌` : `${act} 고름`;
+    }
+    placePeek();
+  }
+  /** 미리 보기 자리: 점 위(자리가 없으면 아래), 화면 안. 꼬리는 점을 가리킨다 */
+  function placePeek() {
+    const L = S.layer, pt = L && L.peek && L.pick && L.pick.byId.get(S.hot); if (!pt) return;
+    const { W } = size(), w = L.peek.offsetWidth, h = L.peek.offsetHeight, [x, y] = pt.xy;
+    const below = y - h - 22 < FOCUS_TOP; // 위쪽 떠 있는 단추 밑으로 들어가지 않게
+    const left = Math.min(W - 8 - w, Math.max(8, x - w / 2)), top = below ? y + 20 : y - h - 20;
+    L.peek.classList.toggle("is-below", below);
+    L.peek.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
+    L.peek.style.setProperty("--ax", `${(x - left).toFixed(1)}px`);
+  }
+
   // ── 지도 밖 장소의 가장자리 이름표(장소 모드) ──
   const MAX_EDGE = 4;
   function updateEdges(full) {
@@ -503,12 +613,14 @@ export function createTripMap(host, cb = {}) {
   }
 
   // 핀을 아주 가깝게 겹치지 않게 벌리기(하루 지도). 확대·축소가 끝날 때만 다시 계산한다
+  // 여행지 고르기(pick)는 고른 곳의 번호 원(지름 19px)끼리만 21px 넘게 벌린다(시안 B2: 마드리드·톨레도처럼 가까운 곳). 후보 점은 제자리에 둔다
   function respread() {
-    const L = S.layer; if (!L || !L.spread) return;
-    L.points.forEach((p) => { p.off = [0, 0]; });
+    const L = S.layer; if (!L || !(L.spread || L.pick)) return;
+    const pts = L.pick ? L.points.filter((p) => L.pick.sel.has(p.id)) : L.points;
+    pts.forEach((p) => { p.off = [0, 0]; });
     reposition(L);
-    const off = spreadPoints(L.points.map((p) => p.xy), 30, 10);
-    L.points.forEach((p, i) => { p.off = off[i]; });
+    const off = L.pick ? spreadPoints(pts.map((p) => p.xy), 21, 12) : spreadPoints(pts.map((p) => p.xy), 30, 10);
+    pts.forEach((p, i) => { p.off = off[i]; });
   }
 
   // ── 지도 이벤트 ──
@@ -528,7 +640,53 @@ export function createTripMap(host, cb = {}) {
     return best && best.p;
   };
   map.on("click", (e) => { const p = nearest(e.point); if (p) p.onClick(); });
-  map.on("mousemove", (e) => { map.getCanvas().style.cursor = nearest(e.point) ? "pointer" : ""; });
+  map.on("mousemove", (e) => { map.getCanvas().style.cursor = nearest(e.point) || (pickOn() && nearestPick(e.point)) ? "pointer" : ""; });
+
+  // ── 여행지 고르기의 누르기(문서 04 10절: 누른 채 이름 확인 → 떼면 고름, 가장 가까운 점 30px) ──
+  // 점 위에서 누르면 바로 이름을 띄운다. 그대로 떼면 고른다(누르고 바로 뗀 것도 같다). 손가락을 바로 움직여 지도가 끌리면 고르지 않는다(지도 끌기).
+  // PICK_HOLD_MS 동안 누르고 있으면 지도 끌기를 멈추고 손가락을 따라 가장 가까운 점이 바뀐다(빽빽한 곳에서 잘못 누르기를 줄인다, 시안 B2).
+  // 두 번째 손가락이 닿으면(두 손가락 확대·축소) 고르지 않는다. 마우스는 누르지 않고 올려 두기만 해도 이름이 뜬다
+  const pickOn = () => !!(S.scene && S.scene.kind === "pick" && S.layer && S.layer.pick && typeof cb.onPick === "function");
+  function nearestPick(pt) {
+    let best = null, bd = PICK_HIT;
+    for (const p of (S.layer && S.layer.points) || []) { const d = Math.hypot(p.xy[0] - pt.x, p.xy[1] - pt.y); if (d <= bd) { bd = d; best = p.id; } }
+    return best;
+  }
+  const G = { id: null, hold: false, panned: false, timer: 0, type: "mouse" };
+  const localPt = (e) => { const r = host.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+  const releaseHold = () => { clearTimeout(G.timer); if (G.hold) { try { map.dragPan.enable(); } catch {} } G.hold = false; };
+  const onPickDown = (e) => {
+    if (!pickOn() || (e.target && e.target.closest && e.target.closest(".u2m-attr, .u2m-edge"))) return;
+    if (G.id != null) { G.panned = true; releaseHold(); setHot(null); return; } // 두 번째 손가락
+    if (e.button != null && e.button > 0) return;
+    const id = nearestPick(localPt(e)); if (!id) return;
+    G.id = e.pointerId; G.panned = false; G.hold = false; G.type = e.pointerType || "mouse";
+    setHot(id, G.type);
+    G.timer = setTimeout(() => { if (G.id == null || G.panned) return; G.hold = true; try { map.dragPan.disable(); } catch {} }, PICK_HOLD_MS);
+  };
+  const onPickMove = (e) => {
+    if (!pickOn()) return;
+    if (G.id === e.pointerId) { if (G.hold) setHot(nearestPick(localPt(e)), G.type); return; }
+    if (G.id == null && e.pointerType === "mouse" && !e.buttons) setHot(nearestPick(localPt(e)), "mouse");
+  };
+  const onPickUp = (e) => {
+    if (G.id !== e.pointerId) return;
+    const id = S.hot, ok = !G.panned;
+    releaseHold(); G.id = null;
+    if (e.pointerType !== "mouse") setHot(null);
+    if (ok && id && pickOn()) cb.onPick(id);
+  };
+  const onPickCancel = (e) => { if (G.id !== e.pointerId) return; releaseHold(); G.id = null; setHot(null); };
+  const onPickLeave = (e) => { if (G.id == null && e.pointerType === "mouse") setHot(null); };
+  host.addEventListener("pointerdown", onPickDown, true);
+  host.addEventListener("pointermove", onPickMove, true);
+  host.addEventListener("pointerup", onPickUp, true);
+  host.addEventListener("pointercancel", onPickCancel, true);
+  host.addEventListener("pointerleave", onPickLeave);
+  // 누른 뒤 지도가 끌리기 시작하면(누르고 바로 움직임) 지도 끌기로 본다
+  const onDragStart = () => { if (G.id != null && !G.hold) { G.panned = true; clearTimeout(G.timer); setHot(null); } };
+  map.on("dragstart", onDragStart);
+  map.on("zoomstart", (e) => { if (e && e.originalEvent) onDragStart(); });
 
   const api = {
     map,
@@ -541,6 +699,7 @@ export function createTripMap(host, cb = {}) {
       if (scene && scene.pending) return;
       const prev = S.scene;
       if (prev && scene && prev.key === scene.key) return;
+      S.hot = null; legend.hidden = !scene || scene.kind !== "pick"; scale.hidden = !legend.hidden;
       if (!scene) { dropLayer(S.layer, true); S.layer = null; S.scene = null; note.hidden = true; map.jumpTo(SPAIN); updateScale(); return; }
       const frame = (s) => s && s.kind + "|" + sceneBounds(s).map((p) => p.map((v) => v.toFixed(5)).join(",")).join(";");
       const sameFrame = !!prev && frame(prev) === frame(scene);
@@ -549,24 +708,27 @@ export function createTripMap(host, cb = {}) {
       dropLayer(old, !sameFrame);
       note.hidden = true; S.edgeKey = "";
       const L = newLayer(); S.layer = L; S.scene = scene;
-      const hn = scene.hideNames || [];
-      if (hn.join("|") !== hideNames.join("|")) { hideNames = hn; applyHide(); }
+      const hn = scene.hideNames || [], hp = !!scene.hidePlaces;
+      if (hn.join("|") !== hideNames.join("|") || hp !== hidePlaces) { hideNames = hn; hidePlaces = hp; applyHide(); }
       if (intro) L.root.classList.add("is-intro");
       if (scene.kind === "overview") buildOverview(L, scene, intro);
       else if (scene.kind === "day") buildDay(L, scene, intro);
       else if (scene.kind === "places") buildPlaces(L, scene, intro);
       else if (scene.kind === "stay") buildStay(L, scene, intro);
+      else if (scene.kind === "pick") buildPick(L, scene, intro);
+      if (scene.kind !== "pick") S.pickSel = null; // 여행지 고르기를 닫았다 다시 열면 새로 고른 것으로 보지 않는다
       played[scene.kind] = true;
       L.points.forEach((p) => p.el.classList.toggle("is-on", p.id === S.focus));
       L.labels.forEach((l) => l.el.classList.toggle("is-on", l.id === S.focus));
       reposition(L);
-      if (sameFrame) relayout();
+      if (sameFrame) { if (L.pick) respread(); relayout(); }
       else {
         // 처음 장면은 바로 맞추고, 다음부터는 날아가 확대·축소한다(0.7초). 이름표는 도착한 뒤(moveend) 놓는다
         fit(scene, prev ? ZOOM_MS : 0);
         if (!prev || reduced) { respread(); relayout(); }
         else setTimeout(() => { if (S.layer === L && S.pendingLayout) { respread(); relayout(); } }, ZOOM_MS + 200); // 카메라가 움직이지 않았을 때
       }
+      if (L.pick) flashPick(L); // 번호 원을 벌린 뒤(자리가 정해진 뒤) 튀고 반짝인다
       updateScale();
     },
     /** 펼친 장소 강조: 금빛 고리와 이름표(겹쳐도 보인다). 그 핀을 보이는 칸(위 단추 아래 ~ 시트 위)의 가운데로 옮기고(T-078 4단계), 한 번 반짝인다 */
@@ -590,6 +752,8 @@ export function createTripMap(host, cb = {}) {
       if (!S.scene) { updateScale(); return; }
       // 펼친 장소가 있으면(시트가 82%까지 올라간다) 장면 전체를 다시 맞추지 않고 그 핀을 새 칸의 가운데로(T-078 4단계)
       if (S.focus && centerFocus(450)) return;
+      // 여행지 고르기: 시트를 82%로 올려(더 정하기, 목록에서 찾기) 지도 칸이 아주 좁으면 다시 맞추지 않는다(나라 전체가 점처럼 작아지지 않게). 시트가 내려오면 다시 맞춘다
+      if (S.scene.kind === "pick" && !S.userMoved && size().H - v - padding("pick").top - 66 < 150) return;
       // 장면을 바꾸며 날아가는 중이면 남은 시간 안에 새 칸으로 다시 맞춘다(전체 0.7초를 넘기지 않게)
       const left = (S.flightEnd || 0) - performance.now();
       if (!S.userMoved) fit(S.scene, reduced ? 0 : left > 0 ? Math.max(200, left) : 450);
@@ -599,6 +763,9 @@ export function createTripMap(host, cb = {}) {
     destroy() {
       for (const ev of ["gesturestart", "gesturechange", "gestureend"]) host.removeEventListener(ev, stop);
       host.removeEventListener("touchmove", stopPinch);
+      host.removeEventListener("pointerdown", onPickDown, true); host.removeEventListener("pointermove", onPickMove, true);
+      host.removeEventListener("pointerup", onPickUp, true); host.removeEventListener("pointercancel", onPickCancel, true); host.removeEventListener("pointerleave", onPickLeave);
+      clearTimeout(G.timer);
       try { map.remove(); } catch {}
       host.querySelectorAll(".u2m-layer, .u2m-foot, .u2m-gl").forEach((e) => e.remove());
       delete host.__tripMap;
@@ -622,16 +789,16 @@ function sheetPx(root) {
 }
 
 /**
- * 지도 구성 요소. scene이 바뀌면(key) 그린다. focus: 강조할 장소 ID. onPin(id)·onCity(id): 핀·도시를 누를 때.
+ * 지도 구성 요소. scene이 바뀌면(key) 그린다. focus: 강조할 장소 ID. onPin(id)·onCity(id): 핀·도시를 누를 때. onPick(id): 여행지 고르기 지도에서 도시 점을 누르고 뗄 때(T-078 7단계).
  * 시트 높이(--sh)가 바뀌면 지도에 보이는 칸(아래 여백)을 맞춘다.
  */
-export function TripMap({ scene = null, focus = null, onPin = null, onCity = null, label = "지도" }) {
+export function TripMap({ scene = null, focus = null, onPin = null, onCity = null, onPick = null, label = "지도" }) {
   const host = useRef(null), api = useRef(null), cbs = useRef({});
-  cbs.current = { onPin, onCity };
+  cbs.current = { onPin, onCity, onPick };
   useEffect(() => {
     const h = host.current; if (!h) return;
     // 콜백은 그릴 때의 값을 읽는다(있으면 핀·도시를 단추로 그린다)
-    api.current = createTripMap(h, { get onPin() { return cbs.current.onPin; }, get onCity() { return cbs.current.onCity; } });
+    api.current = createTripMap(h, { get onPin() { return cbs.current.onPin; }, get onCity() { return cbs.current.onCity; }, get onPick() { return cbs.current.onPick; } });
     const a = api.current; if (!a) return;
     const root = h.closest(".ui2");
     let t = null;

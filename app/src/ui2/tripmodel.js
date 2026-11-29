@@ -1,0 +1,205 @@
+// 2판 여행 만들기·고치기 시트에 보일 값을 만드는 순수 함수(T-078 7단계). docs/03-screen-flow.md 2판 "여행 만들기·고치기 시트"·4.2~4.4, docs/04-design-rules.md 2판 5절·10절.
+// 달력 띠(주 단위 줄, 두 번 눌러 범위), 기간 글, 여행지 후보(지도의 도시 점), 취향에 맞는 도시와 이유, "목록에서 찾기"의 검색, "더 정하기"의 요약 줄, 맨 아래 단추의 동작.
+// 1판에서 복사(T-078): screens/s1_input.js의 예산·식사 선택지와 기본값, 여행지 목록·검색(util/destinations.js의 함수를 그대로 쓴다), 취향 추천 이유의 글(D-059).
+// DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_trip.test.js
+import { destinationList, filterDestinations, searchOthers, tasteReasons, isPopular } from "../util/destinations.js";
+import { destName, isIsland } from "../data/dest.js";
+import { placeName } from "../data/places.js";
+import { dateParts, periodTitle, localName } from "./model.js";
+import { cityIntro } from "./placesmodel.js";
+import { validateTrip } from "../state/store.js";
+
+/** 기간 한도(일). state/store.js validateTrip과 같은 값(1~30일) */
+export const MAX_DAYS = 30;
+/** 달력에 그리는 주 수(추정: 1년 남짓이면 여행 계획에 충분하다. 고른 기간이 더 뒤면 그 주까지 늘린다) */
+export const CAL_WEEKS = 56;
+/** 1판 S1에서 복사(T-078): 예산 수준과 식사 형태의 선택지 */
+export const BUDGET = [["low", "저가"], ["mid", "중가"], ["high", "고가"]];
+export const MEALS = [["light", "가볍게"], ["normal", "보통"], ["drink", "반주"], ["snack", "간식 포함"]];
+/** "목록에서 찾기"의 종류 거르기(1판 S1의 전체·도시·섬) */
+export const DEST_KINDS = [["all", "전체"], ["city", "도시"], ["island", "섬"]];
+/** "목록에서 찾기"가 한 번에 보이는 줄 수. 추정: 시트 안에서 밀어 보기에 무리 없는 길이. "더 보기"로 늘린다 */
+export const FIND_PAGE = 30;
+
+const DAY_MS = 86400000;
+const utc = (iso) => { const p = dateParts(iso); return p ? Date.UTC(p.y, p.m - 1, p.d) : NaN; };
+const isoOf = (t) => new Date(t).toISOString().slice(0, 10);
+
+/** 날짜 더하기(UTC로 계산해 시간대와 무관). 읽을 수 없으면 "" */
+export function addDays(iso, n) { const t = utc(iso); return Number.isFinite(t) ? isoOf(t + n * DAY_MS) : ""; }
+/** b − a(일). 읽을 수 없으면 NaN */
+export function dayDiff(a, b) { return Math.round((utc(b) - utc(a)) / DAY_MS); }
+/** 그 날이 든 주의 일요일(달력 줄은 일요일부터, 시안 B2) */
+export function weekStart(iso) { const t = utc(iso); if (!Number.isFinite(t)) return ""; return isoOf(t - new Date(t).getUTCDay() * DAY_MS); }
+/** 기기의 오늘(지역 시각 기준) "YYYY-MM-DD" */
+export function localToday(now = new Date()) {
+  const p = (v) => String(v).padStart(2, "0");
+  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+}
+
+/**
+ * 달력 띠의 주 줄(문서 03 2판: 달력 띠, 위아래로 다른 주). today·start·pending 가운데 가장 이른 날의 주부터 weeks주,
+ * 고른 끝날이 그보다 뒤면 그 주와 한 주를 더 그린다. 돌려주는 값: [[일요일 … 토요일 "YYYY-MM-DD"] …]
+ */
+export function calendarWeeks({ today, start = "", end = "", pending = "", weeks = CAL_WEEKS } = {}) {
+  const from = [today, start, pending].filter((x) => dateParts(x)).sort()[0];
+  if (!from) return [];
+  const first = weekStart(from);
+  const lastNeed = [end, start, pending].filter((x) => dateParts(x)).sort().pop();
+  const need = lastNeed ? Math.floor(dayDiff(first, weekStart(lastNeed)) / 7) + 2 : 0;
+  const n = Math.max(weeks, need);
+  const out = [];
+  for (let w = 0; w < n; w++) { const row = []; for (let k = 0; k < 7; k++) row.push(addDays(first, w * 7 + k)); out.push(row); }
+  return out;
+}
+/** 그 날이 든 주 줄의 번호(없으면 −1) */
+export function weekIndexOf(weeks, iso) {
+  if (!weeks.length || !dateParts(iso)) return -1;
+  const i = Math.floor(dayDiff(weeks[0][0], iso) / 7);
+  return i >= 0 && i < weeks.length ? i : -1;
+}
+/** 달력 칸의 읽는 이름: "2027년 5월 1일 토요일" */
+export function dateLabel(iso) {
+  const p = dateParts(iso);
+  return p ? `${p.y}년 ${p.m}월 ${p.d}일 ${p.dow}요일` : "";
+}
+/** 주 줄의 달을 대표하는 날: 그 줄에서 달이 시작하면(1일) 그 날, 아니면 줄의 첫날(일요일) */
+export function rowMonthDay(row = []) {
+  return row.find((d) => /-01$/.test(d)) || row[0] || "";
+}
+/** 달력 머리의 달 표시: 올해면 "12월", 다른 해면 "27년 1월"(기간 줄의 왼쪽 작은 글, 지금 보이는 주의 달) */
+export function monthCaption(iso, today) {
+  const p = dateParts(iso), t = dateParts(today);
+  if (!p) return "";
+  return t && t.y === p.y ? `${p.m}월` : `${String(p.y).slice(-2)}년 ${p.m}월`;
+}
+
+/**
+ * 달력 날짜 누르기(시안 B2: 두 번 눌러 범위). sel: {start, end, pending}(pending은 첫날만 고른 상태, 계획에는 아직 쓰지 않는다).
+ * 첫 누름은 pending(첫날), 둘째 누름이 첫날과 같거나 뒤면 범위를 정한다(같은 날이면 당일). 첫날보다 앞을 누르면 그 날이 새 첫날이다.
+ * 범위가 max일을 넘으면 정하지 않고 error "long"(첫날은 그대로 둔다).
+ * 돌려주는 값: {pending, range: {start, end} | null, error: null | "long"}
+ */
+export function pickDay(sel = {}, iso, max = MAX_DAYS) {
+  if (!dateParts(iso)) return { pending: sel.pending || "", range: null, error: null };
+  const p = sel.pending || "";
+  if (!p || iso < p) return { pending: iso, range: null, error: null };
+  if (dayDiff(p, iso) + 1 > max) return { pending: p, range: null, error: "long" };
+  return { pending: "", range: { start: p, end: iso }, error: null };
+}
+
+/** "9박 10일"(하루면 "당일"). 기간이 없거나 거꾸로면 "" */
+export function nightsDays(start, end) {
+  const n = dayDiff(start, end) + 1;
+  if (!(n >= 1)) return "";
+  return n > 1 ? `${n - 1}박 ${n}일` : "당일";
+}
+
+/**
+ * 기간 줄의 글(시안 B2 "5월 1일(토) – 10일(월) 9박 10일"). 첫날만 골랐으면 "5월 3일(월) –"과 "끝날을 고르세요",
+ * 아무것도 없으면 제목 없이 "첫날과 끝날을 고르세요". 돌려주는 값: {title, sub}
+ */
+export function periodText({ start = "", end = "", pending = "" } = {}) {
+  if (pending && dateParts(pending)) return { title: `${periodTitle(pending, pending)} –`, sub: "끝날을 고르세요" };
+  if (dateParts(start) && dateParts(end) && end >= start) return { title: periodTitle(start, end), sub: nightsDays(start, end) };
+  return { title: "", sub: "첫날과 끝날을 고르세요" };
+}
+
+/**
+ * 받침에 맞는 조사(을/를, 이/가, 와/과, 은/는, 으로/로). 한글로 끝나지 않으면 "을(를)"처럼 둘 다 적는다(1판 문구와 같은 방식).
+ * pair: [받침 있을 때, 없을 때]
+ */
+export function josa(word, [withB, withoutB]) {
+  const s = String(word || "");
+  const c = s.charCodeAt(s.length - 1);
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return `${s}${withB}(${withoutB})`;
+  const jong = (c - 0xac00) % 28;
+  if (withB === "으로" && jong === 8) return `${s}로`; // ㄹ 받침은 "로"
+  return s + (jong ? withB : withoutB);
+}
+
+/** 여행지 후보 한 곳의 지도·목록 표시 값 */
+function candOf(c) {
+  return { id: c.id, name: destName(c), local: localName(c), line: cityIntro(c), lat: c.lat, lon: c.lon, pop: isPopular(c), island: isIsland(c), listed: !!c.dest };
+}
+/**
+ * 지도의 여행지 후보(도시 점): 1판 여행지 목록(util/destinations.destinationList, 참고 등급 → 순위 순)과,
+ * 목록 밖에서 이름으로 찾아 고른 지자체(1판 S1 "목록 밖 지자체"). 좌표가 없는 곳은 뺀다.
+ * 돌려주는 값: [{id, name, local, line, lat, lon, pop, island, listed}]
+ */
+export function pickCandidates(cities = [], selected = []) {
+  const list = destinationList(cities);
+  const have = new Set(list.map((c) => c.id));
+  const extra = selected.filter((id) => !have.has(id)).map((id) => cities.find((c) => c.id === id)).filter(Boolean);
+  return [...list, ...extra].filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lon)).map(candOf);
+}
+
+/** 취향에 맞는 도시 ID(util/destinations.tasteRanking의 top, 취향 순서대로). D-049: 가장 잘 맞는 10곳 */
+export function tasteTopIds(ranking) {
+  return [...(ranking || new Map()).entries()].filter(([, r]) => r && r.top).sort((a, b) => a[1].order - b[1].order).map(([id]) => id);
+}
+
+/**
+ * 취향 추천 이유 한 줄(1판 S1 카드의 "취향 추천 이유"와 같은 글, D-059): "유적·기념물 — 알카사르, 톨레도 대성당 · 박물관·미술관 — …".
+ * reasons: util/destinations.tasteReasons의 결과, catName(id): 범주 이름
+ */
+export function reasonText(reasons = [], catName = (id) => id) {
+  return reasons.map((w) => `${catName(w.cat)} — ${w.places.map(placeName).join(", ")}`).join(" · ");
+}
+
+/**
+ * 시트 아래 "취향에 맞는 도시" 줄(문서 03 4.4, D-049): 그 10곳과 이유 한 줄. ranking: tasteRanking, views: destViews, cityById(id), catName(id).
+ * 돌려주는 값: [{id, name, local, reason}](취향 순서)
+ */
+export function tasteCityRows({ ranking, views = new Map(), tastes = [], cityById = () => null, catName = (id) => id } = {}) {
+  return tasteTopIds(ranking).map((id) => {
+    const c = cityById(id);
+    return { id, name: c ? destName(c) : id, local: c ? localName(c) : "", reason: reasonText(tasteReasons(views.get(id), tastes), catName) };
+  });
+}
+
+/**
+ * "목록에서 찾기"(1판 S1 여행지 목록·검색과 같은 결과): 여행지 목록을 이름·대표 명소로 거르고(filterDestinations, 인기순 그대로),
+ * 검색어가 있으면 목록 밖 지자체(searchOthers)도 찾는다. 돌려주는 값: {list: [도시 레코드], others: [도시 레코드]}
+ */
+export function destSearch(cities = [], { q = "", kind = "all" } = {}) {
+  const list = filterDestinations(destinationList(cities), { q, kind });
+  return { list, others: (q || "").trim() ? searchOthers(cities, q) : [] };
+}
+
+/** 공항 짧은 표기: 코드(없으면 영문 도시명, 목록에 없는 값은 그 값) */
+export function airportShort(id, airports = []) {
+  if (!id) return "";
+  const a = airports.find((x) => x.id === id);
+  return a ? a.iata || (a.city && a.city.en) || (a.n && a.n.en) || id : String(id);
+}
+
+/**
+ * "더 정하기" 접힌 줄의 요약(시안 B2): "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 식사 보통".
+ * 공항이나 시각을 정했으면 "입국 MAD 10:30 · 출국 BCN 18:00"
+ */
+export function moreSummary(trip = {}, airports = []) {
+  const side = (k, id, tm) => { const code = airportShort(id, airports); return code || tm ? `${k} ${[code, tm].filter(Boolean).join(" ")}` : ""; };
+  const ap = [side("입국", trip.airportIn, trip.timeIn), side("출국", trip.airportOut, trip.timeOut)].filter(Boolean);
+  const budget = (BUDGET.find(([k]) => k === trip.budget) || [null, trip.budget || "정하지 않음"])[1];
+  const meals = (trip.meals || []).map((m) => (MEALS.find(([k]) => k === m) || [null, m])[1]);
+  return [ap.length ? ap.join(" · ") : "공항 정하지 않음", `예산 ${budget}`, `하루 ${trip.dayStart || "?"}~${trip.dayEnd || "?"}`, `식사 ${meals.length ? meals.join("·") : "정하지 않음"}`].join(" · ");
+}
+
+/**
+ * 입력 확인(1판 store.validateTrip 그대로, 문구만 2판 화면에 맞춤): {period?, cities?, people?, day?}
+ */
+export function tripErrors(trip = {}) {
+  const e = validateTrip(trip);
+  if (e.period && (!trip.start || !trip.end)) e.period = "달력에서 첫날과 끝날을 고르세요.";
+  if (e.cities) e.cities = "지도나 목록에서 여행지를 하나 이상 고르세요.";
+  return e;
+}
+
+/**
+ * 맨 아래 단추의 동작(문서 03 4.3): 일정이 있으면 "다시 만들기"(regen), 일정이 없고 고른 장소가 있으면 "만들기"(generate),
+ * 고른 장소가 없으면 일정 모드 개요로 가기만 한다(go: 개요에서 장소 모드로 이어 간다. 1판 S1의 "장소 고르러 가기"와 같은 자리)
+ */
+export function tripAction({ hasItinerary = false, selectionCount = 0 } = {}) {
+  return hasItinerary ? "regen" : selectionCount > 0 ? "generate" : "go";
+}

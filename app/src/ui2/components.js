@@ -219,9 +219,9 @@ export function DateStrip({ runs = [], cityName = (id) => id, selected = null, o
 }
 
 // ── 떠 있는 단추 ──
-/** 왼쪽 위 여행 이름(문서 04 4절): 누르면 여행 만들기·고치기 시트. 열려 있으면 꺾쇠가 위를 본다 */
-export function TripFab({ label, expanded = false, onClick }) {
-  return html`<button type="button" class="u2-fab u2-fab-trip" aria-expanded=${expanded ? "true" : "false"} aria-label=${`${label}, 여행 만들기·고치기 ${expanded ? "닫기" : "열기"}`} onClick=${onClick}>
+/** 왼쪽 위 여행 이름(문서 04 4절): 누르면 여행 만들기·고치기 시트. 열려 있으면 꺾쇠가 위를 본다. ariaLabel: 닫을 수 없는 새 여행 시트처럼 동작이 다를 때의 읽는 이름(T-078 7단계) */
+export function TripFab({ label, expanded = false, onClick, ariaLabel = null }) {
+  return html`<button type="button" class="u2-fab u2-fab-trip" aria-expanded=${expanded ? "true" : "false"} aria-label=${ariaLabel || `${label}, 여행 만들기·고치기 ${expanded ? "닫기" : "열기"}`} onClick=${onClick}>
     <span class="u2-fab-label">${label}</span><${Icon} name="chevDown" cls="u2-fab-chev" />
   </button>`;
 }

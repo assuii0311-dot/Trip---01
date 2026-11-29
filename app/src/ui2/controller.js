@@ -3,7 +3,8 @@
 // 1판과 다른 점(2판 화면에 맞춤): 화면 이동(1판 nav)은 앱 틀(app2.js, nav2)이 맡고, 여기서는 opts의 콜백으로 알린다.
 //   opts.onGenerated(): 일정을 만든 뒤(1판은 일정표 탭으로 갔다), opts.onNeedKey(): 공유 링크로 열었는데 Key가 없을 때(1판은 설정 탭으로 갔다),
 //   opts.onAltApplied(alt): 전체 일정 대안을 적용한 뒤(1판은 화면에서 따로 고른 추천 기준을 지웠다),
-//   opts.onAlert(text): 일정 생성 실패 알림(1판은 브라우저 alert. 2판은 확인 시트로 보인다, T-078 3단계).
+//   opts.onAlert(text): 일정 생성 실패 알림(1판은 브라우저 alert. 2판은 확인 시트로 보인다, T-078 3단계),
+//   opts.confirm({title, text, ok, cancel}) → Promise<boolean>: 여행지 빼기의 확인(1판은 브라우저 confirm. 2판은 확인 시트, T-078 7단계).
 // 알림은 문자열 대신 {text, undo, id}를 쓴다(문서 04 5절: 되돌릴 수 있는 동작에는 "되돌리기" 단추). 1판의 문자열 알림은 notify로 바꿨다.
 import { useEffect, useMemo, useRef, useState } from "../lib.js";
 import { generate, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
@@ -21,6 +22,7 @@ import { placeName } from "../data/places.js";
 import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews } from "../util/destinations.js";
 import { itineraryDaysDrift } from "./staymodel.js";
+import { josa } from "./tripmodel.js";
 
 // 1판 app.js에서 복사(T-078): 기기 저장 키와 상수. 1판과 같은 키를 써서 두 판이 같은 여행·설정을 본다
 const CFG_KEY = "trip01.sync.v1";
@@ -35,7 +37,7 @@ const NOTICE_UNDO_MS = 8000; // 되돌리기 단추가 있는 알림은 조금 �
  * 여행 계획 상태와 동작. data는 main.js가 읽은 기준 데이터, loader는 데이터 로더(makeLoader).
  * @param {object} data
  * @param {object} loader
- * @param {{onGenerated?: Function, onNeedKey?: Function, onAltApplied?: Function, onAlert?: Function}} [opts]
+ * @param {{onGenerated?: Function, onNeedKey?: Function, onAltApplied?: Function, onAlert?: Function, confirm?: Function}} [opts]
  */
 export function useTripController(data, loader, opts = {}) {
   const optsRef = useRef(opts); optsRef.current = opts;
@@ -147,14 +149,27 @@ export function useTripController(data, loader, opts = {}) {
     return pl.selection.filter((id) => { const p = byId.get(id) || data.tier2cache.get(id) || pl.custom[id]; if (!p) return false; return destId ? !!one && inDest(p, one) : !dests.some((c) => inDest(p, c)); }); };
   const loaderWithCache = { ...loader, tier2: async (c) => { const ids = memberIds(cityById(c)).filter((m) => (cityById(m)?.places?.tier2 ?? 1) > 0); /* 2등급이 없는 지자체는 파일도 없다 */ const rows = (await Promise.all(ids.map((m) => loader.tier2(m)))).flat(); rows.forEach((p) => data.tier2cache.set(p.id, p)); return rows; } };
   const cityPlacesOf = (cityId) => data.tier1.filter((p) => p.city === cityId);
+  /**
+   * 여행지 빼기. 2판에서 바뀐 것(T-078 7단계, 문서 03 2판 4.3): 브라우저 confirm 대신 확인 시트(opts.confirm)로 묻고, 고른 장소가 없어도 숙박 설정(박 수·숙박 구역)이 있으면 묻는다.
+   * 뺀 뒤 "되돌리기" 알림(문서 04 5절)을 띄운다. 돌려주는 값: 뺐으면 참(그만두었거나 권한이 없으면 거짓)
+   */
   const removeDest = async (destId) => {
-    if (!can(roleRef.current, "edit")) { deny(); return; }
+    if (!can(roleRef.current, "edit")) { deny(); return false; }
     const c = cityById(destId); const name = c ? destName(c) : destId;
     try { await loaderWithCache.tier2(destId); } catch {} // 식당·카페처럼 도시 파일에 있는 장소도 가려내려면 먼저 읽어야 한다
     const ids = picksOf(destId);
-    if (ids.length && !window.confirm(`${name}에서 고른 장소 ${ids.length}곳도 함께 뺍니다. 계속할까요?`)) return;
+    const lodged = Object.keys((planRef.current.lodging || {})[destId] || {}).length > 0;
+    if (ids.length || lodged) {
+      const what = [ids.length ? `고른 장소 ${ids.length}곳과 그 날짜 배치` : "", lodged ? "숙박 설정(박 수·숙박 구역)" : ""].filter(Boolean).join(", ");
+      const text = `${josa(name, ["을", "를"])} 여행지에서 빼면 그곳의 ${what}도 함께 빠집니다.`;
+      const ask = optsRef.current && optsRef.current.confirm;
+      const ok = typeof ask === "function" ? await ask({ title: "여행지 빼기", text, ok: "빼기", cancel: "그만두기" }) : window.confirm(`${text} 계속할까요?`);
+      if (!ok) return false;
+    }
+    const before = planRef.current;
     setPlan((p) => removeDestination(p, destId, ids));
-    setNotice(ids.length ? `${name}와(과) 그곳에서 고른 장소 ${ids.length}곳을 뺐습니다.` : `${name}을(를) 여행지에서 뺐습니다.`);
+    notify(ids.length ? `여행지에서 뺌 · ${name}(고른 장소 ${ids.length}곳 함께)` : `여행지에서 뺌 · ${name}`, () => { setPlan(before); clearNotice(); });
+    return true;
   };
   /** which: "all" 전부, "orphan" 선택한 여행지에 속하지 않는 장소, 그 밖에는 여행지 ID */
   const clearPicks = (which = "all") => {
