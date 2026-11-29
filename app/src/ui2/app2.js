@@ -1,14 +1,17 @@
 // 2판 앱 틀(T-078 1단계): 위는 지도 자리, 떠 있는 두 단추(여행 이름, 메뉴), 아래 시트와 모드 구분 단추. docs/03-screen-flow.md(2판), docs/04-design-rules.md(2판).
 // 주소 체계(nav2)를 모드·날짜·펼침·덮개와 맞추고, 뒤로 가기는 직전 모드·날짜로 간다.
 // 1단계: 일정 모드의 여행 개요(머리, 날짜 띠, 도시 줄)와 날짜를 고른 상태의 머리·날짜 띠.
-// 2단계: 지도(map2.js). 여행 개요는 전체 경로, 날짜를 고르면 그날 도시로 확대한 번호 핀과 도보 경로. 숙박 모드의 지도는 다음 단계에서 연결한다(지금은 전체 경로). 장소 모드는 5단계에서 연결했다.
+// 2단계: 지도(map2.js). 여행 개요는 전체 경로, 날짜를 고르면 그날 도시로 확대한 번호 핀과 도보 경로. 장소 모드는 5단계, 숙박 모드는 6단계에서 연결했다.
 // 3단계: 일정 모드(plan.js). 여행 개요(확인 필요 칩, 도시 줄의 대표 장소, 예상 비용, 날짜에 들지 못한 장소, 일정 만들기)와 하루(시간 비례 타임라인,
 // 도시 사이 이동 카드, 블록 메뉴, 날짜 머리 메뉴). 블록·지도 핀을 누르면 주소에 /p/장소 ID를 붙이고 지도 핀을 강조한다. 확인 시트가 브라우저 confirm·alert를 대신한다.
 // 4단계: 장소 설명 펼침(placebody.js). 블록·핀을 누르면 블록 바로 아래로 설명을 0.3초 동안 펼치고, 시트는 내용에 맞추되 최대 82%, 지도는 그 핀을 보이는 칸 가운데로.
 // 공유 링크(#plan/2/p/ID)를 계획이 없는 기기에서 열면 계획을 읽은 뒤 처음 주소의 날짜와 펼침을 되살린다(nav2.pendingNav2·restoreNav2).
 // 5단계: 장소 모드(places.js). 도시 고르기, 범주 칩, 추천(인기·취향)·전체 후보, 장소 줄의 + / ✓, 직접 추가, 맨 아래 "일정 만들기".
 // 지도는 그 도시의 후보·고른 핀(범주 칩에 들지 않는 핀은 흐리게), 핀을 누르면 목록의 그 줄을 펼친다. 보기 상태(추천/전체, 검색어, 범주 칩, 추천 기준)는 nav2.explore에 기억한다.
-// 숙박 모드, 여행 시트, 메뉴의 내용은 다음 단계에서 채운다(지금은 제목과 "준비 중").
+// 6단계: 숙박 모드(stay.js). 숙박 합계와 기간 일치, 박 수 띠, 도시 줄(순서 ▲▼, 추천 구역, 박 수 − +), 전체 일정 대안, 맨 아래 "일정 다시 만들기".
+// 지도는 고른 도시(nav2.stayCity, 처음은 첫 여행지)의 추천 숙박 구역 원과 고른 장소 점, 대안의 머리를 누르면 그 안의 경로(개요 지도).
+// 일정을 만든 뒤 박 수·순서가 바뀌어도 일정 모드 칸과 "일정 다시 만들기"에 점을 찍는다(controller.dayDrift).
+// 여행 시트, 메뉴의 내용은 다음 단계에서 채운다(지금은 제목과 "준비 중").
 import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { useTripController } from "./controller.js";
 import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2, pendingNav2, restoreNav2 } from "../state/nav2.js";
@@ -19,6 +22,8 @@ import { TripMap } from "./map2.js";
 import { overviewScene, dayScene } from "./mapmodel.js";
 import { Overview, DayView, PlanSheets, usePlanUi, itinDayOf } from "./plan.js";
 import { usePlacesView, PlacesView, PlacesFooter } from "./places.js";
+import { useStayView, StayView } from "./stay.js";
+import { altRows } from "./staymodel.js";
 import { destName } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { KIND_LABEL, MEMO_MAX } from "../engines/e7/proposals.js";
@@ -29,6 +34,7 @@ const v1Href = () => { try { const u = new URL(location.href); u.searchParams.de
 export function App2({ data, loader }) {
   const goRef = useRef(null);
   // 확인 시트(T-078 3단계: 브라우저 confirm·alert 대신). ask()는 질문을 띄우고 고른 답(참·거짓)을 돌려준다
+  // alt를 주면 세 번째 선택지(답은 "alt", T-078 6단계 대안 적용의 "배치 풀고 적용")
   const [dialog, setDialog] = useState(null);
   const ask = (o) => new Promise((resolve) => setDialog({ ok: "확인", cancel: "그만두기", ...o, resolve }));
   const answer = (v) => { const d = dialog; setDialog(null); if (d && d.resolve) d.resolve(v); };
@@ -93,7 +99,7 @@ export function App2({ data, loader }) {
   // 여행지나 기간이 바뀌어 보던 날짜·도시가 없어졌으면 다듬는다
   useEffect(() => {
     const cur = navRef.current, next = sanitizeNav2(cur, ctxRef.current);
-    if (navToHash2(next) !== navToHash2(cur) || next.city !== cur.city) commit(next, "replaceState");
+    if (navToHash2(next) !== navToHash2(cur) || next.city !== cur.city || next.stayCity !== cur.stayCity) commit(next, "replaceState");
   }, [cityIds.join(","), dayCount]);
   // 장소 모드는 도시가 있어야 한다: 고른 도시가 없으면 첫 여행지
   useEffect(() => { if (nav.mode === "places" && !nav.city && cityIds.length && !nav.overlay) go({ city: cityIds[0] }, { replace: true, auto: true }); }, [nav.mode, nav.city, nav.overlay, cityIds.join(",")]);
@@ -104,7 +110,7 @@ export function App2({ data, loader }) {
   const label = tripLabel(names, trip.start && trip.end ? dayCount : 0);
   const runs = dayRuns(t.days);
   const rows = cityRows(cityIds, t.days, t.nightsOf);
-  const drifted = t.drift.missing.length + t.drift.removed.length > 0; // 일정을 만든 뒤 고른 장소가 달라졌다(문서 03 4.1의 점)
+  const drifted = t.drift.missing.length + t.drift.removed.length > 0 || t.dayDrift; // 일정을 만든 뒤 고른 장소나 날짜별 여행지(박 수·순서)가 달라졌다(문서 03 4.1의 점)
   const overlay = nav.overlay;
   // 날짜를 고른 순간의 반짝임(문서 04 7절). 사용자가 고를 때만 값을 바꾸고, 뒤로 가기로 바뀐 날에는 비운다
   const [dayFlash, setDayFlash] = useState(null);
@@ -133,11 +139,19 @@ export function App2({ data, loader }) {
   // 장소 모드(T-078 5단계): 시트와 지도가 같이 쓰는 값. 도시 파일(2등급)을 읽으면 처음 주소의 펼침을 되살릴 수 있게 알린다
   const pv = usePlacesView({ t, tier1: data.tier1, cityId: nav.city, explore: nav.explore || {}, active: hasTrip && nav.mode === "places",
     onLoaded: (id) => setTier2Done((s) => (s.has(id) ? s : new Set([...s, id]))) });
+  // 숙박 모드(T-078 6단계): 고른 도시(nav2.stayCity, 없거나 여행지에서 빠졌으면 첫 여행지)의 숙박 구역과 대안의 경로
+  const stayCityId = nav.stayCity && cityIds.includes(nav.stayCity) ? nav.stayCity : cityIds[0] || null;
+  const sv = useStayView({ t, cityId: stayCityId, active: hasTrip && nav.mode === "stay", tier2Ready: !!stayCityId && tier2Done.has(stayCityId) });
   let mapScene = null;
   if (hasTrip) {
     const dd = nav.mode === "plan" && day ? t.days[day - 1] : null;
     if (nav.mode === "places" && pv.active) {
       mapScene = { ...pv.scene, hideNames: baseNames(nav.city) }; // 바탕 지도의 같은 도시 이름은 감춘다(가장자리 이름표·핀 이름표와 겹치지 않게)
+    } else if (nav.mode === "stay" && sv.active) {
+      // 대안의 머리를 누르면 그 안의 경로(여행 순서·박 수·이동 시간)를 개요 지도로, 아니면 고른 도시의 추천 숙박 구역
+      mapScene = sv.previewAlt
+        ? overviewScene({ rows: altRows(sv.previewAlt), cityOf: t.cityById, nameOf: cityName, localOf: (id) => localName(t.cityById(id)), legOf: t.interLeg, namesOf: baseNames })
+        : { ...sv.scene, hideNames: baseNames(sv.cityId) };
     } else if (dd) {
       const c = t.cityById(dd.cityId);
       const it = itinDayOf(plan, dd.date);
@@ -147,7 +161,9 @@ export function App2({ data, loader }) {
       mapScene = overviewScene({ rows, cityOf: t.cityById, nameOf: cityName, localOf: (id) => localName(t.cityById(id)), legOf: t.interLeg, namesOf: baseNames });
     }
   }
-  const missingCity = mapScene && mapScene.kind === "day" && mapScene.missing && !tier2Done.has(t.days[day - 1].cityId) ? t.days[day - 1].cityId : null;
+  // 도시 파일을 읽어야 하는 도시: 하루 지도의 좌표를 모르는 핀, 숙박 모드에서 정보를 읽지 못한 고른 장소(고른 도시의 파일만 읽는다)
+  const missingCity = mapScene && mapScene.kind === "day" && mapScene.missing && !tier2Done.has(t.days[day - 1].cityId) ? t.days[day - 1].cityId
+    : nav.mode === "stay" && sv.active && sv.needTier2 ? sv.cityId : null;
   useEffect(() => {
     if (!missingCity) return;
     let live = true;
@@ -200,9 +216,9 @@ export function App2({ data, loader }) {
     sheetLabel = "장소"; frac = nav.place ? SHEET_RULE.open : SHEET_RULE.base;
     body = html`<${PlacesView} t=${t} nav=${nav} v=${pv} go=${go} onToggle=${togglePlace} onShow=${showPlace} ask=${ask} cityRows=${rows} cityName=${cityName} />`;
   } else {
+    // 숙박 모드(T-078 6단계): 시트는 62%(문서 04 4절)
     sheetLabel = "숙박";
-    body = html`<${StoryHead} eyebrow="머무는 곳 이야기" title="숙박" />
-      <p class="u2-soon">숙박 계획은 준비 중입니다.</p>`;
+    body = html`<${StayView} t=${t} sv=${sv} go=${go} ask=${ask} cityName=${cityName} />`;
   }
   // 일정이 아직 없으면 시트 맨 아래에 "일정 만들기" 하나(문서 04 4절: 아래 고정 단추는 시트 안 맨 아래에 하나만). 1판 S5의 "일정 생성"
   if (hasTrip && !overlay && nav.mode === "plan" && !plan.itinerary && t.canEdit) {
@@ -210,6 +226,8 @@ export function App2({ data, loader }) {
   }
   // 장소 모드의 맨 아래: "일정 만들기" 또는 "일정 다시 만들기"(문서 03 4.3. 1판 S3의 "일정 만들기 ▶")
   if (hasTrip && !overlay && nav.mode === "places" && t.canEdit) footer = html`<${PlacesFooter} t=${t} pui=${pui} />`;
+  // 숙박 모드의 맨 아래: "일정 다시 만들기"(문서 03 4.3. 일정이 없으면 "일정 만들기"). 장소 모드와 같은 단추(바뀐 내용이 있으면 점)
+  if (hasTrip && !overlay && nav.mode === "stay" && t.canEdit) footer = html`<${PlacesFooter} t=${t} pui=${pui} />`;
   const exList = (nav.explore && nav.explore.list) || "rec";
   const scrollKey = !hasTrip ? "new" : overlay === "trip" ? "trip" : `${nav.mode}:${nav.mode === "plan" ? day || "" : nav.mode === "places" ? `${nav.city || ""}:${exList}` : ""}`;
 
@@ -218,8 +236,8 @@ export function App2({ data, loader }) {
   useEffect(() => { if (overlay === "menu" && menuHead.current) menuHead.current.focus(); }, [overlay]);
 
   return html`<div class="ui2">
-    <${TripMap} scene=${mapScene} onCity=${onMapCity} onPin=${onMapPin} focus=${mapScene && (mapScene.kind === "day" || mapScene.kind === "places") ? nav.place : null}
-      label=${mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : mapScene && mapScene.kind === "places" ? `지도: ${pv.city ? destName(pv.city) : ""} 가 볼 곳` : "지도: 여행 경로"} />
+    <${TripMap} scene=${mapScene} onCity=${nav.mode === "stay" ? null : onMapCity} onPin=${onMapPin} focus=${mapScene && (mapScene.kind === "day" || mapScene.kind === "places") ? nav.place : null}
+      label=${mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : mapScene && mapScene.kind === "places" ? `지도: ${pv.city ? destName(pv.city) : ""} 가 볼 곳` : mapScene && mapScene.kind === "stay" ? `지도: ${cityName(sv.cityId)} 추천 숙박 구역` : nav.mode === "stay" && sv.previewAlt ? `지도: ${sv.previewAlt.title}의 경로` : "지도: 여행 경로"} />
     <div class="u2-frame" aria-hidden="true"></div>
     <div class=${"u2-foot" + (hasTrip && nav.place && !overlay && ((nav.mode === "plan" && day) || nav.mode === "places") ? " is-tight" : "")}>
       ${hasTrip && nav.mode === "plan" && day && !overlay && html`<${MapButton} icon="chevLeft" label="전체 경로" onClick=${() => pickDay(null)} />`}
@@ -252,7 +270,7 @@ export function App2({ data, loader }) {
 
     <${PlanSheets} t=${t} pui=${pui} />
     ${t.proposalDraft && html`<${ProposalSheet} draft=${t.proposalDraft} dates=${t.dates} describe=${t.describe} onSubmit=${t.submitProposal} onClose=${() => t.setProposalDraft(null)} kindLabel=${KIND_LABEL} memoMax=${MEMO_MAX} />`}
-    ${dialog && html`<${ConfirmSheet} title=${dialog.title || null} text=${dialog.text} ok=${dialog.ok} cancel=${dialog.cancel} warn=${!!dialog.warn} onOk=${() => answer(true)} onCancel=${() => answer(false)} />`}
+    ${dialog && html`<${ConfirmSheet} title=${dialog.title || null} text=${dialog.text} ok=${dialog.ok} cancel=${dialog.cancel} alt=${dialog.alt || null} warn=${!!dialog.warn} onOk=${() => answer(true)} onCancel=${() => answer(false)} onAlt=${() => answer("alt")} />`}
 
     <${Toast} notice=${t.notice} onClose=${t.clearNotice} />
   </div>`;

@@ -336,8 +336,9 @@ function CustomAdd({ t, city }) {
  * 만들면 일정 모드로 간다(app2의 onGenerated). 다시 만들기는 되돌리기 알림을 띄운다(3단계 regenDrift). 메인 수립자(와 연결 전 기기)만 부른다
  */
 export function PlacesFooter({ t, pui }) {
-  const has = !!t.plan.itinerary, drift = t.drift.missing.length + t.drift.removed.length > 0, n = t.plan.selection.length;
+  // 점: 일정을 만든 뒤 고른 장소나 날짜별 여행지(박 수·순서, T-078 6단계 controller.dayDrift)가 바뀌었다(문서 03 4.1). 숙박 모드의 맨 아래도 이 단추를 쓴다
+  const has = !!t.plan.itinerary, drift = t.drift.missing.length + t.drift.removed.length > 0 || !!t.dayDrift, n = t.plan.selection.length;
   const label = has ? "일정 다시 만들기" : "일정 만들기";
-  return html`<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy || n === 0} aria-label=${`${label}, 고른 곳 ${n}곳${has && drift ? ", 고른 장소가 바뀜" : ""}`} onClick=${has ? pui.actions.regenDrift : pui.actions.generate}>
+  return html`<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy || n === 0} aria-label=${`${label}, 고른 곳 ${n}곳${has && drift ? ", 일정을 만든 뒤 바뀐 내용 있음" : ""}`} onClick=${has ? pui.actions.regenDrift : pui.actions.generate}>
     ${t.genBusy ? "만드는 중…" : label}${has && drift && !t.genBusy && html`<span class="u2-btn-dot" aria-hidden="true"></span>`}</button>`;
 }

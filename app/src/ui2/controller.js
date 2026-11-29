@@ -20,6 +20,7 @@ import { makeProposal, applyProposal, describeProposal } from "../engines/e7/pro
 import { placeName } from "../data/places.js";
 import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews } from "../util/destinations.js";
+import { itineraryDaysDrift } from "./staymodel.js";
 
 // 1판 app.js에서 복사(T-078): 기기 저장 키와 상수. 1판과 같은 키를 써서 두 판이 같은 여행·설정을 본다
 const CFG_KEY = "trip01.sync.v1";
@@ -400,10 +401,12 @@ export function useTripController(data, loader, opts = {}) {
   useEffect(() => { if (!notice) return; const t = setTimeout(() => setNoticeState((n) => (n && n.id === notice.id ? null : n)), notice.undo ? NOTICE_UNDO_MS : NOTICE_MS); return () => clearTimeout(t); }, [notice]);
   const pendingCount = proposals.list.filter((x) => x.status === "pending").length;
   const drift = itineraryDrift(plan);
+  // 2판 추가(T-078 6단계, 문서 03 4.1): 일정을 만든 뒤 박 수·여행지 순서·기간이 바뀌어 날짜별 여행지가 달라졌는가. 1판 itineraryDrift는 고른 장소만 본다(1판 함수는 고치지 않는다)
+  const dayDrift = itineraryDaysDrift(plan.itinerary, days);
 
   return {
     // 상태
-    plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift,
+    plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift,
     // 계산값
     prof, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, dViews, tripAlts, pickedBy, interLeg,
     getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),

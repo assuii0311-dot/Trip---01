@@ -3,7 +3,7 @@
 // 새 외부 호출은 없다(규칙 11: tiles.openfreemap.org, 폴백 tile.openstreetmap.org). 2판은 벡터 타일의 색을 mapstyle.js로 바꾼다.
 // 지도 위 그림(경로선, 깃발, 핀, 이름표, 숙박 구역 원)은 지도 캔버스 위의 SVG·HTML 층에 그리고, 지도가 움직일 때마다 위도·경도를 화면 좌표로 다시 옮긴다.
 // 이 층은 누름을 받지 않는다(지도가 끌기·확대를 받게). 핀·도시를 누르면 지도의 누름 자리에서 가장 가까운 대상을 고른다. 키보드는 각 단추로 오간다.
-// 장면(scene, mapmodel.js): overview(여행 개요), day(하루), places(장소 모드: T-078 5단계에서 연결), stay(숙박 모드: 다음 단계에서 연결).
+// 장면(scene, mapmodel.js): overview(여행 개요, 숙박 모드에서 고른 대안의 경로), day(하루), places(장소 모드: T-078 5단계에서 연결), stay(숙박 모드: T-078 6단계에서 연결).
 /* global maplibregl */
 import { html, useEffect, useRef } from "../lib.js";
 import { recolorStyle } from "./mapstyle.js";
@@ -34,6 +34,8 @@ const ZOOM_MS = 700; // 도시 확대·축소(문서 04 7절: 0.6~0.8초)
 const FOCUS_TOP = 68;
 /** 그 칸의 아래쪽: 시트 위의 지도 아래 줄(전체 경로 단추 44px + 간격 10px)을 비킨다(추정) */
 const FOCUS_FOOT = 54;
+/** 숙박 모드 지도가 맞출 고른 장소 점의 거리(구역 가운데에서, m). 추정: 걸어서 30분 안팎. 그 밖의 점은 지도를 움직이면 보인다 */
+const STAY_NEAR_M = 2500;
 /** 장면 종류마다 처음 한 번만 등장 움직임을 보인다(문서 04 7절: 날짜를 바꾸거나 다시 그릴 때 되풀이하지 않는다). 앱을 새로 열면 다시 */
 const played = { overview: false, day: false, places: false, stay: false };
 
@@ -223,7 +225,8 @@ export function createTripMap(host, cb = {}) {
   function padding(kind) {
     const { W, H } = size();
     // 위: 떠 있는 단추(16+44) 아래에 깃발·⚠ 높이. 아래: 지도 아래 줄(나침반, 축척·출처) 위
-    let top = kind === "overview" ? 96 : 104, bottom = S.bottom + 66, side = W < 600 ? 50 : 90;
+    // 숙박은 지도 아래 줄에 구역 안내 한 줄이 더 있어 그만큼(20px) 더 띄운다(T-078 6단계)
+    let top = kind === "overview" ? 96 : 104, bottom = S.bottom + (kind === "stay" ? 86 : 66), side = W < 600 ? 50 : 90;
     // 보이는 칸이 너무 좁으면 위·아래 여백을 줄인다(시트를 높게 올렸을 때)
     const room = H - top - bottom;
     if (room < 60) { const k = Math.max(0, (H - 60) / (top + bottom)); top = Math.round(top * k); bottom = Math.round(bottom * k); }
@@ -236,8 +239,11 @@ export function createTripMap(host, cb = {}) {
     else if (scene.kind === "day") { (scene.pins.length ? scene.pins : scene.city ? [scene.city] : []).forEach((p) => pts.push([p.lon, p.lat])); }
     else if (scene.kind === "places") { placesFrame(scene.pins || []).forEach((p) => pts.push([p.lon, p.lat])); if (!pts.length && scene.city) pts.push([scene.city.lon, scene.city.lat]); }
     else if (scene.kind === "stay") {
-      for (const z of scene.zones || []) { const dLat = (z.radius || 400) / 111320, dLon = dLat / Math.cos((z.lat * Math.PI) / 180); pts.push([z.lon - dLon, z.lat - dLat], [z.lon + dLon, z.lat + dLat]); }
-      (scene.dots || []).forEach((p) => pts.push([p.lon, p.lat]));
+      const zs = scene.zones || [];
+      for (const z of zs) { const dLat = (z.radius || 400) / 111320, dLon = dLat / Math.cos((z.lat * Math.PI) / 180); pts.push([z.lon - dLon, z.lat - dLat], [z.lon + dLon, z.lat + dLat]); }
+      // 고른 장소 점은 구역 가까이(STAY_NEAR_M 안)만 맞춘다: 먼 곳 몇 개 때문에 구역 원이 작아지지 않게(장소 모드 placesFrame과 같은 생각, T-078 6단계). 구역이 없으면 placesFrame
+      const dots = scene.dots || [];
+      (zs.length ? dots.filter((p) => zs.some((z) => hav(z.lat, z.lon, p.lat, p.lon) <= STAY_NEAR_M)) : placesFrame(dots)).forEach((p) => pts.push([p.lon, p.lat]));
       if (!pts.length && scene.city) pts.push([scene.city.lon, scene.city.lat]);
     }
     return pts;
@@ -245,6 +251,8 @@ export function createTripMap(host, cb = {}) {
   function maxZoom(scene, n) {
     if (scene.kind === "overview") return n > 1 ? 11 : 9;
     if (scene.kind === "day") return scene.pins.length > 1 ? 16 : scene.pins.length ? 14 : 12.5; // 핀이 하나면 둘레가 조금 보이게
+    // 숙박: 구역 원이 있으면 원에 맞춘다. 원 없이(박 수 0, 구역 자료 없음) 고른 장소 점만 있으면 조금 멀리, 점도 없으면 도시 둘레(T-078 6단계)
+    if (scene.kind === "stay") return (scene.zones || []).length ? 16 : (scene.dots || []).length > 1 ? 15 : 12.5;
     return 16;
   }
   function fit(scene, duration) {
@@ -399,7 +407,7 @@ export function createTripMap(host, cb = {}) {
     });
     L.far = splitNearFar(pins).far; // 가장자리 이름표 후보: 가운데에서 먼 곳(지도를 맞출 때 뺀 곳, 시안 B2). 화면 밖에 있을 때만 보인다
   }
-  /** 숙박 모드(다음 단계에서 연결): 추천 숙박 구역(옅은 점선 원, 위치 표시), 고른 장소 점 */
+  /** 숙박 모드(T-078 6단계에서 연결): 추천 숙박 구역(옅은 점선 원, 위치 표시), 그 도시에서 고른 장소 점 */
   function buildStay(L, scene, intro) {
     (scene.zones || []).forEach((z) => {
       const c = sv("circle", { class: "u2m-zone" + (intro ? " u2m-zonein" : "") }, L.lines);

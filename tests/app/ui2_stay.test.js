@@ -1,0 +1,166 @@
+// 2판 숙박 모드의 순수 함수(T-078 6단계): 숙박 합계와 기간 일치, 박 수 띠, 숙박 구역, 도시 줄의 구역 글, 일정을 만든 뒤 날짜별 여행지 바뀜, 전체 일정 대안 표기, 대안 경로의 줄
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, altView, altRows, staySubline } from "../../app/src/ui2/staymodel.js";
+import { lodgingCheck, setLodging, emptyPlan } from "../../app/src/state/plan.js";
+import { tripAlternatives, daysToNights } from "../../app/src/engines/e2.js";
+import { cityRows } from "../../app/src/ui2/model.js";
+
+// 고정 입력: data/cities.json.gz(2026-11-25 기준)의 마드리드 구역 가운데 숙박 수 상위 6곳(id, 이름, 좌표, 종류, 숙박 수)
+const MADRID = { id: "Q2807", lat: 40.416775, lon: -3.70379, n: { ko: "마드리드", local: "Madrid" }, districts: [
+  { id: "n7188805010", n: "Sol", lat: 40.417256, lon: -3.704452, kind: "quarter", lodging: 111 },
+  { id: "n1862937674", n: "Barrio de las Letras", lat: 40.415269, lon: -3.700892, kind: "neighbourhood", lodging: 92 },
+  { id: "n1862926475", n: "Chueca", lat: 40.422742, lon: -3.699327, kind: "neighbourhood", lodging: 83 },
+  { id: "n7188805009", n: "Universidad", lat: 40.425426, lon: -3.706023, kind: "quarter", lodging: 67 },
+  { id: "n7188805011", n: "Cortes", lat: 40.414779, lon: -3.697584, kind: "quarter", lodging: 53 },
+  { id: "n1862923374", n: "Barrio de los Austrias", lat: 40.415344, lon: -3.708234, kind: "neighbourhood", lodging: 42 },
+] };
+// 고른 장소(data/places_tier1.json.gz의 좌표): 프라도 미술관, 푸에르타 델 솔, 마드리드 왕궁. 먼 곳: 에스타디오 산티아고 베르나베우
+const PRADO = { id: "Q160112", lat: 40.413889, lon: -3.692222 }, SOL = { id: "Q427163", lat: 40.41694, lon: -3.70361 }, PALACIO = { id: "Q171517", lat: 40.41674, lon: -3.713622 };
+const BERNA = { id: "Q164027", lat: 40.453, lon: -3.688265 };
+const ORDER = ["Q2807", "Q5836", "Q5818", "Q8717", "Q8810"]; // 마드리드, 톨레도, 코르도바, 세비야, 그라나다
+
+test("숙박 모드: 상수(1판 숙박 일수 입력의 범위, 추천 기준 이름, 설명 한 줄)", () => {
+  assert.equal(NIGHTS_MIN, 0); assert.equal(NIGHTS_MAX, 30);
+  assert.deepEqual(BALANCE_KO, { landmark: "대표 명소 중심", balance: "균형", other: "취향 중심" });
+  assert.equal(stayWhy(4), "정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳이 하루 4곳씩 들지 않는 곳은 늘립니다.");
+  assert.doesNotMatch(stayWhy(4), /E2|절|D-0/); // 개발용 문구 없음
+  assert.match(ALT_ESTIMATE_NOTE, /^추정이 붙은 시간은/);
+});
+
+test("숙박 모드: 숙박 합계와 기간 일치(1판 lodgingCheck의 2판 판)", () => {
+  const nights = { Q2807: 3, Q5836: 2, Q5818: 2, Q8717: 2, Q8810: 0 };
+  assert.deepEqual(stayTotals(ORDER, (id) => nights[id], 10), { nights: 9, need: 9, ok: true });
+  assert.deepEqual(stayTotals(ORDER, (id) => (id === "Q2807" ? 4 : nights[id]), 10), { nights: 10, need: 9, ok: false });
+  assert.deepEqual(stayTotals(ORDER, (id) => (id === "Q2807" ? 2 : nights[id]), 10), { nights: 8, need: 9, ok: false });
+  assert.deepEqual(stayTotals([], () => 1, 1), { nights: 0, need: 0, ok: true }); // 당일 여행
+  assert.deepEqual(stayTotals(["a"], () => "x", 0), { nights: 0, need: 0, ok: true }); // 읽을 수 없는 값은 0
+  // 모든 여행지의 박 수를 정했으면 1판 lodgingCheck와 같다
+  let p = { ...emptyPlan(), trip: { ...emptyPlan().trip, start: "2027-05-01", end: "2027-05-10", cities: ORDER } };
+  for (const id of ORDER) p = setLodging(p, id, { nights: nights[id] });
+  const c1 = lodgingCheck(p), c2 = stayTotals(ORDER, (id) => p.lodging[id].nights, 10);
+  assert.deepEqual([c2.nights, c2.need, c2.ok], [c1.nights, c1.total, c1.ok]);
+  // 1판은 정하지 않은 여행지를 0으로 더했다(2판은 화면의 제안 값을 더한다)
+  const q = setLodging({ ...p, lodging: {} }, "Q2807", { nights: 4 });
+  assert.deepEqual(lodgingCheck(q), { nights: 4, total: 9, ok: false });
+});
+
+test("숙박 모드: 박 수 띠(한 칸이 하룻밤, 도시별 묶음, 넘친 칸, 빈 칸)", () => {
+  const n = { a: 3, b: 0, c: 2 };
+  assert.deepEqual(nightBand(["a", "b", "c"], (id) => n[id], 5), [
+    { cityId: "a", cells: [{ key: "a:0", over: false }, { key: "a:1", over: false }, { key: "a:2", over: false }] },
+    { cityId: "c", cells: [{ key: "c:0", over: false }, { key: "c:1", over: false }] },
+  ]); // 박 수 0인 도시는 칸이 없다
+  // 기간보다 많으면 넘친 칸(뒤에서부터)
+  const over = nightBand(["a", "c"], (id) => n[id], 4);
+  assert.deepEqual(over.flatMap((g) => g.cells.map((x) => x.over)), [false, false, false, false, true]);
+  // 모자라면 끝에 빈 칸 묶음
+  const short = nightBand(["a"], (id) => n[id], 5);
+  assert.equal(short.length, 2); assert.equal(short[1].cityId, null);
+  assert.deepEqual(short[1].cells, [{ key: "empty:3", empty: true }, { key: "empty:4", empty: true }]);
+  // 박 수를 늘려도 앞에 있던 칸의 key는 그대로다(새 칸만 자란다)
+  const before = nightBand(["a", "c"], (id) => n[id], 5).flatMap((g) => g.cells.map((x) => x.key));
+  const after = nightBand(["a", "c"], (id) => (id === "a" ? 4 : n[id]), 5).flatMap((g) => g.cells.map((x) => x.key));
+  assert.deepEqual(after.filter((k) => !before.includes(k)), ["a:3"]);
+  assert.deepEqual(nightBand([], () => 1, 0), []);
+});
+
+test("숙박 모드: 숙박 구역(1판 S4의 추천 1위, 골라 둔 구역, 구역이 없을 때)", () => {
+  // 고른 장소 셋의 가운데(중앙값)에서 1.5km 안, 숙박 수 순 1위 = Sol(시안 B2의 마드리드 추천 숙박 구역)
+  assert.deepEqual(stayZone(MADRID, [PRADO, SOL, PALACIO]), { zone: { id: "n7188805010", name: "Sol", lat: 40.417256, lon: -3.704452 }, chosen: false, why: null });
+  // 고른 장소가 없으면 도시 중심에서
+  assert.equal(stayZone(MADRID, []).zone.name, "Sol");
+  // 1판 S4에서 구역을 골라 두었으면 그 구역(일정 생성의 출발점이다)
+  const l = { zone: "n1862926475", zoneName: "Chueca", zoneLat: 40.422742, zoneLon: -3.699327, nights: 3 };
+  assert.deepEqual(stayZone(MADRID, [PRADO], l), { zone: { id: "n1862926475", name: "Chueca", lat: 40.422742, lon: -3.699327 }, chosen: true, why: null });
+  assert.equal(stayZone(MADRID, [PRADO], { zone: "n7188805011" }).zone.name, "Cortes"); // 좌표·이름을 적지 않았으면 구역 자료에서
+  // 고른 곳 가까이(1.5km)에 구역이 없으면 "far", 구역 자료가 없으면 "data"
+  assert.deepEqual(stayZone(MADRID, [BERNA]), { zone: null, chosen: false, why: "far" });
+  assert.deepEqual(stayZone({ id: "x", lat: 40, lon: -3, districts: [] }, [PRADO]), { zone: null, chosen: false, why: "data" });
+  assert.deepEqual(stayZone(null, []), { zone: null, chosen: false, why: "data" });
+  // 좌표가 없는 고른 장소는 가운데 계산에서 뺀다
+  assert.equal(stayZone(MADRID, [PRADO, SOL, PALACIO, { id: "x" }]).zone.name, "Sol");
+});
+
+test("숙박 모드: 도시 줄의 구역 글", () => {
+  const z = stayZone(MADRID, [PRADO, SOL, PALACIO]);
+  assert.deepEqual(zoneLine(3, z), { label: "추천 구역", name: "Sol", pin: true, map: false });
+  assert.deepEqual(zoneLine(0, z), { label: "숙박 없음", name: null, pin: false });
+  assert.deepEqual(zoneLine(2, { zone: { id: "z", name: "Chueca" }, chosen: true }), { label: "고른 구역", name: "Chueca", pin: true, map: false });
+  assert.deepEqual(zoneLine(2, { zone: { id: "z", name: null }, chosen: false }), { label: "추천 구역", name: null, pin: true, map: true }); // 이름 없는 구역은 지도에서 보기
+  assert.deepEqual(zoneLine(1, { zone: null, why: "far" }), { label: "가까운 추천 구역 없음", name: null, pin: false });
+  assert.deepEqual(zoneLine(1, { zone: null, why: "data" }), { label: "추천 구역 자료 없음", name: null, pin: false });
+});
+
+test("숙박 모드: 일정을 만든 뒤 날짜별 여행지(박 수·순서·기간)가 바뀌었는가(문서 03 4.1의 점)", () => {
+  const days = [["2027-05-01", "Q2807"], ["2027-05-02", "Q2807"], ["2027-05-03", "Q5836"], ["2027-05-04", "Q8717"]].map(([date, cityId]) => ({ date, cityId }));
+  const it = { days: days.map((d) => ({ ...d, items: [] })), overflow: [] };
+  assert.equal(itineraryDaysDrift(null, days), false); // 일정이 없으면 점이 없다
+  assert.equal(itineraryDaysDrift(it, days), false);
+  // 마드리드 1박 늘림: 3일째가 톨레도에서 마드리드로
+  assert.equal(itineraryDaysDrift(it, days.map((d, i) => (i === 2 ? { ...d, cityId: "Q2807" } : d))), true);
+  // 순서 바꾸기
+  assert.equal(itineraryDaysDrift(it, days.map((d, i) => (i === 2 ? { ...d, cityId: "Q8717" } : i === 3 ? { ...d, cityId: "Q5836" } : d))), true);
+  // 기간이 바뀜(날 수, 날짜)
+  assert.equal(itineraryDaysDrift(it, days.slice(0, 3)), true);
+  assert.equal(itineraryDaysDrift(it, days.map((d) => ({ ...d, date: d.date.replace("05-0", "06-0") }))), true);
+  // 박 수를 바꿨다가 되돌리면 점이 없다(날짜 배분이 같다)
+  assert.equal(itineraryDaysDrift(it, days.map((d) => ({ ...d }))), false);
+  assert.equal(itineraryDaysDrift({}, days), false);
+});
+
+// 대안: 마드리드 → 세비야 → 그라나다, 6일. 구간 분은 고정값(마드리드→세비야 250분 기차 계산, 세비야→그라나다 180분 차 추정, 그 밖은 직선 비례)
+const C = {
+  Q2807: { id: "Q2807", lat: 40.416775, lon: -3.70379, dest: { rank: 2 } },
+  Q8717: { id: "Q8717", lat: 37.3891, lon: -5.9845, dest: { rank: 6 } },
+  Q8810: { id: "Q8810", lat: 37.17734, lon: -3.598557, dest: { rank: 7 } },
+  Q5818: { id: "Q5818", lat: 37.8882, lon: -4.7794, dest: { rank: 15 } }, // 코르도바: 마드리드→세비야 길 가까이(들를 만한 곳)
+};
+const LEG = { "Q2807>Q8717": { mode: "train", min: 250 }, "Q8717>Q8810": { mode: "car", min: 180, estimate: true }, "Q2807>Q8810": { mode: "train", min: 200 }, "Q8810>Q8717": { mode: "car", min: 180, estimate: true } };
+const NAME = { Q2807: "마드리드", Q8717: "세비야", Q8810: "그라나다", Q5818: "코르도바" };
+const ALTS = tripAlternatives({ order: ["Q2807", "Q8717", "Q8810"], totalDays: 6, picked: { Q2807: 9 }, known: { Q2807: 30, Q8717: 10, Q8810: 10 }, tasteKnown: { Q2807: 5, Q8717: 9, Q8810: 2 }, tastes: ["museum"],
+  leg: (a, b) => LEG[`${a}>${b}`] || null, dayCapacity: 4, destinations: Object.values(C), cityOf: (id) => C[id] });
+
+test("숙박 모드: 전체 일정 대안의 화면 값(1판 trip_alts.js의 표기를 2판으로)", () => {
+  assert.deepEqual(ALTS.map((a) => a.key), ["base", "move", "landmark", "taste"]);
+  const v = altView(ALTS[0], (id) => NAME[id]);
+  assert.equal(v.title, "기본안"); assert.equal(v.base, true); assert.equal(v.same, false);
+  // 순서와 박 수(일수의 마지막 여행지는 떠나는 날이 있어 하루 적다, e2.daysToNights)
+  assert.deepEqual(v.stops.map((s) => [s.name, s.days, s.nights, s.text]), ALTS[0].order.map((id) => [NAME[id], ALTS[0].days[id], daysToNights(ALTS[0].order, ALTS[0].days)[id], daysToNights(ALTS[0].order, ALTS[0].days)[id] ? `${daysToNights(ALTS[0].order, ALTS[0].days)[id]}박` : "당일"]));
+  // 구간: 수단, 시간, 계산/추정
+  assert.deepEqual(v.legs.map((l) => [l.fromName, l.toName, l.label, l.time, l.tag]), [["마드리드", "세비야", "기차", "4시간 10분", "계산"], ["세비야", "그라나다", "차량", "3시간", "추정"]]);
+  assert.equal(v.total, "7시간 10분"); assert.equal(v.estimates, 1); assert.equal(v.balance, "균형");
+  // 4시간이 넘는 구간과 들를 만한 곳(코르도바)
+  assert.deepEqual(v.long.map((l) => [l.fromName, l.toName, l.time, l.stops.map((s) => s.name)]), [["마드리드", "세비야", "4시간 10분", ["코르도바"]]]);
+  // 고른 장소가 일수보다 많은 여행지: 마드리드 9곳 고름, 하루 4곳 × 일수
+  const ov = ALTS[0].overPicked.Q2807;
+  assert.deepEqual(v.over, ov ? [{ id: "Q2807", name: "마드리드", n: ov }] : []);
+  // 이동 최소안: 마드리드 → 그라나다 → 세비야(200 + 180분)
+  const m = altView(ALTS[1], (id) => NAME[id]);
+  assert.deepEqual(m.stops.map((s) => s.name), ["마드리드", "그라나다", "세비야"]);
+  assert.equal(m.total, "6시간 20분"); assert.equal(m.long.length, 0); assert.equal(m.base, false);
+  assert.equal(altView(ALTS[3], (id) => NAME[id]).balance, "취향 중심");
+  // 계산할 수 없는 구간(수단 없음)
+  const odd = altView({ key: "x", title: "x", order: ["a", "b"], days: { a: 1, b: 1 }, nights: { a: 1, b: 0 }, legs: [{ from: "a", to: "b", mode: null, min: 0, estimate: true }], travelMin: 0, longLegs: [], overPicked: {}, balance: "zz" });
+  assert.deepEqual(odd.legs.map((l) => [l.label, l.time, l.tag]), [["이동", "0분", "추정"]]);
+  assert.equal(odd.balance, "zz");
+});
+
+test("숙박 모드: 대안의 경로를 지도에 그릴 줄(cityRows와 같은 모양)", () => {
+  const a = { order: ["a", "b", "c"], days: { a: 3, b: 0, c: 2 }, nights: { a: 3, b: 0, c: 1 } };
+  assert.deepEqual(altRows(a), [
+    { cityId: "a", first: 1, last: 3, count: 3, nights: 3 },
+    { cityId: "b", first: null, last: null, count: 0, nights: 0 },
+    { cityId: "c", first: 4, last: 5, count: 2, nights: 1 },
+  ]);
+  // 지금 계획과 같은 박 수면 개요의 도시 줄과 같은 날 번호
+  const days = [1, 2, 3].map(() => ({ cityId: "a" })).concat([4, 5].map(() => ({ cityId: "c" })));
+  const rows = cityRows(["a", "c"], days, (id) => ({ a: 3, c: 1 })[id]);
+  assert.deepEqual(altRows({ order: ["a", "c"], days: { a: 3, c: 2 }, nights: { a: 3, c: 1 } }), rows);
+});
+
+test("숙박 모드: 머리의 보조 줄", () => {
+  assert.equal(staySubline("5월 1일(토) – 10일(월)", 10), "5월 1일(토) – 10일(월) · 9박 10일");
+  assert.equal(staySubline("5월 1일(토)", 1), "5월 1일(토) · 당일");
+  assert.equal(staySubline("", 0), "");
+});

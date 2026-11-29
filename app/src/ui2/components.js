@@ -249,11 +249,12 @@ export function Tag({ kind = "est", children = null }) {
 
 // ── 이야기 머리말 ──
 /**
- * 시트 머리(문서 04 5절): 13px 금빛 머리말("여행 이야기 차례", "N일째 이야기", "가 볼 곳", "머무는 곳 이야기") 아래 22px 제목, 보조 줄, 오른쪽 표시(aside)
+ * 시트 머리(문서 04 5절): 13px 금빛 머리말("여행 이야기 차례", "N일째 이야기", "가 볼 곳", "머무는 곳 이야기") 아래 22px 제목, 보조 줄, 오른쪽 표시(aside).
+ * wideSub이면 오른쪽 표시를 머리말·제목 줄에만 두고 보조 줄은 폭 전체를 쓴다(T-078 6단계: 숙박의 "확인 필요: 기간은 N박"처럼 표시가 길 때 보조 줄이 꺾이지 않게)
  */
-export function StoryHead({ eyebrow, title, small = null, sub = null, aside = null, level = 1 }) {
+export function StoryHead({ eyebrow, title, small = null, sub = null, aside = null, level = 1, wideSub = false }) {
   const T = level === 1 ? "h1" : "h2";
-  return html`<header class="u2-hd">
+  return html`<header class=${"u2-hd" + (wideSub ? " is-widesub" : "")}>
     ${eyebrow && html`<p class="u2-eb">${eyebrow}</p>`}
     <${T} class="u2-title">${title}${small && html`<small>${small}</small>`}</${T}>
     ${sub && html`<p class="u2-sub">${sub}</p>`}
@@ -287,8 +288,8 @@ function SmallSheet({ label, role = "dialog", onClose, cls = "", children }) {
   useEffect(() => {
     const prev = typeof document !== "undefined" ? document.activeElement : null;
     // 초점을 옮길 때 화면을 밀지 않는다(preventScroll): 올라오는 중인 시트로 초점을 옮기면 브라우저가 앱 틀(.ui2)을 밀어 올린다
-    // 처음 초점: 본문의 첫 단추(메뉴 줄, 확인 시트의 "그만두기"), 없으면 시트의 첫 단추
-    const el = ref.current; const first = el && ((el.querySelector(".u2-small-body") || el).querySelector(FOCUSABLE) || el.querySelector(FOCUSABLE));
+    // 처음 초점: data-autofocus가 있으면 그 단추(세 선택지 확인 시트의 "취소"), 없으면 본문의 첫 단추(메뉴 줄, 확인 시트의 "그만두기"), 없으면 시트의 첫 단추
+    const el = ref.current; const first = el && (el.querySelector("[data-autofocus]") || (el.querySelector(".u2-small-body") || el).querySelector(FOCUSABLE) || el.querySelector(FOCUSABLE));
     if (first) first.focus({ preventScroll: true }); else if (el) el.focus({ preventScroll: true });
     return () => { if (prev && prev.isConnected && typeof prev.focus === "function") prev.focus({ preventScroll: true }); };
   }, []);
@@ -306,16 +307,21 @@ function SmallSheet({ label, role = "dialog", onClose, cls = "", children }) {
 
 /**
  * 확인 시트(문서 04 5절, T-078 3단계: 브라우저 confirm·alert 대신). 질문과 단추 두 개(그만두기 · 하기). cancel이 null이면 단추 하나(알림).
- * warn이면 질문 줄을 흙빛 ⚠로 보인다(확인이 필요하거나 잘못된 상태에만, 문서 04 3절)
+ * warn이면 질문 줄을 흙빛 ⚠로 보인다(확인이 필요하거나 잘못된 상태에만, 문서 04 3절).
+ * alt를 주면 세 번째 선택지(onAlt)를 둔다(T-078 6단계: 대안 적용의 "유지하고 적용 / 배치 풀고 적용 / 취소"). 세 단추는 한 줄에 들지 않아 위에서 아래로 쌓고, 처음 초점은 취소에 둔다
  */
-export function ConfirmSheet({ title = null, text, ok = "확인", cancel = "그만두기", warn = false, onOk, onCancel }) {
+export function ConfirmSheet({ title = null, text, ok = "확인", cancel = "그만두기", alt = null, warn = false, onOk, onCancel, onAlt = null }) {
   return html`<${SmallSheet} label=${title || text} role="alertdialog" onClose=${cancel === null ? onOk : onCancel} cls="u2-confirm">
     ${title && html`<h2 class="u2-small-title">${title}</h2>`}
     ${warn ? html`<p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>${text}</span></p>` : html`<p class="u2-confirm-q">${text}</p>`}
-    <div class="u2-confirm-row">
+    ${alt ? html`<div class="u2-confirm-row is-stack">
+      <button type="button" class="u2-btn is-primary" onClick=${onOk}>${ok}</button>
+      <button type="button" class="u2-btn is-quiet" onClick=${onAlt}>${alt}</button>
+      ${cancel !== null && html`<button type="button" class="u2-btn is-quiet" data-autofocus="true" onClick=${onCancel}>${cancel}</button>`}
+    </div>` : html`<div class="u2-confirm-row">
       ${cancel !== null && html`<button type="button" class="u2-btn is-quiet" onClick=${onCancel}>${cancel}</button>`}
       <button type="button" class="u2-btn is-primary" onClick=${onOk}>${ok}</button>
-    </div>
+    </div>`}
   </${SmallSheet}>`;
 }
 

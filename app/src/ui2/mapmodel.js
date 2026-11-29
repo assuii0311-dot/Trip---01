@@ -297,7 +297,7 @@ export function placesScene({ city, pins = [] }) {
 }
 
 /**
- * 숙박 모드 지도의 장면(다음 단계에서 화면에 연결). zones: [{id, name, lat, lon, radius(m)}](cities.json의 districts 좌표, e2.lodgingZones),
+ * 숙박 모드 지도의 장면(T-078 6단계에서 화면에 연결, stay.js useStayView). zones: [{id, name, lat, lon, radius(m)}](cities.json의 districts 좌표, e2.lodgingZones의 1위 또는 1판에서 고른 구역),
  * dots: 그 도시에서 고른 장소 [{id, name, lat, lon}]. 구역 원은 경계가 아니라 위치 표시다(문서 04 6절)
  */
 export function stayScene({ city, zones = [], dots = [] }) {

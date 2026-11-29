@@ -4,6 +4,8 @@
 // 다듬어 빠진 처음 주소의 날짜·도시·펼침은 pendingNav2로 기억했다가 계획을 읽은 뒤 restoreNav2로 되살린다(T-078 4단계).
 // 장소 모드의 보기 상태(추천/전체 후보, 검색어, 범주 칩, 추천 기준)는 explore에 둔다(T-078 5단계, 문서 03 4.1). 1판 nav.js의 explore와 같은 자리이고,
 // 1판과 달리 범주 칩은 하나만 고른다(cat). 주소에는 넣지 않고 기기에만 적는다(1판과 같다).
+// 숙박 모드의 고른 도시(지도가 추천 숙박 구역을 보이는 도시)는 stayCity에 둔다(T-078 6단계, 문서 03 4.1). 장소 모드의 도시(city)와 따로 기억하고,
+// 주소(#stay)에는 넣지 않고 기기에만 적는다. 비어 있으면 화면이 첫 여행지를 쓴다.
 export const NAV2_KEY = "trip01.nav2.v1";
 export const MODES = ["plan", "places", "stay"]; // 일정 · 장소 · 숙박
 export const OVERLAYS = ["trip", "menu"]; // 여행 만들기·고치기 시트, 메뉴
@@ -19,7 +21,7 @@ export function defaultExplore2() {
 }
 
 export function defaultNav2() {
-  return { mode: "plan", day: null, city: null, place: null, overlay: null, sheet: "auto", explore: defaultExplore2() };
+  return { mode: "plan", day: null, city: null, place: null, overlay: null, sheet: "auto", explore: defaultExplore2(), stayCity: null };
 }
 
 /** 바꿀 부분만 받아 새 상태를 만든다. 주어지지 않은 항목은 그대로 둔다. explore는 그 안의 항목 단위로 합친다(1판 applyNav와 같다) */
@@ -83,7 +85,7 @@ export function hashToNav2(hash) {
 /**
  * 방문 기록에 새로 남길 바뀜인가(문서 03 4.1: 모드나 날짜가 바뀔 때만 남긴다. 뒤로 가기는 직전 모드·날짜).
  * 덮개(여행 시트·메뉴)를 여는 것도 새로 남긴다: 뒤로 가기가 덮개를 닫는다(추정: 폰 브라우저에서 기대하는 동작).
- * 장소 펼침·접힘, 장소 모드의 도시와 보기 상태(explore), 시트 높이는 지금 기록을 고쳐 쓴다
+ * 장소 펼침·접힘, 장소 모드의 도시와 보기 상태(explore), 숙박 모드의 고른 도시(stayCity), 시트 높이는 지금 기록을 고쳐 쓴다
  */
 export function isNewEntry2(prev, next) {
   if (!prev) return true;
@@ -95,7 +97,7 @@ export function isNewEntry2(prev, next) {
 
 /**
  * 저장해 둔 상태나 주소에서 온 값을 지금 계획에 맞게 다듬는다.
- * dayCount: 지금 여행의 날 수(없는 날짜 번호는 개요로), cityIds: 지금 여행지(없는 도시는 비움), hasPlace: 그 장소를 지금 열 수 있는가,
+ * dayCount: 지금 여행의 날 수(없는 날짜 번호는 개요로), cityIds: 지금 여행지(없는 도시는 비움. 장소 모드의 도시와 숙박 모드의 고른 도시 모두), hasPlace: 그 장소를 지금 열 수 있는가,
  * catIds: 앱 데이터의 범주 ID(장소 모드의 범주 칩. 주지 않으면 범주 이름을 따지지 않는다)
  */
 export function sanitizeNav2(raw, { dayCount = 0, cityIds = [], hasPlace = () => false, catIds = null } = {}) {
@@ -109,6 +111,7 @@ export function sanitizeNav2(raw, { dayCount = 0, cityIds = [], hasPlace = () =>
     overlay: OVERLAYS.includes(r.overlay) ? r.overlay : null,
     sheet: SHEET_STEPS.includes(r.sheet) ? r.sheet : d.sheet,
     explore: sanitizeExplore2(r.explore, catIds),
+    stayCity: typeof r.stayCity === "string" && cityIds.includes(r.stayCity) ? r.stayCity : null,
   };
 }
 

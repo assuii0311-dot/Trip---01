@@ -144,11 +144,16 @@ function NoPlanNote({ t }) {
     : "메인 수립자가 일정을 만들어 저장하면 여기에 보입니다."}</p>`;
 }
 
-/** 일정을 만든 뒤 고른 장소가 달라졌다는 줄(1판 S5 driftbar). 수립자에게는 "일정 다시 만들기" */
+/**
+ * 일정을 만든 뒤 고른 장소가 달라졌다는 줄(1판 S5 driftbar). 수립자에게는 "일정 다시 만들기".
+ * T-078 6단계: 박 수·여행지 순서·기간이 바뀌어 날짜별 여행지가 달라졌을 때도 보인다(controller.dayDrift. 1판 driftbar는 고른 장소만 봤다)
+ */
 function DriftLine({ t, pui }) {
-  const d = t.drift; if (!d.missing.length && !d.removed.length) return null;
+  const d = t.drift, picks = d.missing.length + d.removed.length > 0, days = !!t.dayDrift;
+  if (!picks && !days) return null;
+  const what = picks && days ? "고른 장소와 날짜별 여행지(박 수·순서)가" : picks ? "고른 장소가" : "날짜별 여행지(박 수·순서)가";
   return html`<div class="u2-drift" role="status"><span class="u2-drift-dot" aria-hidden="true"></span>
-    <p>일정을 만든 뒤 고른 장소가 바뀌었습니다${d.missing.length ? ` · 새로 고른 ${d.missing.length}곳이 일정에 없음` : ""}${d.removed.length ? ` · 뺀 ${d.removed.length}곳이 일정에 남음` : ""}.</p>
+    <p>일정을 만든 뒤 ${what} 바뀌었습니다${d.missing.length ? ` · 새로 고른 ${d.missing.length}곳이 일정에 없음` : ""}${d.removed.length ? ` · 뺀 ${d.removed.length}곳이 일정에 남음` : ""}.</p>
     ${t.canEdit ? html`<button type="button" class="u2-btn is-quiet is-sm" disabled=${t.genBusy} onClick=${pui.actions.regenDrift}>${t.genBusy ? "만드는 중…" : "일정 다시 만들기"}</button>` : html`<p class="u2-small-note">메인 수립자가 다시 만들면 반영됩니다.</p>`}</div>`;
 }
 

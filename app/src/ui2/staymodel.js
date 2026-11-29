@@ -1,0 +1,135 @@
+// 2판 숙박 모드에 보일 값을 만드는 순수 함수(T-078 6단계). DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_stay.test.js
+// docs/03-screen-flow.md 2판 "숙박 모드"·4.1·4.5, docs/04-design-rules.md 2판 5절(박 수 조절, 도시 줄)·6절(숙박 모드 지도)·9절(표기).
+// 1판에서 복사(T-078)한 계산: state/plan.js lodgingCheck(박 수 합계와 기간), screens/s4_arrange.js의 숙박 구역(e2.lodgingZones, 고른 장소 중심),
+// components/trip_alts.js의 전체 일정 대안 표기(순서와 일수, 구간, 이동 시간 합, 4시간 넘는 구간과 들를 만한 곳, 일수보다 많이 고른 여행지).
+import { lodgingZones } from "../engines/e2.js";
+import { modeKo } from "../engines/e3.js";
+import { fmtMinutes } from "../util/format.js";
+import { nightsText } from "./model.js";
+
+/** 박 수의 범위. 1판 S4 숙박 일수 입력과 같다(min 0, max 30) */
+export const NIGHTS_MIN = 0, NIGHTS_MAX = 30;
+/** 추천 기준 이름(1판 trip_alts.js의 BALANCE_KO) */
+export const BALANCE_KO = { landmark: "대표 명소 중심", balance: "균형", other: "취향 중심" };
+/** 대안의 추정 시간 안내(1판 trip_alts.js의 ESTIMATE_NOTE를 2판 태그 표기에 맞춤. 문서 03 4절: 대안에도 적는다) */
+export const ALT_ESTIMATE_NOTE = "추정이 붙은 시간은 거리로 어림한 값이며 실제 시간표가 아닙니다. 운행 여부와 시간을 직접 확인하세요.";
+/** 1판 S4 숙박 탭의 제안 일수 설명을 한 줄로(개발용 문구 없이). 하루에 넣는 곳 수(dayCapacity)를 받는다 */
+export const stayWhy = (dayCapacity = 4) => `정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳이 하루 ${dayCapacity}곳씩 들지 않는 곳은 늘립니다.`;
+
+const num = (v) => Math.max(0, Number(v) || 0);
+const dur = (min) => fmtMinutes(Math.max(0, Math.round(Number(min) || 0)));
+
+/**
+ * 숙박 합계와 기간 일치(1판 state/plan.js lodgingCheck의 2판 판). 1판은 숙박 탭에서 정한 값만 더했고(정하지 않은 여행지는 0),
+ * 2판은 화면의 박 수(정한 값, 없으면 제안 값 = controller.nightsOf)를 더한다. 기간의 박 수는 1판처럼 날 수 − 1.
+ * @returns {{nights: number, need: number, ok: boolean}}
+ */
+export function stayTotals(order = [], nightsOf = () => 0, dayCount = 0) {
+  const nights = order.reduce((s, id) => s + num(nightsOf(id)), 0);
+  const need = Math.max(0, (Number(dayCount) || 0) - 1);
+  return { nights, need, ok: nights === need };
+}
+
+/**
+ * 박 수 띠(문서 04 5절): 한 칸이 하룻밤, 도시별로 묶는다(박 수 0인 도시는 칸이 없다). 기간(need)보다 넘친 칸은 over(흙빛).
+ * 모자라면 끝에 빈 칸 묶음(cityId null)을 둔다. 칸의 key는 "도시:몇째 밤"이라 박 수를 바꿔도 남은 칸은 그대로다(새 칸만 자란다).
+ * @returns {Array<{cityId: string|null, cells: Array<{key: string, over?: boolean, empty?: boolean}>}>}
+ */
+export function nightBand(order = [], nightsOf = () => 0, need = 0) {
+  const groups = [];
+  let idx = 0;
+  for (const id of order) {
+    const n = num(nightsOf(id)); if (!n) continue;
+    const cells = [];
+    for (let i = 0; i < n; i++, idx++) cells.push({ key: `${id}:${i}`, over: idx >= need });
+    groups.push({ cityId: id, cells });
+  }
+  if (idx < need) {
+    const cells = [];
+    for (let i = idx; i < need; i++) cells.push({ key: `empty:${i}`, empty: true });
+    groups.push({ cityId: null, cells });
+  }
+  return groups;
+}
+
+/**
+ * 그 여행지의 숙박 구역(도시 줄과 지도의 원). 1판 S4에서 복사(T-078): 그 여행지에서 고른 장소의 중앙값에서 1.5km 안(섬은 거리 제한 없음),
+ * 숙박 수 순(e2.lodgingZones)의 1위. 1판 S4에서 구역을 골라 두었으면(lodging.zone) 그 구역을 쓴다(일정 생성의 출발점이 그 구역이다).
+ * city: 도시 레코드(districts), picks: 그 여행지에서 고른 장소({lat, lon}), lodging: plan.lodging[도시].
+ * 돌려주는 값: {zone: {id, name, lat, lon} | null, chosen, why}. why는 구역이 없을 때 "far"(고른 곳 가까이에 없음) 또는 "data"(구역 자료 없음)
+ */
+export function stayZone(city, picks = [], lodging = {}) {
+  if (!city) return { zone: null, chosen: false, why: "data" };
+  const ds = city.districts || [];
+  const l = lodging || {};
+  if (l.zone) {
+    const d = ds.find((x) => x.id === l.zone);
+    const lat = Number.isFinite(l.zoneLat) ? l.zoneLat : d && d.lat, lon = Number.isFinite(l.zoneLon) ? l.zoneLon : d && d.lon;
+    if (Number.isFinite(lat) && Number.isFinite(lon)) return { zone: { id: l.zone, name: l.zoneName || (d && d.n) || null, lat, lon }, chosen: true, why: null };
+  }
+  const pts = (picks || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+  const top = lodgingZones(city, pts).zones[0];
+  const d = top && ds.find((x) => x.id === top.id);
+  if (d) return { zone: { id: d.id, name: top.name || null, lat: d.lat, lon: d.lon }, chosen: false, why: null };
+  return { zone: null, chosen: false, why: ds.length ? "far" : "data" };
+}
+
+/**
+ * 도시 줄 둘째 줄의 숙박 구역 글. nights가 0이면 숙박 없음.
+ * 돌려주는 값: {label, name}(name은 원어 구역 이름, 없으면 null). pin이 참이면 앞에 위치 아이콘을 둔다
+ */
+export function zoneLine(nights, sz) {
+  if (!(Number(nights) > 0)) return { label: "숙박 없음", name: null, pin: false };
+  if (sz && sz.zone) return { label: sz.chosen ? "고른 구역" : "추천 구역", name: sz.zone.name || null, pin: true, map: !sz.zone.name };
+  if (sz && sz.why === "far") return { label: "가까운 추천 구역 없음", name: null, pin: false };
+  return { label: "추천 구역 자료 없음", name: null, pin: false };
+}
+
+/**
+ * 일정을 만든 뒤 날짜별 여행지(박 수·여행지 순서·기간)가 바뀌었는가(문서 03 4.1의 점, T-078 6단계).
+ * 1판 itineraryDrift(state/plan.js)는 고른 장소만 본다. 이 함수는 만든 일정의 날짜별 여행지와 지금 날짜 배분(controller.days)을 견준다.
+ * itinerary: plan.itinerary(없으면 거짓), days: [{date, cityId}]
+ */
+export function itineraryDaysDrift(itinerary, days = []) {
+  if (!itinerary || !Array.isArray(itinerary.days)) return false;
+  const a = itinerary.days, b = days || [];
+  if (a.length !== b.length) return true;
+  return a.some((d, i) => !d || !b[i] || d.date !== b[i].date || d.cityId !== b[i].cityId);
+}
+
+/**
+ * 전체 일정 대안 한 안의 화면 값(1판 components/trip_alts.js에서 복사(T-078)해 2판 표기로): 순서와 박 수, 구간별 수단·시간·계산/추정,
+ * 이동 시간 합, 4시간 넘는 구간과 들를 만한 곳, 고른 장소가 일수보다 많은 여행지. a: e2.tripAlternatives의 한 안, nameOf(id): 여행지 이름
+ */
+export function altView(a, nameOf = (id) => id) {
+  const nights = a.nights || {};
+  return {
+    key: a.key, title: a.title, basis: a.basis, base: a.key === "base", same: !!a.same,
+    stops: (a.order || []).map((id) => ({ id, name: nameOf(id), nights: num(nights[id]), text: nightsText(num(nights[id])), days: num((a.days || {})[id]) })),
+    legs: (a.legs || []).map((l) => ({ from: l.from, to: l.to, fromName: nameOf(l.from), toName: nameOf(l.to), mode: l.mode || null, label: l.mode ? modeKo(l.mode) : "이동", time: dur(l.min), tag: l.estimate ? "추정" : "계산" })),
+    total: dur(a.travelMin), estimates: Number(a.estimateLegs) || 0, balance: BALANCE_KO[a.balance] || a.balance || "",
+    long: (a.longLegs || []).map((l) => ({ from: l.from, to: l.to, fromName: nameOf(l.from), toName: nameOf(l.to), time: dur(l.min), stops: (l.stopovers || []).map((id) => ({ id, name: nameOf(id) })) })),
+    over: Object.entries(a.overPicked || {}).map(([id, n]) => ({ id, name: nameOf(id), n: Number(n) || 0 })),
+  };
+}
+
+/**
+ * 안의 경로를 지도에 그릴 줄(model.cityRows와 같은 모양, mapmodel.overviewScene에 넘긴다): 여행 순서대로 날 번호를 이어 붙이고 박 수는 안의 값.
+ * a: e2.tripAlternatives의 한 안
+ */
+export function altRows(a) {
+  let n = 1;
+  return (a.order || []).map((id) => {
+    const c = num((a.days || {})[id]);
+    const r = { cityId: id, first: c ? n : null, last: c ? n + c - 1 : null, count: c, nights: num((a.nights || {})[id]) };
+    n += c;
+    return r;
+  });
+}
+
+/** 숙박 모드 머리의 보조 줄: "5월 1일(토) – 10일(월) · 9박 10일"(하루면 "당일"). period는 model.periodTitle의 결과 */
+export function staySubline(period, dayCount = 0) {
+  const n = Number(dayCount) || 0;
+  const len = n > 1 ? `${n - 1}박 ${n}일` : n === 1 ? "당일" : "";
+  return [period, len].filter(Boolean).join(" · ");
+}
