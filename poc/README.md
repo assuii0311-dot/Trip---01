@@ -46,3 +46,7 @@
   `B=<venv>/lib/python3.13/site-packages/valhalla/bin; export LD_LIBRARY_PATH=<venv>/lib/python3.13/site-packages/valhalla:<venv>/lib/python3.13/site-packages/valhalla.libs`
   `$B/valhalla_build_tiles -c valhalla.json <추출본.pbf>` (valhalla.json은 `valhalla.get_config(tile_dir=..., tile_extract="")`로 생성)
 - 파이썬에서 쓸 때는 `Actor(get_config(tile_dir=<타일 디렉터리>, tile_extract=""))`. tile_extract 기본값은 tar 파일이라 비워야 한다.
+
+## UI/UX 시안 (T-078)
+
+`ui_samples/`는 앱 디자인 개편(D-070)을 고르려고 만든 시안 보관 폴더다. 실행 코드가 아니라 브라우저로 여는 보기이고, 내용과 만든 방법은 `ui_samples/README.md`, 검토와 비교는 `docs/09-ux-review.md`에 있다.

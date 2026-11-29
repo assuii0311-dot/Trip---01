@@ -1,0 +1,1217 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>스페인 남부 10일</title>
+<style>
+/* ── 섞는 안 공통 토큰(A의 색을 그대로 씀). M1과 같은 값 ── */
+:root{
+  --sand:#ede5d6;        /* 지도 바탕: 모래 베이지 */
+  --sand-2:#ddd2bf;      /* 지도 격자선(바탕색 계열) */
+  --paper:#faf7f1;       /* 시트 바탕 */
+  --line:#e2dacd;        /* 시트 구분선(바탕색 계열) */
+  --ink:#25292c;         /* 본문 글자 */
+  --ink-2:#5a5f62;       /* 보조 글자 */
+  --sea:#3d6274;         /* 주 색: 바다 청회색 */
+  --sea-tint:#e6eef1;    /* 주 색의 아주 옅은 바탕 */
+  --clay:#9a5536;        /* 보조 색: 확인 필요 아이콘에만 */
+  --clay-tint:#f6e8de;   /* 보조 색의 아주 옅은 바탕 */
+  --sh:338px;            /* 시트 높이(JS가 정함) */
+  --ease:cubic-bezier(.3,.7,.2,1);
+  --sans:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  --serif:"Noto Serif KR","Noto Serif",Georgia,"Times New Roman",serif;
+  /* 글자 크기 */
+  --fs-xs:10.5px; --fs-s:11.5px; --fs-m:12.5px; --fs-b:14px; --fs-l:15px; --fs-h2:19px; --fs-h1:22px;
+  /* 모서리 둥글기 */
+  --r-sheet:22px; --r-pill:22px; --r-chip:12px; --r-card:12px; --r-tag:4px;
+  /* 간격 */
+  --gut:16px; --tap:44px; --fab-top:16px;
+  /* 떠 있는 단추의 그림자 */
+  --fab-sh:0 1px 0 rgba(37,41,44,.06),0 4px 14px rgba(37,41,44,.10);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--sand);color:var(--ink);font-family:var(--sans);-webkit-font-smoothing:antialiased;overflow:hidden;-webkit-tap-highlight-color:transparent;word-break:keep-all;overflow-wrap:break-word}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:inherit}
+button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--sea);outline-offset:2px}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.loc{font-family:var(--serif);font-style:italic;color:var(--ink-2);font-weight:400}
+.bs{display:inline-block;font-size:var(--fs-xs);line-height:15px;padding:0 4px;border:1px solid #cdc4b5;border-radius:var(--r-tag);color:var(--ink-2);font-weight:500;font-style:normal;vertical-align:1px;white-space:nowrap}
+[hidden]{display:none!important}
+
+/* ── 맨 위 떠 있는 단추 두 개(모든 폰 화면 같은 자리, M1과 같은 모양) ── */
+.fab{position:absolute;z-index:8;top:var(--fab-top);height:var(--tap);border-radius:var(--r-pill);background:rgba(250,247,241,.96);box-shadow:var(--fab-sh);display:flex;align-items:center}
+.fab.trip{left:var(--gut);gap:6px;padding:0 14px 0 16px;font-size:var(--fs-l);font-weight:750;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
+.fab.trip .ic{color:var(--sea);width:16px;height:16px;transition:transform .3s var(--ease)}
+.fab.trip[aria-expanded=true] .ic{transform:rotate(180deg)}
+.fab.menu{right:var(--gut);width:var(--tap);justify-content:center;color:var(--sea)}
+.fab.menu .ic{width:20px;height:20px}
+.fab.menu{z-index:11;transition:background .25s,color .25s}
+.fab.menu[aria-expanded=true]{background:var(--sea);color:#fff}
+
+/* ── 지도(도식, A) ── */
+#app{position:fixed;inset:0;overflow:hidden}
+#bg{position:absolute;inset:0;width:100%;height:100%}
+.layer{position:absolute;inset:0;will-change:transform,opacity}
+.layer.off{pointer-events:none}
+.pan{position:absolute;inset:0;transition:transform .5s var(--ease)}
+.lsvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.labels{position:absolute;inset:0;pointer-events:none}
+.grid line{stroke:var(--sand-2);stroke-width:1}
+.grid text{font:var(--fs-xs) var(--sans);fill:var(--ink-2)}
+.route{fill:none;stroke:var(--sea);stroke-linecap:round;stroke-linejoin:round}
+.route.train{stroke-width:2.6}
+.route.car{stroke-width:2.2;stroke-dasharray:5 5}
+.route.halo{stroke:var(--sand);stroke-width:8;stroke-dasharray:none;opacity:.85}
+.draw{stroke-dasharray:1 1;stroke-dashoffset:1;animation:draw var(--t,.4s) cubic-bezier(.45,0,.25,1) var(--d,0s) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.pop{transform-box:fill-box;transform-origin:center;animation:pop .28s var(--ease) var(--d,0s) both}
+@keyframes pop{from{transform:scale(0);opacity:0}}
+.fade{animation:fade .3s ease-out var(--d,0s) both}
+@keyframes fade{from{opacity:0}}
+.city .dot{fill:var(--sea);stroke:var(--paper);stroke-width:2.5}
+.city .dot.day{fill:var(--paper);stroke:var(--sea);stroke-width:2.2}
+.city,.cand,.ppin{cursor:pointer;outline:none}
+.hitc{fill:transparent}
+.clab{position:absolute;white-space:nowrap;line-height:1.25}
+.clab b{font-size:var(--fs-l);font-weight:700;letter-spacing:-.01em}
+.clab .loc{font-size:var(--fs-m);margin-left:4px}
+.clab small{display:block;font-size:var(--fs-s);color:var(--ink-2);margin-top:1px}
+.clab.r{transform:translate(13px,-50%)}
+.clab.l{transform:translate(calc(-100% - 13px),-50%);text-align:right}
+.clab.b{transform:translate(-50%,11px);text-align:center}
+.tp{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;height:26px;padding:0 9px 0 7px;border-radius:13px;background:rgba(250,247,241,.95);box-shadow:0 0 0 1px rgba(61,98,116,.22),0 2px 6px rgba(37,41,44,.06);white-space:nowrap;font-size:var(--fs-m)}
+.tp .ic{color:var(--sea);width:15px;height:15px}
+.tp b{font-weight:650;font-variant-numeric:tabular-nums}
+.plab{position:absolute;white-space:nowrap;font-size:var(--fs-m);font-weight:600;line-height:18px;padding:1px 6px;border-radius:6px;background:rgba(250,247,241,.9);transition:background .2s,color .2s,opacity .25s}
+.plab.on{background:var(--sea);color:#fff}
+.plab.dim{opacity:.3}
+
+/* 지도 아래 줄: 방위 · 범례 · 축척 · 안내(M1과 같은 자리) */
+.compass{flex:none;width:30px;height:30px;margin-bottom:-2px;color:var(--ink-2);pointer-events:none}
+.compass svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:1.4}
+.compass text{font:600 10.5px var(--sans);fill:var(--ink);stroke:none;text-anchor:middle}
+.foot{position:absolute;z-index:4;left:var(--gut);right:var(--gut);bottom:calc(var(--sh) + 10px);display:flex;align-items:flex-end;justify-content:space-between;gap:8px;transition:bottom .45s var(--ease);pointer-events:none}
+.foot .compass{align-self:flex-end;margin-bottom:4px}
+.mapr{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px;pointer-events:none}
+.scale{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:var(--fs-xs);color:var(--ink-2)}
+.scale i{display:block;height:5px;border:1.5px solid var(--ink-2);border-top:0}
+.mapnote{font-size:var(--fs-xs);color:var(--ink-2);text-align:right}
+.foot.pick .mapnote{max-width:104px}
+.foot{transition:bottom .45s var(--ease),opacity .25s}
+.foot.hide{opacity:0}
+.legend{display:flex;flex-direction:column;gap:2px;font-size:11px;line-height:15px;color:var(--ink-2);margin-bottom:2px}
+.legend p{display:flex;gap:10px}
+.legend span{display:flex;align-items:center;gap:4px;white-space:nowrap}
+.legend svg{width:13px;height:13px;flex:none}
+
+/* ── 시트(A) ── */
+.sheet{position:absolute;z-index:6;left:0;right:0;bottom:0;max-width:560px;margin:0 auto;height:var(--sh);display:flex;flex-direction:column;background:var(--paper);border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:0 -1px 0 rgba(37,41,44,.06),0 -8px 28px rgba(37,41,44,.10);transition:height .45s var(--ease);animation:rise .5s var(--ease) both}
+.sheet.drag{transition:none}
+@keyframes rise{from{transform:translateY(100%)}}
+.grab{flex:none;height:15px;display:grid;place-items:center;touch-action:none;cursor:grab}
+.grab::before{content:"";width:36px;height:4px;border-radius:2px;background:#cfc6b8}
+.scroll{position:relative;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 var(--gut) 14px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+
+/* 모드 구분 단추: 일정 · 장소 · 숙박 (모든 폰 화면 같은 자리, M1과 같은 모양) */
+.seg{position:relative;flex:none;display:grid;grid-template-columns:repeat(3,1fr);height:var(--tap);margin:0 var(--gut) 10px;border-radius:var(--r-pill);background:var(--sand)}
+.seg .ind{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:19px;background:var(--paper);box-shadow:0 1px 2px rgba(37,41,44,.12),0 0 0 1px rgba(61,98,116,.10);transition:transform .35s var(--ease),opacity .25s}
+.seg button{position:relative;z-index:1;height:var(--tap);text-align:center;font-size:var(--fs-b);font-weight:600;color:var(--ink-2);transition:color .25s}
+.seg button[aria-pressed=true]{color:var(--sea);font-weight:750}
+.seg[data-m="1"] .ind{transform:translateX(100%)}
+.seg[data-m="2"] .ind{transform:translateX(200%)}
+.seg[data-m="none"] .ind{opacity:0}
+
+/* 시트 아래 고정 단추 */
+.sfoot{flex:none;padding:8px var(--gut) 14px;border-top:1px solid var(--line);background:var(--paper)}
+.cta{width:100%;height:50px;border-radius:var(--r-card);background:var(--sea);color:#fff;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;text-align:center;transition:background .2s}
+.cta .ic{width:18px;height:18px}
+.cta:disabled{background:var(--line);color:var(--ink-2);cursor:default}
+
+.hd{display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:8px}
+.hd>*{grid-column:1/-1}
+.hd .chk{grid-column:2;grid-row:1/3}
+.hd h1,.hd h2,.hd .sub{grid-column:1}
+.hd h1{font-size:var(--fs-h1);line-height:28px;font-weight:750;letter-spacing:-.02em}
+.hd h2{font-size:var(--fs-h2);line-height:25px;font-weight:750;letter-spacing:-.02em}
+.hd .sub{font-size:var(--fs-m);line-height:18px;color:var(--ink-2)}
+.chk{height:var(--tap);display:flex;align-items:center}
+.chk span{display:flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 8px;border-radius:14px;background:var(--clay-tint);font-size:var(--fs-m);font-weight:600}
+.chk .ic{color:var(--clay);width:15px;height:15px}
+.chk span.ok{background:var(--sea-tint)}
+.chk span.ok .ic{color:var(--sea)}
+
+/* 날짜 띠(A 그대로) */
+.strip{display:flex;gap:10px;overflow-x:auto;margin:8px calc(-1 * var(--gut)) 0;padding:0 var(--gut) 2px;scrollbar-width:none;scroll-padding:0 16px;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+.strip::-webkit-scrollbar{display:none}
+.strip::after{content:"";flex:0 0 14px}
+.grp{flex:none;display:flex;flex-direction:column;gap:3px}
+.band{display:flex;align-items:center;gap:6px;height:14px;font-size:var(--fs-s);color:var(--ink-2);white-space:nowrap}
+.band::after{content:"";flex:1;height:1px;background:#cdc4b5}
+.grp.one .band{justify-content:center}
+.grp.one .band::after{display:none}
+.chips{display:flex;gap:4px}
+.chip{width:46px;height:44px;border-radius:var(--r-chip);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;box-shadow:inset 0 0 0 1px var(--line);transition:background .25s,color .25s,box-shadow .25s}
+.chip b{font-size:16px;line-height:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.chip small{font-size:var(--fs-xs);line-height:13px;color:var(--ink-2);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--sea);color:#fff;box-shadow:none}
+.chip[aria-pressed=true] small{color:#e3ebee}
+
+/* 여행 개요(메뉴 뒤 바탕, M1 화면 2와 같은 구성) */
+.cities{list-style:none;margin-top:10px;border-top:1px solid var(--line)}
+.cities li{display:grid;grid-template-columns:10px 104px 28px 1fr;align-items:center;column-gap:8px;height:35px;border-bottom:1px solid var(--line);white-space:nowrap}
+.cities .cd{width:9px;height:9px;border-radius:50%;background:var(--sea);justify-self:center}
+.cities .cd.day{background:var(--paper);box-shadow:inset 0 0 0 2px var(--sea)}
+.cities .nm b{font-size:var(--fs-b);font-weight:700}
+.cities .nm .loc{font-size:11px;margin-left:4px}
+.cities .nt{font-size:var(--fs-m);font-weight:650;color:var(--sea)}
+.cities .sm{font-size:12px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis}
+.cost{display:flex;align-items:center;gap:6px;width:100%;min-height:var(--tap);border-bottom:1px solid var(--line);font-size:var(--fs-m);color:var(--ink-2);white-space:nowrap}
+.cost b{font-size:var(--fs-l);font-weight:750;color:var(--ink);font-variant-numeric:tabular-nums}
+.cost .w{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px}
+.cost .chev{width:15px;height:15px}
+.rowin{animation:up .38s var(--ease) var(--d,0s) both}
+@keyframes up{from{opacity:0;transform:translateY(10px)}}
+
+/* 그 자리 펼침과 장소 설명 카드(M1 화면 4와 같은 모양) */
+.ex{display:grid;grid-template-rows:0fr;transition:grid-template-rows .35s var(--ease)}
+.ex>div{overflow:hidden;min-height:0;visibility:hidden;transition:visibility 0s linear .35s}
+.ex.open{grid-template-rows:1fr}
+.ex.open>div{visibility:visible;transition-delay:0s}
+.pcard{position:relative;padding:8px 12px 10px 14px;border-radius:0 0 10px 10px;background:var(--sea-tint);box-shadow:inset 3px 0 0 var(--sea);font-size:13px;line-height:1.6;margin:0 0 8px 28px}
+.pbody .sum{font-size:13px;line-height:1.6}
+.pbody .dtl{margin-top:5px;font-size:12px;line-height:1.6;color:var(--ink-2)}
+.pbody .flagline{display:flex;align-items:flex-start;gap:6px;margin-top:8px;padding:5px 8px;border-radius:8px;background:var(--clay-tint);font-size:12.5px;line-height:1.45;font-weight:600}
+.pbody .flagline .ic{color:var(--clay);margin-top:1px}
+.facts{margin-top:8px;border-top:1px solid rgba(61,98,116,.18)}
+.fct{padding:6px 0;border-bottom:1px solid rgba(61,98,116,.18)}
+.fct .fk{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:18px;color:var(--ink-2)}
+.fct .fk .bs{margin-left:3px}
+.fct .fv{margin-top:1px;font-size:13px;line-height:18px;font-weight:600;font-variant-numeric:tabular-nums}
+.fct .fv small{display:block;margin-top:1px;font-size:12px;line-height:1.45;font-weight:400;color:var(--ink-2)}
+.orig{flex:none;display:inline-flex;align-items:center;justify-content:flex-end;gap:3px;min-width:60px;height:44px;margin:-13px -4px -13px 0;padding:0 4px;font-size:12.5px;font-weight:600;color:var(--sea)}
+.orig span{text-decoration:underline dotted;text-underline-offset:3px}
+.orig .ic{width:14px;height:14px;transition:transform .3s var(--ease)}
+.orig[aria-expanded=true] .ic{transform:rotate(180deg)}
+.otx{padding:6px 0 4px;border-bottom:1px solid rgba(61,98,116,.18)}
+.otx p{font-size:12px;line-height:1.5;color:var(--ink-2)}
+.otx p+p{margin-top:4px}
+.otx b{font-weight:600;color:var(--ink);margin-right:4px}
+.pbody .src{margin-top:6px;font-size:11px;line-height:1.5;color:var(--ink-2)}
+
+/* ── 화면 1: 여행 만들기 ── */
+.frow{display:grid;grid-template-columns:50px 1fr;align-items:center;column-gap:4px;min-height:44px;border-bottom:1px solid var(--line)}
+.frow .lb{font-size:13.5px;font-weight:650}
+.frow .fv{font-size:14.5px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .fv .mu{font-size:var(--fs-m);font-weight:500;color:var(--ink-2);margin-left:6px}
+.frow .stp{justify-self:end;margin-right:-6px}
+.frow.cal{display:block;min-height:0;padding-bottom:2px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);height:18px;align-items:center;text-align:center;font-size:11px;color:var(--ink-2)}
+.cb{height:132px;overflow-y:auto;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain}
+.cb::-webkit-scrollbar{display:none}
+.cr{display:grid;grid-template-columns:repeat(7,1fr);height:44px;scroll-snap-align:start}
+.dy{position:relative;height:44px;display:grid;place-items:center}
+.dy::before{content:"";position:absolute;top:5px;bottom:5px;left:0;right:0;transition:background .2s}
+.dy.in::before{background:var(--sea-tint)}
+.dy.s::before{left:50%}
+.dy.e::before{right:50%}
+.dy.s.e::before{display:none}
+.dy .n{position:relative;width:36px;height:34px;border-radius:var(--r-chip);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums;transition:background .2s,color .2s}
+.dy .n small{font-size:9.5px;font-weight:650;color:var(--ink-2);margin-top:2px}
+.dy.s .n,.dy.e .n{background:var(--sea);color:#fff}
+.dy.s .n small,.dy.e .n small{color:#e3ebee}
+.stp{display:flex;align-items:center}
+.stp button{width:44px;height:44px;display:grid;place-items:center;color:var(--sea)}
+.stp button i{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px rgba(61,98,116,.45);transition:background .2s}
+.stp button:active i{background:var(--sea-tint)}
+.stp button:disabled{color:#a9a196;cursor:default}
+.stp button:disabled i{box-shadow:inset 0 0 0 1.5px var(--line)}
+.stp .ic{width:15px;height:15px;stroke-width:2}
+.stp b{min-width:42px;text-align:center;font-size:var(--fs-l);font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-right:calc(-1 * var(--gut));padding-right:var(--gut);-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 30px),transparent)}
+.hs::-webkit-scrollbar{display:none}
+.hs::after{content:"";flex:0 0 10px}
+.tc{flex:none;height:44px;display:flex;align-items:center}
+.tc>span{display:flex;align-items:center;gap:4px;height:34px;padding:0 12px;border-radius:var(--r-chip);box-shadow:inset 0 0 0 1px var(--line);font-size:13.5px;font-weight:600;white-space:nowrap;transition:background .2s,color .2s,box-shadow .2s}
+.tc>span small{font-weight:500;color:var(--ink-2);font-size:12px}
+.tc[aria-pressed=true]>span{background:var(--sea);color:#fff;box-shadow:none;padding-left:9px}
+.tc[aria-pressed=true]>span small{color:#e3ebee}
+.tc .ic{width:14px;height:14px;stroke-width:2.2}
+.rt{display:flex;align-items:center;gap:1px;overflow-x:auto;white-space:nowrap;font-size:13.5px;font-weight:650;letter-spacing:-.01em;scrollbar-width:none;min-height:44px}
+.rt::-webkit-scrollbar{display:none}
+.rt .ic{width:11px;height:11px;color:var(--ink-2);stroke-width:2}
+.rt .ph{font-weight:500;color:var(--ink-2);font-size:13px}
+.mrow{display:grid;grid-template-columns:1fr auto;align-items:center;width:100%;min-height:52px;column-gap:8px;border-bottom:1px solid var(--line)}
+.mrow>span{min-width:0}
+.mrow b{font-size:var(--fs-b);font-weight:650}
+.mrow b span{font-weight:500;color:var(--ink-2);font-size:var(--fs-m);margin-left:6px}
+.mrow small{display:block;font-size:12px;color:var(--ink-2);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mrow .ic{color:var(--ink-2);transition:transform .3s var(--ease)}
+.mrow[aria-expanded=true] .ic{transform:rotate(180deg)}
+.m2{padding:2px 0 10px}
+.m2 h3{font-size:var(--fs-m);font-weight:700;color:var(--ink-2);margin:10px 0 0}
+.fr2{display:grid;grid-template-columns:56px 1fr 74px;gap:6px;align-items:center;margin-top:6px}
+.fr3{display:grid;grid-template-columns:56px 1fr;gap:6px;align-items:center;margin-top:6px}
+.fr2 .lb,.fr3 .lb{font-size:13px;font-weight:650;line-height:1.25}
+.fr2 .lb small{display:block;font-size:11px;font-weight:500;color:var(--ink-2)}
+.fld{display:flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:var(--r-chip);box-shadow:inset 0 0 0 1px var(--line);font-size:13.5px;color:var(--ink-2);min-width:0;white-space:nowrap;overflow:hidden}
+.fld.v{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;justify-content:center}
+.fld .ic{width:15px;height:15px}
+.opts{display:flex;gap:6px;flex-wrap:wrap}
+.m2 .hint{font-size:var(--fs-s);color:var(--ink-2);margin:4px 0 0 62px}
+
+/* 지도: 여행지 고르기 */
+.cand .cdot{fill:var(--ink-2);fill-opacity:.5}
+.cand .halo{fill:var(--sea);fill-opacity:.12;stroke:var(--sea);stroke-opacity:.45;stroke-width:1.2;opacity:0;transition:opacity .3s}
+.cand.t .halo{opacity:1}
+.cand.t .cdot{fill:var(--sea);fill-opacity:.9}
+.cand .sd{fill:var(--sea);stroke:var(--paper);stroke-width:2;opacity:0;transition:opacity .2s}
+.cand.s .sd{opacity:1}
+.cand text{font:700 11px var(--sans);fill:#fff;text-anchor:middle;dominant-baseline:central}
+.klab{position:absolute;white-space:nowrap;line-height:16px;font-size:var(--fs-s);color:var(--ink-2)}
+.klab.s{font-size:13px;line-height:18px;font-weight:700;color:var(--ink);padding:0 5px;border-radius:6px;background:rgba(250,247,241,.88)}
+.proute{fill:none;stroke:var(--sea);stroke-width:1.6;stroke-dasharray:4 4;stroke-linecap:round;opacity:.75}
+
+/* 지도: 도시 확대(장소·숙박) */
+.ppin .pc{fill:var(--paper);stroke:var(--sea);stroke-width:2.2;transition:fill .2s}
+.ppin.on .pc{fill:var(--sea);stroke:var(--paper);stroke-width:2.5}
+.ppin .ck{fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .2s}
+.ppin.on .ck{opacity:1}
+.ppin .ring{fill:none;stroke:var(--sea);stroke-width:2;opacity:0;transition:opacity .25s}
+.ppin.sel .ring{opacity:.45}
+.ppin.dim{opacity:.28}
+.edge{position:absolute;transform:translate(-50%,-50%);height:44px;display:flex;align-items:center;pointer-events:auto}
+.edge>span{display:flex;align-items:center;gap:5px;height:30px;padding:0 10px 0 7px;border-radius:15px;background:rgba(250,247,241,.95);box-shadow:0 0 0 1px rgba(61,98,116,.22),0 2px 6px rgba(37,41,44,.06);font-size:var(--fs-m);font-weight:600;white-space:nowrap}
+.edge .ic{width:14px;height:14px;color:var(--sea)}
+.edge .pd{width:12px;height:12px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--sea);flex:none}
+.edge.on .pd{background:var(--sea)}
+.edge small{font-weight:500;color:var(--ink-2);font-size:12px}
+.edge.dim{opacity:.35}
+.zone{fill:var(--sea);fill-opacity:.10;stroke:var(--sea);stroke-width:1.4;stroke-dasharray:4 4;stroke-opacity:.6}
+.zlab{position:absolute;transform:translate(-50%,-50%);text-align:center;line-height:1.3;white-space:nowrap}
+.zlab b{display:block;font-size:12px;font-weight:700;color:var(--sea)}
+.zlab .loc{font-size:13px;color:var(--ink)}
+.sdt{fill:var(--sea);stroke:var(--paper);stroke-width:2}
+.slab{position:absolute;white-space:nowrap;font-size:var(--fs-s);line-height:15px;color:var(--ink-2);transition:opacity .25s,color .2s}
+.slab.on{color:var(--sea);font-weight:700}
+/* 도시 확대 지도의 긴 이름은 두 줄로 접어 자리를 줄인다 */
+#cv .plab,#cv .slab{white-space:normal;max-width:8.2em;word-break:keep-all;line-height:16px}
+.slab.dim{opacity:.3}
+
+/* ── 화면 5: 장소 모드 ── */
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cityb{display:flex;align-items:center;gap:6px;height:44px;padding-right:6px;min-width:0}
+.cityb b{font-size:var(--fs-h2);font-weight:750;letter-spacing:-.02em}
+.cityb .loc{font-size:13px}
+.cityb .ic{color:var(--ink-2);transition:transform .3s var(--ease)}
+.cityb[aria-expanded=true] .ic{transform:rotate(180deg)}
+.cnt{font-size:var(--fs-m);color:var(--ink-2);white-space:nowrap}
+.cnt b{color:var(--sea);font-size:var(--fs-b);font-weight:700}
+.cl{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 4px}
+.gt{display:flex;align-items:baseline;gap:6px;margin:10px 0 0;padding-bottom:5px;border-bottom:1px solid var(--line);font-size:13px;font-weight:700}
+.gt small{font-size:12px;font-weight:500;color:var(--ink-2)}
+.pl{list-style:none}
+.prr{display:grid;grid-template-columns:1fr 44px;column-gap:6px;align-items:center;border-bottom:1px solid var(--line)}
+.pm{display:grid;grid-template-columns:20px 1fr;column-gap:8px;align-items:center;min-height:50px;padding:3px 0;min-width:0;width:100%}
+.pm .mk{width:13px;height:13px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--sea);justify-self:center;transition:background .2s}
+.pr.on .pm .mk{background:var(--sea)}
+.pm .tx{min-width:0}
+.pm .nm{display:block;font-size:var(--fs-l);line-height:20px;font-weight:650;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm .sb{display:block;font-size:12px;line-height:17px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pm .why{color:var(--sea);font-weight:600}
+.pr.sel .pm .nm{color:var(--sea)}
+.add{width:44px;height:44px;display:grid;place-items:center;color:var(--sea)}
+.add i{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--sea);transition:background .2s,color .2s}
+.add[aria-pressed=true] i{background:var(--sea);color:#fff;box-shadow:none}
+.add .ic{width:16px;height:16px;stroke-width:2.2}
+
+/* ── 화면 6: 숙박 모드 ── */
+.nb{display:flex;gap:9px;margin:8px 0 2px}
+.nb .g{display:flex;flex-direction:column;gap:3px;min-width:0}
+.nb .g>span{align-self:flex-start;font-size:var(--fs-xs);line-height:14px;height:14px;color:var(--ink-2);white-space:nowrap;letter-spacing:-.03em}
+.nb .cs{display:flex;gap:2px}
+.nb .cs i{flex:1;height:12px;border-radius:4px;background:var(--sea);transform-origin:left;animation:grow .4s var(--ease) var(--d,0s) both}
+.nb .cs i.x{background:var(--clay-tint);box-shadow:inset 0 0 0 1.5px var(--clay)}
+.nb .cs i.e{background:none;box-shadow:inset 0 0 0 1.5px #cdc4b5}
+@keyframes grow{from{transform:scaleX(0)}}
+.nb .g.lo>span{transform:translateY(31px)}
+.nb.haslo{margin-bottom:18px}
+.sl{list-style:none;margin-top:8px;border-top:1px solid var(--line)}
+.sr{position:relative;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:4px;border-bottom:1px solid var(--line)}
+.sr::before{content:"";position:absolute;inset:3px -8px;border-radius:var(--r-card);background:var(--sea-tint);opacity:0;transition:opacity .25s}
+.sr.on::before{opacity:1}
+.sr>*{position:relative}
+.srm{display:grid;grid-template-columns:14px 1fr;column-gap:10px;align-items:center;min-height:58px;min-width:0;width:100%}
+.srm .cdt{width:9px;height:9px;border-radius:50%;background:var(--sea);justify-self:center}
+.srm .cdt.day{background:var(--paper);box-shadow:inset 0 0 0 2px var(--sea)}
+.srm .tx{min-width:0}
+.srm .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:20px}
+.srm .nm b{font-size:var(--fs-l);font-weight:700}
+.srm .nm .loc{font-size:12px;margin-left:4px}
+.srm .nm small{font-size:12px;color:var(--ink-2);margin-left:6px}
+.srm .sb{display:flex;align-items:center;gap:4px;font-size:12px;line-height:17px;color:var(--ink-2);white-space:nowrap;overflow:hidden}
+.srm .sb .ic{width:13px;height:13px;color:var(--sea)}
+.srm .sb .loc{color:var(--ink);font-size:var(--fs-m)}
+.sr .stp{margin-right:-6px}
+
+/* ── 화면 7: 메뉴 시트 ── */
+.scrim{position:absolute;inset:0;z-index:9;background:rgba(37,41,44,.32);opacity:0;pointer-events:none;transition:opacity .3s}
+.scrim.on{opacity:1;pointer-events:auto}
+.msheet{position:absolute;z-index:10;top:calc(var(--fab-top) + var(--tap) + 8px);right:12px;width:calc(100% - 24px);max-width:380px;background:var(--paper);border-radius:var(--r-sheet);box-shadow:0 12px 40px rgba(37,41,44,.22);padding:4px var(--gut) 8px;transform-origin:calc(100% - 26px) -26px}
+.msheet.in{animation:drop .34s var(--ease) both}
+@keyframes drop{from{opacity:0;transform:scale(.86) translateY(-6px)}}
+.mh{display:flex;align-items:center;height:44px}
+.mh h2{font-size:17px;font-weight:750;letter-spacing:-.01em}
+.msec{font-size:12px;font-weight:700;color:var(--ink-2);margin:0 0 6px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.tile{display:grid;grid-template-columns:auto 1fr;column-gap:9px;align-items:center;padding:10px 12px;min-height:62px;border-radius:var(--r-card);background:var(--sea-tint);text-align:left}
+.tile .ic{grid-row:1/3;width:20px;height:20px;color:var(--sea)}
+.tile b{font-size:var(--fs-b);font-weight:650;line-height:19px}
+.tile small{font-size:var(--fs-s);line-height:16px;color:var(--ink-2)}
+.mi{display:grid;grid-template-columns:22px 1fr auto;column-gap:10px;align-items:center;min-height:56px;width:100%;border-bottom:1px solid var(--line);text-align:left}
+.mi>.ic{color:var(--sea);width:19px;height:19px}
+.mi b{display:block;font-size:14.5px;font-weight:650;line-height:20px}
+.mi small{display:block;font-size:12px;line-height:17px;color:var(--ink-2)}
+.mi .v{font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mi .chev{color:var(--ink-2)}
+.mi.src{align-items:start;padding:12px 0 6px;border-bottom:0}
+.mi.src>.ic{margin-top:1px}
+.mi.src p{font-size:var(--fs-s);line-height:1.55;color:var(--ink-2);margin-top:2px}
+
+.toast{position:absolute;z-index:12;left:50%;bottom:calc(var(--sh) + 16px);transform:translate(-50%,8px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;font-size:13px;padding:9px 14px;border-radius:var(--r-card);transition:opacity .25s,transform .25s;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .draw{stroke-dashoffset:0}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <svg id="bg" aria-hidden="true">
+    <defs>
+      <!-- 은은한 타일 무늬(장식). 지리 정보가 아니다 -->
+      <pattern id="tile" width="64" height="64" patternUnits="userSpaceOnUse">
+        <g fill="none" stroke="#3d6274" stroke-width=".9" opacity=".075">
+          <rect x="22" y="22" width="20" height="20"/>
+          <rect x="22" y="22" width="20" height="20" transform="rotate(45 32 32)"/>
+          <path d="M0 6 6 0M58 0l6 6M0 58l6 6M58 64l6-6"/>
+        </g>
+      </pattern>
+    </defs>
+    <rect width="100%" height="100%" fill="url(#tile)"/>
+  </svg>
+  <div id="ov" class="layer off" style="opacity:0"><svg class="lsvg"></svg><div class="labels"></div></div>
+  <div id="pk" class="layer off" style="opacity:0"><svg class="lsvg"></svg><div class="labels"></div></div>
+  <div id="cv" class="layer off" style="opacity:0"><div class="pan"><svg class="lsvg"></svg><div class="labels"></div></div></div>
+
+  <div class="foot" id="foot">
+    <div class="compass" role="img" aria-label="위쪽이 북쪽"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="25" r="12" stroke-opacity=".55"/><path d="M22 15 24.8 25 22 33.5 19.2 25z"/><path d="M22 15 24.8 25h-5.6z" fill="currentColor" stroke="none"/><text x="22" y="9.5">북</text></svg></div>
+    <div class="legend" id="legend" hidden></div>
+    <div class="mapr"><div class="scale" id="scale"><span></span><i></i></div><div class="mapnote">도식 지도 · 실제 지도 타일 아님</div></div>
+  </div>
+
+  <button class="fab trip" id="tripBtn" aria-expanded="false"><span id="tripLabel"></span><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg></button>
+  <button class="fab menu" id="menuBtn" aria-label="메뉴 열기" aria-expanded="false"></button>
+
+  <section class="sheet" id="sheet" aria-label="여행">
+    <div class="grab" id="grab" aria-hidden="true"></div>
+    <div class="seg" id="seg" role="group" aria-label="보기 모드" data-m="0"><span class="ind" aria-hidden="true"></span><button data-mode="0" aria-pressed="true">일정</button><button data-mode="1" aria-pressed="false">장소</button><button data-mode="2" aria-pressed="false">숙박</button></div>
+    <div class="scroll" id="scroll"></div>
+    <div class="sfoot" id="sfoot" hidden></div>
+  </section>
+
+  <div class="scrim" id="scrim"></div>
+  <section class="msheet" id="msheet" hidden aria-label="메뉴"></section>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<script>
+"use strict";
+// 표본 데이터: trip.json에서 고른 값. CAND(여행지 후보)와 ZONES(숙박 구역 좌표)는 저장소 data/cities.json.gz에서 앱 함수로 계산한 값
+const D = {"title":"스페인 남부 10일","dates":"2027-05-01 ~ 2027-05-10","travelers":2,"cities":[{"ko":"마드리드","local":"Madrid","lat":40.416944,"lon":-3.703333,"nights":3,"days":[1,2,3],"stay_zone":"Barrio de las Letras"},{"ko":"톨레도","local":"Toledo","lat":39.866667,"lon":-4.033333,"nights":0,"days":[3],"daytrip_from":"마드리드"},{"ko":"코르도바","local":"Córdoba","lat":37.89,"lon":-4.78,"nights":1,"days":[4]},{"ko":"세비야","local":"Sevilla","lat":37.388611,"lon":-5.995,"nights":3,"days":[5,6,7]},{"ko":"그라나다","local":"Granada","lat":37.175,"lon":-3.6,"nights":2,"days":[8,9,10]}],"transfers":[{"from":"마드리드","to":"톨레도","day":3,"mode":"car","min":70,"km":72,"basis":"추정","note":"도시 간 행렬 밖이라 직선거리 추정"},{"from":"톨레도","to":"마드리드","day":3,"mode":"car","min":70,"km":72,"basis":"추정"},{"from":"마드리드","to":"코르도바","day":4,"mode":"train","min":104,"km":394,"basis":"계산","trains_per_day":36,"alt":"차량 4시간 28분"},{"from":"코르도바","to":"세비야","day":5,"mode":"train","min":52,"km":148,"basis":"계산","trains_per_day":45,"alt":"차량 1시간 46분"},{"from":"세비야","to":"그라나다","day":8,"mode":"train","min":157,"km":257,"basis":"계산","trains_per_day":4,"alt":"차량 3시간 8분"}],"days":[{"n":1,"date":"05-01","dow":"토","city":"마드리드","title":"도착 · 솔 주변 산책","places":["Q427163","Q1123493"]},{"n":2,"date":"05-02","dow":"일","city":"마드리드","title":"미술관과 왕궁","items":[{"place":"Q160112","start":"10:00","stay":150},{"leg":{"mode":"walk","km":0.9,"min":11,"basis":"추정"}},{"place":"Q460889","start":"12:46","stay":90},{"leg":{"mode":"walk","km":1.6,"min":22,"basis":"추정"}},{"place":"Q427163","start":"14:43","stay":30},{"leg":{"mode":"walk","km":0.5,"min":6,"basis":"추정"}},{"place":"Q1123493","start":"15:24","stay":40},{"leg":{"mode":"walk","km":0.7,"min":10,"basis":"추정"}},{"place":"Q171517","start":"16:19","stay":90}]},{"n":3,"date":"05-03","dow":"월","city":"톨레도","title":"톨레도 당일","places":["Q1123180","Q1326589","Q1568115","Q3848124"]},{"n":4,"date":"05-04","dow":"화","city":"코르도바","title":"기차로 코르도바","places":["Q33200","Q97625652","Q212625"]},{"n":5,"date":"05-05","dow":"수","city":"세비야","title":"기차로 세비야","places":["Q1046529","Q2274061"]},{"n":6,"date":"05-06","dow":"목","city":"세비야","title":"대성당과 알카사르","items":[{"place":"Q498261","start":"09:30","stay":120},{"leg":{"mode":"walk","km":0.3,"min":4,"basis":"추정"}},{"place":"Q231606","start":"11:39","stay":120},{"leg":{"mode":"walk","km":0.1,"min":3,"basis":"추정"}},{"place":"Q477051","start":"13:47","stay":45},{"leg":{"mode":"walk","km":1.4,"min":19,"basis":"추정"}},{"place":"Q956018","start":"14:56","stay":60},{"leg":{"mode":"walk","km":1.4,"min":19,"basis":"추정"}},{"place":"Q943873","start":"16:20","stay":40}]},{"n":7,"date":"05-07","dow":"금","city":"세비야","title":"강변과 공원","places":["Q1353494","Q956018"]},{"n":8,"date":"05-08","dow":"토","city":"그라나다","title":"기차로 그라나다","places":["Q5419362","Q429192"]},{"n":9,"date":"05-09","dow":"일","city":"그라나다","title":"알람브라","places":["Q47476","Q525811","Q576339"]},{"n":10,"date":"05-10","dow":"월","city":"그라나다","title":"귀국","places":[]}],"flags":{"Q171517":"확인 필요: 공식 행사 때 임시 휴관(영업시간 원문)"},"attribution":"장소 설명: 위키백과·위키보야지(CC BY-SA 4.0), Wikidata(CC0)를 바탕으로 만든 생성 설명. 지도: 시안용 도식(실제 지도 타일 아님).","hours_ko":{"Q160112":{"hours":"월~토 10:00~20:00 · 일 10:00~19:00","hours_note":"일부 공휴일 휴관·단축, 특별전 연장 운영, 입장은 마감 30분 전까지","price":"성인 €15 · 65세 이상 €7.50","price_note":"25세 미만 어린이·학생 무료, 마감 전 2시간은 무료 입장, 특별전은 추가 요금 필수","checked":"원문과 대조함"}},"costs_estimate":{"basis":"추정(표본)","lodging":[900,1300],"transport":[180,260],"entrance":[120,160],"food":[500,800]},"places":{"Q164027":{"ko":"에스타디오 산티아고 베르나베우","local":"Bernabéu","cat":"activity","lat":40.453,"lon":-3.688265,"line":"에스타디오 산티아고 베르나베우는 마드리드 차마르틴(Chamartín) 지구의 카스테야나 대로(Paseo de la Castellana)에 있는 축구 경기장으로 레알 마드리드의 홈구장이다.","hrs":null,"price":null},"Q160112":{"ko":"프라도 미술관","local":"Museo del Prado","cat":"museum","lat":40.413889,"lon":-3.692222,"line":"프라도 미술관은 마드리드 중심부에 있는 스페인의 주요 국립 미술관으로, 정식 이름은 국립 프라도 미술관(Museo Nacional del Prado)이다.","hrs":"Mon-Sat 10:00-20:00, Sun 10:00-19:00; closed/shortened hrs on some holidays; extended hrs for special exhibits; last admission 30 min before closing","price":"€15 (adults), €7.50 (seniors 65+), free (children/students under 25); free admission within 2 hours of closure; additional obligatory fee for special exhibits"},"Q460889":{"ko":"국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)","local":"Museo Nacional Centro de Arte Reina Sofía","cat":"museum","lat":40.408189,"lon":-3.694494,"line":"국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)는 마드리드에 있는 20세기 미술과 현대 미술의 국립 미술관이다.","hrs":"Mon Wed-Sat 10:00-21:00, Sun 10:00-19:00","price":"€12 (adults), free admission M W-Sa 19:00-21:00, Su 13:30-19:00"},"Q171517":{"ko":"마드리드 왕궁","local":"Palacio Real de Madrid","cat":"museum","lat":40.41674,"lon":-3.713622,"line":"마드리드 왕궁은 스페인 국왕의 공식 관저로, 왕실 가족은 이곳에 살지 않고 국가 의식과 공식 행사에 쓴다.","hrs":"Oct-Mar daily 10:00-18:00, Apr-Sep daily 10:00-20:00; last admission 1 hr before closing; closed occasionally for official ceremonies","price":"Entry €11; guided tour additional €4; students and children €6; free (disabled/teachers/children under 5); free M-Th 16:00-18:00 (Oct-Mar) and 18:00-20:00 (Apr-Sep) for EU citizens, legal residents, and citizens of Latin American countries (valid ID/passport required)"},"Q11993457":{"ko":"스페인 왕립 학술원","local":"Real Academia Española","cat":"museum","lat":40.41502,"lon":-3.69091,"line":"스페인 왕립 학술원은 마드리드에 본부를 둔, 스페인어 규범을 맡는 왕립 학술 기관으로 1713년에 설립되었다.","hrs":null,"price":null},"Q1123493":{"ko":"마요르 광장","local":"Plaza Mayor","cat":"heritage","lat":40.415444,"lon":-3.707355,"line":"마요르 광장은 마드리드 중심부에 있는 가로 129m, 세로 94m의 직사각형 광장으로, 발코니 237개가 있는 주거 건물들에 둘러싸여 있다.","hrs":null,"price":null},"Q176251":{"ko":"티센보르네미차 미술관","local":"Museo Nacional Thyssen-Bornemisza","cat":"museum","lat":40.416041,"lon":-3.694925,"line":"티센보르네미차 미술관은 마드리드 넵투노 광장(Plaza de Neptuno)의 비야에르모사 궁전(Palacio de Villahermosa)에 있는 국립 미술관이다.","hrs":"Permanent collection and Francisco Bores: Tue-Sun 10:00-19:00, Mon 12:00-16:00; Bulgari and Rome collections: Tue-Fri 10:00-19:00, Sat 10:00-21:00, Sun 10:00-19:00","price":"€13 (adults), €9 (concessions), free (children under 12) and all at certain times (see website)"},"Q427163":{"ko":"푸에르타 델 솔","local":"Puerta del Sol","cat":"square","lat":40.41694,"lon":-3.70361,"line":"푸에르타 델 솔은 마드리드에서 사람이 많이 오가는 중심 광장으로, 이름은 '태양의 문'이라는 뜻이다.","hrs":null,"price":null},"Q231606":{"ko":"세비야 대성당","local":"Catedral de Santa María de la Sede de Sevilla","cat":"heritage","lat":37.385742,"lon":-5.993096,"line":"세비야 대성당은 세비야 대교구의 주교좌 성당으로, 옛 대모스크 자리에 고딕 양식으로 지어졌다.","hrs":"Jul-Aug: Mon 09:30-14:30, Tue-Sat 09:30-14:00, Sun 14:30-18:00; Sep-Jun: Mon 11:00-15:30, Tue-Sat 11:00-17:00, Sun 14:30-18:00","price":"Adult €10, concessions €5"},"Q498261":{"ko":"세비야 알카사르","local":"Real Alcázar de Sevilla","cat":"heritage","lat":37.384026,"lon":-5.991118,"line":"세비야 알카사르는 세비야에 있는 왕궁으로, 스페인 왕실이 세비야를 찾을 때 머무는 공식 거처 가운데 하나다.","hrs":"Apr-Sep: daily 09:30-19:00; Oct-Mar: daily 09:30-17:00","price":"Adult €13.50, concessions €6, plus Royal Apartments €4.50"},"Q477051":{"ko":"인디아스 고문서관","local":"Archivo de Indias","cat":"museum","lat":37.384722,"lon":-5.993086,"line":"인디아스 고문서관은 스페인의 해외 영토 통치에 관한 문서를 한곳에 모으려고 1785년 카를로스 3세(Carlos III)의 뜻으로 세비야에 세워진 문서관이다.","hrs":"Tue-Sat 09:30-17:00 (last entry: 16:30); Sun and public holidays 10:00-14:00 (last entry: 13:30); Mon closed","price":"Free"},"Q943873":{"ko":"황금의 탑","local":"Torre del Oro","cat":"museum","lat":37.382397,"lon":-5.996317,"line":"황금의 탑은 세비야의 과달키비르강(Guadalquivir) 동쪽 강가에 있는 십이각형 탑으로, 알모하드 왕조가 강을 통해 세비야로 들어오는 길을 통제하려고 13세기에 세웠다.","hrs":"Mon-Fri 09:30-18:45, Sat Sun 10:30-18:45; holidays closed","price":"€3 adults, €1.50 seniors/students/children 6-14, free children under 6; €2 for audioguide"},"Q956018":{"ko":"스페인 광장","local":"Plaza de España","cat":"heritage","lat":37.376555,"lon":-5.986175,"line":"스페인 광장은 세비야의 마리아 루이사 공원(Parque de María Luisa) 안에 있는 반원형 광장으로, 1929년 이베로아메리카 박람회를 위해 지어졌다.","hrs":null,"price":null},"Q1353494":{"ko":"알라미요 다리","local":"puente del Alamillo","cat":"heritage","lat":37.413422,"lon":-5.990162,"line":"알라미요 다리는 세비야에 있는 사장교로, 주탑이 균형추 구실을 하는 구조다.","hrs":null,"price":null},"Q2274061":{"ko":"세비야 왕립 마에스트란사 투우장","local":"Plaza de Toros de la Real Maestranza de Caballería de Sevilla","cat":"activity","lat":37.385919,"lon":-5.998364,"line":"세비야 왕립 마에스트란사 투우장은 세비야 아레날(Arenal) 지구에 있는 12,000석 규모의 투우장으로 18세기와 19세기에 걸쳐 지어졌다.","hrs":"Nov-Apr 09:30-19:00, May and Oct 09:30-20:00, Jun-Sep 09:30-23:00; on bull fighting days 09:30-15:00","price":"€7 adult, €4 senior or student, €3 child 7-11, free for child under 6; free on M 15:00-19:00"},"Q1046529":{"ko":"카사 데 필라토스","local":"Casa de Pilatos","cat":"heritage","lat":37.390269,"lon":-5.986989,"line":"카사 데 필라토스(빌라도의 집)는 세비야에 있는 궁전으로 메디나셀리 공작가(Casa de Medinaceli)의 거처다.","hrs":"Nov-Mar: daily 09:00-18:00, Apr-Oct: daily 09:00-19:00","price":"€8; free on Mondays after 15:00"},"Q47476":{"ko":"알람브라","local":"Alhambra","cat":"heritage","lat":37.176393,"lon":-3.588832,"line":"알람브라는 그라나다에 있는 궁전과 요새의 복합 단지로, 나스르 왕조의 에미르와 궁정이 머물던 곳이다.","hrs":null,"price":null},"Q525811":{"ko":"헤네랄리페","local":"Generalife","cat":"heritage","lat":37.177793,"lon":-3.585339,"line":"헤네랄리페는 그라나다의 나스르 왕조 통치자들이 쉬는 곳으로 쓴 여름 궁전이자 정원이 딸린 별장이다.","hrs":null,"price":null},"Q576339":{"ko":"알바이신","local":"Albaicín","cat":"heritage","lat":37.1817,"lon":-3.5983,"line":"알바이신은 그라나다 동쪽, 다로강(Darro) 북쪽의 언덕을 중심으로 자리한 역사 지구다.","hrs":null,"price":null},"Q1232180":{"ko":"그라나다 대학교","local":"Universidad de Granada","cat":"museum","lat":37.184889,"lon":-3.600944,"line":"그라나다 대학교는 1531년 카를로스 5세 황제(스페인 왕 카를로스 1세)가 세운 그라나다의 공립 대학교다.","hrs":null,"price":null},"Q5419362":{"ko":"그라나다 대성당","local":"Catedral de Granada","cat":"heritage","lat":37.176601,"lon":-3.599114,"line":"그라나다 대성당은 그라나다 대교구의 주교좌 성당으로, 그라나다 정복 뒤 도시의 주 모스크가 있던 자리에 16세기에 지어졌다.","hrs":"March–August: Mon-Sat 10:45-13:30 and 16:00-20:00, Sun and holidays 16:00-20:00; September–February: Mon-Sat 10:45-13:30 and 16:00-19:00, Sun 16:00-19:00","price":"€5"},"Q429192":{"ko":"그라나다 왕실 예배당","local":"Capilla Real de Granada","cat":"museum","lat":37.175986,"lon":-3.599036,"line":"그라나다 왕실 예배당은 그라나다 중심부에 있는 이사벨 양식 건물로, 가톨릭 군주인 이사벨 1세와 페르난도 2세의 무덤이 있다.","hrs":"Autumn-Winter: Mon-Sat 10:15-13.30 and 15:30-18:30, Sun and holidays 11:00-13:30 and 15:30-18:30h; Spring-Summer: Mon-Sat 10:15-13:30 and 16:00-19:30, Sun and holidays 11:00-13:30 and 16:00-19:30","price":"Adults €5, under 12 free, students €3.50"},"Q2046808":{"ko":"카를로스 5세 궁전","local":"Pilar de Carlos V","cat":"heritage","lat":37.175864,"lon":-3.590066,"line":"카를로스 5세 궁전은 그라나다의 알람브라 안에 있는 르네상스 양식 건물이다.","hrs":null,"price":null},"Q2452989":{"ko":"엘비라 문","local":"Puerta de Elvira","cat":"heritage","lat":37.182143,"lon":-3.599591,"line":"엘비라 문은 이슬람 지배 시기 그라나다의 주 출입문이던 성문으로, 알바이신 가장자리의 엘비라 거리(Calle Elvira) 들머리에 있다.","hrs":null,"price":null},"Q33200":{"ko":"메스키타","local":"Mezquita-catedral de Córdoba","cat":"heritage","lat":37.879194,"lon":-4.779722,"line":"메스키타는 코르도바에 있는 코르도바 교구의 주교좌 성당으로, 옛 모스크였기 때문에 스페인어로 모스크를 뜻하는 이 이름으로 불린다.","hrs":null,"price":null},"Q211252":{"ko":"마디낫 알 자흐라","local":"Madinat Al-Zahra","cat":"heritage","lat":37.88608,"lon":-4.867785,"line":"마디낫 알 자흐라는 코르도바 외곽에 있는 옛 궁전 도시의 유적으로, 10세기에 코르도바의 첫 칼리프 아브드 알라흐만 3세가 짓게 했다.","hrs":null,"price":"Adults €4.50, Under-8s free, Students/Retired €3, Cordoba residents €2"},"Q97625652":{"ko":"코르도바 로마 다리","local":"Puente Romano","cat":"heritage","lat":37.876585,"lon":-4.77786,"line":"코르도바 로마 다리는 코르도바에서 과달키비르강을 건너는 다리로, 1세기 초에 처음 지어져 여러 차례 다시 지어졌다.","hrs":null,"price":null},"Q10749904":{"ko":"코르도바 역사 지구","local":"historic centre","cat":"heritage","lat":37.880002,"lon":-4.779705,"line":"코르도바 역사 지구는 코르도바의 옛 시가지로, 유럽에서 가장 큰 옛 시가지 가운데 하나다.","hrs":null,"price":null},"Q212625":{"ko":"코르도바 알카사르","local":"Alcázar de los Reyes Cristianos","cat":"heritage","lat":37.875593,"lon":-4.782744,"line":"코르도바 알카사르는 코르도바 역사 지구의 과달키비르강 가에 있는 중세의 요새 궁전으로, 스페인어 이름은 '그리스도교 군주의 알카사르'라는 뜻이다.","hrs":"Tue-Fri 08:30-19:30, Sat 09:30-16:30, Sun 09:30-14:30","price":"€5.00, students €2.25"},"Q2643179":{"ko":"코르도바 시너고그","local":"La Sinagoga","cat":"heritage","lat":37.87981,"lon":-4.783384,"line":"코르도바 시너고그는 코르도바 유대인 지구의 후디오스 거리(Calle de los Judíos)에 있는 옛 유대교 회당이다.","hrs":"Tu-Su 09:00-15:30","price":"€0.30, but you may find no one staffing the door, in which case it's free"},"Q97625199":{"ko":"칼라오라 탑","local":"Torre de la Calahorra - Museo Vivo de Al-Ándalus","cat":"museum","lat":37.875583,"lon":-4.776539,"line":"칼라오라 탑은 코르도바에 있는 이슬람 기원의 요새로, 로마 다리의 입구이자 다리를 지키는 시설로 지어졌다.","hrs":"Oct-Apr: Mo-Su 10:00-19:00; May-Sep: 10:00-14:00,16:30-20:30","price":"fee=yes"},"Q6020980":{"ko":"알볼라피아 물레방아","local":"Molino de la Albolafia","cat":"heritage","lat":37.876778,"lon":-4.779981,"line":"알볼라피아 물레방아는 코르도바의 과달키비르강 오른쪽 기슭, 로마 다리와 알카사르 사이에 있는 중세의 물레방아다.","hrs":null,"price":"Free"},"Q1123180":{"ko":"톨레도 대성당","local":"catedral de Toledo","cat":"heritage","lat":39.857083,"lon":-4.023889,"line":"톨레도 대성당은 톨레도에 있는 고딕 양식의 가톨릭 대성당으로, 톨레도 대교구의 주교좌 성당이다.","hrs":null,"price":"€10-12.5"},"Q1326589":{"ko":"알카사르","local":"Alcázar de Toledo","cat":"heritage","lat":39.858029,"lon":-4.020371,"line":"알카사르는 톨레도의 높은 곳에 자리한 석조 요새다.","hrs":null,"price":"€5, free on Wednesdays"},"Q1568115":{"ko":"산타 마리아 라 블랑카 시너고그","local":"Sinagoga de Santa María la Blanca","cat":"heritage","lat":39.856917,"lon":-4.030324,"line":"산타 마리아 라 블랑카 시너고그는 톨레도의 옛 유대인 지구에 있는 옛 유대교 회당이다.","hrs":"Oct 16-Feb 28 10:00-17:45; Mar 01-Oct 15 10:00-18:45","price":"fee=yes"},"Q1811506":{"ko":"엘 트란시토 시너고그","local":"Sinagoga del Tránsito","cat":"religious","lat":39.855675,"lon":-4.029558,"line":"엘 트란시토 시너고그는 톨레도의 옛 유대인 지구에 있는 14세기의 옛 유대교 회당으로, 사무엘 하 레비 회당(Sinagoga de Samuel ha-Leví)이라고도 불린다.","hrs":null,"price":"fee=yes"},"Q1324080":{"ko":"크리스토 데 라 루스 모스크","local":"Mezquita del Cristo de la Luz","cat":"heritage","lat":39.860634,"lon":-4.024111,"line":"크리스토 데 라 루스 모스크는 톨레도 구시가지에 있는 옛 모스크로, 999년에 지어졌다.","hrs":"Oct 16-Feb 28: Mo-Fr 10:00-14:00,15:30-17:45; Sa-Su 10:00-17:45; Mar 01-Oct 15: Mo-Fr 10:00-14:00,15:30-18:45; Sa-Su 10:00-18:45","price":null},"Q3848124":{"ko":"엘 그레코 박물관","local":"Museo del Greco","cat":"museum","lat":39.855859,"lon":-4.029061,"line":"엘 그레코 박물관은 톨레도에 있는 박물관으로, 엘 그레코로 알려진 화가 도메니코스 테오토코풀로스(Doménikos Theotokópoulos)의 작품과 삶을 다룬다.","hrs":"Tu-Sa 09:30-18:30; Su 10:00-15:00","price":"fee=yes"},"Q581532":{"ko":"알칸타라 다리","local":"Puente de Alcántara","cat":"heritage","lat":39.8603,"lon":-4.0175,"line":"알칸타라 다리는 톨레도에서 타호강(Tajo)을 건너는 로마 시대의 아치 다리로, 산 세르반도성(Castillo de San Servando) 아래에 있다.","hrs":null,"price":null},"Q1289106":{"ko":"산 후안 데 로스 레예스 수도원","local":"monasterio de San Juan de los Reyes","cat":"religious","lat":39.857694,"lon":-4.031583,"line":"산 후안 데 로스 레예스 수도원은 톨레도의 옛 유대인 지구에 있는 프란치스코회 수도원이다.","hrs":null,"price":null}},"desc":{"Q47476":{"summary":"알람브라는 그라나다에 있는 궁전과 요새의 복합 단지로, 나스르 왕조의 에미르와 궁정이 머물던 곳이다. 1238년 나스르 왕조의 첫 에미르 무함마드 1세 이븐 알아마르(Muhammad I Ibn al-Ahmar)가 짓기 시작했고, 1984년 헤네랄리페와 함께 유네스코 세계유산에 올랐다.","detail0":"이름은 아랍어로 '붉은 것'을 뜻하는 알함라(al-ḥamrāʼ)에서 왔다. 시에라네바다산맥의 돌출부인 사비카(Sabika) 언덕에 있으며, 이 언덕에는 그 전에도 요새들과 11세기 사무엘 이븐 나그릴라(Samuel ibn Naghrillah)의 궁전이 있었다. 뒤를 이은 나스르 통치자들이 계속 고쳐 지었고, 왕궁의 성격을 정한 큰 공사는 14세기 유수프 1세(Yusuf I)와 무함마드 5세(Muhammad V) 때 이루어졌다. 나스르 시대의 알람브라는 아래쪽 그라나다와 떨어진 독립된 도시로, 금요 모스크, 공중목욕탕(함맘), 길, 집, 장인의 공방, 무두질 공장을 갖추고 있었다.","confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q33200":{"summary":"메스키타는 코르도바에 있는 코르도바 교구의 주교좌 성당으로, 옛 모스크였기 때문에 스페인어로 모스크를 뜻하는 이 이름으로 불린다. 8세기 후반 아브드 알라흐만 1세의 명으로 지어져 10세기 후반까지 여러 차례 넓혀졌고, 1236년 그리스도교 성당이 되었다. 1984년 유네스코 세계유산에 올랐다.","detail0":"교회에서 쓰는 정식 이름은 성모 승천 대성당(Catedral de Nuestra Señora de la Asunción)이고, 역사적으로는 코르도바 대모스크라고도 한다. 이슬람 쪽 기록에 따르면 무슬림이 이베리아반도를 정복하기 전 이 자리에는 산 비센테 대성전(Basílica de San Vicente)이 있었다. 발굴 결과는 5세기에 세워진 주교관 단지가 있었음을 보여 준다.","confidence":"보통","attribution":"출처: 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q1123180":{"summary":"톨레도 대성당은 톨레도에 있는 고딕 양식의 가톨릭 대성당으로, 톨레도 대교구의 주교좌 성당이다. 13세기 페르난도 3세(Fernando III) 때 짓기 시작했고, 스페인 고딕 양식의 대표작(opus magnum)으로 꼽히기도 한다.","detail0":"이름은 산타 마리아 대성당(Catedral de Santa María)이며, 스페인 수석 대성당(Catedral Primada de España)이라고도 불린다. 1088년 우르바노 2세(Urban II)가 수석 성당이라는 명예 칭호를 주어 이베리아반도의 다른 성당보다 높은 지위를 인정했다. '부유한 톨레도 성당'이라는 뜻의 라틴어 이름 디베스 톨레타나(Dives Toletana)로도 널리 불린다.","confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q498261":{"summary":"세비야 알카사르는 세비야에 있는 왕궁으로, 스페인 왕실이 세비야를 찾을 때 머무는 공식 거처 가운데 하나다. 이베리아반도의 무데하르 양식을 대표하는 건물이며 고딕과 르네상스 요소도 있다. 1987년 세비야 대성당, 인디아스 고문서관과 함께 유네스코 세계유산에 올랐다.","detail0":"도시의 이슬람 시대 성채가 있던 자리에 있다. 1248년 카스티야가 세비야를 정복한 뒤 이곳은 새 궁전과 정원으로 차례로 다시 지어졌다. 그 가운데 중요한 것으로 꼽히는 것이 페드로 1세(Pedro I)가 1360년대에 지은 무데하르 양식 궁전이다.","confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q160112":{"summary":"프라도 미술관은 마드리드 중심부에 있는 스페인의 주요 국립 미술관으로, 정식 이름은 국립 프라도 미술관(Museo Nacional del Prado)이다. 옛 스페인 왕실 소장품을 바탕으로 12세기부터 20세기 초까지의 유럽 미술을 소장하며, 1819년 회화와 조각의 미술관으로 설립되었다.","detail0":"15세기부터 18세기까지의 스페인 거장과 유럽 여러 화파의 그림, 19세기 스페인 그림이 특히 많다. 가장 많은 작품이 소장된 작가는 프란시스코 고야(Francisco Goya)다. 디에고 벨라스케스(Diego Velázquez), 엘 그레코(El Greco), 티치아노(Tiziano), 루벤스(Rubens), 히에로니무스 보스(Hieronymus Bosch)의 작품도 소장품의 중심을 이룬다. 이탈리아 거장들의 그림 가운데 상당수는 벨라스케스가 스페인으로 들여온 것이다.","confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q231606":{"summary":"세비야 대성당은 세비야 대교구의 주교좌 성당으로, 옛 대모스크 자리에 고딕 양식으로 지어졌다. 가장 큰 고딕 대성당이며 1987년 알카사르, 인디아스 고문서관과 함께 유네스코 세계유산에 올랐다.","detail0":"전승에 따르면 공사는 1401년에 시작되었으나 기록으로 확인되는 것은 1433년부터다. 옛 대모스크는 150년 넘게 그리스도교 대성당으로 쓰인 뒤 낡아서 헐렸고 그 터에 지금의 건물이 들어섰다. 모스크의 미나렛(히랄다, Giralda)과 안뜰(오렌지 나무 안뜰, Patio de los Naranjos)은 남아 있다. 1506년 10월 10일 교차부 탑(cimborrio) 꼭대기에 마지막 돌을 놓았고, 그 뒤로도 내부 장식과 증축, 보수 공사가 수 세기 동안 이어졌다. 1755년 리스본 지진 때에는 작은 피해만 입었다.","confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."}},"data_date":"2026-11-25"};
+const CATS = [{"id":"heritage","ko":"유적·기념물"},{"id":"religious","ko":"종교 건축"},{"id":"museum","ko":"박물관·미술관"},{"id":"nature","ko":"자연·전망"},{"id":"park","ko":"공원·정원"},{"id":"beach","ko":"해변"},{"id":"square","ko":"광장·거리"},{"id":"market","ko":"시장·쇼핑"},{"id":"restaurant","ko":"식당"},{"id":"cafe","ko":"카페·바"},{"id":"lodging","ko":"숙박"},{"id":"activity","ko":"체험·공연"}];
+const CAND = [{"id":"Q1492","ko":"바르셀로나","lo":"Barcelona","lat":41.383,"lon":2.177,"rk":1,"tr":1,"isl":0,"v":[[1,411276],[2,5490],[3,1140],[4,10706],[5,5228],[8,9756],[16,2245],[17,19081],[24,21],[32,700],[64,11942],[65,4307],[80,881],[128,2761],[129,2025],[256,3309],[257,278],[768,1785],[1025,1671],[2048,3219],[2049,38078],[2056,5272],[2080,285]]},{"id":"Q2807","ko":"마드리드","lo":"Madrid","lat":40.417,"lon":-3.703,"rk":2,"tr":1,"isl":0,"v":[[1,111492],[2,4474],[3,9857],[4,55949],[5,46476],[6,2125],[7,713],[8,805],[9,129],[16,12007],[17,112],[21,1388],[64,36775],[65,98],[80,5401],[128,1170],[129,1547],[256,7649],[768,479],[2048,62858],[2049,9339],[2053,602]]},{"id":"Q8828","ko":"마요르카섬","lo":"Mallorca","lat":39.567,"lon":2.65,"rk":3,"tr":1,"isl":1,"v":[[1,30856],[2,2716],[3,1089],[4,1159],[5,3444],[8,4259],[9,413],[16,147],[17,242],[32,2059],[40,409],[64,805],[80,19],[256,193],[2048,485],[2049,83]]},{"id":"Q40846","ko":"테네리페섬","lo":"Tenerife","lat":28.467,"lon":-16.25,"rk":4,"tr":1,"isl":1,"v":[[1,15712],[2,1211],[3,3442],[4,110],[5,677],[8,4015],[9,334],[16,831],[17,2091],[32,5901],[64,1841],[65,208],[80,73],[128,136],[2048,4465],[2049,749],[2052,150],[2056,133]]},{"id":"Q8818","ko":"발렌시아","lo":"Valencia","lat":39.47,"lon":-0.376,"rk":5,"tr":1,"isl":0,"v":[[1,22011],[2,4446],[3,5478],[4,2997],[5,10200],[16,2416],[17,310],[32,520],[64,2535],[65,374],[128,116],[129,1187],[192,225],[257,552],[2048,15578],[2049,1285],[2052,305],[2080,948]]},{"id":"Q8717","ko":"세비야","lo":"Sevilla","lat":37.389,"lon":-5.995,"rk":6,"tr":1,"isl":0,"v":[[1,53321],[2,4449],[3,6127],[4,966],[5,12171],[7,9],[16,2816],[64,3642],[65,13690],[80,29],[128,201],[1025,74],[2048,530],[2049,2442]]},{"id":"Q8810","ko":"그라나다","lo":"Granada","lat":37.175,"lon":-3.6,"rk":7,"tr":1,"isl":0,"v":[[1,25918],[2,3392],[3,1786],[4,9047],[5,878],[7,434],[16,120],[17,59728],[64,897],[65,479],[2049,549]]},{"id":"Q8692","ko":"빌바오","lo":"Bilbao","lat":43.263,"lon":-2.935,"rk":8,"tr":1,"isl":0,"v":[[1,9957],[2,1090],[3,2002],[4,18647],[5,1223],[8,1144],[16,886],[64,4873],[80,378],[129,597],[257,131],[2048,3899],[2053,1496]]},{"id":"Q52631","ko":"이비사섬","lo":"Eivissa","lat":38.909,"lon":1.433,"rk":9,"tr":1,"isl":1,"v":[[1,1442],[2,461],[4,19],[5,355],[8,811],[9,142],[32,5268],[256,673]]},{"id":"Q10313","ko":"산세바스티안","lo":"San Sebastián","lat":43.32,"lon":-1.98,"rk":10,"tr":1,"isl":0,"v":[[1,6954],[2,934],[3,3158],[4,149],[5,721],[8,2016],[16,62],[17,41],[32,843],[64,497],[65,3287],[80,70],[256,1199],[1025,438],[2048,710],[2064,491]]},{"id":"Q8851","ko":"말라가","lo":"Málaga","lat":36.717,"lon":-4.417,"rk":11,"tr":1,"isl":0,"v":[[1,18277],[2,1614],[3,656],[4,3101],[5,1041],[8,1946],[16,511],[17,496],[32,1769],[33,299],[64,1913],[128,105],[129,94],[256,32],[2048,5399],[2049,862]]},{"id":"Q11959","ko":"알리칸테","lo":"Alicante","lat":38.345,"lon":-0.483,"rk":12,"tr":1,"isl":0,"v":[[1,6768],[2,590],[3,1391],[4,245],[5,532],[8,841],[16,291],[32,3217],[64,1231],[65,446],[80,204],[128,132],[2048,3683],[2049,190]]},{"id":"Q178925","ko":"그란카나리아섬","lo":"Gran Canaria","lat":28.127,"lon":-15.431,"rk":13,"tr":1,"isl":1,"v":[[1,6332],[2,1517],[3,906],[4,437],[5,823],[8,2801],[9,878],[16,136],[17,101],[32,3383],[33,1469],[40,1543],[64,263],[81,180],[128,920],[2048,1132],[2049,154],[2056,1761],[2080,722],[2081,223]]},{"id":"Q10305","ko":"사라고사","lo":"Zaragoza","lat":41.65,"lon":-0.883,"rk":14,"tr":1,"isl":0,"v":[[1,23576],[2,523],[3,830],[4,918],[5,190],[8,52],[16,682],[64,1612],[80,13],[128,818],[256,54],[2048,101],[2049,58],[2052,44],[2053,307],[2177,596]]},{"id":"Q5818","ko":"코르도바","lo":"Córdoba","lat":37.89,"lon":-4.78,"rk":15,"tr":1,"isl":0,"v":[[1,45519],[2,1059],[3,2252],[4,733],[5,1233],[16,221],[64,715],[129,113],[2048,111],[2049,27],[2052,19]]},{"id":"Q182432","ko":"란사로테섬","lo":"Lanzarote","lat":28.962,"lon":-13.551,"rk":16,"tr":1,"isl":1,"v":[[1,2687],[2,322],[3,198],[4,85],[5,196],[8,5194],[9,1170],[13,2049],[16,11],[32,3446],[2048,355],[2080,106]]},{"id":"Q14314","ko":"산티아고데콤포스텔라","lo":"Santiago de Compostela","lat":42.883,"lon":-8.533,"rk":17,"tr":1,"isl":0,"v":[[1,104415],[2,19165],[3,1066],[4,365],[8,966],[16,256],[64,1251],[2048,14]]},{"id":"Q52636","ko":"메노르카섬","lo":"Menorca","lat":40.001,"lon":3.836,"rk":18,"tr":1,"isl":1,"v":[[1,5448],[2,420],[3,615],[4,100],[5,310],[8,1162],[9,1371],[32,4059],[40,394]]},{"id":"Q192534","ko":"푸에르테벤투라섬","lo":"Fuerteventura","lat":28.5,"lon":-13.867,"rk":19,"tr":1,"isl":1,"v":[[1,1458],[2,15],[3,250],[4,8],[8,1896],[32,1137],[2048,183]]},{"id":"Q7038","ko":"지로나","lo":"Gerona","lat":41.983,"lon":2.817,"rk":20,"tr":1,"isl":0,"v":[[1,3833],[2,848],[4,236],[6,366],[16,86],[64,73],[256,3921],[2050,31]]},{"id":"Q5836","ko":"톨레도","lo":"Toledo","lat":39.867,"lon":-4.033,"rk":21,"tr":2,"isl":0,"v":[[1,23613],[2,2444],[3,4784],[4,1236],[5,841],[6,331],[64,1228],[1025,621],[2048,533]]},{"id":"Q8757","ko":"라코루냐","lo":"La Coruña","lat":43.371,"lon":-8.396,"rk":22,"tr":2,"isl":0,"v":[[1,21936],[2,144],[3,1416],[4,115],[5,569],[16,247],[17,120],[32,728],[64,1015],[80,182],[128,405],[2048,153]]},{"id":"Q15682","ko":"카디스","lo":"Cádiz","lat":36.535,"lon":-6.298,"rk":23,"tr":2,"isl":0,"v":[[1,9374],[2,534],[3,711],[4,151],[5,612],[16,567],[32,3526],[64,686],[65,316],[80,223],[2048,27],[2049,1140]]},{"id":"Q15088","ko":"타라고나","lo":"Tarragona","lat":41.117,"lon":1.253,"rk":24,"tr":2,"isl":0,"v":[[1,11188],[2,15],[4,47],[5,457],[64,15],[129,47],[2048,24]]},{"id":"Q10509","ko":"엘체","lo":"Elche","lat":38.267,"lon":-0.698,"rk":25,"tr":2,"isl":0,"v":[[1,1181],[4,68],[5,50],[16,268],[17,1753],[32,226],[2048,7771]]},{"id":"Q8356","ko":"바야돌리드","lo":"Valladolid","lat":41.652,"lon":-4.729,"rk":26,"tr":2,"isl":0,"v":[[1,10390],[2,432],[3,1753],[4,428],[5,1476],[6,177],[16,1146],[64,1247],[65,939],[80,59],[2048,3120]]},{"id":"Q11492","ko":"마타로","lo":"Mataró","lat":41.533,"lon":2.45,"rk":27,"tr":2,"isl":0,"v":[[1,854],[2,76],[4,86],[16,26],[128,96]]},{"id":"Q484799","ko":"마르베야","lo":"Marbella","lat":36.511,"lon":-4.883,"rk":28,"tr":2,"isl":0,"v":[[1,1012],[4,64],[5,69],[24,87],[32,657],[64,605],[2048,8]]},{"id":"Q15695","ko":"살라망카","lo":"Salamanca","lat":40.965,"lon":-5.664,"rk":29,"tr":2,"isl":0,"v":[[1,7792],[2,798],[3,6871],[4,214],[5,585],[16,132],[64,426],[65,2604],[129,10],[1025,24]]},{"id":"Q12233","ko":"산탄데르","lo":"Santander","lat":43.467,"lon":-3.8,"rk":30,"tr":2,"isl":0,"v":[[1,4170],[2,161],[3,368],[4,394],[5,930],[8,70],[16,508],[17,3807],[32,3087],[64,201],[129,148],[2048,85],[2049,331],[2052,914]]},{"id":"Q487981","ko":"베니도름","lo":"Benidorm","lat":38.534,"lon":-0.131,"rk":31,"tr":2,"isl":0,"v":[[1,39],[2,193],[4,21],[16,59],[2048,739],[2056,1],[2080,1024]]},{"id":"Q6839","ko":"피게레스","lo":"Figueras","lat":42.267,"lon":2.95,"rk":32,"tr":2,"isl":0,"v":[[1,1045],[2,151],[4,4501]]},{"id":"Q13153","ko":"론다","lo":"Ronda","lat":36.737,"lon":-5.165,"rk":33,"tr":2,"isl":0,"v":[[1,4169],[2,283],[3,243],[4,59],[8,32],[2048,17]]},{"id":"Q105967","ko":"라고메라섬","lo":"La Gomera","lat":28.092,"lon":-17.11,"rk":34,"tr":2,"isl":1,"v":[[1,379],[2,200],[4,19],[8,1874],[9,64]]},{"id":"Q14317","ko":"오비에도","lo":"Oviedo","lat":43.362,"lon":-5.85,"rk":35,"tr":2,"isl":0,"v":[[1,6689],[2,5930],[3,5458],[4,1489],[5,270],[8,959],[9,192],[16,400],[64,1516],[2048,1128],[2049,262]]},{"id":"Q15699","ko":"레온","lo":"León","lat":42.599,"lon":-5.567,"rk":36,"tr":2,"isl":0,"v":[[1,7629],[2,473],[3,11245],[4,363],[5,2704],[16,91],[64,444],[65,335],[2048,46]]},{"id":"Q9580","ko":"부르고스","lo":"Burgos","lat":42.341,"lon":-3.7,"rk":37,"tr":2,"isl":0,"v":[[1,4017],[2,1321],[3,13067],[4,940],[5,348],[16,336],[64,120],[2048,3626],[2049,74]]},{"id":"Q12273","ko":"히혼","lo":"Gijón","lat":43.529,"lon":-5.677,"rk":38,"tr":2,"isl":0,"v":[[1,5983],[2,1753],[4,480],[5,389],[8,61],[16,144],[32,2556],[64,823],[2048,3669],[2052,91]]},{"id":"Q15684","ko":"세고비아","lo":"Segovia","lat":40.948,"lon":-4.118,"rk":39,"tr":2,"isl":0,"v":[[1,30230],[2,1508],[3,2038],[4,48],[5,516],[16,129],[17,48],[64,517],[80,40],[256,466],[2048,216]]},{"id":"Q8745","ko":"비고","lo":"Vigo","lat":42.236,"lon":-8.727,"rk":40,"tr":2,"isl":0,"v":[[1,2174],[2,425],[3,730],[4,425],[5,320],[8,91],[16,308],[24,334],[32,1091],[64,963],[80,43],[128,91],[2048,13],[2049,65],[2064,39]]},{"id":"Q10400","ko":"알메리아","lo":"Almería","lat":36.842,"lon":-2.464,"rk":41,"tr":2,"isl":0,"v":[[1,3364],[2,161],[3,1045],[4,54],[5,1823],[8,22],[9,667],[16,91],[17,82],[24,31],[32,216],[64,250],[65,15],[128,140],[2048,16],[2049,89]]},{"id":"Q1036287","ko":"엘이에로섬","lo":"El Hierro","lat":27.81,"lon":-17.915,"rk":42,"tr":2,"isl":1,"v":[[1,136],[2,74],[3,67],[8,358],[32,404],[257,228]]},{"id":"Q10282","ko":"팜플로나","lo":"Pamplona","lat":42.817,"lon":-1.65,"rk":43,"tr":2,"isl":0,"v":[[1,8111],[2,872],[3,2608],[4,116],[5,256],[16,620],[64,1087],[1025,155],[2048,166]]},{"id":"Q14325","ko":"로그로뇨","lo":"Logroño","lat":42.47,"lon":-2.446,"rk":44,"tr":2,"isl":0,"v":[[1,1169],[3,2237],[4,160],[16,319],[2048,53],[2049,85]]},{"id":"Q15092","ko":"카스테욘데라플라나","lo":"Castellón de la Plana","lat":39.986,"lon":-0.037,"rk":45,"tr":2,"isl":0,"v":[[1,1028],[2,184],[3,467],[4,7],[5,86],[16,226],[64,459],[128,27],[2048,128],[2052,24]]},{"id":"Q201689","ko":"라팔마섬","lo":"La Palma","lat":28.658,"lon":-17.914,"rk":46,"tr":2,"isl":1,"v":[[1,720],[2,826],[3,97],[8,7597],[13,29],[24,168],[32,121],[1032,49],[2048,343],[2049,32]]},{"id":"Q15551","ko":"시체스","lo":"Sitges","lat":41.234,"lon":1.804,"rk":47,"tr":2,"isl":0,"v":[[1,1378],[2,308],[4,580],[9,337],[32,369]]},{"id":"Q12991","ko":"블라네스","lo":"Blanes","lat":41.674,"lon":2.792,"rk":48,"tr":2,"isl":0,"v":[[1,630],[2,92]]},{"id":"Q12303","ko":"헤레스데라프론테라","lo":"Jerez de la Frontera","lat":36.7,"lon":-6.117,"rk":49,"tr":2,"isl":0,"v":[[1,4457],[2,938],[3,1842],[4,327],[5,77],[8,129],[16,82],[17,101],[64,715],[80,214],[81,151],[128,83],[2048,182],[2064,73]]},{"id":"Q14323","ko":"메리다","lo":"Mérida","lat":38.916,"lon":-6.333,"rk":50,"tr":2,"isl":0,"v":[[1,15090],[2,204],[4,763],[2048,611]]},{"id":"Q14318","ko":"비토리아","lo":"Vitoria","lat":42.847,"lon":-2.673,"rk":51,"tr":3,"isl":0,"v":[[1,2804],[2,446],[3,2345],[4,424],[5,639],[8,151],[64,1135],[65,343],[2048,26]]},{"id":"Q12258","ko":"사바델","lo":"Sabadell","lat":41.548,"lon":2.107,"rk":52,"tr":3,"isl":0,"v":[[1,309],[2,105],[4,58],[16,54],[257,53]]},{"id":"Q13149","ko":"네르하","lo":"Nerja","lat":36.747,"lon":-3.879,"rk":53,"tr":3,"isl":0,"v":[[1,216],[8,158],[32,692]]},{"id":"Q492735","ko":"Fuengirola","lo":"Fuengirola","lat":36.542,"lon":-4.625,"rk":54,"tr":3,"isl":0,"v":[[1,1340],[32,390],[2048,459]]},{"id":"Q12225","ko":"무르시아","lo":"Murcia","lat":37.983,"lon":-1.13,"rk":55,"tr":3,"isl":0,"v":[[1,2577],[2,324],[3,2993],[4,94],[5,414],[7,259],[8,199],[16,63],[17,33],[64,1083],[2048,273],[2049,199]]},{"id":"Q11263","ko":"Cadaqués","lo":"Cadaqués","lat":42.289,"lon":3.278,"rk":56,"tr":3,"isl":0,"v":[[1,60],[5,1023],[9,47]]},{"id":"Q646725","ko":"데니아","lo":"Denia","lat":38.84,"lon":0.109,"rk":57,"tr":3,"isl":0,"v":[[1,541],[2,120],[3,27],[4,9],[9,15],[32,919]]},{"id":"Q13006","ko":"Tosa de Mar","lo":"Tosa de Mar","lat":41.721,"lon":2.932,"rk":58,"tr":3,"isl":0,"v":[[1,1038],[5,43]]},{"id":"Q484552","ko":"알헤시라스","lo":"Algeciras","lat":36.127,"lon":-5.454,"rk":59,"tr":3,"isl":0,"v":[[1,951],[2,202],[3,101],[4,28],[16,142],[17,54],[32,1979],[64,199],[2048,607]]},{"id":"Q851020","ko":"샤비아","lo":"Jávea","lat":38.789,"lon":0.163,"rk":60,"tr":3,"isl":0,"v":[[1,116],[3,240],[8,36],[2080,1732]]},{"id":"Q222702","ko":"타리파","lo":"Tarifa","lat":36.015,"lon":-5.606,"rk":61,"tr":3,"isl":0,"v":[[1,4297],[2,304],[8,61],[9,112],[32,3129],[40,21],[2049,204]]},{"id":"Q13939","ko":"테라사","lo":"Tarrasa","lat":41.561,"lon":2.008,"rk":62,"tr":3,"isl":0,"v":[[1,2072],[2,21],[3,549],[4,34],[16,201],[129,16],[2048,578],[2049,9]]},{"id":"Q436491","ko":"알테아","lo":"Altea","lat":38.6,"lon":-0.049,"rk":63,"tr":3,"isl":0,"v":[[1,656],[32,127]]},{"id":"Q13936","ko":"산쿠가트델발례스","lo":"San Cugat del Vallés","lat":41.474,"lon":2.085,"rk":64,"tr":3,"isl":0,"v":[[1,303],[2,626],[3,77],[4,65],[8,19],[129,3]]},{"id":"Q31916364","ko":"포르멘테라섬","lo":"Formentera","lat":38.7,"lon":1.45,"rk":65,"tr":3,"isl":1,"v":[[1,220],[3,58],[8,158],[32,183],[40,98]]},{"id":"Q485329","ko":"페롤","lo":"Ferrol","lat":43.484,"lon":-8.233,"rk":66,"tr":3,"isl":0,"v":[[1,1366],[32,234],[2048,61]]},{"id":"Q15696","ko":"사모라","lo":"Zamora","lat":41.503,"lon":-5.756,"rk":67,"tr":3,"isl":0,"v":[[1,2862],[2,350],[3,1421],[4,64],[5,107],[7,43],[64,212],[2048,443],[2049,32]]},{"id":"Q12977","ko":"요렛데마르","lo":"Lloret de Mar","lat":41.7,"lon":2.833,"rk":68,"tr":3,"isl":0,"v":[[1,307],[2,183],[32,484],[2048,8],[2052,10],[2080,1446]]},{"id":"Q662789","ko":"살로우","lo":"Salou","lat":41.08,"lon":1.132,"rk":69,"tr":3,"isl":0,"v":[[1,90]]},{"id":"Q492737","ko":"토레몰리노스","lo":"Torremolinos","lat":36.625,"lon":-4.5,"rk":70,"tr":3,"isl":0,"v":[[1,186],[16,43],[32,184],[1025,250]]},{"id":"Q671272","ko":"Calpe","lo":"Calpe","lat":38.644,"lon":0.046,"rk":71,"tr":3,"isl":0,"v":[[1,447],[2,12],[8,1787],[32,195]]},{"id":"Q13855","ko":"비크","lo":"Vic","lat":41.93,"lon":2.255,"rk":72,"tr":3,"isl":0,"v":[[1,533],[2,388],[4,62],[64,46]]},{"id":"Q488869","ko":"베날마데나","lo":"Benalmádena","lat":36.597,"lon":-4.554,"rk":73,"tr":3,"isl":0,"v":[[1,4905],[4,35],[8,204],[9,127],[16,146],[32,32],[2048,211]]},{"id":"Q12411","ko":"폰테베드라","lo":"Pontevedra","lat":42.434,"lon":-8.648,"rk":74,"tr":3,"isl":0,"v":[[1,4812],[2,594],[3,1230],[5,536],[16,462],[32,88],[64,1723],[80,189],[2048,208]]},{"id":"Q12540","ko":"칼레야","lo":"Calella","lat":41.617,"lon":2.664,"rk":75,"tr":3,"isl":0,"v":[[1,330],[2,87],[4,52],[129,6]]},{"id":"Q13491","ko":"팔라모스","lo":"Palamós","lat":41.846,"lon":3.129,"rk":76,"tr":3,"isl":0,"v":[[1,574],[4,46],[2080,121]]},{"id":"Q13521","ko":"San Feliu de Guíxols","lo":"San Feliu de Guíxols","lat":41.781,"lon":3.031,"rk":77,"tr":3,"isl":0,"v":[[1,29],[2,224],[4,92],[5,29]]},{"id":"Q46940","ko":"알칼라데에나레스","lo":"Alcalá de Henares","lat":40.482,"lon":-3.364,"rk":78,"tr":3,"isl":0,"v":[[1,5719],[2,168],[3,212],[4,179],[5,502],[8,689],[16,58],[17,29],[64,61],[128,53],[1025,114],[2048,574]]},{"id":"Q12246","ko":"우엘바","lo":"Huelva","lat":37.25,"lon":-6.95,"rk":79,"tr":3,"isl":0,"v":[[1,2134],[2,40],[3,775],[5,57],[17,84],[80,154],[128,69],[2048,130]]},{"id":"Q221749","ko":"토레비에하","lo":"Torrevieja","lat":37.978,"lon":-0.683,"rk":80,"tr":3,"isl":0,"v":[[1,121],[4,23],[9,131],[16,45]]},{"id":"Q15679","ko":"바다호스","lo":"Badajoz","lat":38.878,"lon":-6.971,"rk":81,"tr":3,"isl":0,"v":[[1,2440],[2,95],[4,104],[5,51],[64,75],[65,344],[2048,40]]},{"id":"Q738013","ko":"Játiva","lo":"Játiva","lat":38.989,"lon":-0.519,"rk":82,"tr":3,"isl":0,"v":[[1,1017],[2,123],[3,244],[4,66],[9,185],[2048,90]]},{"id":"Q11125","ko":"루고","lo":"Lugo","lat":43.012,"lon":-7.557,"rk":83,"tr":3,"isl":0,"v":[[1,4935],[2,35],[4,15],[5,220]]},{"id":"Q47483","ko":"사군토","lo":"Sagunto","lat":39.68,"lon":-0.278,"rk":84,"tr":3,"isl":0,"v":[[1,2115],[2,103],[5,36],[32,483],[64,16]]},{"id":"Q11822","ko":"Rosas","lo":"Rosas","lat":42.263,"lon":3.175,"rk":85,"tr":3,"isl":0,"v":[[1,1066],[2,51],[8,36],[256,16428],[2080,327]]},{"id":"Q847011","ko":"Cervera","lo":"Cervera","lat":41.666,"lon":1.271,"rk":86,"tr":3,"isl":0,"v":[[1,704],[2,56],[3,23]]},{"id":"Q33532","ko":"간디아","lo":"Gandía","lat":38.967,"lon":-0.182,"rk":87,"tr":3,"isl":0,"v":[[1,904],[2,120],[3,138],[4,6],[8,525],[9,256],[2048,16],[2049,246],[2080,333]]},{"id":"Q15688","ko":"아빌라","lo":"Ávila","lat":40.654,"lon":-4.696,"rk":88,"tr":3,"isl":0,"v":[[1,7528],[2,1316],[3,1285],[4,38],[64,188],[1025,48]]},{"id":"Q99151","ko":"오렌세","lo":"Orense","lat":42.336,"lon":-7.864,"rk":89,"tr":3,"isl":0,"v":[[1,1638],[2,480],[3,1177],[4,17],[5,47],[16,40]]},{"id":"Q494777","ko":"Alcoy","lo":"Alcoy","lat":38.698,"lon":-0.474,"rk":90,"tr":3,"isl":0,"v":[[1,1237],[2,250],[3,90],[4,84],[5,123],[16,32],[64,30],[65,47],[2048,39]]},{"id":"Q15678","ko":"카세레스","lo":"Cáceres","lat":39.473,"lon":-6.371,"rk":91,"tr":3,"isl":0,"v":[[1,2842],[2,451],[3,700],[4,339],[8,283],[9,975],[16,83],[64,170],[2048,598]]},{"id":"Q210887","ko":"산루카르데바라메다","lo":"Sanlúcar de Barrameda","lat":36.779,"lon":-6.354,"rk":92,"tr":3,"isl":0,"v":[[1,1665],[2,142],[3,396],[16,69],[1025,66]]},{"id":"Q845424","ko":"Peñíscola","lo":"Peñíscola","lat":40.358,"lon":0.407,"rk":93,"tr":3,"isl":0,"v":[[1,2392],[2,176],[3,50],[8,171]]},{"id":"Q492741","ko":"Vélez-Málaga","lo":"Vélez-Málaga","lat":36.782,"lon":-4.099,"rk":94,"tr":3,"isl":0,"v":[[1,967],[2,102],[3,144],[32,138],[2049,8]]},{"id":"Q492312","ko":"온다리비아","lo":"Fuenterrabía","lat":43.362,"lon":-1.791,"rk":95,"tr":3,"isl":0,"v":[[1,569],[3,307],[32,41],[2048,27]]},{"id":"Q15468","ko":"바달로나","lo":"Badalona","lat":41.433,"lon":2.233,"rk":96,"tr":3,"isl":0,"v":[[1,929],[2,603],[4,86],[16,112]]},{"id":"Q493817","ko":"Santillana del Mar","lo":"Santillana del Mar","lat":43.393,"lon":-4.105,"rk":97,"tr":3,"isl":0,"v":[[1,19880],[2,10],[4,187],[32,367],[2048,173]]},{"id":"Q13148","ko":"라리네아데라콘셉시온","lo":"La Línea de la Concepción","lat":36.161,"lon":-5.349,"rk":98,"tr":3,"isl":0,"v":[[1,563],[2,118],[4,101],[16,42],[32,533],[2049,248]]},{"id":"Q15487","ko":"베르가","lo":"Berga","lat":42.1,"lon":1.846,"rk":99,"tr":3,"isl":0,"v":[[1,109],[2,59],[3,259],[4,18]]},{"id":"Q14336","ko":"테루엘","lo":"Teruel","lat":40.344,"lon":-1.107,"rk":100,"tr":3,"isl":0,"v":[[1,2078],[3,1144],[4,51],[64,12],[2048,13]]},{"id":"Q572041","ko":"안테케라","lo":"Antequera","lat":37.018,"lon":-4.56,"rk":101,"tr":3,"isl":0,"v":[[1,5772],[2,109],[3,221],[4,90],[8,1085],[9,1479],[64,9],[2049,1084]]},{"id":"Q15098","ko":"쿠엥카","lo":"Cuenca","lat":40.072,"lon":-2.134,"rk":108,"tr":3,"isl":0,"v":[[1,2759],[2,232],[3,1487],[4,176],[8,113],[64,20],[257,8],[1025,31],[2048,179]]},{"id":"Q12711","ko":"Valle de Bohí","lo":"Valle de Bohí","lat":42.507,"lon":0.802,"rk":110,"tr":3,"isl":0,"v":[[1,2485],[2,11],[3,1193],[8,2179]]},{"id":"Q486792","ko":"아랑후에스","lo":"Aranjuez","lat":40.033,"lon":-3.603,"rk":117,"tr":3,"isl":0,"v":[[1,1244],[2,49],[3,137],[4,4016],[16,717],[64,93]]},{"id":"Q329984","ko":"우베다","lo":"Úbeda","lat":38.012,"lon":-3.372,"rk":144,"tr":3,"isl":0,"v":[[1,845],[3,909],[64,229],[2049,298]]},{"id":"Q371748","ko":"산로렌소데엘에스코리알","lo":"San Lorenzo de El Escorial","lat":40.594,"lon":-4.143,"rk":154,"tr":3,"isl":0,"v":[[1,42992],[4,69],[5,520],[8,520],[2048,65]]},{"id":"Q496424","ko":"칼라타유드","lo":"Calatayud","lat":41.35,"lon":-1.633,"rk":159,"tr":3,"isl":0,"v":[[1,1866],[3,127],[4,20],[8,23],[257,17]]},{"id":"Q15632","ko":"Santa Coloma de Cervelló","lo":"Santa Coloma de Cervelló","lat":41.369,"lon":2.017,"rk":220,"tr":3,"isl":0,"v":[[1,1199],[3,2952]]},{"id":"Q695488","ko":"Albarracín","lo":"Albarracín","lat":40.405,"lon":-1.444,"rk":222,"tr":3,"isl":0,"v":[[1,665],[2,35],[3,214],[4,7],[8,151]]},{"id":"Q842632","ko":"Tineo","lo":"Tineo","lat":43.31,"lon":-6.492,"rk":290,"tr":3,"isl":0,"v":[[1,2371],[2,15],[3,171],[4,47]]},{"id":"Q842220","ko":"San Millán de la Cogolla","lo":"San Millán de la Cogolla","lat":42.329,"lon":-2.862,"rk":296,"tr":3,"isl":0,"v":[[1,749],[2,1305],[3,785]]}];
+const CITY_PL = {"마드리드":["Q164027","Q160112","Q460889","Q171517","Q11993457","Q1123493","Q176251","Q427163"],"세비야":["Q231606","Q498261","Q477051","Q943873","Q956018","Q1353494","Q2274061","Q1046529"],"그라나다":["Q47476","Q525811","Q576339","Q1232180","Q5419362","Q429192","Q2046808","Q2452989"],"코르도바":["Q33200","Q211252","Q97625652","Q10749904","Q212625","Q2643179","Q97625199","Q6020980"],"톨레도":["Q1123180","Q1326589","Q1568115","Q1811506","Q1324080","Q3848124","Q581532","Q1289106"]};
+const ZONES = {"마드리드":{"lat":40.415269,"lon":-3.700892,"name":"Barrio de las Letras"},"코르도바":{"lat":37.879704,"lon":-4.77905},"세비야":{"lat":37.385364,"lon":-5.991047},"그라나다":{"lat":37.174074,"lon":-3.602621}};
+// 일정 모드(여행 개요·하루 일정·장소 펼침)는 M1 시안 화면이다. 두 파일이 한 앱처럼 오간다
+const M1 = "../M1/index.html";
+
+// ── 기본 도구 ──
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const P = D.places;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const fmtMin = m => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}시간 ${r}분` : `${h}시간`) : `${r}분`; };
+const fmtKm = km => km < 1 ? `${Math.round(km * 1000)}m` : km < 10 ? `${Math.round(km * 10) / 10}km` : `${Math.round(km)}km`;
+const eur = n => "€" + n.toLocaleString("en-US");
+const md = d => { const [m, a] = d.date.split("-").map(Number); return { m, a }; };
+const fmtDate = d => { const { m, a } = md(d); return `${m}월 ${a}일(${d.dow})`; };
+const short = ko => ko.split("(")[0].trim();
+const alias = ko => { const m = ko.match(/\((.+)\)/); return m ? m[1] : ""; };
+const catKo = id => (CATS.find(c => c.id === id) || {}).ko || id;
+const DOW = "일월화수목금토";
+const DAY = 864e5;
+const dParts = t => { const d = new Date(t); return { m: d.getUTCMonth() + 1, a: d.getUTCDate(), w: DOW[d.getUTCDay()] }; };
+const fmtD = t => { const p = dParts(t); return `${p.m}월 ${p.a}일(${p.w})`; };
+const hav = (a, b) => { const R = 6371000, r = Math.PI / 180, dl = (b.lat - a.lat) * r, dn = (b.lon - a.lon) * r; const x = Math.sin(dl / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+const svgI = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const IC = {
+  train: svgI('<rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12M9 16l-2.5 4.5M15 16l2.5 4.5M7.6 19h8.8"/><path d="M9.5 13h.01M14.5 13h.01" stroke-width="2.4"/>'),
+  car: svgI('<path d="M5 17H3.5v-4.5L6 7h12l2.5 5.5V17H19M9 17h6M3.5 12.5h17"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/>'),
+  alert: svgI('<path d="M12 3.8 2.6 20h18.8z"/><path d="M12 10v4.6M12 17.3v.2"/>'),
+  chev: '<svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 9.5 12 15l5.5-5.5"/></svg>',
+  chevR: svgI('<path d="M9.5 6 15.5 12l-6 6"/>'),
+  pin: svgI('<path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.4"/>'),
+  menu: svgI('<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>'),
+  close: svgI('<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>'),
+  plus: svgI('<path d="M12 5.5v13M5.5 12h13"/>'),
+  minus: svgI('<path d="M5.5 12h13"/>'),
+  check: svgI('<path d="M5.5 12.5l4.2 4.2 8.8-9.4"/>'),
+  link: svgI('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>'),
+  share: svgI('<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M5 13.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-5.5"/>'),
+  sliders: svgI('<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>'),
+  data: svgI('<ellipse cx="12" cy="6" rx="7" ry="2.8"/><path d="M5 6v12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V6M5 12c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8"/>'),
+  book: svgI('<path d="M5 4.5h9.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h9.5"/>'),
+  search: svgI('<circle cx="11" cy="11" r="6"/><path d="M15.5 15.5 20 20"/>'),
+  arrow: svgI('<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>'),
+  redo: svgI('<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/>'),
+};
+const MODE = { train: "기차", car: "차량", walk: "도보" };
+const dayOf = n => D.days[n - 1];
+const idsOf = d => d.items ? d.items.filter(i => i.place).map(i => i.place) : d.places;
+const cityOf = ko => D.cities.find(c => c.ko === ko);
+const m1Day = n => `${M1}#${n === 2 ? "s3" : "d" + n}`; // M1의 주소: 2일차는 #s3, 그 밖은 #d<n>
+// 표본 여행의 다섯 도시 = 앱 데이터의 여행지 ID
+const TRIP_CID = { "마드리드": "Q2807", "톨레도": "Q5836", "코르도바": "Q5818", "세비야": "Q8717", "그라나다": "Q8810" };
+const CAND_BY = Object.fromEntries(CAND.map(c => [c.id, c]));
+const MAINLAND = CAND.filter(c => c.lat > 35); // 카나리아 제도(북위 29° 아래)는 도식 지도에서 뺀다
+
+// 시트 높이(화면 높이에 대한 비율)
+const FR = { form: 0.62, formMore: 0.9, place: 0.64, stay: 0.62, plan: 0.62 };
+
+let W = innerWidth, H = innerHeight;
+const st = {
+  mode: "new", menu: false,
+  more: false, pickEnd: false,
+  range: [Date.UTC(2027, 4, 1), Date.UTC(2027, 4, 10)],
+  people: D.travelers,
+  tastes: new Set(["heritage", "museum"]),
+  sel: ["Q2807", "Q5836", "Q5818", "Q8717", "Q8810"],
+  pcity: "마드리드", pcat: "all", popen: null, cityList: false,
+  scity: "마드리드",
+  added: new Set(D.days.flatMap(d => idsOf(d))),
+  nights: Object.fromEntries(D.cities.map(c => [c.ko, c.nights])),
+};
+const OV = {}, PK = {}, CV = {};
+let curLayer = null;
+
+// ── 투영(A): 위도·경도를 화면 좌표로(등장방형, 위도 보정) ──
+function makeProj(pts, box, opt = {}) {
+  const lat0 = pts.reduce((a, p) => a + p.lat, 0) / pts.length;
+  const k = Math.cos(lat0 * Math.PI / 180);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const p of pts) { const x = p.lon * k, y = -p.lat; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const mn = opt.minSpan || 0;
+  if (x1 - x0 < mn) { const c = (x0 + x1) / 2; x0 = c - mn / 2; x1 = c + mn / 2; }
+  if (y1 - y0 < mn) { const c = (y0 + y1) / 2; y0 = c - mn / 2; y1 = c + mn / 2; }
+  const s = Math.min(box.w / (x1 - x0), box.h / (y1 - y0));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const ox = box.x + box.w / 2 + (opt.shiftX || 0), oy = box.y + box.h / 2;
+  const f = p => [ox + (p.lon * k - cx) * s, oy + (-p.lat - cy) * s];
+  f.inv = (x, y) => ({ lon: ((x - ox) / s + cx) / k, lat: -((y - oy) / s + cy) });
+  f.mPerPx = 111320 / s; // 위도 1도 ≈ 111.32km
+  return f;
+}
+
+// 위도·경도 격자. labelTo: 위도 글자를 둘 아래 한계(없으면 글자 없음)
+function gridSvg(f, step, labelTo, pad = 0, anim = true) {
+  const a = f.inv(-pad, -pad), b = f.inv(W + pad, H + pad);
+  let s = `<g class="grid${anim ? " fade" : ""}">`;
+  const lat0 = Math.ceil(Math.min(a.lat, b.lat) / step), lat1 = Math.floor(Math.max(a.lat, b.lat) / step);
+  for (let i = lat0; i <= lat1; i++) {
+    const lat = i * step, y = f({ lat, lon: 0 })[1];
+    s += `<line x1="${-pad}" x2="${W + pad}" y1="${y}" y2="${y}"/>`;
+    if (labelTo && y > 90 && y < labelTo) s += `<text x="${W - 12}" y="${y - 5}" text-anchor="end">북위 ${Math.round(lat)}°</text>`;
+  }
+  const lon0 = Math.ceil(Math.min(a.lon, b.lon) / step), lon1 = Math.floor(Math.max(a.lon, b.lon) / step);
+  for (let i = lon0; i <= lon1; i++) { const x = f({ lat: 40, lon: i * step })[0]; s += `<line y1="${-pad}" y2="${H + pad}" x1="${x}" x2="${x}"/>`; }
+  return s + "</g>";
+}
+
+function setScale(f) {
+  const opts = [50, 100, 200, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000];
+  let best = opts[0];
+  for (const m of opts) { if (m / f.mPerPx <= 110) best = m; }
+  const el = $("#scale");
+  el.querySelector("span").textContent = best >= 1000 ? `${best / 1000}km` : `${best}m`;
+  el.querySelector("i").style.width = (best / f.mPerPx).toFixed(1) + "px";
+}
+
+function curve(a, b, bend) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+  const nx = -dy / len, ny = dx / len;
+  const c = [(a[0] + b[0]) / 2 + nx * bend * len, (a[1] + b[1]) / 2 + ny * bend * len];
+  const mid = [0.25 * a[0] + 0.5 * c[0] + 0.25 * b[0], 0.25 * a[1] + 0.5 * c[1] + 0.25 * b[1]];
+  return { d: `M${a[0].toFixed(1)} ${a[1].toFixed(1)}Q${c[0].toFixed(1)} ${c[1].toFixed(1)} ${b[0].toFixed(1)} ${b[1].toFixed(1)}`, mid };
+}
+
+// 아주 가까운 점은 겹치지 않게 몇 px만 벌린다(도식 표현, A와 같은 방식)
+function spread(xy, need) {
+  for (let it = 0; it < 40; it++) {
+    let moved = false;
+    for (let i = 0; i < xy.length; i++) for (let j = i + 1; j < xy.length; j++) {
+      const dx = xy[j][0] - xy[i][0], dy = xy[j][1] - xy[i][1], dist = Math.hypot(dx, dy);
+      if (dist < need) { const ux = dist ? dx / dist : 1, uy = dist ? dy / dist : 0, push = (need - dist) / 2 + 0.2; xy[i][0] -= ux * push; xy[i][1] -= uy * push; xy[j][0] += ux * push; xy[j][1] += uy * push; moved = true; }
+    }
+    if (!moved) break;
+  }
+}
+
+// 이름표 자리: 후보 자리마다 겹친 넓이와 화면 밖으로 나간 정도를 점수로 매겨 가장 낮은 자리(A의 방식). optional이면 자리가 없을 때 뺀다
+const ovl = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+function placeLabels(lab, items, taken, bd) {
+  let me = null;
+  const score = r => taken.reduce((a, t) => a + (t[5] != null && t[5] === me ? 0 : ovl(r, t) * (t[4] || 1)), 0) + 50 * (Math.max(0, bd[0] - r[0]) + Math.max(0, r[2] - bd[2]) + Math.max(0, bd[1] - r[1]) + Math.max(0, r[3] - bd[3]));
+  for (const it of items) {
+    me = it.id ?? null;
+    const el = document.createElement("div");
+    el.className = it.cls; el.innerHTML = it.html;
+    if (it.id) el.dataset.id = it.id;
+    if (it.d != null) { el.classList.add("fade"); el.style.setProperty("--d", it.d.toFixed(2) + "s"); }
+    lab.appendChild(el);
+    const w = el.offsetWidth, h = el.offsetHeight, [x, y] = it.xy, g = it.r + 3;
+    const cand = [[x + g, y - h / 2], [x - g - w, y - h / 2], [x - w / 2, y - g - h], [x - w / 2, y + g],
+      [x - 10, y - g - h], [x - w + 10, y - g - h], [x - 10, y + g], [x - w + 10, y + g],
+      [x + g - 3, y - 6 - h], [x + g - 3, y + 6], [x - g + 3 - w, y - 6 - h], [x - g + 3 - w, y + 6]];
+    let pick = cand[0], best = Infinity;
+    cand.forEach(([lx, ly], k) => { const v = score([lx, ly, lx + w, ly + h]) + k * 0.5; if (v < best) { best = v; pick = [lx, ly]; } });
+    if (it.optional != null && best > it.optional) { el.remove(); continue; }
+    taken.push([pick[0] - 2, pick[1] - 2, pick[0] + w + 2, pick[1] + h + 2, 4]);
+    el.style.left = pick[0].toFixed(1) + "px"; el.style.top = pick[1].toFixed(1) + "px";
+  }
+}
+// 떠 있는 단추 자리(이름표를 그 아래에 두지 않는다)
+const fabBoxes = () => { const t = $("#tripBtn").getBoundingClientRect(); return [[t.left - 4, 0, t.right + 4, t.bottom + 6], [W - 64, 0, W, 66]]; };
+
+// ── 지도 1: 전체 경로(A, 메뉴 뒤 바탕) ──
+const SEGS = [
+  { tr: 0, bend: 0.30, at: [0.12, 0.22], pill: [-74, -2] },
+  { tr: 2, bend: -0.10, at: [0.36, 0.32], pill: null },
+  { tr: 3, bend: -0.16, at: [0.70, 0.18], pill: [-50, -26] },
+  { tr: 4, bend: -0.12, at: [0.90, 0.30], pill: [14, -1] },
+];
+const CLAB = { "마드리드": "r", "톨레도": "l", "코르도바": "r", "세비야": "b", "그라나다": "b" };
+const NIGHTS = c => st.nights[c.ko] ? `${st.nights[c.ko]}박` : "당일";
+const DAYRANGE = c => c.days.length > 1 ? `${c.days[0]}–${c.days[c.days.length - 1]}일` : `${c.days[0]}일`;
+const CITY_SUM = {
+  "마드리드": "솔 주변 산책 · 미술관과 왕궁",
+  "톨레도": "마드리드에서 차로 당일 왕복",
+  "코르도바": "메스키타 · 로마 다리 · 알카사르",
+  "세비야": "대성당과 알카사르 · 강변과 공원",
+  "그라나다": "알람브라 · 10일 귀국",
+};
+function renderOverview() {
+  const L = $("#ov"), svg = L.querySelector("svg"), lab = L.querySelector(".labels");
+  const vis = H - parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sh"));
+  const box = { x: 44, y: 86, w: Math.max(200, W - 88), h: Math.max(140, vis - 86 - 64) };
+  const f = makeProj(D.cities, box, { shiftX: -Math.min(16, W * 0.04) });
+  OV.f = f;
+  const pt = {}; D.cities.forEach(c => (pt[c.ko] = f(c)));
+  let s = `<defs><mask id="mcar" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}">`;
+  const segs = SEGS.map(g => ({ ...g, t: D.transfers[g.tr] }));
+  segs.forEach(g => { g.c = curve(pt[g.t.from], pt[g.t.to], g.bend); });
+  segs.filter(g => g.t.mode === "car").forEach(g => { s += `<path d="${g.c.d}" pathLength="1" fill="none" stroke="#fff" stroke-width="10" class="draw" style="--d:${g.at[0]}s;--t:${g.at[1]}s"/>`; });
+  s += "</mask></defs>";
+  s += gridSvg(f, 1, vis - 40, 0);
+  segs.forEach(g => {
+    if (g.t.mode === "car") s += `<path d="${g.c.d}" class="route car" mask="url(#mcar)"/>`;
+    else s += `<path d="${g.c.d}" class="route halo"/><path d="${g.c.d}" pathLength="1" class="route train draw" style="--d:${g.at[0]}s;--t:${g.at[1]}s"/>`;
+  });
+  const arrive = { "마드리드": 0.06 };
+  segs.forEach(g => { if (arrive[g.t.to] == null) arrive[g.t.to] = g.at[0] + g.at[1] - 0.04; });
+  D.cities.forEach(c => {
+    const [x, y] = pt[c.ko];
+    s += `<g class="city" role="button" tabindex="0" data-href="${m1Day(c.days[0])}" aria-label="${c.ko} ${c.days[0]}일차 보기" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})">
+      <circle class="hitc" r="22.5"/><g class="pop" style="--d:${arrive[c.ko]}s"><circle class="dot${st.nights[c.ko] ? "" : " day"}" r="${st.nights[c.ko] ? 7 : 5.5}"/></g></g>`;
+  });
+  svg.innerHTML = s;
+  let h = "";
+  D.cities.forEach(c => {
+    const [x, y] = pt[c.ko];
+    const meta = c.daytrip_from ? `${DAYRANGE(c)} · 당일 왕복` : `${DAYRANGE(c)} · ${NIGHTS(c)}`;
+    h += `<div class="clab ${CLAB[c.ko] || "r"} fade" style="left:${x}px;top:${y}px;--d:${arrive[c.ko] + 0.05}s"><b>${c.ko}</b><span class="loc">${esc(c.local)}</span><small>${meta}</small></div>`;
+  });
+  segs.forEach(g => {
+    const t = g.t, m = g.c.mid, p = g.pill ? [m[0] + g.pill[0], m[1] + g.pill[1]] : m;
+    h += `<div class="tp fade" style="left:${p[0].toFixed(1)}px;top:${p[1].toFixed(1)}px;--d:${(g.at[0] + g.at[1] * 0.6).toFixed(2)}s">${IC[t.mode]}<b>${fmtMin(t.min)}</b><span class="bs">${t.basis}</span></div>`;
+  });
+  lab.innerHTML = h;
+}
+
+// ── 지도 2: 여행지 고르기(화면 1) ──
+// 취향 추천: 앱의 tasteRanking(app/src/util/destinations.js, D-049)과 같은 계산. 고른 취향 범주에 드는 장소 조회수 합과 비중의 순위 비율 평균, 상위 10곳
+function tasteTop(tastes) {
+  if (!tastes.length) return new Set();
+  const mask = tastes.reduce((s, id) => s | (1 << CATS.findIndex(c => c.id === id)), 0);
+  const rows = CAND.map(c => { let tot = 0, mass = 0; for (const [b, v] of c.v) { tot += v; if (b & mask) mass += v; } return { c, mass, share: tot ? mass / tot : 0 }; });
+  const ratio = vals => { const s = [...vals].sort((a, b) => a - b), n = s.length; return v => n <= 1 ? 1 : s.findIndex(x => x >= v) / (n - 1); };
+  const rm = ratio(rows.map(r => r.mass)), rs = ratio(rows.map(r => r.share));
+  return new Set(rows.map(r => ({ ...r, score: (rm(r.mass) + rs(r.share)) / 2 }))
+    .sort((a, b) => b.score - a.score || a.c.rk - b.c.rk || a.c.id.localeCompare(b.c.id))
+    .slice(0, 10).filter(r => r.mass > 0).map(r => r.c.id));
+}
+function renderPick(anim) {
+  const L = $("#pk"), svg = L.querySelector("svg"), lab = L.querySelector(".labels");
+  const vis = H * (1 - FR.form);
+  const box = { x: 30, y: 76, w: W - 60, h: Math.max(140, vis - 76 - 52) };
+  const f = makeProj(MAINLAND, box); PK.f = f;
+  const top = tasteTop([...st.tastes]);
+  const xy = new Map(MAINLAND.map(c => [c.id, f(c)]));
+  const sel = st.sel.filter(id => xy.has(id));
+  const sxy = sel.map(id => xy.get(id).slice());
+  spread(sxy, 21);
+  sel.forEach((id, i) => xy.set(id, sxy[i]));
+  PK.xy = xy;
+  let s = gridSvg(f, 1, 0, 0, anim);
+  if (sel.length > 1) s += `<path class="proute${anim ? " fade" : ""}" style="--d:.75s" d="M${sel.map(id => xy.get(id).map(v => v.toFixed(1)).join(" ")).join("L")}"/>`;
+  const lv = c => (st.sel.includes(c.id) ? 2 : top.has(c.id) ? 1 : 0);
+  const list = [...MAINLAND].sort((a, b) => lv(a) - lv(b) || b.rk - a.rk);
+  list.forEach((c, i) => {
+    const [x, y] = xy.get(c.id), isS = st.sel.includes(c.id), isT = top.has(c.id), k = st.sel.indexOf(c.id) + 1;
+    const d = isS ? 0.55 + k * 0.06 : isT ? 0.4 + (i % 10) * 0.02 : 0.1 + (i / list.length) * 0.3;
+    s += `<g class="cand${isT ? " t" : ""}${isS ? " s" : ""}" role="button" tabindex="0" data-cid="${c.id}" aria-pressed="${isS}" aria-label="${esc(c.ko)}${isT ? ", 취향에 맞는 도시" : ""}, ${isS ? `${k}번째 여행지, 누르면 뺌` : "누르면 여행지로 고름"}" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="hitc" r="22.5"/>`
+      + `<g${anim ? ` class="pop" style="--d:${d.toFixed(2)}s"` : ""}><circle class="halo" r="10"/><circle class="cdot" r="${isT ? 3.4 : 2.6}"/><circle class="sd" r="9.5"/>${isS ? `<text>${k}</text>` : ""}</g></g>`;
+  });
+  svg.innerHTML = s;
+  lab.innerHTML = "";
+  // 이름표: 고른 곳은 모두, 취향에 맞는 곳은 자리가 있을 때만
+  const taken = [...fabBoxes(), [0, vis - 50, W, vis]];
+  list.filter(c => lv(c) > 0).forEach(c => { const [x, y] = xy.get(c.id), r = st.sel.includes(c.id) ? 11 : 9; taken.push([x - r, y - r, x + r, y + r]); });
+  const items = [];
+  sel.forEach((id, i) => items.push({ xy: xy.get(id), r: 9.5, cls: "klab s", html: esc(CAND_BY[id].ko), d: anim ? 0.75 + i * 0.05 : null }));
+  [...top].filter(id => !st.sel.includes(id) && xy.has(id)).forEach(id => items.push({ xy: xy.get(id), r: 9, cls: "klab", html: esc(CAND_BY[id].ko), d: anim ? 0.6 : null, optional: 40 }));
+  placeLabels(lab, items, taken, [8, 8, W - 8, vis - 8]);
+}
+
+// ── 지도 3: 도시 확대(화면 5 장소 후보, 화면 6 숙박 구역) ──
+const ZONE_R = 400; // 구역 원의 반지름(m). 구역 경계 데이터가 아니라 위치를 보이려는 표시용 크기(추정)
+const chosenIds = ko => [...new Set(D.days.filter(d => d.city === ko).flatMap(d => idsOf(d)))];
+const DIR8 = ["동", "북동", "북", "북서", "서", "남서", "남", "남동"]; // 수학 각(위쪽이 +)을 45°씩
+function renderCity(ko, kind, anim) {
+  const L = $("#cv"), pan = L.querySelector(".pan"), svg = L.querySelector("svg"), lab = L.querySelector(".labels");
+  pan.style.transform = "";
+  const ids = kind === "place" ? (CITY_PL[ko] || []) : chosenIds(ko);
+  const all = ids.map(id => ({ id, lat: P[id].lat, lon: P[id].lon }));
+  const mid = a => { const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+  const med = { lat: mid(all.map(p => p.lat)), lon: mid(all.map(p => p.lon)) };
+  // 가운데에서 2.5km 넘게 떨어진 곳은 지도 가장자리에 방향 표시로 둔다(나머지 축척을 지키려고)
+  const far = all.filter(p => hav(med, p) > 2500), near = all.filter(p => hav(med, p) <= 2500);
+  const z = kind === "stay" && st.nights[ko] ? ZONES[ko] : null;
+  const vis = H * (1 - (kind === "place" ? FR.place : FR.stay));
+  const top = far.some(p => p.lat > med.lat) ? 116 : 84;
+  const box = { x: 40, y: top, w: Math.max(200, W - 80), h: Math.max(100, vis - top - 52) };
+  const f = makeProj([...near, ...(z ? [z] : [])], box, { minSpan: 0.006 }); CV.f = f;
+  const xy = near.map(p => f(p));
+  spread(xy, kind === "place" ? 25 : 16);
+  const steps = [0.001, 0.0025, 0.005, 0.01, 0.025, 0.05];
+  const step = steps.find(v => v / (f.mPerPx / 111320) >= 60) || 0.05;
+  let s = gridSvg(f, step, 0, Math.max(W, H), anim);
+  // 핀 둘레(자기 핀은 빼고)를 넓게 잡아 크게 감점한다: 이름표가 남의 핀을 가리거나 남의 핀에 붙어 헷갈리지 않게
+  const pr = kind === "place" ? 18 : 10;
+  const taken = [...fabBoxes(), [0, vis - 46, W, vis], ...xy.map(([x, y], i) => [x - pr, y - pr, x + pr, y + pr, 8, near[i].id])];
+  let zc = null;
+  if (z) {
+    zc = f(z); const r = ZONE_R / f.mPerPx;
+    s += `<g${anim ? ' class="pop" style="--d:.15s"' : ""}><circle class="zone" cx="${zc[0].toFixed(1)}" cy="${zc[1].toFixed(1)}" r="${r.toFixed(1)}"/></g>`;
+  }
+  near.forEach((p, i) => {
+    const [x, y] = xy[i];
+    if (kind === "place") {
+      const on = st.added.has(p.id);
+      s += `<g class="ppin${on ? " on" : ""}" role="button" tabindex="0" data-pid="${p.id}" aria-label="${esc(short(P[p.id].ko))}${on ? ", 고른 곳" : ", 후보"}, 목록에서 보기" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="hitc" r="22.5"/><g${anim ? ` class="pop" style="--d:${(0.2 + i * 0.07).toFixed(2)}s"` : ""}><circle class="ring" r="15"/><circle class="pc" r="9"/><path class="ck" d="M-4 .3l2.7 2.7 5.3-5.6"/></g></g>`;
+    } else {
+      s += `<g${anim ? ` class="pop" style="--d:${(0.3 + i * 0.06).toFixed(2)}s"` : ""} transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><circle class="sdt" r="5.5"/></g>`;
+    }
+  });
+  svg.innerHTML = s;
+  lab.innerHTML = "";
+  if (zc) {
+    const zl = document.createElement("div");
+    zl.className = "zlab" + (anim ? " fade" : ""); zl.style.setProperty("--d", ".35s");
+    zl.innerHTML = `<b>추천 숙박 구역</b>${z.name ? `<span class="loc">${esc(z.name)}</span>` : ""}`;
+    lab.appendChild(zl);
+    const w = zl.offsetWidth, h = zl.offsetHeight, zr = ZONE_R / f.mPerPx;
+    const hitPin = cy => xy.some(([x, y]) => Math.abs(x - zc[0]) < w / 2 + 8 && Math.abs(y - cy) < h / 2 + 8);
+    let ly = zc[1];
+    if (hitPin(ly)) { ly = zc[1] - zr - h / 2 - 4; if (ly - h / 2 < 70 || hitPin(ly)) ly = zc[1] + zr + h / 2 + 4; }
+    zl.style.left = zc[0].toFixed(1) + "px"; zl.style.top = ly.toFixed(1) + "px";
+    taken.push([zc[0] - w / 2 - 4, ly - h / 2 - 2, zc[0] + w / 2 + 4, ly + h / 2 + 2, 4]);
+  }
+  // 지도 밖 장소: 가장자리에 방향 화살표와 직선거리
+  far.forEach(p => {
+    const [px, py] = f(p), cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    const ang = Math.atan2(py - cy, px - cx);
+    const dist = hav(med, p);
+    const dir = DIR8[((Math.round(-ang / (Math.PI / 4)) % 8) + 8) % 8];
+    const el = document.createElement("button");
+    el.className = "edge" + (st.added.has(p.id) ? " on" : "") + (anim ? " fade" : ""); el.style.setProperty("--d", ".6s");
+    el.dataset.pid = p.id;
+    el.setAttribute("aria-label", `${short(P[p.id].ko)}, 지도 밖 ${dir}쪽 직선 ${fmtKm(dist / 1000)}, 목록에서 보기`);
+    el.innerHTML = `<span><span style="display:inline-flex;transform:rotate(${(ang * 180 / Math.PI + 90).toFixed(0)}deg)">${IC.arrow}</span><span class="pd"></span>${esc(short(P[p.id].ko))}<small>${dir}쪽 직선 ${fmtKm(dist / 1000)}</small></span>`;
+    lab.appendChild(el);
+    const w = el.offsetWidth;
+    const ex = Math.min(W - w / 2 - 12, Math.max(w / 2 + 12, px)), ey = Math.min(vis - 60, Math.max(86, py));
+    el.style.left = ex.toFixed(1) + "px"; el.style.top = ey.toFixed(1) + "px";
+    taken.push([ex - w / 2 - 2, ey - 18, ex + w / 2 + 2, ey + 19, 8]);
+  });
+  // 이름표는 아직 고르지 않은 후보(빈 원)부터 둔다. 자리가 모자라면 고른 곳(채운 원)의 이름표를 뺀다(핀을 누르면 목록에서 보임)
+  // 장소 모드: 아직 고르지 않은 후보는 굵은 이름표, 고른 곳은 옅은 이름표(숙박 지도와 같은 글자)
+  const items = near.map((p, i) => { const cand = kind === "place" && !st.added.has(p.id); return { id: p.id, xy: xy[i], r: kind === "place" ? 10 : 6, cls: cand ? "plab" : "slab", html: esc(short(P[p.id].ko)), d: anim ? 0.3 + i * 0.07 : null, optional: cand ? null : 30 }; });
+  items.sort((a, b) => (a.optional == null ? 0 : 1) - (b.optional == null ? 0 : 1));
+  placeLabels(lab, items, taken, [10, 8, W - 10, vis - 10]);
+  if (kind === "place") applyPlaceFilter();
+}
+
+// ── 시트 내용 ──
+function stripHtml() {
+  const groups = [];
+  D.days.forEach(d => { const g = groups[groups.length - 1]; if (g && g.city === d.city) g.days.push(d); else groups.push({ city: d.city, days: [d] }); });
+  return `<div class="strip" aria-label="날짜">` + groups.map(g => `<div class="grp${g.days.length === 1 ? " one" : ""}"><div class="band">${g.city}</div><div class="chips">` +
+    g.days.map(d => { const { m, a } = md(d); return `<button class="chip" data-href="${m1Day(d.n)}" aria-pressed="false" aria-label="${d.n}일차 ${fmtDate(d)} ${d.city}"><b>${d.n}</b><small>${m}/${a} ${d.dow}</small></button>`; }).join("") +
+    `</div></div>`).join("") + `</div>`;
+}
+const COST = (() => { const C = D.costs_estimate, k = ["lodging", "transport", "entrance", "food"]; return { lo: k.reduce((a, x) => a + C[x][0], 0), hi: k.reduce((a, x) => a + C[x][1], 0), basis: C.basis.startsWith("추정") ? "추정" : C.basis }; })();
+
+// 일정 모드 처음(여행 개요). M1 화면 2와 같은 구성. 이 파일에서는 메뉴 뒤 바탕으로 쓴다
+function planHtml(anim) {
+  const [d0, d1] = [D.days[0], D.days[D.days.length - 1]];
+  const nf = Object.keys(D.flags).length, nights = D.cities.reduce((a, c) => a + st.nights[c.ko], 0);
+  const fid = Object.keys(D.flags)[0], fday = fid && D.days.find(d => idsOf(d).includes(fid));
+  let h = `<header class="hd"><h1>${fmtDate(d0)} – ${md(d1).a}일(${d1.dow})</h1>${nf ? `<button class="chk" data-href="${m1Day(fday.n)}" aria-label="확인 필요 ${nf}건 보기"><span>${IC.alert}확인 필요 ${nf}</span></button>` : ""}
+    <p class="sub">${D.dates.slice(0, 4)}년 · ${nights}박 ${D.days.length}일 · ${st.people}명 · 도시 ${D.cities.length}곳</p></header>`;
+  h += stripHtml();
+  h += `<ul class="cities">` + D.cities.map((c, i) => `<li class="${anim ? "rowin" : ""}" style="--d:${(0.25 + i * 0.05).toFixed(2)}s"><span class="cd${st.nights[c.ko] ? "" : " day"}"></span><span class="nm"><b>${c.ko}</b><span class="loc">${esc(c.local)}</span></span><span class="nt">${NIGHTS(c)}</span><span class="sm">${CITY_SUM[c.ko]}</span></li>`).join("") + `</ul>`;
+  h += `<button class="cost${anim ? " rowin" : ""}" style="--d:.5s" data-href="${M1}#s2"><span>예상 비용</span><b>${eur(COST.lo)}~${COST.hi.toLocaleString("en-US")}</b><span class="bs">${COST.basis}</span><span class="w">숙박·교통·입장·식비</span>${IC.chev}</button>`;
+  return h;
+}
+
+// 장소 설명 본문(M1의 placeBody와 같은 구성): 요약 · 상세 첫 단락 · 영업시간·가격(한국어는 프라도만, 참고, 원문 단추) · 출처
+function placeBody(id) {
+  const p = P[id], ds = D.desc[id], ko = D.hours_ko[id], fl = D.flags[id];
+  let s = `<div class="pbody"><p class="sum">${esc(ds ? ds.summary : p.line)}</p>`;
+  if (ds) s += `<p class="dtl">${esc(ds.detail0)}</p>`;
+  if (fl) s += `<p class="flagline">${IC.alert}<span>${esc(fl)}</span></p>`;
+  if (p.hrs || p.price) {
+    s += `<div class="facts">`;
+    const btn = label => `<button class="orig" aria-expanded="false" aria-label="영업시간·가격 원문(영어) 보기"><span>${label}</span>${IC.chev}</button>`;
+    if (ko) {
+      s += `<div class="fct"><div class="fk"><span>영업시간<span class="bs">참고</span></span>${btn("원문")}</div><div class="fv">${esc(ko.hours)}<small>${esc(ko.hours_note)}</small></div></div>`;
+      s += `<div class="fct"><div class="fk"><span>가격<span class="bs">참고</span></span></div><div class="fv">${esc(ko.price)}<small>${esc(ko.price_note)}</small></div></div>`;
+    } else {
+      s += `<div class="fct"><div class="fk"><span>영업시간·가격<span class="bs">참고</span> 원문(영어)만 있음</span>${btn("원문 보기")}</div></div>`;
+    }
+    s += `<div class="otx" hidden>${p.hrs ? `<p lang="en"><b>영업시간</b>${esc(p.hrs)}</p>` : ""}${p.price ? `<p lang="en"><b>가격</b>${esc(p.price)}</p>` : ""}${ko ? `<p>위 한국어 표기는 이 원문과 대조해 옮겼습니다.</p>` : ""}</div></div>`;
+  }
+  const attr = ds ? ds.attribution.replace(/ 이 설명은 위 출처를 바탕으로 만든 생성본입니다\.$/, "").replace(/\.$/, "") + "를 바탕으로 만든 생성 설명"
+    : "출처: " + D.attribution.split(". ")[0].replace(/^장소 설명: /, "");
+  return s + `<p class="src">${esc(attr)}</p></div>`;
+}
+
+// 화면 1: 여행 만들기
+const CAL0 = Date.UTC(2027, 3, 4); // 2027-04-04(일)부터 13주를 그린다
+const CAL_WEEKS = 13;
+const tripDays = () => Math.round((st.range[1] - st.range[0]) / DAY) + 1;
+function rangeText() {
+  const [s, e] = st.range, a = dParts(s), b = dParts(e);
+  return `${fmtD(s)} – ${a.m === b.m ? `${b.a}일(${b.w})` : fmtD(e)}`;
+}
+function calHtml() {
+  const [s, e] = st.range;
+  let h = `<div class="frow cal"><div class="wk" aria-hidden="true">${[...DOW].map(x => `<span>${x}</span>`).join("")}</div><div class="cb" id="cb" aria-label="달력, 위아래로 밀어 다른 주">`;
+  for (let w = 0; w < CAL_WEEKS; w++) {
+    h += `<div class="cr">`;
+    for (let k = 0; k < 7; k++) {
+      const t = CAL0 + (w * 7 + k) * DAY, p = dParts(t);
+      const cls = (t >= s && t <= e ? " in" : "") + (t === s ? " s" : "") + (t === e ? " e" : "");
+      h += `<button class="dy${cls}" data-t="${t}" aria-pressed="${t === s || t === e}" aria-label="${p.m}월 ${p.a}일 ${p.w}요일"><span class="n">${p.a}${p.a === 1 ? `<small>${p.m}월</small>` : ""}</span></button>`;
+    }
+    h += `</div>`;
+  }
+  return h + `</div></div>`;
+}
+const BUDGET = [["low", "저가"], ["mid", "중가"], ["high", "고가"]];
+const MEALS = [["light", "가볍게"], ["normal", "보통"], ["drink", "반주"], ["snack", "간식 포함"]];
+// 앱 기본값(app/src/state/store.js): 예산 중가, 하루 09:00~22:00, 식사 보통, 공항 없음
+const TRIP_STYLE = { budget: "mid", dayStart: "09:00", dayEnd: "22:00", meals: ["normal"] };
+function formHtml(anim) {
+  const days = tripDays();
+  const rowin = i => anim ? ` rowin" style="--d:${(0.2 + i * 0.05).toFixed(2)}s` : "";
+  let h = "";
+  h += `<div class="frow${rowin(0)}"><span class="lb">기간</span><span class="fv">${rangeText()}<span class="mu">${days - 1}박 ${days}일</span></span></div>`;
+  h += calHtml();
+  h += `<div class="frow${rowin(2)}"><span class="lb">인원</span><span class="stp"><button data-ppl="-1" aria-label="인원 줄이기"${st.people <= 1 ? " disabled" : ""}><i>${IC.minus}</i></button><b>${st.people}명</b><button data-ppl="1" aria-label="인원 늘리기"${st.people >= 20 ? " disabled" : ""}><i>${IC.plus}</i></button></span></div>`;
+  h += `<div class="frow${rowin(3)}"><span class="lb">취향</span><div class="hs" id="tastes" aria-label="취향 범주">` + CATS.map(c => { const on = st.tastes.has(c.id); return `<button class="tc" data-taste="${c.id}" aria-pressed="${on}"><span>${on ? IC.check : ""}${esc(c.ko)}</span></button>`; }).join("") + `</div></div>`;
+  const names = st.sel.map(id => esc(CAND_BY[id].ko));
+  h += `<div class="frow${rowin(4)}"><span class="lb">여행지</span><div class="rt" aria-label="고른 여행지 ${names.length}곳, 순서대로">${names.length ? names.join(IC.chevR) : `<span class="ph">지도에서 도시 점을 눌러 고르세요</span>`}</div></div>`;
+  const style = `예산 ${BUDGET.find(b => b[0] === TRIP_STYLE.budget)[1]} · 하루 ${TRIP_STYLE.dayStart}~${TRIP_STYLE.dayEnd} · 식사 ${TRIP_STYLE.meals.map(m => MEALS.find(x => x[0] === m)[1]).join("·")}`;
+  h += `<button class="mrow${rowin(5)}" aria-expanded="${st.more}"><span><b>더 정하기<span>공항 · 여행 형태</span></b><small>공항 정하지 않음 · ${style}</small></span>${IC.chev}</button>`;
+  h += `<div class="ex${st.more && !st.moreJust ? " open" : ""}"><div>${st.more ? moreHtml() : ""}</div></div>`;
+  return h;
+}
+function moreHtml() {
+  const opt = (list, on) => list.map(([k, v]) => `<button class="tc" aria-pressed="${on.includes(k)}"><span>${on.includes(k) ? IC.check : ""}${v}</span></button>`).join("");
+  return `<div class="m2"><h3>공항</h3>
+    <div class="fr2"><span class="lb">입국<small>첫날 도착</small></span><button class="fld">${IC.search}공항 검색</button><button class="fld">시각</button></div>
+    <div class="fr2"><span class="lb">출국<small>마지막 날</small></span><button class="fld">${IC.search}공항 검색</button><button class="fld">시각</button></div>
+    <p class="hint">고른 여행지 근처 공항을 먼저 보입니다.</p>
+    <h3>여행 형태</h3>
+    <div class="fr3"><span class="lb">예산</span><div class="opts">${opt(BUDGET, [TRIP_STYLE.budget])}</div></div>
+    <div class="fr3"><span class="lb">하루</span><div class="opts"><button class="fld v">${TRIP_STYLE.dayStart}</button><button class="fld v">${TRIP_STYLE.dayEnd}</button></div></div>
+    <div class="fr3"><span class="lb">식사</span><div class="opts">${opt(MEALS, TRIP_STYLE.meals)}</div></div></div>`;
+}
+
+// 화면 5: 장소 모드. "인기"는 그 도시 장소 순서의 앞 4곳과 취향에 들지 않는 곳, "취향"은 그 밖에서 고른 취향 범주에 드는 곳(시안 규칙. 점수·순위는 보이지 않는다)
+function placeGroups(ko) {
+  const ids = CITY_PL[ko] || [];
+  const taste = st.tastes.size ? ids.slice(4).filter(id => st.tastes.has(P[id].cat)) : [];
+  return { pop: ids.filter(id => !taste.includes(id)), taste };
+}
+function placeHtml(anim) {
+  const ko = st.pcity, c = cityOf(ko), ids = CITY_PL[ko] || [];
+  const nAdd = ids.filter(id => st.added.has(id)).length;
+  let h = `<div class="ph"><button class="cityb" aria-expanded="${st.cityList}" aria-label="도시 바꾸기, 지금 ${ko}"><b>${ko}</b><span class="loc">${esc(c.local)}</span>${IC.chev}</button><span class="cnt">고른 곳 <b id="nAdd">${nAdd}</b> / ${ids.length}</span></div>`;
+  if (st.cityList) h += `<div class="cl">` + D.cities.map(x => `<button class="tc" data-pcity="${x.ko}" aria-pressed="${x.ko === ko}"><span>${x.ko === ko ? IC.check : ""}${x.ko}</span></button>`).join("") + `</div>`;
+  const cats = CATS.filter(k => ids.some(id => P[id].cat === k.id));
+  h += `<div class="hs" aria-label="범주">` + [{ id: "all", ko: "전체" }, ...cats].map(k => { const n = k.id === "all" ? ids.length : ids.filter(id => P[id].cat === k.id).length; const on = st.pcat === k.id; return `<button class="tc" data-pcat="${k.id}" aria-pressed="${on}"><span>${on ? IC.check : ""}${esc(k.ko)} <small>${n}</small></span></button>`; }).join("") + `</div>`;
+  const { pop, taste } = placeGroups(ko);
+  let row = 0;
+  const li = (id, why) => {
+    const p = P[id], on = st.added.has(id), al = alias(p.ko);
+    return `<li class="pr${on ? " on" : ""}${anim ? " rowin" : ""}" data-id="${id}" data-cat="${p.cat}" style="--d:${(0.22 + row++ * 0.04).toFixed(2)}s">
+      <div class="prr"><button class="pm" aria-expanded="false"><span class="mk"></span><span class="tx"><span class="nm">${esc(short(p.ko))}</span><span class="sb">${why ? `<span class="why">${why}</span> · ` : ""}${al ? `${esc(al)} · ` : ""}<span class="loc" lang="es">${esc(p.local)}</span></span></span></button>
+      <button class="add" data-add="${id}" aria-pressed="${on}" aria-label="${esc(short(p.ko))} ${on ? "고른 곳에서 빼기" : "고른 곳에 넣기"}"><i>${on ? IC.check : IC.plus}</i></button></div>
+      <div class="ex"><div><div class="pcard">${placeBody(id)}</div></div></div></li>`;
+  };
+  h += `<div class="grpbox"><h3 class="gt">인기<small>${pop.length}곳</small></h3><ul class="pl">${pop.map(id => li(id, "")).join("")}</ul></div>`;
+  if (taste.length) {
+    const tn = CATS.filter(k => st.tastes.has(k.id) && taste.some(id => P[id].cat === k.id)).map(k => k.ko).join(" · ");
+    h += `<div class="grpbox"><h3 class="gt">취향: ${esc(tn)}<small>${taste.length}곳</small></h3><ul class="pl">${taste.map(id => li(id, "취향: " + esc(catKo(P[id].cat)))).join("")}</ul></div>`;
+  }
+  return h;
+}
+function applyPlaceFilter() {
+  const cat = st.pcat;
+  $$(".pr").forEach(li => { li.hidden = cat !== "all" && li.dataset.cat !== cat; });
+  $$(".grpbox").forEach(g => { g.hidden = ![...g.querySelectorAll(".pr")].some(li => !li.hidden); });
+  $$("#cv .ppin, #cv .edge").forEach(el => el.classList.toggle("dim", cat !== "all" && P[el.dataset.pid].cat !== cat));
+  $$("#cv .plab, #cv .slab").forEach(el => el.classList.toggle("dim", cat !== "all" && P[el.dataset.id].cat !== cat));
+}
+
+// 화면 6: 숙박 모드
+function cityDays() {
+  // 박 수로 도시별 날짜를 다시 센다. 이동하는 날은 도착 도시에 넣고 마지막 도시는 마지막 날까지(표본과 같은 방식)
+  const out = {}, stays = D.cities.filter(c => !c.daytrip_from), last = stays[stays.length - 1].ko;
+  let d = 1;
+  stays.forEach(c => { const n = st.nights[c.ko]; if (!n && c.ko !== last) { out[c.ko] = null; return; } out[c.ko] = [d, c.ko === last ? tripDays() : d + n - 1]; d += n; });
+  D.cities.filter(c => c.daytrip_from).forEach(c => (out[c.ko] = [c.days[0], c.days[0]]));
+  return out;
+}
+function stayHtml(anim) {
+  const need = tripDays() - 1;
+  const tot = D.cities.reduce((a, c) => a + st.nights[c.ko], 0);
+  const ok = tot === need;
+  let h = `<header class="hd"><h2>숙박 ${tot}박</h2><span class="chk" role="status">${ok ? `<span class="ok">${IC.check}기간과 맞음</span>` : `<span>${IC.alert}확인 필요: 기간은 ${need}박</span>`}</span>
+    <p class="sub">${rangeText()} · ${need}박 ${need + 1}일</p></header>`;
+  // 박 수 띠: 한 칸이 1박. 기간보다 많으면 넘친 칸, 모자라면 빈 칸
+  let idx = 0, cells = "";
+  D.cities.filter(c => st.nights[c.ko]).forEach(c => {
+    let cs = "";
+    for (let i = 0; i < st.nights[c.ko]; i++, idx++) cs += `<i class="${idx >= need ? "x" : ""}" style="--d:${(0.25 + idx * 0.05).toFixed(2)}s"></i>`;
+    cells += `<div class="g" style="flex:${st.nights[c.ko]}"><span>${c.ko}</span><div class="cs">${cs}</div></div>`;
+  });
+  if (tot < need) cells += `<div class="g" style="flex:${need - tot}"><span>빈 박</span><div class="cs">${'<i class="e"></i>'.repeat(need - tot)}</div></div>`;
+  h += `<div class="nb" role="img" aria-label="박 수 ${tot}박, 기간 ${need}박">${cells}</div>`;
+  const cd = cityDays();
+  h += `<ul class="sl">` + D.cities.map((c, i) => {
+    const n = st.nights[c.ko], z = ZONES[c.ko], r = cd[c.ko];
+    const dr = r ? (r[0] === r[1] ? `${r[0]}일` : `${r[0]}–${r[1]}일`) : "";
+    const sb = c.daytrip_from && !n ? `${c.daytrip_from}에서 당일 왕복 · 숙박 없음`
+      : !n ? `숙박 없음` : !z ? `추천 구역 없음(구역 자료 없음)` : z.name ? `${IC.pin}추천 구역<span class="loc">${esc(z.name)}</span>` : `${IC.pin}추천 구역 · 지도에서 보기`;
+    return `<li class="sr${st.scity === c.ko ? " on" : ""}${anim ? " rowin" : ""}" style="--d:${(0.22 + i * 0.05).toFixed(2)}s">
+      <button class="srm" data-sc="${c.ko}" aria-label="${c.ko} 지도에서 보기"><span class="cdt${n ? "" : " day"}"></span><span class="tx"><span class="nm"><b>${c.ko}</b><span class="loc">${esc(c.local)}</span><small>${dr}</small></span><span class="sb">${sb}</span></span></button>
+      <span class="stp"><button data-nd="-1" data-city="${c.ko}" aria-label="${c.ko} 1박 줄이기"${n <= 0 ? " disabled" : ""}><i>${IC.minus}</i></button><b>${n ? n + "박" : "당일"}</b><button data-nd="1" data-city="${c.ko}" aria-label="${c.ko} 1박 늘리기"${n >= 9 ? " disabled" : ""}><i>${IC.plus}</i></button></span></li>`;
+  }).join("") + `</ul>`;
+  return h;
+}
+
+// 화면 7: 메뉴 시트(오른쪽 위 메뉴 단추에서 내려오는 작은 시트)
+function menuHtml() {
+  const dd = D.data_date.split("-").map(Number);
+  return `<div class="mh"><h2>메뉴</h2></div>
+    <p class="msec">공유</p>
+    <div class="tiles">
+      <button class="tile" data-toast="1">${IC.link}<b>링크 복사</b><small>열 때 Key 필요</small></button>
+      <button class="tile" data-toast="1">${IC.share}<b>내보내기</b><small>KML · CSV 파일</small></button>
+    </div>
+    <button class="mi" data-toast="1">${IC.sliders}<span><b>설정</b><small>저장소 · Key · 역할 · 버전</small></span><span class="chev">${IC.chevR}</span></button>
+    <div class="mi">${IC.data}<span><b>데이터 기준일</b><small>장소 이름·설명·영업시간·가격</small></span><span class="v">${dd[0]}년 ${dd[1]}월 ${dd[2]}일</span></div>
+    <div class="mi src">${IC.book}<span><b>출처</b><p>${esc(D.attribution)}</p></span><span></span></div>`;
+}
+
+// ── 화면 그리기 ──
+function setSheet(fr) { document.documentElement.style.setProperty("--sh", Math.round(H * fr) + "px"); }
+function fracNow() {
+  if (st.mode === "new" || st.mode === "edit") return st.more ? FR.formMore : FR.form;
+  if (st.mode === "place") return FR.place;
+  if (st.mode === "stay") return FR.stay;
+  return FR.plan;
+}
+// 일정 모드 개요는 M1처럼 내용 높이에 맞춘다(화면 62% 안)
+function fitPlanSheet() {
+  const sc = $("#scroll"), segH = $("#seg").offsetHeight + 10;
+  document.documentElement.style.setProperty("--sh", Math.round(Math.min(H * FR.plan, 15 + segH + sc.scrollHeight)) + "px");
+}
+
+function animate(el, kf, opt) {
+  if (el._a) el._a.cancel();
+  if (RM) { const last = kf[kf.length - 1]; for (const k in last) el.style[k] = last[k]; return; }
+  el._a = el.animate(kf, { duration: 480, easing: "cubic-bezier(.3,.7,.2,1)", fill: "both", ...opt });
+}
+
+// 지도 층 바꾸기: 나라 크기(전체 경로·여행지 고르기) ↔ 도시 크기(장소·숙박)는 그 도시를 중심으로 확대·축소
+const BIG = l => l === "ov" || l === "pk";
+function cityPt(layer, ko) {
+  if (layer === "ov" && OV.f) return OV.f(cityOf(ko));
+  if (layer === "pk" && PK.xy) return PK.xy.get(TRIP_CID[ko]) || [W / 2, H * 0.3];
+  return [W / 2, H * 0.3];
+}
+function switchLayer(to, ko, trans) {
+  const from = curLayer;
+  ["ov", "pk", "cv"].forEach(k => $("#" + k).classList.toggle("off", k !== to));
+  const toEl = $("#" + to);
+  if (!trans || !from || RM) {
+    ["ov", "pk", "cv"].forEach(k => animate($("#" + k), [{ opacity: k === to ? 1 : 0, transform: "none" }], { duration: 1 }));
+  } else if (from === to) {
+    animate(toEl, [{ opacity: 0.2, transform: "scale(.97)" }, { opacity: 1, transform: "scale(1)" }], { duration: 320 });
+  } else {
+    const fromEl = $("#" + from);
+    if (BIG(from) && !BIG(to)) {
+      const [x, y] = cityPt(from, ko);
+      fromEl.style.transformOrigin = `${x}px ${y}px`;
+      animate(fromEl, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(5)" }], { duration: 520 });
+      toEl.style.transformOrigin = `${W / 2}px ${H * 0.18}px`;
+      animate(toEl, [{ opacity: 0, transform: "scale(.25)" }, { opacity: 1, transform: "scale(1)" }], { duration: 560, delay: 60 });
+    } else if (!BIG(from) && BIG(to)) {
+      const [x, y] = cityPt(to, ko);
+      toEl.style.transformOrigin = `${x}px ${y}px`;
+      animate(toEl, [{ opacity: 0, transform: "scale(4)" }, { opacity: 1, transform: "scale(1)" }]);
+      fromEl.style.transformOrigin = `${W / 2}px ${H * 0.18}px`;
+      animate(fromEl, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.3)" }], { duration: 380 });
+    } else {
+      animate(fromEl, [{ opacity: 1 }, { opacity: 0 }], { duration: 260 });
+      animate(toEl, [{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "scale(1)" }], { duration: 380, delay: 80 });
+    }
+  }
+  curLayer = to;
+}
+
+const LEGEND = `<p><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#3d6274"/></svg>고른 곳</span><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="#3d6274" fill-opacity=".12" stroke="#3d6274" stroke-opacity=".5"/><circle cx="7" cy="7" r="2.2" fill="#3d6274"/></svg>취향에 맞는 도시</span></p><p><span><svg viewBox="0 0 14 14"><circle cx="7" cy="7" r="2.4" fill="#5a5f62" fill-opacity=".6"/></svg>그 밖 후보 · 점을 눌러 고르기</span></p>`;
+function renderMap(prevKo, trans, enter) {
+  const m = st.mode, form = m === "new" || m === "edit";
+  $("#foot").classList.toggle("pick", form);
+  $("#foot").classList.toggle("hide", form && st.more);
+  $("#legend").hidden = !form;
+  $("#scale").hidden = form;
+  $(".mapnote").textContent = m === "stay" ? "도식 지도 · 구역 원은 위치 표시(경계 아님)" : "도식 지도 · 실제 지도 타일 아님";
+  if (form) {
+    $("#legend").innerHTML = LEGEND;
+    renderPick(enter);
+    switchLayer("pk", prevKo || "마드리드", trans);
+  } else if (m === "place" || m === "stay") {
+    const ko = m === "place" ? st.pcity : st.scity;
+    renderCity(ko, m, enter || trans);
+    setScale(CV.f);
+    switchLayer("cv", ko, trans);
+  } else {
+    renderOverview();
+    setScale(OV.f);
+    switchLayer("ov", prevKo || "마드리드", trans);
+  }
+}
+
+function renderChrome() {
+  const m = st.mode, form = m === "new" || m === "edit";
+  $("#tripLabel").textContent = m === "new" ? "새 여행" : D.title;
+  $("#tripBtn").setAttribute("aria-expanded", String(form));
+  $("#tripBtn").setAttribute("aria-label", m === "new" ? "새 여행 만들기" : `${D.title}, 여행 만들기·고치기 열기`);
+  // 여행이 없을 때(화면 1)는 일정 모드 자리에 여행 만들기가 열린다. 여행 고치기는 어느 모드도 아니다
+  const idx = { new: 0, plan: 0, place: 1, stay: 2 }[m];
+  const seg = $("#seg");
+  seg.dataset.m = idx == null ? "none" : String(idx);
+  seg.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(i === idx)));
+  const ft = $("#sfoot");
+  if (form) { ft.hidden = false; ft.innerHTML = `<button class="cta" data-href="${M1}#s2"${st.sel.length ? "" : " disabled"}>${m === "new" ? "일정 만들기" : `${IC.redo}일정 다시 만들기`}</button>`; }
+  else if (m === "stay") { ft.hidden = false; ft.innerHTML = `<button class="cta" data-href="${M1}#s2">${IC.redo}일정 다시 만들기</button>`; }
+  else { ft.hidden = true; ft.innerHTML = ""; }
+}
+
+function renderBody(anim, keep) {
+  const sc = $("#scroll"), top = keep ? sc.scrollTop : 0;
+  const cbTop = keep && $("#cb") ? $("#cb").scrollTop : null;
+  const tsLeft = keep && $("#tastes") ? $("#tastes").scrollLeft : 0;
+  const m = st.mode;
+  sc.innerHTML = m === "new" || m === "edit" ? formHtml(anim) : m === "place" ? placeHtml(anim) : m === "stay" ? stayHtml(anim) : planHtml(anim);
+  sc.scrollTop = top;
+  if ($("#cb")) $("#cb").scrollTop = cbTop ?? Math.floor((st.range[0] - CAL0) / DAY / 7) * 44;
+  if ($("#tastes")) $("#tastes").scrollLeft = tsLeft;
+  if (m === "place") applyPlaceFilter();
+  if (m === "stay") fixBand();
+}
+// 1박짜리 도시처럼 칸이 좁아 이름이 다음 이름과 겹치면 그 이름을 띠 아래로 내린다
+function fixBand() {
+  const gs = [...document.querySelectorAll(".nb .g")];
+  gs.forEach((g, i) => { const nx = gs[i + 1]; if (nx && g.firstElementChild.getBoundingClientRect().right > nx.firstElementChild.getBoundingClientRect().left - 4) g.classList.add("lo"); });
+  const nb = document.querySelector(".nb"); if (nb) nb.classList.toggle("haslo", !!document.querySelector(".nb .g.lo"));
+}
+
+function setMenu(on, anim) {
+  st.menu = on;
+  const mn = $("#msheet"), b = $("#menuBtn");
+  b.setAttribute("aria-expanded", String(on));
+  b.setAttribute("aria-label", on ? "메뉴 닫기" : "메뉴 열기: 공유, 내보내기, 설정");
+  b.innerHTML = on ? IC.close : IC.menu;
+  $("#scrim").classList.toggle("on", on);
+  if (on) { mn.innerHTML = menuHtml(); mn.hidden = false; mn.classList.remove("in"); if (anim) { void mn.offsetWidth; mn.classList.add("in"); } }
+  else mn.hidden = true;
+}
+
+let toastT;
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 1800); }
+
+// ── 주소(해시) ──
+function parseHash() {
+  const h = location.hash.slice(1);
+  if (h === "s5") return { mode: "place", pcity: "마드리드" };
+  if (h === "s6") return { mode: "stay", scity: "마드리드" };
+  if (h === "s7") return { mode: "plan", menu: true };
+  if (h === "plan") return { mode: "plan" };
+  if (h === "edit") return { mode: "edit" };
+  return { mode: "new" }; // #s1 또는 처음: 여행이 없을 때는 여행 만들기
+}
+const curCity = () => st.mode === "place" ? st.pcity : st.mode === "stay" ? st.scity : null;
+function apply(trans, enter) {
+  const s = parseHash(), prevKo = curCity();
+  st.mode = s.mode; st.popen = null; st.cityList = false;
+  if (s.pcity) st.pcity = s.pcity;
+  if (s.scity) st.scity = s.scity;
+  if (st.mode !== "new" && st.mode !== "edit") st.more = false;
+  renderChrome();
+  setSheet(fracNow());
+  renderBody(enter || trans, false);
+  if (st.mode === "plan") fitPlanSheet();
+  renderMap(prevKo || curCity(), trans, enter);
+  setMenu(!!s.menu, enter || trans);
+}
+function nav(h) { if (location.hash === "#" + h) apply(true, false); else location.hash = h; }
+
+// ── 상호작용 ──
+// 장소 모드: 목록 펼치기와 지도 핀 강조(그 자리 펼침)
+function togglePlace(id, fromMap) {
+  st.popen = st.popen === id ? null : id;
+  if (st.popen && st.pcat !== "all" && P[id].cat !== st.pcat) { st.pcat = "all"; renderBody(false, true); }
+  $$(".pr").forEach(li => { const on = li.dataset.id === st.popen; li.querySelector(".ex").classList.toggle("open", on); li.classList.toggle("sel", on); li.querySelector(".pm").setAttribute("aria-expanded", on); });
+  $$("#cv .ppin").forEach(g => g.classList.toggle("sel", g.dataset.pid === st.popen));
+  $$("#cv .plab, #cv .slab").forEach(g => g.classList.toggle("on", g.dataset.id === st.popen));
+  if (st.popen) { const li = $(`.pr[data-id="${st.popen}"]`), sc = $("#scroll"); setTimeout(() => sc.scrollTo({ top: li.offsetTop - (fromMap ? 4 : 60), behavior: RM ? "auto" : "smooth" }), 60); }
+}
+function toggleAdd(id) {
+  st.added.has(id) ? st.added.delete(id) : st.added.add(id);
+  const on = st.added.has(id), li = $(`.pr[data-id="${id}"]`), b = li.querySelector(".add");
+  li.classList.toggle("on", on);
+  b.setAttribute("aria-pressed", on); b.querySelector("i").innerHTML = on ? IC.check : IC.plus;
+  b.setAttribute("aria-label", `${short(P[id].ko)} ${on ? "고른 곳에서 빼기" : "고른 곳에 넣기"}`);
+  if (!RM) b.querySelector("i").animate([{ transform: "scale(.7)" }, { transform: "scale(1.12)" }, { transform: "scale(1)" }], { duration: 320, easing: "ease-out" });
+  $$(`#cv [data-pid="${id}"]`).forEach(g => g.classList.toggle("on", on));
+  $("#nAdd").textContent = (CITY_PL[st.pcity] || []).filter(x => st.added.has(x)).length;
+  toast(on ? `${short(P[id].ko)}: 고른 곳에 넣음` : `${short(P[id].ko)}: 고른 곳에서 뺌`);
+}
+
+document.addEventListener("click", e => {
+  if (e.target.id === "scrim") return setMenu(false, true);
+  const t = e.target.closest("button,[role=button]");
+  if (!t) return;
+  const ds = t.dataset;
+  if (t.id === "menuBtn") return setMenu(!st.menu, true);
+  if (t.id === "tripBtn") { if (st.menu) setMenu(false, true); return st.mode === "new" || st.mode === "edit" ? $("#scroll").scrollTo({ top: 0, behavior: "smooth" }) : nav("edit"); }
+  if (ds.toast) return toast("시안이라 이 단추는 동작하지 않습니다");
+  if (ds.mode) {
+    if (st.menu) setMenu(false, true);
+    const i = +ds.mode;
+    if (i === 0) { if (st.mode === "new" || st.mode === "plan") return; return void (location.href = `${M1}#s2`); }
+    return nav(i === 1 ? "s5" : "s6");
+  }
+  if (ds.href) return void (location.href = ds.href);
+  // 화면 1
+  if (ds.cid) {
+    const i = st.sel.indexOf(ds.cid);
+    i >= 0 ? st.sel.splice(i, 1) : st.sel.push(ds.cid);
+    renderPick(false); renderBody(false, true); renderChrome();
+    if (!RM && i < 0) { const g = $(`.cand[data-cid="${ds.cid}"] .sd`); g && g.animate([{ transform: "scale(.3)" }, { transform: "scale(1.15)" }, { transform: "scale(1)" }], { duration: 360, easing: "ease-out" }); }
+    return;
+  }
+  if (ds.t) {
+    const t0 = +ds.t;
+    if (!st.pickEnd || t0 < st.range[0]) { st.range = [t0, t0]; st.pickEnd = true; }
+    else { st.range = [st.range[0], t0]; st.pickEnd = false; }
+    return renderBody(false, true);
+  }
+  if (ds.taste) { st.tastes.has(ds.taste) ? st.tastes.delete(ds.taste) : st.tastes.add(ds.taste); renderBody(false, true); return renderPick(false); }
+  if (ds.ppl) { st.people = Math.min(20, Math.max(1, st.people + +ds.ppl)); return renderBody(false, true); }
+  if (t.classList.contains("mrow")) {
+    st.more = !st.more; st.moreJust = st.more; renderBody(false, true); setSheet(fracNow()); $("#foot").classList.toggle("hide", st.more);
+    if (st.more) requestAnimationFrame(() => requestAnimationFrame(() => { st.moreJust = false; $(".ex").classList.add("open"); }));
+    if (st.more) setTimeout(() => $("#scroll").scrollTo({ top: $(".mrow").offsetTop - 8, behavior: RM ? "auto" : "smooth" }), 80);
+    return;
+  }
+  // 화면 5
+  if (t.classList.contains("cityb")) { st.cityList = !st.cityList; return renderBody(false, true); }
+  if (ds.pcity) { const prev = st.pcity; st.pcity = ds.pcity; st.cityList = false; st.pcat = "all"; st.popen = null; renderBody(true, false); renderCity(st.pcity, "place", true); setScale(CV.f); if (prev !== st.pcity) animate($("#cv"), [{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "scale(1)" }], { duration: 420 }); return; }
+  if (ds.pcat) { st.pcat = ds.pcat; renderBody(false, true); return applyPlaceFilter(); }
+  if (ds.add) return toggleAdd(ds.add);
+  if (t.classList.contains("pm")) return togglePlace(t.closest(".pr").dataset.id, false);
+  if (ds.pid) return togglePlace(ds.pid, true);
+  if (t.classList.contains("orig")) { const box = t.closest(".facts").querySelector(".otx"), on = t.getAttribute("aria-expanded") !== "true"; t.setAttribute("aria-expanded", on); box.hidden = !on; return; }
+  // 화면 6
+  if (ds.sc) { if (st.scity === ds.sc) return; st.scity = ds.sc; $$(".sr").forEach(li => li.classList.toggle("on", li.querySelector(".srm").dataset.sc === st.scity)); renderCity(st.scity, "stay", true); setScale(CV.f); return animate($("#cv"), [{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "scale(1)" }], { duration: 420 }); }
+  if (ds.nd) { const c = ds.city; st.nights[c] = Math.max(0, Math.min(9, st.nights[c] + +ds.nd)); renderBody(false, true); if (c === st.scity) renderCity(st.scity, "stay", false); return; }
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("g[role=button]")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
+  if (e.key === "Escape" && st.menu) setMenu(false, true);
+});
+addEventListener("hashchange", () => apply(true, false));
+let rt;
+addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => { W = innerWidth; H = innerHeight; curLayer = null; setSheet(fracNow()); if (st.mode === "plan") fitPlanSheet(); renderMap(null, false, false); }, 150); });
+
+// 시트 끌어 올리기·내리기(A)
+(() => {
+  const g = $("#grab"), sh = $("#sheet");
+  let y0 = 0, h0 = 0, on = false;
+  g.addEventListener("pointerdown", e => { on = true; y0 = e.clientY; h0 = sh.offsetHeight; sh.classList.add("drag"); g.setPointerCapture(e.pointerId); });
+  g.addEventListener("pointermove", e => { if (!on) return; const px = Math.min(H * 0.92, Math.max(H * 0.2, h0 + (y0 - e.clientY))); document.documentElement.style.setProperty("--sh", px + "px"); });
+  g.addEventListener("pointerup", () => {
+    if (!on) return; on = false; sh.classList.remove("drag");
+    const cur = sh.offsetHeight / H, stops = [0.22, fracNow(), 0.88];
+    setSheet(stops.reduce((a, b) => Math.abs(b - cur) < Math.abs(a - cur) ? b : a));
+  });
+})();
+
+// ── 시작 ──
+apply(false, true);
+</script>
+</body>
+</html>
