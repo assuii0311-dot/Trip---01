@@ -118,6 +118,15 @@ export function useTripController(data, loader, opts = {}) {
     const leg = (a, b) => { const A = cityOf(a), B = cityOf(b); if (!A || !B) return null; const l = intercityLeg(A, B, inter).best; return { mode: l.mode, min: l.min, estimate: l.confidence === "estimate" }; };
     return tripAlternatives({ order: tripOrder, totalDays, picked: pickedBy, known: knownBy, tasteKnown: tasteKnownBy, fixed: fixedDays, tastes: prof.tastes, leg, dayCapacity: DAY_CAPACITY, destinations: data.cities, cityOf });
   }, [inter, tripOrder.join(","), totalDays, JSON.stringify(pickedBy), JSON.stringify(fixedDays), destStats, prof.tastes.join(",")]);
+  /**
+   * 두 여행지 사이의 이동(2판 추가: 개요 지도의 이동 시간 이름표, 문서 04 6절). 위 tripAlts의 leg와 같은 계산(E3 intercityLeg의 가장 빠른 수단)이다.
+   * 돌려주는 값 {mode, min, km, perDay, confidence("computed" 계산 | "estimate" 추정)}. 도시 간 자료를 읽는 중이면 undefined, 계산할 수 없으면 null
+   */
+  const interLeg = (a, b) => {
+    if (!inter) return undefined;
+    const A = cityById(a), B = cityById(b); if (!A || !B) return null;
+    try { const l = intercityLeg(A, B, inter).best; return l ? { mode: l.mode, min: l.min, km: l.km ?? null, perDay: l.perDay ?? null, confidence: l.confidence } : null; } catch { return null; }
+  };
   /** 장소 수준 대안(같은 범주, 2km 안). 1판은 열어 둔 상세 하나에 대해 계산했다 */
   const placeAltsOf = (id) => { const p = id ? getPlace(id) : null; return p ? placeAlternatives(p, data.tier1.filter((q) => q.city === p.city)) : []; };
 
@@ -382,7 +391,7 @@ export function useTripController(data, loader, opts = {}) {
     // 상태
     plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift,
     // 계산값
-    prof, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, dViews, tripAlts, pickedBy,
+    prof, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, dViews, tripAlts, pickedBy, interLeg,
     getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
     // 계획 편집
     setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest,

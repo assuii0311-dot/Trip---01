@@ -1,14 +1,18 @@
 // 2판 앱 틀(T-078 1단계): 위는 지도 자리, 떠 있는 두 단추(여행 이름, 메뉴), 아래 시트와 모드 구분 단추. docs/03-screen-flow.md(2판), docs/04-design-rules.md(2판).
 // 주소 체계(nav2)를 모드·날짜·펼침·덮개와 맞추고, 뒤로 가기는 직전 모드·날짜로 간다.
-// 이번 단계에 그리는 것: 일정 모드의 여행 개요(머리, 날짜 띠, 도시 줄)와 날짜를 고른 상태의 머리·날짜 띠.
-// 지도(2단계), 하루 타임라인, 장소·숙박 모드, 여행 시트, 메뉴의 내용은 다음 단계에서 채운다(지금은 제목과 "준비 중").
+// 1단계: 일정 모드의 여행 개요(머리, 날짜 띠, 도시 줄)와 날짜를 고른 상태의 머리·날짜 띠.
+// 2단계: 지도(map2.js). 여행 개요는 전체 경로, 날짜를 고르면 그날 도시로 확대한 번호 핀과 도보 경로. 장소·숙박 모드의 지도는 다음 단계에서 연결한다(지금은 전체 경로).
+// 하루 타임라인, 장소·숙박 모드, 여행 시트, 메뉴의 내용은 다음 단계에서 채운다(지금은 제목과 "준비 중").
 import { html, useEffect, useRef, useState } from "../lib.js";
 import { useTripController } from "./controller.js";
 import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2 } from "../state/nav2.js";
 import { Sheet, SHEET_RULE, ModeSwitch, DateStrip, TripFab, MenuFab, MapButton, StoryHead, Toast } from "./components.js";
 import { Icon, CityArt, CompassRose } from "./icons.js";
 import { dayRuns, cityRows, periodTitle, tripSubline, tripLabel, longDate, nightsText, dayRangeText } from "./model.js";
+import { TripMap } from "./map2.js";
+import { overviewScene, dayScene } from "./mapmodel.js";
 import { destName } from "../data/dest.js";
+import { placeName } from "../data/places.js";
 
 /** 1판 화면 주소(?ui=2를 뺀다. 공유 링크의 ?repo= 같은 다른 값은 남긴다) */
 const v1Href = () => { try { const u = new URL(location.href); u.searchParams.delete("ui"); return u.pathname + u.search; } catch { return "./"; } };
@@ -110,6 +114,33 @@ export function App2({ data, loader }) {
   /** 모드 단추: 덮개가 열린 채 지금 모드를 누르면 덮개만 닫는다 */
   const onMode = (k) => (overlay && k === nav.mode ? closeOverlay() : go({ mode: k, overlay: null, place: null }));
 
+  // --- 지도 장면(2단계): 일정 모드에서 날짜를 고르면 그날 지도, 그 밖에는 여행 개요(전체 경로) ---
+  // 식당·카페처럼 도시 파일(2등급)에 있는 장소는 그 도시 파일을 읽어야 좌표를 안다. 읽는 동안은 지도를 기다리게 한다
+  const [tier2Done, setTier2Done] = useState(() => new Set());
+  /** 바탕 지도에서 감출 그 도시의 원어 이름들 */
+  const baseNames = (id) => { const n = (t.cityById(id) || {}).n || {}; return [n.local, n.es, n.en, n.ca, n.eu, n.gl].filter(Boolean); };
+  let mapScene = null;
+  if (hasTrip) {
+    const dd = nav.mode === "plan" && day ? t.days[day - 1] : null;
+    if (dd) {
+      const c = t.cityById(dd.cityId);
+      const it = (plan.itinerary && plan.itinerary.days || []).find((x) => x.date === dd.date) || null;
+      mapScene = dayScene({ n: day, city: c ? { id: c.id, name: destName(c), local: localName(c), lat: c.lat, lon: c.lon } : null, itineraryDay: it, getPlace: t.getPlace, nameOf: placeName, hideNames: baseNames(dd.cityId) });
+      if (mapScene.missing && !tier2Done.has(dd.cityId)) mapScene.pending = true;
+    } else {
+      mapScene = overviewScene({ rows, cityOf: t.cityById, nameOf: cityName, localOf: (id) => localName(t.cityById(id)), legOf: t.interLeg, namesOf: baseNames });
+    }
+  }
+  const missingCity = mapScene && mapScene.kind === "day" && mapScene.missing && !tier2Done.has(t.days[day - 1].cityId) ? t.days[day - 1].cityId : null;
+  useEffect(() => {
+    if (!missingCity) return;
+    let live = true;
+    t.loader.tier2(missingCity).catch(() => {}).then(() => { if (live) setTier2Done((s) => new Set([...s, missingCity])); });
+    return () => { live = false; };
+  }, [missingCity]);
+  /** 개요 지도에서 도시를 누르면 그 도시의 첫날로 */
+  const onMapCity = (id) => { const r = rows.find((x) => x.cityId === id); if (r && r.first) pickDay(r.first); };
+
   // --- 시트 내용 ---
   let sheetLabel = "여행 일정", frac = SHEET_RULE.base, fit = false, body;
   if (!hasTrip) {
@@ -147,7 +178,7 @@ export function App2({ data, loader }) {
   useEffect(() => { if (overlay === "menu" && menuHead.current) menuHead.current.focus(); }, [overlay]);
 
   return html`<div class="ui2">
-    <div class="u2-map" aria-hidden="true"></div>
+    <${TripMap} scene=${mapScene} onCity=${onMapCity} label=${mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : "지도: 여행 경로"} />
     <div class="u2-frame" aria-hidden="true"></div>
     <div class="u2-foot">
       ${hasTrip && nav.mode === "plan" && day && !overlay && html`<${MapButton} icon="chevLeft" label="전체 경로" onClick=${() => pickDay(null)} />`}
