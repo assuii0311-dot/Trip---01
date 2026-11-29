@@ -59,6 +59,33 @@ export function Sparks({ play }) {
   </span>`;
 }
 
+// ── 그 자리 펼침(T-078 4단계, 문서 04 7절: 펼침·접힘은 높이 바뀜 0.3초) ──
+/**
+ * 펼침 틀: open이 바뀌면 높이가 0에서 내용 높이로(또는 거꾸로) 0.3초 동안 바뀐다(격자 줄 0fr ↔ 1fr, 시안 B1 .ex).
+ * 접히는 동안은 마지막 내용을 그대로 보이고, 다 접히면 내용을 지운다. 동작 줄이기에서는 바로 열고 닫는다.
+ * cls: 바깥 상자의 클래스(기본 u2-ex), style: 바깥 상자의 스타일(예: --lift). 안쪽 자르개(u2-fold-clip)는 여백이 없어야 0 높이까지 접힌다
+ */
+export function Fold({ open = false, cls = "u2-ex", style = null, children }) {
+  const [phase, setPhase] = useState(open ? "opening" : "closed"); // closed | opening | open | closing
+  const last = useRef(children);
+  if (open) last.current = children;
+  useEffect(() => {
+    if (open) {
+      if (prefersReducedMotion()) { setPhase("open"); return; }
+      setPhase("opening");
+      // 0 높이로 한 번 그린 뒤 펼친다(바로 바꾸면 움직임 없이 열린다)
+      let r2 = 0; const r1 = requestAnimationFrame(() => { r2 = requestAnimationFrame(() => setPhase("open")); });
+      return () => { cancelAnimationFrame(r1); cancelAnimationFrame(r2); };
+    }
+    if (prefersReducedMotion()) { setPhase("closed"); return; }
+    setPhase((ph) => (ph === "closed" ? ph : "closing"));
+    const tm = setTimeout(() => setPhase("closed"), 320);
+    return () => clearTimeout(tm);
+  }, [open]);
+  if (!open && phase === "closed") return null;
+  return html`<div class=${cls + (open && phase === "open" ? " is-open" : "")} style=${style}><div class="u2-fold-clip">${open ? children : last.current}</div></div>`;
+}
+
 // ── 시트 ──
 /**
  * 아래 시트(문서 04 4·5절): 크림 바탕, 위 모서리 22px, 손잡이, 살짝 튀는 등장. 높이 단계는 low·auto·high(nav2 SHEET_STEPS).

@@ -408,6 +408,8 @@ export function useTripController(data, loader, opts = {}) {
     prof, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, dViews, tripAlts, pickedBy, interLeg,
     getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
     getPlan: () => planRef.current, // 2판 추가(T-078 3단계): 기다리는 동작이 끝난 뒤 다시 그리기 전의 최신 계획을 읽는다(알림 글)
+    // 2판 추가(T-078 4단계): 장소 설명 펼침이 쓰는 기준 데이터(범주 이름, E5 색인)와 제안 대상(1판 app.js의 placeTarget, 메모 제안)
+    categories: data.categories, e5Index: data.e5Index, placeTarget,
     // 계획 편집
     setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest,
     moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,

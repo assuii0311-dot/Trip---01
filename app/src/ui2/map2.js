@@ -30,6 +30,10 @@ const OSM_COPYRIGHT = "https://www.openstreetmap.org/copyright";
 /** 여행이 없을 때 보이는 곳: 스페인 전체 */
 const SPAIN = { center: [-3.7, 40.0], zoom: 4.6 };
 const ZOOM_MS = 700; // 도시 확대·축소(문서 04 7절: 0.6~0.8초)
+/** 펼친 장소의 핀을 둘 칸의 위쪽: 떠 있는 단추(위 여백 16 + 높이 44) 아래 8px. 추정: 노치가 있는 기기는 안전 영역만큼 더 내려가야 하나 여기서는 재지 않는다 */
+const FOCUS_TOP = 68;
+/** 그 칸의 아래쪽: 시트 위의 지도 아래 줄(전체 경로 단추 44px + 간격 10px)을 비킨다(추정) */
+const FOCUS_FOOT = 54;
 /** 장면 종류마다 처음 한 번만 등장 움직임을 보인다(문서 04 7절: 날짜를 바꾸거나 다시 그릴 때 되풀이하지 않는다). 앱을 새로 열면 다시 */
 const played = { overview: false, day: false, places: false, stay: false };
 
@@ -457,6 +461,19 @@ export function createTripMap(host, cb = {}) {
     });
   }
 
+  /**
+   * 펼친 장소의 핀을 지도에 보이는 칸(위 단추 아래 FOCUS_TOP ~ 시트 위 지도 아래 줄 위 FOCUS_FOOT)의 가운데로 옮긴다. 확대 정도는 그대로 둔다.
+   * 지도 가운데(상자 가운데)와 보이는 칸 가운데의 차이만큼 핀 아래의 점을 새 가운데로 잡는다. 그 핀이 지금 장면에 없으면 false
+   */
+  function centerFocus(ms) {
+    const L = S.layer, p = S.focus && L ? L.points.find((q) => q.id === S.focus) : null;
+    if (!p) return false;
+    const { H } = size(), bottom = Math.max(FOCUS_TOP + 24, H - S.bottom - FOCUS_FOOT);
+    S.pendingLayout = true; // 옮긴 뒤(moveend) 이름표를 떠 있는 단추·지도 아래 줄을 피해 다시 놓는다
+    map.easeTo({ center: map.unproject([p.xy[0], p.xy[1] + H / 2 - (FOCUS_TOP + bottom) / 2]), duration: reduced ? 0 : ms, essential: true });
+    return true;
+  }
+
   function updateScale() {
     const { W } = size(), r = visRect(0);
     const c = map.unproject([W / 2, (r.y0 + r.y1) / 2]);
@@ -532,7 +549,7 @@ export function createTripMap(host, cb = {}) {
       }
       updateScale();
     },
-    /** 펼친 장소 강조: 금빛 고리와 이름표(겹쳐도 보인다). 화면 밖이면 그 핀으로 옮기고, 한 번 반짝인다 */
+    /** 펼친 장소 강조: 금빛 고리와 이름표(겹쳐도 보인다). 그 핀을 보이는 칸(위 단추 아래 ~ 시트 위)의 가운데로 옮기고(T-078 4단계), 한 번 반짝인다 */
     setFocus(id) {
       if (S.focus === id) return;
       S.focus = id || null;
@@ -542,11 +559,7 @@ export function createTripMap(host, cb = {}) {
       relayout();
       const p = S.focus && L.points.find((q) => q.id === S.focus);
       if (!p) return;
-      const r = visRect(40);
-      if (p.xy[0] < r.x0 || p.xy[0] > r.x1 || p.xy[1] < r.y0 + 60 || p.xy[1] > r.y1) {
-        // 핀이 보이는 칸(시트 위)의 가운데에 오게: 지도 가운데(상자 가운데)와 보이는 칸 가운데의 차이만큼 아래 점을 새 가운데로
-        map.easeTo({ center: map.unproject([p.xy[0], p.xy[1] + size().H / 2 - (r.y0 + r.y1) / 2]), duration: reduced ? 0 : 450, essential: true });
-      }
+      centerFocus(450);
       sparkle(p.el.querySelector("svg") || p.el);
     },
     /** 시트 높이(px). 지도에 보이는 칸이 바뀐다: 사용자가 지도를 움직이지 않았으면 장면을 다시 맞추고, 움직였으면 보던 가운데를 지킨다 */
@@ -555,6 +568,8 @@ export function createTripMap(host, cb = {}) {
       if (v === S.bottom) return;
       const d = v - S.bottom; S.bottom = v;
       if (!S.scene) { updateScale(); return; }
+      // 펼친 장소가 있으면(시트가 82%까지 올라간다) 장면 전체를 다시 맞추지 않고 그 핀을 새 칸의 가운데로(T-078 4단계)
+      if (S.focus && centerFocus(450)) return;
       // 장면을 바꾸며 날아가는 중이면 남은 시간 안에 새 칸으로 다시 맞춘다(전체 0.7초를 넘기지 않게)
       const left = (S.flightEnd || 0) - performance.now();
       if (!S.userMoved) fit(S.scene, reduced ? 0 : left > 0 ? Math.max(200, left) : 450);

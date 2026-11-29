@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultNav2, applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, loadNav2, initialNav2, NAV2_KEY, MODES, SHEET_STEPS } from "../../app/src/state/nav2.js";
+import { defaultNav2, applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, loadNav2, initialNav2, pendingNav2, restoreNav2, NAV2_KEY, MODES, SHEET_STEPS } from "../../app/src/state/nav2.js";
 
 const memStorage = () => { const mem = new Map(); return { mem, getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) }; };
 const CTX = { dayCount: 10, cityIds: ["Q2807", "Q5836", "Q8717"], hasPlace: (id) => ["Q160112", "osm:n1308942334"].includes(id) };
@@ -129,4 +129,40 @@ test("nav2: 앱을 열 때의 처음 위치(기기 값 + 주소)", () => {
   assert.deepEqual(initialNav2(s, "#places/Q9999", CTX), { mode: "places", day: 2, city: null, place: null, overlay: null, sheet: "high" }); // 여행에 없는 도시
   assert.deepEqual(initialNav2(s, "#plan/12", CTX), { mode: "plan", day: null, city: "Q2807", place: null, overlay: null, sheet: "high" }); // 없는 날짜는 개요
   assert.equal(initialNav2(s, "#menu", CTX).overlay, "menu"); assert.equal(initialNav2(s, "#menu", CTX).mode, "stay");
+});
+
+test("nav2: 처음 주소에서 빠진 날짜·펼침을 기억했다가 계획을 읽은 뒤 되살린다(T-078 4단계)", () => {
+  // 계획이 없는 기기에서 공유 링크를 열었다: 날짜가 없어 개요로 다듬어졌다
+  const empty = { dayCount: 0, cityIds: [], hasPlace: (id) => id === "Q160112" };
+  const h = hashToNav2("#plan/2/p/Q160112");
+  const first = initialNav2(memStorage(), "#plan/2/p/Q160112", empty);
+  assert.equal(first.day, null); assert.equal(first.place, "Q160112"); // 1등급 장소는 계획 없이도 안다
+  const pend = pendingNav2(h, first);
+  assert.deepEqual(pend, { mode: "plan", day: 2 });
+  // 계획을 읽은 뒤
+  const r = restoreNav2(first, pend, CTX);
+  assert.equal(r.nav.day, 2); assert.equal(r.nav.place, "Q160112"); assert.equal(r.rest, null);
+  assert.equal(navToHash2(r.nav), "#plan/2/p/Q160112");
+  // 도시 파일(2등급)의 장소는 그 파일을 읽기 전에는 모른다: 날짜만 먼저 되살리고 펼침은 남긴다
+  const p2 = pendingNav2(hashToNav2("#plan/2/p/osm:n9"), initialNav2(memStorage(), "#plan/2/p/osm:n9", empty));
+  assert.deepEqual(p2, { mode: "plan", day: 2, place: "osm:n9" });
+  const r1 = restoreNav2(defaultNav2(), p2, CTX);
+  assert.equal(r1.nav.day, 2); assert.equal(r1.nav.place, null); assert.deepEqual(r1.rest, { mode: "plan", place: "osm:n9" });
+  const r2 = restoreNav2(r1.nav, r1.rest, { ...CTX, hasPlace: (id) => id === "osm:n9" });
+  assert.equal(r2.nav.place, "osm:n9"); assert.equal(r2.rest, null);
+  // 장소 모드의 도시
+  const p3 = pendingNav2(hashToNav2("#places/Q5836"), sanitizeNav2(applyNav2(defaultNav2(), { mode: "places", city: "Q5836" }), empty));
+  assert.deepEqual(p3, { mode: "places", city: "Q5836" });
+  assert.equal(restoreNav2(defaultNav2(), p3, CTX).nav.city, "Q5836");
+  // 덮개와 시트 높이는 그대로 둔다
+  const withMenu = applyNav2(defaultNav2(), { overlay: "menu", sheet: "high" });
+  const r3 = restoreNav2(withMenu, pend, CTX);
+  assert.equal(r3.nav.overlay, "menu"); assert.equal(r3.nav.sheet, "high"); assert.equal(r3.nav.day, 2);
+  // 빠진 것이 없거나 덮개 주소면 기억할 것이 없다
+  assert.equal(pendingNav2(hashToNav2("#plan/2"), sanitizeNav2(applyNav2(defaultNav2(), { day: 2 }), CTX)), null);
+  assert.equal(pendingNav2(hashToNav2("#menu"), defaultNav2()), null);
+  assert.equal(pendingNav2(null, defaultNav2()), null);
+  assert.deepEqual(restoreNav2(defaultNav2(), null, CTX), { nav: defaultNav2(), rest: null });
+  // 계획을 읽어도 그 날짜가 없으면 남겨 둔다(다른 여행을 읽는 중일 수 있다)
+  assert.deepEqual(restoreNav2(defaultNav2(), { mode: "plan", day: 12 }, CTX).rest, { mode: "plan", day: 12 });
 });

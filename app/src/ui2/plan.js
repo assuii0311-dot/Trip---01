@@ -3,16 +3,17 @@
 // 하루: 머리말 "N일째 이야기", 그날 제목, 시각 범위·장소 수·도보 합계, 도시 사이 이동 카드, 시간 비례 타임라인(블록, 이동 막대, 빈 시간, 식사, 확인 필요 줄).
 // 블록 메뉴(머무는 시간, 예약 시각, 잠금, 다른 날로 옮기기, 빼기)와 날짜 머리 메뉴(이 날·전체 다시 만들기)는 controller의 1판 동작을 쓰고,
 // 역할에 따라 1판 S5처럼 막거나(공유자) 제안으로 돌린다(서브). 1판 screens/s5_itinerary.js·components/cost_panel.js에서 복사(T-078)한 곳은 그 자리에 적었다.
-// 블록·핀을 누르면 주소에 /p/장소 ID를 붙이고 블록 아래에 자리를 펼친다(설명 내용은 4단계).
+// 블록·핀을 누르면 주소에 /p/장소 ID를 붙이고 블록 바로 아래에 장소 설명(placebody.js)을 0.3초 동안 펼친다(T-078 4단계).
+// 펼친 설명의 대안 장소를 누르면 같은 자리에서 그 장소 설명으로 바꾸고(돌아가기 단추), 그날 블록에 없는 장소를 주소로 열면 타임라인 위에 따로 펼친다.
 import { html, useEffect, useRef, useState } from "../lib.js";
-import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, sparkle } from "./components.js";
+import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, dur, dist, checkReasons, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, costRows, costSummary, ESTIMATE_NOTE, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, dur, dist, checkReasons, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
-import { placeLine } from "../data/places.js";
 import { destName, inDest } from "../data/dest.js";
+import { PlaceBody } from "./placebody.js";
 
 const MEAL_KO = { lunch: "점심", dinner: "저녁", snack: "간식" }; // 1판 S5에서 복사(T-078)
 const DWELL_STEP = 15, DWELL_MIN = 15, DWELL_MAX = 600; // 1판 S5 체류 입력의 범위와 단위(분)
@@ -196,11 +197,21 @@ function OverflowRow({ t, pui }) {
 // ── 하루 ──
 /**
  * 일정 모드의 하루(문서 03 2판): 머리말 "N일째 이야기", 그날 제목(데이터에 없으므로 대표 장소 이름 1~2개), 날짜·도시, 시각 범위·장소 수·도보 합계(추정),
- * 날짜 머리 메뉴, 날짜 띠, 도시 사이 이동 카드, 시간 비례 타임라인. place: 펼친 장소 ID, onToggle(id): 블록을 누를 때
+ * 날짜 머리 메뉴, 날짜 띠, 도시 사이 이동 카드, 시간 비례 타임라인. place: 펼친 장소 ID, onToggle(id): 블록을 누를 때,
+ * onShow(id): 펼친 설명 안에서 다른 장소를 펼칠 때(대안 장소, 돌아가기), openPlace(n, id): 다른 날로 가서 그 장소를 펼친다
  */
-export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle, pui }) {
+export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle, onShow, openPlace, pui }) {
   const bd = t.days[n - 1], date = bd.date;
   const it = itinDayOf(t.plan, date);
+  // 펼칠 자리(T-078 4단계): 펼친 장소가 그날 블록에 있으면 그 블록 아래. 없으면(대안 장소를 눌렀을 때) 직전에 펼쳐 둔 블록 아래에서 바꿔 보이고,
+  // 그런 블록도 없으면(주소로 바로 열었을 때) 타임라인 위에 따로 펼친다
+  const ids = it ? dayPlaceIds(it) : [];
+  const anchorRef = useRef({ n: null, id: null });
+  let anchor = null;
+  if (place && ids.includes(place)) anchor = place;
+  else if (place && anchorRef.current.n === n && ids.includes(anchorRef.current.id)) anchor = anchorRef.current.id;
+  anchorRef.current = { n, id: anchor };
+  const loose = place && !anchor ? place : null;
   const title = it ? dayTitle(it, t.getPlace) : "";
   const cityId = (it && it.cityId) || bd.cityId;
   const st = it && it.items.length ? dayStats(it) : null;
@@ -211,11 +222,11 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
   useEffect(() => {
     if (!place) return;
     const tm = setTimeout(() => {
-      const el = typeof document !== "undefined" && [...document.querySelectorAll(".ui2 [data-block]")].find((e) => e.getAttribute("data-block") === place); if (!el) return;
+      const el = typeof document !== "undefined" && ([...document.querySelectorAll(".ui2 [data-block]")].find((e) => e.getAttribute("data-block") === (anchor || place)) || document.querySelector(".ui2 .u2-ex.is-loose")); if (!el) return;
       const sc = el.closest(".u2-scroll"); if (!sc) return;
-      const r = el.getBoundingClientRect(), sr = sc.getBoundingClientRect(), nx = el.nextElementSibling;
-      const bottom = nx && nx.classList.contains("u2-ex") ? nx.getBoundingClientRect().bottom : r.bottom;
-      if (r.top < sr.top + 8 || bottom > sr.bottom - 8) sc.scrollTo({ top: Math.max(0, sc.scrollTop + r.top - sr.top - 12), behavior: "smooth" });
+      // 설명은 블록 아래로 길게 펼쳐지므로(펼치는 중에는 높이를 아직 모른다) 블록이 시트 위쪽 1/3 밖에 있으면 블록 머리를 시트 위로 올린다
+      const r = el.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+      if (r.top < sr.top + 8 || r.top > sr.top + sr.height / 3) sc.scrollTo({ top: Math.max(0, sc.scrollTop + r.top - sr.top - 12), behavior: prefersReducedMotion() ? "auto" : "smooth" });
     }, 140);
     return () => clearTimeout(tm);
   }, [place, n]);
@@ -224,10 +235,11 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
     ${t.plan.itinerary && html`<${DriftLine} t=${t} pui=${pui} />`}
     ${t.genBusy && html`<p class="u2-busy" role="status">일정을 만드는 중…</p>`}
     ${it && it.intercity && html`<${IntercityCard} t=${t} ic=${it.intercity} />`}
+    <${Fold} open=${!!loose} cls="u2-ex is-loose"><${LooseCard} t=${t} id=${loose} n=${n} onShow=${onShow} onClose=${() => onToggle(loose)} openPlace=${openPlace} /></${Fold}>
     ${!t.plan.itinerary ? html`<${NoPlanNote} t=${t} />`
       : !it ? html`<p class="u2-note">이 날의 일정이 없습니다. 기간이나 박 수가 바뀌었으면 일정을 다시 만드세요.</p>`
       : !it.items.length ? html`<p class="u2-note">이 날에 넣은 장소가 없습니다.</p>`
-      : html`<${Timeline} key=${date} t=${t} n=${n} it=${it} bd=${bd} open=${place} onToggle=${onToggle} pui=${pui} />`}
+      : html`<${Timeline} key=${date} t=${t} n=${n} it=${it} bd=${bd} open=${anchor} shown=${place} onToggle=${onToggle} onShow=${onShow} pui=${pui} />`}
     ${it && it.items.length > 0 && t.role === "sub" && html`<p class="u2-small-note u2-rolenote">서브 수립자: 블록 메뉴에서 머무는 시간·날짜·빼기를 바꾸면 제안으로 보내집니다.</p>`}
     ${it && it.items.length > 0 && t.role === "viewer" && html`<p class="u2-small-note u2-rolenote">열람만 할 수 있습니다.</p>`}`;
 }
@@ -282,7 +294,7 @@ function useLongPress(fire, ms = 520) {
  * 시간 비례 타임라인(문서 04 5절, 시안 B1 #s3): 왼쪽 시각 눈금, 머무는 시간에 비례한 블록(최소 44px), 블록 사이 이동 막대, 빈 시간 점선 상자, 식사 칸.
  * 구간과 높이는 순수 함수(daymodel.daySegments, layoutTimeline)가 정한다. 블록을 누르면 펼치고(주소 /p/ID), 메뉴 단추나 길게 누르기로 블록 메뉴를 연다
  */
-function Timeline({ t, n, it, bd, open, onToggle, pui }) {
+function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui }) {
   const [cls, setCls] = useState(() => (!timelineIntroShown ? "is-grow" : lastTimelineDay != null && n < lastTimelineDay ? "is-prev" : "is-next"));
   useEffect(() => { timelineIntroShown = true; lastTimelineDay = n; const tm = setTimeout(() => setCls(""), ANIM_MS); return () => clearTimeout(tm); }, []);
   const plan = t.plan;
@@ -300,14 +312,17 @@ function Timeline({ t, n, it, bd, open, onToggle, pui }) {
     return {};
   };
   const L = layoutTimeline(segs, { k, size });
+  // 긴 블록은 펼친 설명을 이름 줄 바로 아래(블록 안 빈 자리)부터 보인다(시안 B1 --lift). Block이 글 아래 빈 높이를 재어 알린다
+  const [lift, setLift] = useState({ id: null, px: 0 });
+  const onLift = (id, px) => setLift((x) => (x.id === id && x.px === px ? x : { id, px }));
   let bi = 0, li = 0;
   const ticks = (g) => g.ticks.map((x) => html`<span class="u2-tk" key=${"k" + x.t} style=${{ top: x.y + "px" }}>${hhmm(x.t)}</span><span class="u2-hl" key=${"l" + x.t} style=${{ top: x.y + "px" }}></span>`);
   return html`<div class=${"u2-tl" + (cls ? " " + cls : "")} aria-label=${`${n}일째 시간표`}>
     ${L.segs.map((g, gi) => {
       const st = { height: g.h + "px" };
       if (g.type === "place") { const i = bi++; const isOpen = open === g.id;
-        return html`<div class="u2-sg u2-sg-place" style=${st} data-block=${g.id} key=${"p" + g.id}>${ticks(g)}<${Block} t=${t} g=${g} i=${i} open=${isOpen} onToggle=${onToggle} onMenu=${menuOk ? () => pui.setMenu({ kind: "block", id: g.id, date: it.date }) : null} busy=${t.genBusy} /></div>
-          ${isOpen && html`<${Unfold} key=${"x" + g.id} t=${t} id=${g.id} />`}`; }
+        return html`<div class="u2-sg u2-sg-place" style=${st} data-block=${g.id} key=${"p" + g.id}>${ticks(g)}<${Block} t=${t} g=${g} i=${i} open=${isOpen} onToggle=${onToggle} onLift=${onLift} onMenu=${menuOk ? () => pui.setMenu({ kind: "block", id: g.id, date: it.date }) : null} busy=${t.genBusy} /></div>
+          <${Fold} key=${"x" + g.id} open=${isOpen} style=${lift.id === g.id && lift.px > 0 ? { "--lift": lift.px + "px" } : null}><${Unfold} t=${t} anchor=${g.id} shown=${(isOpen && shown) || g.id} flag=${g.item.flag || null} onShow=${onShow} /></${Fold}>`; }
       if (g.type === "leg") { const i = li++; const v = legView(g.travel), origin = g.first && it.origin && it.origin.name;
         const second = [origin ? `${origin}에서 출발` : "", v.route, v.alts ? `대안 ${v.alts}` : ""].filter(Boolean).join(" · ");
         return html`<div class="u2-sg u2-sg-leg" style=${{ ...st, "--i": Math.min(i, 8) }} key=${"l" + gi}>${ticks(g)}<span class="u2-wb" aria-hidden="true"></span>
@@ -322,8 +337,17 @@ function Timeline({ t, n, it, bd, open, onToggle, pui }) {
 }
 
 /** 타임라인 블록(문서 04 5절): 하늘 옅음 바탕, 왼쪽 파랑 띠, 번호, 이름(한국어·원어), 시각, 머무는 시간, 확인 필요 흙빛 줄과 이유, 표시(잠금·예약) */
-function Block({ t, g, i, open, onToggle, onMenu, busy }) {
+function Block({ t, g, i, open, onToggle, onLift, onMenu, busy }) {
   const p = t.getPlace(g.id), item = g.item;
+  const box = useRef(null);
+  // 펼쳤을 때 글(이름·원어·확인 필요·표시) 아래의 빈 높이를 잰다. 펼친 설명이 그만큼 올라와 덮는다(짧은 블록은 0)
+  useEffect(() => {
+    if (!open || !onLift || !box.current) return;
+    const tb = box.current, main = tb.querySelector(".u2-tb-main"); if (!main) return;
+    const bottom = Math.max(...[...main.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom));
+    const free = Math.floor(tb.getBoundingClientRect().bottom - bottom - 8);
+    onLift(g.id, Number.isFinite(free) && free >= 12 ? free : 0);
+  }, [open, g.h]);
   const name = p ? placeTitle(p) : "장소 정보를 읽는 중";
   const loc = p ? placeLocal(p) : "";
   const reasons = checkReasons(item, p), meta = metaBits(t.plan, g.id);
@@ -333,7 +357,7 @@ function Block({ t, g, i, open, onToggle, onMenu, busy }) {
   const label = `${g.no}번 ${name}, ${hhmm(g.t0)}부터 ${hhmm(g.t1)}까지 ${dur(g.t1 - g.t0)}${reasons.length ? `, 확인 필요: ${reasons.join(", ")}` : ""}${meta.length ? `, ${meta.map((m) => m.text).join(", ")}` : ""}`;
   const click = (e) => { if (press.consumed()) return; if (!open) sparkle(e.currentTarget.parentElement); onToggle(g.id); };
   const pressProps = onMenu ? { onPointerDown: press.onPointerDown, onPointerMove: press.onPointerMove, onPointerUp: press.onPointerUp, onPointerCancel: press.onPointerCancel, onPointerLeave: press.onPointerLeave, onContextMenu: press.onContextMenu } : {};
-  return html`<div class=${`u2-tb ${size}${open ? " is-open" : ""}${onMenu ? " has-more" : ""}`} style=${{ "--i": Math.min(i, 8) }}>
+  return html`<div class=${`u2-tb ${size}${open ? " is-open" : ""}${onMenu ? " has-more" : ""}`} ref=${box} style=${{ "--i": Math.min(i, 8) }}>
     <button type="button" class="u2-tb-main" aria-expanded=${open ? "true" : "false"} aria-label=${label} onClick=${click} ...${pressProps}>
       <span class="u2-tb-no" aria-hidden="true">${g.no}</span>
       <span class="u2-tb-nm">${name}</span>
@@ -346,15 +370,41 @@ function Block({ t, g, i, open, onToggle, onMenu, busy }) {
   </div>`;
 }
 
-/** 블록 아래 펼침 자리(4단계에서 설명을 채운다): 이름(한국어·원어), 한 줄 설명(한국어 생성 설명의 첫 문장, 없으면 Wikidata 설명 원문), 준비 중 안내 */
-function Unfold({ t, id }) {
-  const p = t.getPlace(id); if (!p) return null;
-  const loc = placeLocal(p), line = placeLine(p);
-  return html`<div class="u2-ex" role="region" aria-label=${`${placeTitle(p)} 설명`}><div class="u2-ex-in">
-    <p class="u2-ex-nm"><b>${placeTitle(p)}</b>${loc && html`<span class="u2-loc" lang="es">${loc}</span>`}</p>
-    ${line && html`<p class=${"u2-ex-line" + (line.lang !== "ko" ? " is-orig" : "")} lang=${line.lang}>${line.text}</p>`}
-    <p class="u2-ex-soon">자세한 설명, 영업시간·가격, 출처는 준비 중입니다.</p>
-  </div></div>`;
+/**
+ * 블록 아래 펼침(T-078 4단계): 그 장소의 설명(PlaceBody). 대안 장소를 눌러 다른 장소를 보이는 중이면(shown ≠ anchor) 위에 돌아가기 단추를 두고
+ * 그 장소의 이름 머리를 보인다. 영업시간 표시(flag)는 블록의 장소에만 붙인다
+ */
+function Unfold({ t, anchor, shown, flag, onShow }) {
+  const p = t.getPlace(anchor); if (!p) return null;
+  const other = !!shown && shown !== anchor;
+  const q = other ? t.getPlace(shown) : p;
+  return html`<div class="u2-ex-in" role="region" aria-label=${`${placeTitle(q) || "장소"} 설명`}>
+    ${other && html`<button type="button" class="u2-pb-back" onClick=${() => onShow && onShow(anchor)}><${Icon} name="chevLeft" size=${16} /><span>${placeTitle(p)} 설명으로 돌아가기</span></button>`}
+    <${PlaceBody} key=${other ? shown : anchor} t=${t} id=${other ? shown : anchor} head=${other} flag=${other ? null : flag} inBlock=${!other} onOpen=${onShow} />
+  </div>`;
+}
+
+/** 그 장소가 일정의 어디에 있는가: {day: 날짜 번호} | {overflow: true} | null */
+function whereInPlan(t, id) {
+  const it = t.plan.itinerary; if (!it || !id) return null;
+  const k = (it.days || []).findIndex((d) => (d.items || []).some((x) => x && x.kind === "place" && x.id === id));
+  if (k >= 0) { const n = t.days.findIndex((d) => d.date === it.days[k].date) + 1; return n > 0 ? { day: n } : null; }
+  if ((it.overflow || []).some((o) => o && o.id === id)) return { overflow: true };
+  return null;
+}
+
+/** 그날 블록에 없는 장소를 따로 펼친 판(주소로 바로 열었을 때): 이름 머리, 일정에서의 자리, 닫기 */
+function LooseCard({ t, id, n, onShow, onClose, openPlace }) {
+  if (!id) return null;
+  const p = t.getPlace(id), w = whereInPlan(t, id);
+  return html`<div class="u2-ex-in u2-loose" role="region" aria-label=${`${placeTitle(p) || "장소"} 설명`}>
+    <div class="u2-loose-hd">
+      <p class="u2-loose-k">${w && w.day ? (w.day === n ? "이 날 일정의 장소" : `${w.day}일째 일정의 장소`) : w && w.overflow ? "날짜에 들지 못한 장소" : "이 날 일정에 없는 장소"}</p>
+      ${w && w.day && w.day !== n && openPlace && html`<button type="button" class="u2-btn is-quiet is-sm" onClick=${() => openPlace(w.day, id)}>${w.day}일째에서 보기</button>`}
+      <button type="button" class="u2-loose-x" aria-label="설명 닫기" onClick=${onClose}><${Icon} name="close" size=${18} /></button>
+    </div>
+    <${PlaceBody} key=${id} t=${t} id=${id} head=${true} onOpen=${onShow} />
+  </div>`;
 }
 
 // ── 메뉴 시트(앱 틀이 시트 밖에 그린다) ──

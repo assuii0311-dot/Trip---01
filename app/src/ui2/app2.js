@@ -4,10 +4,12 @@
 // 2단계: 지도(map2.js). 여행 개요는 전체 경로, 날짜를 고르면 그날 도시로 확대한 번호 핀과 도보 경로. 장소·숙박 모드의 지도는 다음 단계에서 연결한다(지금은 전체 경로).
 // 3단계: 일정 모드(plan.js). 여행 개요(확인 필요 칩, 도시 줄의 대표 장소, 예상 비용, 날짜에 들지 못한 장소, 일정 만들기)와 하루(시간 비례 타임라인,
 // 도시 사이 이동 카드, 블록 메뉴, 날짜 머리 메뉴). 블록·지도 핀을 누르면 주소에 /p/장소 ID를 붙이고 지도 핀을 강조한다. 확인 시트가 브라우저 confirm·alert를 대신한다.
+// 4단계: 장소 설명 펼침(placebody.js). 블록·핀을 누르면 블록 바로 아래로 설명을 0.3초 동안 펼치고, 시트는 내용에 맞추되 최대 82%, 지도는 그 핀을 보이는 칸 가운데로.
+// 공유 링크(#plan/2/p/ID)를 계획이 없는 기기에서 열면 계획을 읽은 뒤 처음 주소의 날짜와 펼침을 되살린다(nav2.pendingNav2·restoreNav2).
 // 장소·숙박 모드, 여행 시트, 메뉴의 내용은 다음 단계에서 채운다(지금은 제목과 "준비 중").
 import { html, useEffect, useRef, useState } from "../lib.js";
 import { useTripController } from "./controller.js";
-import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2 } from "../state/nav2.js";
+import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2, pendingNav2, restoreNav2 } from "../state/nav2.js";
 import { Sheet, SHEET_RULE, ModeSwitch, TripFab, MenuFab, MapButton, StoryHead, Toast, ConfirmSheet, ProposalSheet } from "./components.js";
 import { Icon, CompassRose } from "./icons.js";
 import { dayRuns, cityRows, periodTitle, tripLabel, localName } from "./model.js";
@@ -42,15 +44,22 @@ export function App2({ data, loader }) {
   // --- 화면 위치: 주소(#...)와 기기(nav2)에 적는다 ---
   const [nav, setNavState] = useState(() => initialNav2(localStorage, location.hash, ctx));
   const navRef = useRef(nav); navRef.current = nav;
+  // 처음 주소에서 지금은 쓸 수 없어 빠진 날짜·도시·펼침(계획이나 도시 파일을 읽기 전). 읽은 뒤 되살리고, 사용자가 다른 곳으로 가면 잊는다
+  const pendingRef = useRef(undefined);
+  if (pendingRef.current === undefined) pendingRef.current = pendingNav2(hashToNav2(location.hash), nav);
   const overlayPushed = useRef(false); // 이 화면에서 덮개를 열며 방문 기록을 남겼는가(닫을 때 뒤로 가기로 지운다)
   const commit = (next, how) => {
     navRef.current = next; setNavState(next); saveNav2(localStorage, next);
     const h = navToHash2(next);
     if (how && h !== location.hash) { try { history[how](null, "", location.pathname + location.search + h); } catch {} }
   };
-  /** 화면 위치를 바꾼다. 모드·날짜가 바뀌거나 덮개를 열 때만 방문 기록에 남긴다(nav2.isNewEntry2) */
-  const go = (patch, { replace = false } = {}) => {
+  /**
+   * 화면 위치를 바꾼다. 모드·날짜가 바뀌거나 덮개를 열 때만 방문 기록에 남긴다(nav2.isNewEntry2).
+   * 모드·날짜·도시·펼침을 바꾸면 처음 주소에서 되살릴 값을 잊는다(사용자가 고른 자리가 먼저다). auto: 앱이 스스로 맞추는 바뀜(잊지 않는다)
+   */
+  const go = (patch, { replace = false, auto = false } = {}) => {
     const cur = navRef.current;
+    if (!auto && patch && ["mode", "day", "city", "place"].some((k) => k in patch)) pendingRef.current = null;
     const next = sanitizeNav2(applyNav2(cur, patch), ctxRef.current);
     const push = !replace && isNewEntry2(cur, next);
     overlayPushed.current = !!next.overlay && (push ? next.overlay !== cur.overlay : overlayPushed.current);
@@ -67,7 +76,7 @@ export function App2({ data, loader }) {
     try { history.replaceState(null, "", location.pathname + location.search + navToHash2(navRef.current)); } catch {}
     const onPop = () => {
       const p = hashToNav2(location.hash); if (!p) return;
-      overlayPushed.current = false; setDayFlash(null);
+      overlayPushed.current = false; setDayFlash(null); pendingRef.current = null;
       commit(sanitizeNav2(applyNav2(navRef.current, p), ctxRef.current), null);
     };
     const onKey = (e) => { if (e.key === "Escape" && navRef.current.overlay) { e.preventDefault(); closeOverlay(); } };
@@ -80,7 +89,7 @@ export function App2({ data, loader }) {
     if (navToHash2(next) !== navToHash2(cur) || next.city !== cur.city) commit(next, "replaceState");
   }, [cityIds.join(","), dayCount]);
   // 장소 모드는 도시가 있어야 한다: 고른 도시가 없으면 첫 여행지
-  useEffect(() => { if (nav.mode === "places" && !nav.city && cityIds.length && !nav.overlay) go({ city: cityIds[0] }, { replace: true }); }, [nav.mode, nav.city, nav.overlay, cityIds.join(",")]);
+  useEffect(() => { if (nav.mode === "places" && !nav.city && cityIds.length && !nav.overlay) go({ city: cityIds[0] }, { replace: true, auto: true }); }, [nav.mode, nav.city, nav.overlay, cityIds.join(",")]);
 
   // --- 화면에 보일 값 ---
   const cityName = (id) => { const c = t.cityById(id); return c ? destName(c) : id; };
@@ -96,8 +105,13 @@ export function App2({ data, loader }) {
   const pickDay = (n) => { if (n) { flashSeq.current += 1; setDayFlash(flashSeq.current); } else setDayFlash(null); go({ mode: "plan", day: n, place: null }); };
   /** 그 날로 가서 장소를 펼친다(개요의 확인 필요 칩) */
   const openPlace = (n, id) => { flashSeq.current += 1; setDayFlash(flashSeq.current); go({ mode: "plan", day: n, place: id }); };
-  /** 블록·지도 핀: 주소에 /p/장소 ID를 붙이거나 뗀다(펼침은 방문 기록을 고쳐 쓴다, nav2.isNewEntry2) */
-  const togglePlace = (id) => go({ place: navRef.current.place === id ? null : id });
+  /**
+   * 블록·지도 핀: 주소에 /p/장소 ID를 붙이거나 뗀다(펼침은 방문 기록을 고쳐 쓴다, nav2.isNewEntry2).
+   * 시트를 낮게 내려 두었으면 펼칠 때 기본 높이로 올린다(낮은 시트에서는 펼친 설명이 보이지 않는다)
+   */
+  const togglePlace = (id) => { const cur = navRef.current, open = cur.place !== id; go({ place: open ? id : null, ...(open && cur.sheet === "low" ? { sheet: "auto" } : {}) }); };
+  /** 펼친 설명 안에서 다른 장소를 펼친다(대안 장소, 돌아가기). 같은 장소면 그대로 둔다 */
+  const showPlace = (id) => { if (id && navRef.current.place !== id) go({ place: id }); };
   // 일정 모드의 메뉴 시트와 동작(plan.js)
   const pui = usePlanUi(t, { go: (...a) => goRef.current(...a), ask, getNav: () => navRef.current });
   const day = nav.day && t.days[nav.day - 1] ? nav.day : null; // 계획이 막 바뀌어 아직 다듬기 전이면 개요로 본다
@@ -128,6 +142,14 @@ export function App2({ data, loader }) {
     t.loader.tier2(missingCity).catch(() => {}).then(() => { if (live) setTier2Done((s) => new Set([...s, missingCity])); });
     return () => { live = false; };
   }, [missingCity]);
+  // 처음 주소의 날짜·도시·펼침 되살리기(T-078 4단계, 3단계 보고의 "공유 링크의 날짜·펼침이 사라짐"): 계획을 읽었거나(날짜 수·여행지가 바뀜)
+  // 도시 파일을 읽어(2등급 장소) 그 값을 쓸 수 있게 되면 바꾼다. 아직 못 쓰는 부분은 남겨 두고 다음에 다시 본다
+  useEffect(() => {
+    const pend = pendingRef.current; if (!pend || !hasTrip) return;
+    const cur = navRef.current, r = restoreNav2(cur, pend, ctxRef.current);
+    pendingRef.current = r.rest;
+    if (navToHash2(r.nav) !== navToHash2(cur) || r.nav.city !== cur.city || r.nav.mode !== cur.mode) commit(r.nav, "replaceState");
+  }, [cityIds.join(","), dayCount, tier2Done.size, hasTrip]);
   /** 개요 지도에서 도시를 누르면 그 도시의 첫날로 */
   const onMapCity = (id) => { const r = rows.find((x) => x.cityId === id); if (r && r.first) pickDay(r.first); };
 
@@ -144,8 +166,9 @@ export function App2({ data, loader }) {
       <p class="u2-soon">여행 만들기·고치기는 준비 중입니다. 지금은 1판에서 고칠 수 있습니다.</p>
       <div class="u2-actions"><a class="u2-btn is-quiet" href=${v1Href()}>1판에서 고치기</a></div>`;
   } else if (nav.mode === "plan" && day) {
-    frac = SHEET_RULE.day; fit = true; sheetLabel = `${day}일째 일정`;
-    body = html`<${DayView} t=${t} n=${day} runs=${runs} cityName=${cityName} pickDay=${pickDay} flash=${dayFlash} place=${nav.place} onToggle=${togglePlace} pui=${pui} />`;
+    // 하루 일정은 내용에 맞추되 최대 66%, 장소를 펼치면 내용에 맞추되 최대 82%(문서 04 4절). 접으면 66%로 돌아간다
+    frac = nav.place ? SHEET_RULE.open : SHEET_RULE.day; fit = true; sheetLabel = `${day}일째 일정`;
+    body = html`<${DayView} t=${t} n=${day} runs=${runs} cityName=${cityName} pickDay=${pickDay} flash=${dayFlash} place=${nav.place} onToggle=${togglePlace} onShow=${showPlace} openPlace=${openPlace} pui=${pui} />`;
   } else if (nav.mode === "plan") {
     body = html`<${Overview} t=${t} runs=${runs} rows=${rows} cityName=${cityName} pickDay=${pickDay} openPlace=${openPlace} pui=${pui} />`;
   } else if (nav.mode === "places") {
@@ -171,7 +194,7 @@ export function App2({ data, loader }) {
   return html`<div class="ui2">
     <${TripMap} scene=${mapScene} onCity=${onMapCity} onPin=${togglePlace} focus=${mapScene && mapScene.kind === "day" ? nav.place : null} label=${mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : "지도: 여행 경로"} />
     <div class="u2-frame" aria-hidden="true"></div>
-    <div class="u2-foot">
+    <div class=${"u2-foot" + (hasTrip && nav.mode === "plan" && day && nav.place && !overlay ? " is-tight" : "")}>
       ${hasTrip && nav.mode === "plan" && day && !overlay && html`<${MapButton} icon="chevLeft" label="전체 경로" onClick=${() => pickDay(null)} />`}
       <${CompassRose} />
     </div>

@@ -1,6 +1,7 @@
 // 2판 화면 위치(docs/03-screen-flow.md 2판 4.1). 지도 + 시트 한 화면에서 어느 모드·날짜·도시를 보고 있었는지, 어떤 장소를 펼쳤는지,
 // 여행 시트나 메뉴를 덮어 열었는지, 시트를 어느 높이로 두었는지를 한곳에 둔다. 순수 함수만 있다. 테스트는 tests/app/nav2.test.js
 // 1판의 nav.js(D-036)와 같은 방식이다: 주소(#...)와 기기(localStorage)에 적고, 읽을 때 지금 계획에 맞게 다듬는다.
+// 다듬어 빠진 처음 주소의 날짜·도시·펼침은 pendingNav2로 기억했다가 계획을 읽은 뒤 restoreNav2로 되살린다(T-078 4단계).
 export const NAV2_KEY = "trip01.nav2.v1";
 export const MODES = ["plan", "places", "stay"]; // 일정 · 장소 · 숙박
 export const OVERLAYS = ["trip", "menu"]; // 여행 만들기·고치기 시트, 메뉴
@@ -99,4 +100,37 @@ export function initialNav2(storage, hash, ctx) {
   const saved = sanitizeNav2(loadNav2(storage), ctx);
   const fromHash = hashToNav2(hash);
   return sanitizeNav2(fromHash ? applyNav2(saved, fromHash) : saved, ctx);
+}
+
+/**
+ * 처음 주소에서 지금은 쓸 수 없어 다듬어 뺀 부분(T-078 4단계). 공유 링크(#plan/2/p/ID)를 계획이 없는 기기에서 열면 계획을 읽기 전이라
+ * 날짜가 없는 날로 보여 빠지고, 도시 파일(2등급)에 있는 장소는 그 파일을 읽기 전이라 펼침이 빠진다.
+ * fromHash: hashToNav2(처음 주소), nav: 다듬은 처음 위치(initialNav2). 덮개 주소(#trip, #menu)에는 되살릴 것이 없다.
+ * 돌려주는 값: {mode, day?, city?, place?}(빠진 것만) 또는 null
+ */
+export function pendingNav2(fromHash, nav) {
+  if (!fromHash || !MODES.includes(fromHash.mode) || !nav) return null;
+  const out = {};
+  if (fromHash.mode === "plan" && fromHash.day != null && nav.day !== fromHash.day) out.day = fromHash.day;
+  if (fromHash.mode === "places" && fromHash.city && nav.city !== fromHash.city) out.city = fromHash.city;
+  if (fromHash.place && nav.place !== fromHash.place) out.place = fromHash.place;
+  return Object.keys(out).length ? { mode: fromHash.mode, ...out } : null;
+}
+
+/**
+ * 기억해 둔 부분(pendingNav2)을 지금 계획에 맞춰 되살린다. 모드는 기억한 모드로 맞추고, 덮개와 시트 높이는 그대로 둔다.
+ * 돌려주는 값: {nav: 새 위치, rest: 아직 쓸 수 없어 남긴 부분(없으면 null)}
+ */
+export function restoreNav2(nav, pending, ctx) {
+  if (!pending) return { nav, rest: null };
+  const patch = { mode: pending.mode };
+  if (pending.day != null) patch.day = pending.day;
+  if (pending.city) patch.city = pending.city;
+  if (pending.place) patch.place = pending.place;
+  const next = sanitizeNav2(applyNav2(nav, patch), ctx);
+  const rest = {};
+  if (pending.day != null && next.day !== pending.day) rest.day = pending.day;
+  if (pending.city && next.city !== pending.city) rest.city = pending.city;
+  if (pending.place && next.place !== pending.place) rest.place = pending.place;
+  return { nav: next, rest: Object.keys(rest).length ? { mode: pending.mode, ...rest } : null };
 }
