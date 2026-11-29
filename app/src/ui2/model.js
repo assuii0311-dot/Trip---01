@@ -1,0 +1,90 @@
+// 2판 화면에 보일 값을 만드는 순수 함수(날짜 표기, 날짜 띠의 도시 묶음, 개요의 도시 줄). DOM과 네트워크를 모른다(규칙 11).
+// 테스트는 tests/app/ui2_model.test.js. 표기는 docs/04-design-rules.md(2판) 9절을 따른다.
+
+export const DOW_KO = "일월화수목금토";
+
+/** "YYYY-MM-DD" → {y, m, d, dow}. 읽을 수 없으면 null. 시간대와 무관하게 UTC로 계산한다 */
+export function dateParts(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+  if (!m) return null;
+  const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  if (Number.isNaN(t.getTime()) || t.getUTCDate() !== +m[3]) return null;
+  return { y: +m[1], m: +m[2], d: +m[3], dow: DOW_KO[t.getUTCDay()] };
+}
+
+/** 날짜 칩의 작은 글자: "5/1 토" */
+export function shortDate(iso) {
+  const p = dateParts(iso); return p ? `${p.m}/${p.d} ${p.dow}` : "";
+}
+
+/** "5월 1일(토)" */
+export function longDate(iso) {
+  const p = dateParts(iso); return p ? `${p.m}월 ${p.d}일(${p.dow})` : "";
+}
+
+/** 여행 기간 제목: 같은 달이면 "5월 1일(토) – 10일(월)", 달이 다르면 "5월 30일(일) – 6월 2일(수)", 하루면 "5월 1일(토)" */
+export function periodTitle(start, end) {
+  const a = dateParts(start), b = dateParts(end);
+  if (!a || !b) return "";
+  if (start === end) return longDate(start);
+  if (a.y === b.y && a.m === b.m) return `${longDate(start)} – ${b.d}일(${b.dow})`;
+  if (a.y === b.y) return `${longDate(start)} – ${longDate(end)}`;
+  return `${a.y}년 ${longDate(start)} – ${b.y}년 ${longDate(end)}`;
+}
+
+/** 박 수: 0이면 "당일" */
+export const nightsText = (n) => (Number(n) > 0 ? `${Number(n)}박` : "당일");
+
+/** 날짜 범위(여행 몇째 날): "1–3일", 하루면 "3일" */
+export const dayRangeText = (first, last) => (first == null ? "" : first === last ? `${first}일` : `${first}–${last}일`);
+
+/**
+ * 날짜 띠의 묶음: 같은 여행지가 이어지는 날끼리 묶는다(칩 위에 도시 이름과 점선).
+ * days: [{date, cityId}](날짜 순, 일정 생성과 같은 날짜 배분). 돌려주는 값: [{cityId, days: [{n, date}]}], n은 여행 몇째 날(1부터)
+ */
+export function dayRuns(days = []) {
+  const out = [];
+  days.forEach((d, i) => {
+    const last = out[out.length - 1];
+    const item = { n: i + 1, date: d.date };
+    if (last && last.cityId === d.cityId) last.days.push(item); else out.push({ cityId: d.cityId, days: [item] });
+  });
+  return out;
+}
+
+/**
+ * 개요의 도시 줄(여행 순서대로): {cityId, first, last, count, nights}.
+ * first·last는 그 여행지에 배분된 날의 번호(없으면 null), count는 날 수.
+ * 박 수: 마지막 날이 든 여행지는 날 수 − 1(떠나는 날), 그 밖에는 정한 박 수(nightsOf)와 날 수 가운데 작은 값. 0이면 당일이다.
+ * 일정 생성의 날짜 배분(1판 app.js buildDays)은 박 수가 0인 여행지에도 하루를 준다.
+ */
+export function cityRows(order = [], days = [], nightsOf = () => 1) {
+  const lastCity = days.length ? days[days.length - 1].cityId : null;
+  return order.map((cityId) => {
+    const ns = []; days.forEach((d, i) => { if (d.cityId === cityId) ns.push(i + 1); });
+    const count = ns.length;
+    const nights = !count ? 0 : cityId === lastCity ? count - 1 : Math.max(0, Math.min(Number(nightsOf(cityId)) || 0, count));
+    return { cityId, first: count ? ns[0] : null, last: count ? ns[count - 1] : null, count, nights };
+  });
+}
+
+/** 떠 있는 단추의 여행 이름. 여행에 이름 항목이 없으므로 여행지와 일수로 만든다(데이터에 없는 이름은 짓지 않는다) */
+export function tripLabel(names = [], dayCount = 0) {
+  if (!names.length) return "새 여행";
+  const head = names.length > 1 ? `${names[0]} 외 ${names.length - 1}곳` : names[0];
+  return dayCount > 0 ? `${head}${names.length > 1 ? " · " : " "}${dayCount}일` : head;
+}
+
+/** 개요 머리의 보조 줄: "2027년 · 9박 10일 · 2명 · 도시 5곳" */
+export function tripSubline({ start, end, people, cityCount = 0 }) {
+  const a = dateParts(start), b = dateParts(end);
+  const parts = [];
+  if (a && b) {
+    const n = Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / 86400000) + 1;
+    parts.push(a.y === b.y ? `${a.y}년` : `${a.y}~${b.y}년`);
+    if (n >= 1) parts.push(n > 1 ? `${n - 1}박 ${n}일` : "당일");
+  }
+  if (Number(people) > 0) parts.push(`${Number(people)}명`);
+  if (cityCount > 0) parts.push(`도시 ${cityCount}곳`);
+  return parts.join(" · ");
+}

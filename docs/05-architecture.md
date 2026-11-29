@@ -36,10 +36,11 @@ Trip---01/                       앱 저장소 (공개, GitHub Pages)
 │  ├─ src/
 │  │  ├─ engines/  e2.js e3.js e4.js e6.js  e7/{crypto,github,sync,roles}.js   엔진별 독립 모듈
 │  │  ├─ data/     loader.js (gz 해제, 캐시), schema.js
-│  │  ├─ ui/       screens/{s1..s8}.js  components/{card,chip,map,sheet}.js
-│  │  └─ state/    store.js draft.js
+│  │  ├─ ui/       screens/{s1..s8}.js  components/{card,chip,map,sheet}.js   1판 화면(2판 전환 뒤 지움, T-078)
+│  │  ├─ ui2/      app2.js controller.js components.js icons.js model.js …      2판 화면(D-070, 주소에 ?ui=2일 때. 1판 app.js의 동작 로직을 controller.js로 복사)
+│  │  └─ state/    store.js plan.js nav.js nav2.js(2판 주소)
 │  ├─ vendor/      preact, htm, maplibre-gl (라이선스 파일 포함)
-│  └─ styles/
+│  └─ styles/      app.css(1판), ui2.css(2판, 모든 규칙을 .ui2 아래에)
 ├─ data/                         E1·E3·E5 산출 정적 파일 (.json.gz). LICENSE-DATA.md(D-025)
 │  ├─ regions.json.gz cities.json.gz categories.json.gz attribution.json
 │  ├─ places_tier1.json.gz  places_tier2/<city_id>.json.gz
