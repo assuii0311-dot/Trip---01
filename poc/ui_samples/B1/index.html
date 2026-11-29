@@ -6,7 +6,7 @@
 <title>스페인 남부 10일</title>
 <style>
 /* ── 3차 결합 안(B): 화면 구조·정보·크기·간격은 섞는 안(M1) 그대로, 색·장식·움직임은 동화풍 안(F)에서 가져옴.
-   B1·B2가 같은 값을 쓴다. 무채색 외 색상은 파랑 계열과 금빛 계열 두 가지(하늘색·크림은 바탕) ── */
+   B1·B2가 같은 값을 쓴다. 무채색 외 색상은 파랑·금빛·흙빛 세 계열(흙빛은 확인 필요에만. 하늘색·크림은 바탕) ── */
 :root{
   --sky:#e3edf3;         /* 지도 바탕: 파스텔 하늘색(F) */
   --sky-2:#cbdbe5;       /* 지도 점선 격자(F) */
@@ -17,8 +17,10 @@
   --line-2:#dccfb4;      /* 진한 구분선: 태그 테두리, 손잡이, 빈 시간 테두리(F) */
   --blue:#41627c;        /* 주 색: 길, 핀, 고른 날짜, 강조 글자(F) */
   --gold:#c9a55e;        /* 금빛 장식: 액자, 나침반, 깃발 끝, 반짝임(F). 글자에는 쓰지 않는다 */
-  --gold-tint:#f6ecd6;   /* 확인 필요 바탕(F) */
-  --gold-ink:#7a5a1e;    /* 금빛 글자: 확인 필요, 이야기 머리말, 추정·참고(F) */
+  --gold-tint:#f6ecd6;   /* 금빛 옅은 바탕(F). 확인 필요에는 쓰지 않는다 */
+  --gold-ink:#7a5a1e;    /* 금빛 글자: 이야기 머리말, 추정·참고(F) */
+  --warn:#9a5536;        /* 흙빛 글자·아이콘: 확인 필요에만(1·2차 A·M1의 값). 옅은 흙빛 바탕 위 대비 4.70:1 */
+  --warn-tint:#f6e8de;   /* 흙빛 옅은 바탕: 확인 필요에만 */
   --on-blue:#e4edf2;     /* 파랑 위 보조 글자 */
   --ink:#2b3036;         /* 본문 글자(F) */
   --ink-2:#5e646b;       /* 보조 글자(F) */
@@ -115,8 +117,8 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--blue);o
 .pin .ring{fill:none;stroke:var(--gold);stroke-width:2.4;opacity:0;transition:opacity .25s}
 .pin.on .ring{opacity:1}
 .pin.on .burst .spk{animation:twinkle .95s var(--ease) var(--d,0s) both}
-.pin .pf path{fill:var(--gold-tint);stroke:var(--gold-ink);stroke-width:1.4;stroke-linejoin:round}
-.pin .pf line{stroke:var(--gold-ink);stroke-width:1.5;stroke-linecap:round}
+.pin .pf path{fill:var(--warn-tint);stroke:var(--warn);stroke-width:1.4;stroke-linejoin:round}
+.pin .pf line{stroke:var(--warn);stroke-width:1.5;stroke-linecap:round}
 .plab{position:absolute;white-space:nowrap;font-size:var(--fs-m);font-weight:650;line-height:18px;padding:1px 7px;border-radius:9px;background:var(--cream);box-shadow:0 0 0 1px rgba(201,165,94,.4);transition:background .2s,color .2s,opacity .25s}
 .plab.on{background:var(--blue);color:#fff;box-shadow:0 3px 8px rgba(65,98,124,.25)}
 /* 나침반 장미(F): 금빛 고리 + 파랑·크림 바늘 */
@@ -180,9 +182,9 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--blue);o
 .hd h2{font-size:var(--fs-h2);line-height:25px;font-weight:750;letter-spacing:-.02em}
 .hd h2 small{font-size:var(--fs-m);font-weight:650;color:var(--blue);letter-spacing:0;margin-left:8px;vertical-align:2px}
 .hd .sub{font-size:var(--fs-m);line-height:18px;color:var(--ink-2)}
-/* 확인 필요: 금빛 바탕 + 금빛 글자 + 경고 아이콘(F) */
+/* 확인 필요: 흙빛 옅은 바탕 + 흙빛 글자 + 경고 아이콘(추정·참고의 금빛과 색으로도 구별) */
 .chk{height:var(--tap);display:flex;align-items:center}
-.chk span{display:flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 8px;border-radius:15px;background:var(--gold-tint);color:var(--gold-ink);font-size:var(--fs-m);font-weight:700;white-space:nowrap}
+.chk span{display:flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 8px;border-radius:15px;background:var(--warn-tint);color:var(--warn);font-size:var(--fs-m);font-weight:700;white-space:nowrap}
 .chk .ic{width:15px;height:15px}
 
 /* 날짜 띠(M 모양, F 색) */
@@ -262,7 +264,7 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--blue);o
 .tb .bt .ic{width:14px;height:14px;color:var(--ink-2);margin-top:2px;transition:transform .3s var(--ease)}
 .tb[aria-expanded=true] .bt .ic{transform:rotate(180deg)}
 /* 확인 필요 + 짧은 이유: 블록 폭 전체를 쓰는 셋째 줄 */
-.tb .fg{flex:0 1 auto;max-width:calc(100% - 24px);margin:2px 0 0 24px;display:inline-flex;align-items:center;gap:4px;padding:0 8px 0 5px;border-radius:8px;background:var(--gold-tint);color:var(--gold-ink);font-size:11.5px;line-height:17px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb .fg{flex:0 1 auto;max-width:calc(100% - 24px);margin:2px 0 0 24px;display:inline-flex;align-items:center;gap:4px;padding:0 8px 0 5px;border-radius:8px;background:var(--warn-tint);color:var(--warn);font-size:11.5px;line-height:17px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb .fg .ic{width:13px;height:13px}
 .tb .br{flex-basis:100%;height:0}
 .tb[aria-expanded=true]{right:0}
@@ -298,7 +300,7 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--blue);o
 .pcard{position:relative;z-index:2;padding:8px 12px 10px 14px;border-radius:0 0 10px 3px;background:var(--sky-tint);box-shadow:inset 3px 0 0 var(--blue);font-size:13px;line-height:1.6}
 .pbody .sum{font-size:13px;line-height:1.6}
 .pbody .dtl{margin-top:5px;font-size:12px;line-height:1.6;color:var(--ink-2)}
-.pbody .flagline{display:flex;align-items:flex-start;gap:6px;margin-top:8px;padding:5px 8px;border-radius:8px;background:var(--gold-tint);color:var(--gold-ink);font-size:12.5px;line-height:1.45;font-weight:650}
+.pbody .flagline{display:flex;align-items:flex-start;gap:6px;margin-top:8px;padding:5px 8px;border-radius:8px;background:var(--warn-tint);color:var(--warn);font-size:12.5px;line-height:1.45;font-weight:650}
 .pbody .flagline .ic{margin-top:1px}
 .facts{margin-top:8px;border-top:1px solid rgba(65,98,124,.18)}
 .fct{padding:6px 0 6px;border-bottom:1px solid rgba(65,98,124,.18)}
@@ -334,7 +336,7 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid var(--blue);o
 .pi>button[aria-expanded=true] .ic{transform:rotate(180deg)}
 .pi .ex{margin-left:0}
 .pi .pcard{border-radius:0 0 10px 10px;margin-bottom:6px}
-.pi .fg{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:0 7px 0 5px;border-radius:8px;background:var(--gold-tint);color:var(--gold-ink);font-size:11.5px;line-height:17px;font-weight:650}
+.pi .fg{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:0 7px 0 5px;border-radius:8px;background:var(--warn-tint);color:var(--warn);font-size:11.5px;line-height:17px;font-weight:650}
 .pi .fg .ic{width:13px;height:13px;margin:0}
 .pi .sp{top:2px;right:-2px}
 .pi>button[aria-expanded=true] .sp,.pi>button[aria-pressed=true] .sp{animation:twinkle 1s var(--ease) .15s both}
@@ -525,14 +527,14 @@ const VG = {
   sun: '<svg class="vg" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="5.6"/><path d="M16 3.5v4M16 24.5v4M3.5 16h4M24.5 16h4M7.2 7.2l2.8 2.8M22 22l2.8 2.8M7.2 24.8 10 22M22 10l2.8-2.8"/></svg>',
   // 톨레도: 대성당 첨탑(톨레도 대성당 Q1123180). 종탑 몸체 + 팔각 고리 + 고리 두른 뾰족탑
   spire: '<svg class="vg" viewBox="0 0 32 32" aria-hidden="true"><path d="M12 29V15.2h8V29M9 29h14"/><path d="M12.8 15.2v-3.8h6.4v3.8"/><path d="M13.7 11.4 16 2.4l2.3 9"/><path d="M14.2 8.9h3.6M14.9 6h2.2"/><path d="M14.6 22.4v-2.6a1.4 1.4 0 0 1 2.8 0v2.6z"/></svg>',
-  // 코르도바: 줄무늬 말굽 아치(메스키타 Q33200)
-  horseshoe: '<svg class="vg" viewBox="0 0 32 32" aria-hidden="true"><path d="M11.25 19A6.2 6.2 0 1 1 20.75 19"/><path d="M8.8 21.04A9.4 9.4 0 1 1 23.2 21.04"/><path d="M9.8 15H6.6M11.62 10.62 9.35 8.35M16 8.8V5.6M20.38 10.62l2.27-2.27M22.2 15h3.2"/><path d="M8 21.04h4.4M19.6 21.04H24M10.2 21.04V29M21.8 21.04V29M6.5 29h19"/></svg>',
+  // 코르도바: 두 겹 아치가 줄지어 선 모양(메스키타 Q33200: 옛 모스크, 지금 대성당). 아래 말굽 아치 + 위 반원 아치의 줄무늬(방사선)
+  arcade: '<svg class="vg" viewBox="0 0 32 32" aria-hidden="true"><path d="M2.5 28.5h27M4 28.5V22M12 28.5V22M20 28.5V22M28 28.5V22M2.8 22h2.4M10.8 22h2.4M18.8 22h2.4M26.8 22h2.4"/><path d="M5.25 22A3.9 3.9 0 1 1 10.75 22M13.25 22A3.9 3.9 0 1 1 18.75 22M21.25 22A3.9 3.9 0 1 1 26.75 22"/><path d="M4 17.5V11M12 17.5V11M20 17.5V11M28 17.5V11"/><path d="M4 11a4 4 0 0 1 8 0a4 4 0 0 1 8 0a4 4 0 0 1 8 0"/><path d="M8 7v1.8M5.17 8.17l1.27 1.27M10.83 8.17l-1.27 1.27M16 7v1.8M13.17 8.17l1.27 1.27M18.83 8.17l-1.27 1.27M24 7v1.8M21.17 8.17l1.27 1.27M26.83 8.17l-1.27 1.27"/></svg>',
   // 세비야: 탑(세비야 대성당 Q231606의 종탑)
   tower: '<svg class="vg" viewBox="0 0 32 32" aria-hidden="true"><path d="M11.5 29V14h9v15M9.5 29h13"/><path d="M12.6 14v-4.4h6.8V14"/><path d="M14 9.6V6.8h4v2.8M16 6.8V4.4"/><circle cx="16" cy="3.4" r="1"/><path d="M14.6 13.8v-1.6a1.4 1.4 0 0 1 2.8 0v1.6M14.4 18.2v2.6M17.6 18.2v2.6M14.4 23.6v2.6M17.6 23.6v2.6"/></svg>',
-  // 그라나다: 사각 테두리 안의 아치(알람브라 Q47476)
-  arch: '<svg class="vg" viewBox="0 0 32 32" aria-hidden="true"><path d="M5.5 29V4.5h21V29"/><path d="M10.5 29V18.2a6.6 6.6 0 1 1 11 0V29"/><path d="M8.2 8.4l1.4-1.4 1.4 1.4-1.4 1.4zM21 8.4l1.4-1.4 1.4 1.4-1.4 1.4zM13 13.2q3-3.4 6 0"/><path d="M3.5 29h25"/></svg>',
+  // 그라나다: 요새 탑 둘과 총안 성벽(알람브라 Q47476: 궁전과 요새의 복합 단지). 아치를 쓰지 않아 코르도바와 윤곽이 다르다
+  fort: '<svg class="vg" viewBox="0 0 32 32" aria-hidden="true"><path d="M2.5 28.5h27"/><path d="M4 28.5V6.5h3V9h3V6.5h3V28.5M22 28.5V11.5h2.4V14h2.4v-2.5h2.4V28.5"/><path d="M13 17.5h1.8V15h2.6v2.5h2.6V15H22"/><path d="M8.5 14.5v3.5M25.6 18.5v3"/></svg>',
 };
-const CITY_VG = { "마드리드": "sun", "톨레도": "spire", "코르도바": "horseshoe", "세비야": "tower", "그라나다": "arch" };
+const CITY_VG = { "마드리드": "sun", "톨레도": "spire", "코르도바": "arcade", "세비야": "tower", "그라나다": "fort" };
 const dayOf = n => D.days[n - 1];
 const idsOf = d => d.items ? d.items.filter(i => i.place).map(i => i.place) : d.places;
 const isDetail = d => !!d.items;
