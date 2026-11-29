@@ -127,9 +127,10 @@ const pickLabel = (role, picked) => (role === "sub" ? (picked ? "빼기 제안" 
 /**
  * 장소 모드 시트 내용.
  * nav: 지금 화면 위치(nav2), v: usePlacesView의 값, go: 화면 위치 바꾸기, onToggle(id): 줄 펼침·접힘(주소 /p/ID), onShow(id): 펼친 설명 안에서 다른 장소(대안 장소),
- * ask: 확인 시트, cityRows: model.cityRows(여행 순서, 날짜 범위), cityName(id)
+ * ask: 확인 시트, cityRows: model.cityRows(여행 순서, 날짜 범위), cityName(id).
+ * side(넓은 화면 3열, T-078 9단계): 펼친 장소 설명은 오른쪽 열(PlacesSide)에 있어 줄 아래로 펼치지 않고 줄만 고른 모양으로 보인다
  */
-export function PlacesView({ t, nav, v, go, onToggle, onShow, ask, cityRows = [], cityName = (id) => id }) {
+export function PlacesView({ t, nav, v, go, onToggle, onShow, ask, cityRows = [], cityName = (id) => id, side = false }) {
   const [cityOpen, setCityOpen] = useState(false);
   const [intro, setIntro] = useState(() => !placesIntroShown);
   useEffect(() => {
@@ -164,7 +165,9 @@ export function PlacesView({ t, nav, v, go, onToggle, onShow, ask, cityRows = []
       // 자리는 배치 값(offsetTop)으로 잰다: 처음 올라오는 줄은 움직이는 중이라 화면 자리(getBoundingClientRect)가 끝 자리와 다르다
       let top = 0; for (let e = el; e && e !== sc; e = e.offsetParent) { top += e.offsetTop; if (e.offsetParent && !sc.contains(e.offsetParent)) break; }
       const rel = top - sc.scrollTop;
-      if (rel < 8 || rel > sc.clientHeight / 3) sc.scrollTo({ top: Math.max(0, top - 12), behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      // 넓은 화면 3열(side)은 설명이 오른쪽 열에 있어 줄이 보이기만 하면 된다(T-078 9단계)
+      const to = side ? (rel < 8 ? top - 12 : rel + el.offsetHeight > sc.clientHeight - 8 ? Math.min(top - 12, top + el.offsetHeight - sc.clientHeight + 12) : null) : rel < 8 || rel > sc.clientHeight / 3 ? top - 12 : null;
+      if (to != null) sc.scrollTo({ top: Math.max(0, to), behavior: prefersReducedMotion() ? "auto" : "smooth" });
     }, 140);
     return () => clearTimeout(tm);
   }, [place, v.loading]);
@@ -224,12 +227,12 @@ export function PlacesView({ t, nav, v, go, onToggle, onShow, ask, cityRows = []
     </div>`}
 
     ${v.loading ? html`<p class="u2-note u2-pwait" role="status">이 도시의 장소를 읽는 중…</p>` : html`
-      <${Fold} open=${!!loose} cls="u2-ex u2-pex is-loose"><${LooseCard} t=${t} id=${loose} onShow=${onShow} onClose=${() => onToggle(loose)} canPick=${canPick} onPick=${pick} /></${Fold}>
+      ${!side && html`<${Fold} open=${!!loose} cls="u2-ex u2-pex is-loose"><${LooseCard} t=${t} id=${loose} onShow=${onShow} onClose=${() => onToggle(loose)} canPick=${canPick} onPick=${pick} /></${Fold}>`}
       <div class=${"u2-pgroups" + (intro ? " is-intro" : "")}>
         ${v.groups.filter((g) => g.rows.length).map((g) => html`<section class="u2-pgrp" key=${g.key} aria-label=${g.title}>
           <h2 class="u2-pgt" title=${g.note || undefined}>${g.title}<small>${g.small || `${g.rows.length}곳`}</small></h2>
           <ul class="u2-pl">${g.rows.map((r) => { const i = k++; const isOpen = anchor === r.id;
-            return html`<${PlaceRow} key=${r.id} t=${t} r=${r} i=${i} open=${isOpen} shown=${isOpen ? place : null} picked=${t.plan.selection.includes(r.id)} canPick=${canPick} onToggle=${onToggle} onShow=${onShow} onPick=${pick} />`; })}</ul>
+            return html`<${PlaceRow} key=${r.id} t=${t} r=${r} i=${i} open=${isOpen} shown=${isOpen ? place : null} picked=${t.plan.selection.includes(r.id)} canPick=${canPick} onToggle=${onToggle} onShow=${onShow} onPick=${pick} inline=${!side} />`; })}</ul>
         </section>`)}
       </div>
       ${empty && html`<div class="u2-pempty"><p class="u2-note">${v.q || v.cat ? "조건에 맞는 장소가 없습니다." : v.list === "rec" ? "추천할 장소가 없습니다." : "이 도시의 장소 정보가 없습니다."}</p>
@@ -241,7 +244,7 @@ export function PlacesView({ t, nav, v, go, onToggle, onShow, ask, cityRows = []
 }
 
 /** 장소 줄(문서 04 5절): 왼쪽 고름 표시, 이름(한국어·원어), 한 줄 설명, 근거와 확인 필요, 오른쪽 + / ✓ 원형 단추(누름 칸 44px). 누르면 아래로 장소 설명을 펼친다 */
-function PlaceRow({ t, r, i, open, shown, picked, canPick, onToggle, onShow, onPick }) {
+function PlaceRow({ t, r, i, open, shown, picked, canPick, onToggle, onShow, onPick, inline = true }) {
   const addRef = useRef(null);
   const name = r.title || "장소";
   return html`<li class=${"u2-pr" + (picked ? " is-on" : "") + (open ? " is-open" : "")} data-prow=${r.id} style=${{ "--d": `${(0.2 + Math.min(i, 11) * 0.05).toFixed(2)}s` }}>
@@ -256,7 +259,7 @@ function PlaceRow({ t, r, i, open, shown, picked, canPick, onToggle, onShow, onP
       </button>
       ${canPick && html`<button type="button" class="u2-add" ref=${addRef} aria-pressed=${picked ? "true" : "false"} aria-label=${`${name} ${pickLabel(t.role, picked)}`} onClick=${() => onPick(r.id, addRef.current)}><i><${Icon} name=${picked ? "check" : "plus"} size=${18} /></i></button>`}
     </div>
-    <${Fold} open=${open} cls="u2-ex u2-pex"><${RowUnfold} t=${t} anchor=${r.id} shown=${shown || r.id} canPick=${canPick} onShow=${onShow} onPick=${onPick} /></${Fold}>
+    ${inline && html`<${Fold} open=${open} cls="u2-ex u2-pex"><${RowUnfold} t=${t} anchor=${r.id} shown=${shown || r.id} canPick=${canPick} onShow=${onShow} onPick=${onPick} /></${Fold}>`}
   </li>`;
 }
 
@@ -290,6 +293,28 @@ function LooseCard({ t, id, onShow, onClose, canPick, onPick }) {
     </div>
     <${PlaceBody} key=${id} t=${t} id=${id} head=${true} onOpen=${onShow}>${canPick && html`<${PickButton} t=${t} id=${id} onPick=${onPick} />`}</${PlaceBody}>
   </div>`;
+}
+
+/**
+ * 넓은 화면 3열 오른쪽 열의 장소 설명(T-078 9단계, 문서 03 2판 4.2). id: 펼친 장소(nav2.place), onShow(id): 대안 장소, onClose(): 접기.
+ * 줄 아래 펼침(RowUnfold)과 같은 내용(이름 머리, 설명, 넣기·빼기)이고, 대안 장소를 누르면 그 자리에서 바꾸며 돌아가기 단추를 둔다
+ */
+export function PlacesSide({ t, id, onShow, onClose }) {
+  const pick = usePick(t);
+  const back = useRef(null);
+  if (back.current && back.current.to !== id) back.current = null;
+  const p = id ? t.getPlace(id) : null;
+  if (!p) return html`<section class="u2-card u2-rplace is-empty" aria-label="장소 설명"><p class="u2-rhint"><${Icon} name="info" size=${18} />장소 줄이나 지도의 핀을 누르면 그 장소의 설명이 여기에 보입니다.</p></section>`;
+  const from = back.current ? t.getPlace(back.current.from) : null;
+  const picked = t.plan.selection.includes(id);
+  return html`<section class="u2-card u2-rplace" aria-label=${`${placeTitle(p)} 설명`}>
+    <div class="u2-rplace-in" key=${id}>
+      ${from && html`<button type="button" class="u2-pb-back" onClick=${() => { const b = back.current; back.current = null; onShow(b.from); }}><${Icon} name="chevLeft" size=${16} /><span>${placeTitle(from)} 설명으로 돌아가기</span></button>`}
+      <div class="u2-loose-hd"><p class="u2-loose-k">${picked ? "고른 곳" : "후보"}</p>
+        <button type="button" class="u2-loose-x" aria-label="설명 닫기" onClick=${onClose}><${Icon} name="close" size=${18} /></button></div>
+      <${PlaceBody} key=${id} t=${t} id=${id} head=${true} onOpen=${(x) => { back.current = { from: back.current ? back.current.from : id, to: x }; onShow(x); }}>${t.role !== "viewer" && html`<${PickButton} t=${t} id=${id} onPick=${pick} />`}</${PlaceBody}>
+    </div>
+  </section>`;
 }
 
 /**

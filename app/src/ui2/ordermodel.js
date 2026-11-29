@@ -1,0 +1,67 @@
+// 2판 하루 안 순서 바꾸기와 끌어 놓기의 순수 함수(T-078 9단계). DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_order.test.js
+// 문서 03 2판 4.3(날짜 배치는 블록 메뉴의 "다른 날로 옮기기"와 끌어 놓기(타임라인 안·날짜 띠로)로 고친다),
+// 문서 04 2판 10절(끌어 놓기에는 대체 동작: 블록 메뉴의 "다른 날로 옮기기", "앞으로/뒤로").
+
+/** 목록에서 from 자리의 항목을 꺼내 to 자리에 넣은 새 목록. 자리가 목록 밖이거나 같으면 원래 목록을 그대로 돌려준다(1판 state/plan.js moveInDay와 같은 규칙) */
+export function moveItem(list = [], from, to) {
+  const a = Array.isArray(list) ? list : [];
+  if (!Number.isInteger(from) || !Number.isInteger(to) || from < 0 || to < 0 || from >= a.length || to >= a.length || from === to) return a;
+  const out = a.slice(); const [x] = out.splice(from, 1); out.splice(to, 0, x);
+  return out;
+}
+
+/** 블록 메뉴의 "앞으로"(dir −1)·"뒤로"(dir +1): n곳 가운데 i번째(0부터)가 갈 자리. 갈 수 없으면 null */
+export function stepTarget(n, i, dir) {
+  const j = i + (dir < 0 ? -1 : 1);
+  return Number.isInteger(i) && i >= 0 && i < n && j >= 0 && j < n ? j : null;
+}
+
+/**
+ * 끄는 블록을 놓을 자리(새 목록에서의 차례, 0부터). centers: 타임라인 블록 가운데의 세로 자리(일정 순서), from: 끄는 블록의 차례, y: 손가락(포인터)의 세로 자리.
+ * 끄는 블록을 뺀 나머지 가운데 가운데가 y보다 위에 있는 블록 수가 곧 새 차례다
+ */
+export function dropIndex(centers = [], from, y) {
+  let n = 0;
+  centers.forEach((c, i) => { if (i !== from && Number.isFinite(c) && c < y) n += 1; });
+  return n;
+}
+
+/**
+ * 끌기를 놓았을 때 할 일. from·to: 타임라인 안의 차례(to는 dropIndex), overDay: 손가락 아래 날짜 칩의 날짜 번호(없으면 null), curDay: 지금 보는 날짜 번호,
+ * canReorder: 하루 안 순서를 바꿀 수 있는가(메인 수립자와 연결 전 기기. 1판 S4의 위로·아래로도 메인만), canMove: 다른 날로 옮길 수 있는가(메인, 서브는 제안).
+ * 돌려주는 값: {kind: "move", day} | {kind: "reorder", from, to} | null(아무것도 하지 않음)
+ */
+export function dropAction({ from, to = null, overDay = null, curDay = null, canReorder = false, canMove = false } = {}) {
+  if (overDay != null) return canMove && overDay !== curDay ? { kind: "move", day: overDay } : null;
+  if (to == null || !canReorder || to === from) return null;
+  return { kind: "reorder", from, to };
+}
+
+/**
+ * 그날 직접 배치한 장소(plan.days[date], 1판 S4의 날짜 열)의 차례를 새 일정 순서(order)에 맞춘다. order에 있는 장소가 차지하던 자리에 order의 차례대로 다시 넣고,
+ * order에 없는 장소(시간이 모자라 날짜에 들지 못했지만 그날에 배치해 둔 곳)는 제자리에 둔다. 직접 배치하지 않은 장소를 새로 배치하지는 않는다.
+ * 그날 배치가 일정 순서와 같은 장소들이면 1판의 위로·아래로(moveInDay)와 같은 결과다. 바뀐 것이 없으면 원래 객체를 돌려준다
+ */
+export function reorderPinned(days = {}, date, order = []) {
+  const pinned = (days && days[date]) || [];
+  if (!pinned.length) return days;
+  const rank = new Map(order.map((id, i) => [id, i]));
+  const sorted = pinned.filter((id) => rank.has(id)).sort((a, b) => rank.get(a) - rank.get(b));
+  let k = 0;
+  const next = pinned.map((id) => (rank.has(id) ? sorted[k++] : id));
+  return next.every((id, i) => id === pinned[i]) ? days : { ...days, [date]: next };
+}
+
+/**
+ * 하루만 다시 계산한 일정(newDay: E4 generate가 그날 하루로 만든 결과)을 전체 일정에 넣는다. 그날의 도시 사이 이동(intercity)은 그대로 두고,
+ * 새로 시간이 모자라 빠진 장소는 날짜에 들지 못한 장소(overflow)에 "시간 부족"으로 더한다. 다른 날과 이미 있던 overflow는 그대로다
+ */
+export function mergeDay(itinerary, date, newDay) {
+  if (!itinerary || !newDay) return itinerary;
+  const days = (itinerary.days || []).map((d) => (d.date === date ? { ...newDay, ...(d.intercity ? { intercity: d.intercity } : {}) } : d));
+  const placed = new Set(((newDay.items || []).filter((x) => x && x.kind === "place")).map((x) => x.id));
+  const over = (itinerary.overflow || []).filter((o) => o && !placed.has(o.id));
+  const have = new Set(over.map((o) => o.id));
+  for (const id of newDay.overflow || []) if (!have.has(id)) { over.push({ id, reason: "시간 부족" }); have.add(id); }
+  return { ...itinerary, days, overflow: over };
+}

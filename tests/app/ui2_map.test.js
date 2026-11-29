@@ -217,6 +217,24 @@ test("개요 장면: 도시 점·박 수·이동 값(계산/추정). 이동 자�
   assert.equal(legTag(null), "추정");
 });
 
+test("개요 장면: 숙박 모드의 대안 경로에 지금 경로를 옅게 겹친다(T-078 9단계)", () => {
+  const args = { cityOf: (id) => CITY[id], legOf: () => null };
+  // 대안: 그라나다와 세비야의 순서를 바꾼 안. 지금 경로(ROWS)를 ghost로 붙인다
+  const alt = [ROWS[0], ROWS[1], ROWS[2], { ...ROWS[4], nights: 2 }, { ...ROWS[3], nights: 0 }];
+  const s = overviewScene({ ...args, rows: alt, ghostRows: ROWS });
+  assert.deepEqual(s.ghost.segs.map((g) => `${g.from}>${g.to}`), ROWS.slice(1).map((r, i) => `${ROWS[i].cityId}>${r.cityId}`));
+  assert.deepEqual(s.ghost.cities.map((c) => c.id), ROWS.map((r) => r.cityId));
+  assert.ok(s.ghost.cities.every((c) => Number.isFinite(c.lat) && Number.isFinite(c.lon)));
+  // 열쇠가 바뀐다(지도가 다시 그린다). 겹침 없는 대안 장면과 다르다
+  assert.notEqual(s.key, overviewScene({ ...args, rows: alt }).key);
+  assert.equal(overviewScene({ ...args, rows: alt }).ghost, undefined);
+  // 지금 경로와 같은 안(기본안이 지금과 같을 때)은 겹치지 않는다
+  assert.equal(overviewScene({ ...args, rows: ROWS, ghostRows: ROWS }).ghost, undefined);
+  // 좌표를 모르는 도시는 겹침에서도 뺀다
+  const miss = overviewScene({ ...args, rows: alt, ghostRows: ROWS, cityOf: (id) => (id === "Q5818" ? null : CITY[id]) });
+  assert.ok(miss.ghost.segs.every((g) => g.from !== "Q5818" && g.to !== "Q5818"));
+});
+
 test("장소·숙박 장면(다음 단계에서 연결): 좌표 없는 것은 빼고, 구역 반지름 기본값", () => {
   const p = placesScene({ city: { id: "Q2807" }, pins: [{ id: "a", name: "프라도 미술관(국립 프라도 미술관)", lat: 40.41, lon: -3.69, picked: true }, { id: "b", name: "x", lat: NaN, lon: 1 }] });
   assert.equal(p.kind, "places"); assert.deepEqual(p.pins.map((x) => [x.id, x.name]), [["a", "프라도 미술관"]]);

@@ -339,7 +339,8 @@
 .ui2 .u2-dlinks > li { padding: 6px 0 2px; border-top: 1px dashed var(--line); }
 .ui2 .u2-dl-hd { font-size: var(--fs-tag); line-height: 20px; color: var(--ink-2); }
 .ui2 .u2-dl-hd b { color: var(--ink); font-weight: 700; }
-.ui2 .u2-dl { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-height: var(--tap); padding: 4px 0; color: var(--blue); text-decoration: none; }
+/* T-078 9단계: 이 링크의 클래스를 u2-dl에서 u2-dlink로 바꿨다. 여행 시트의 여행지 목록(ul.u2-dl)과 이름이 겹쳐 그 목록이 세 칸 격자로 그려지며 줄이 겹쳤다(8단계부터) */
+.ui2 .u2-dlink { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px; min-height: var(--tap); padding: 4px 0; color: var(--blue); text-decoration: none; }
 .ui2 .u2-dl-k { font-size: var(--fs-tag); font-weight: 700; white-space: nowrap; }
 .ui2 .u2-dl-r { font-size: var(--fs-tag); line-height: 1.45; color: var(--ink); }
 /* 제안 목록 */
@@ -987,11 +988,94 @@
 .ui2 .u2-times > span { color: var(--ink-2); }
 .ui2 .u2-hint { margin: 4px 0 0 62px; font-size: var(--fs-label); line-height: 1.5; color: var(--ink-2); }
 
-/* ── 넓은 화면: 이번 단계는 폰 배치만(시트는 가운데 560px). 3열 배치는 다음 단계 ──
-   시트가 화면 폭을 다 덮지 않으므로 액자는 화면 아래까지 두른다 */
-@media (min-width: 600px) {
-  .ui2 .u2-frame { bottom: 7px; }
-}
+/* ── 넓은 화면(T-078 9단계, 문서 04 4절, layoutmodel.js). 600px 미만(폰)은 위의 규칙 그대로다: 지도 열(.u2-lcol)과 지도 상자(.u2-mapbox)는 상자를 만들지 않는다 ── */
+.ui2 .u2-lcol, .ui2 .u2-mapbox { display: contents; }
+.ui2 .u2-card { background: var(--cream); border-radius: var(--r-sheet); box-shadow: 0 0 0 1px rgba(201, 165, 94, .3), 0 8px 28px rgba(65, 98, 124, .1); }
+/* 공통: 시트는 화면 높이를 쓰는 판(손잡이·높이 단계 없음), 지도는 시트에 덮이지 않는다(--sh 0). 작은 시트(확인·메뉴)는 화면 가운데 카드 */
+.ui2.is-w2 .u2-mapbox, .ui2.is-w3 .u2-mapbox { display: block; overflow: hidden; }
+.ui2.is-w2 .u2-frame, .ui2.is-w3 .u2-frame { bottom: 7px; }
+.ui2.is-w2 .u2-sheet, .ui2.is-w3 .u2-sheet { left: auto; right: auto; max-width: none; margin: 0; border-radius: var(--r-sheet); box-shadow: 0 0 0 1px rgba(201, 165, 94, .3), 0 8px 28px rgba(65, 98, 124, .12); transition: none; animation: u2-rise .55s var(--spring-s) both; }
+.ui2.is-w2 .u2-sheet::after, .ui2.is-w3 .u2-sheet::after { display: none; }
+.ui2.is-w2 .u2-sfoot, .ui2.is-w3 .u2-sfoot { border-radius: 0 0 var(--r-sheet) var(--r-sheet); padding-bottom: 14px; }
+.ui2.is-w2 .u2-small, .ui2.is-w3 .u2-small { top: 50%; bottom: auto; left: 50%; right: auto; width: min(440px, calc(100% - 32px)); max-height: min(82%, 680px); margin: 0; translate: -50% -50%; border-radius: var(--r-sheet); box-shadow: var(--shadow-panel); padding-bottom: 16px; animation: u2-popin .4s var(--spring-s) both; }
+/* 2열(600~1023px): 왼쪽 지도(화면 끝까지), 오른쪽 시트 판. 메뉴 단추는 판의 오른쪽 위 모서리에 떠 있고, 모드 구분 단추가 그 옆에 놓인다 */
+.ui2.is-w2 .u2-lcol { position: absolute; display: block; left: 0; top: 0; bottom: 0; right: calc(var(--pw) + var(--pad) + var(--gap)); }
+.ui2.is-w2 .u2-mapbox { position: absolute; inset: 0; }
+.ui2.is-w2 .u2-sheet { right: var(--pad); top: var(--pad); bottom: var(--pad); width: var(--pw); }
+.ui2.is-w2 .u2-sheet .u2-seg { margin: calc(var(--fab-top) - var(--pad)) calc(var(--gut) + var(--tap) + 8px - var(--pad)) 12px var(--gut); }
+.ui2.is-w2 .u2-sheet > .u2-scroll:first-child { padding-top: calc(var(--fab-top) + var(--tap) - var(--pad)); } /* 모드 단추가 없을 때(새 여행) 메뉴 단추 아래부터 */
+.ui2.is-w2 .u2-fab-trip { max-width: calc(100% - var(--pw) - var(--pad) - var(--gap) - 2 * var(--gut)); }
+.ui2.is-w2 .u2-toastwrap { right: calc(var(--pw) + var(--pad) + var(--gap) + var(--gut)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 760px) { .ui2.is-w2 .u2-compass { display: none; } } /* 지도 열이 좁으면 장식인 나침반을 감춰 지도 아래 줄의 단추·출처와 겹치지 않게 */
+/* 3열(1024px 이상, 시안 B1 데스크톱): 위 줄에 여행 이름 · 모드 구분 · 메뉴, 아래로 왼쪽(지도와 날짜) · 가운데(시트) · 오른쪽(장소 설명과 비용) */
+.ui2.is-w3 { --top: calc(var(--fab-top) + var(--tap) + 14px); --bot: 18px; --tw: max(var(--rw), 390px); }
+.ui2.is-w3 .u2-fab-trip { left: var(--pad); max-width: var(--lw); }
+.ui2.is-w3 .u2-fab-menu { right: var(--pad); }
+.ui2.is-w3 .u2-topseg { position: absolute; z-index: 8; top: var(--fab-top); left: calc(var(--pad) + var(--lw) + var(--gap)); width: var(--mw); display: flex; justify-content: center; pointer-events: none; }
+.ui2.is-w3 .u2-topseg .u2-seg { width: min(360px, 100%); margin: 0; box-shadow: var(--shadow-fab); pointer-events: auto; animation: u2-fabin .6s var(--spring) .1s both; }
+.ui2.is-w3 .u2-lcol { position: absolute; z-index: 1; display: flex; flex-direction: column; gap: var(--gap); left: var(--pad); top: var(--top); bottom: var(--bot); width: var(--lw); }
+.ui2.is-w3 .u2-mapbox { position: relative; flex: 1 1 auto; min-height: 200px; border-radius: var(--r-sheet); box-shadow: 0 0 0 1px rgba(201, 165, 94, .3), 0 8px 28px rgba(65, 98, 124, .1); animation: u2-rise .55s var(--spring-s) both; }
+.ui2.is-w3 .u2-frame { border-radius: 18px; }
+.ui2.is-w3 .u2-frame::after { border-radius: 14px; }
+/* 지도 아래 줄은 지도 상자 높이 전체: 나침반은 오른쪽 위(시안 B1), 전체 경로 단추는 왼쪽 아래 */
+.ui2.is-w3 .u2-foot { top: 14px; bottom: 10px; flex-direction: column; justify-content: flex-end; align-items: flex-start; }
+.ui2.is-w3 .u2-compass { position: absolute; top: 0; right: 0; }
+.ui2.is-w3 .u2m-foot { max-width: min(200px, 46%); }
+.ui2.is-w3 .u2-ldates { order: 2; flex: none; max-height: 45%; overflow-y: auto; padding: 12px 14px 14px; background: var(--cream); border-radius: var(--r-sheet); box-shadow: 0 0 0 1px rgba(201, 165, 94, .3), 0 8px 28px rgba(65, 98, 124, .1); animation: u2-rise .55s var(--spring-s) .05s both; }
+.ui2 .u2-cap { display: flex; align-items: center; gap: 6px; font-size: var(--fs-tag); line-height: 18px; font-weight: 600; color: var(--ink-2); }
+.ui2 .u2-cap .u2-ic { color: var(--blue); }
+.ui2 .u2-strip.is-wrap { flex-wrap: wrap; overflow: visible; margin: 8px 0 0; padding: 0; gap: 8px 10px; -webkit-mask-image: none; mask-image: none; }
+.ui2 .u2-strip.is-wrap::after { display: none; }
+.ui2.is-w3 .u2-sheet { left: calc(var(--pad) + var(--lw) + var(--gap)); width: var(--mw); top: var(--top); bottom: var(--bot); animation-delay: .06s; }
+.ui2.is-w3 .u2-sheet > .u2-scroll:first-child { padding-top: 16px; }
+.ui2.is-w3 .u2-scroll { padding-left: 20px; padding-right: 20px; }
+.ui2.is-w3 .u2-rcol { position: absolute; z-index: 5; display: flex; flex-direction: column; gap: var(--gap); right: var(--pad); top: var(--top); bottom: var(--bot); width: var(--rw); }
+.ui2.is-w3 .u2-rcol > .u2-card { animation: u2-rise .55s var(--spring-s) .12s both; }
+.ui2 .u2-rplace { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ui2 .u2-rplace.is-empty { flex: 0 0 auto; }
+.ui2 .u2-rplace-in { padding: 12px 18px 16px; }
+.ui2 .u2-rplace-in > .u2-loose-hd { margin-top: -4px; margin-bottom: 2px; }
+.ui2 .u2-rhint { display: flex; align-items: flex-start; gap: 8px; padding: 16px 18px; font-size: var(--fs-sub); line-height: 1.55; color: var(--ink-2); }
+.ui2 .u2-rhint .u2-ic { margin-top: 2px; color: var(--blue); }
+.ui2 .u2-rcost { flex: 0 1 auto; min-height: 0; max-height: 50%; overflow-y: auto; padding: 4px 18px 4px; }
+.ui2 .u2-rplace.is-empty + .u2-rcost { max-height: none; } /* 장소 설명이 비어 있으면 비용 카드가 남은 높이를 쓴다 */
+.ui2 .u2-costwrap.is-card { border-bottom: 0; }
+.ui2 .u2-cost-hd { min-height: 44px; margin: 4px 0 0; font-size: var(--fs-sub); font-weight: 400; }
+.ui2 .u2-cost-hd .u2-ic { color: var(--blue); }
+.ui2 .u2-costwrap.is-card > .u2-cost-w { margin-top: -6px; white-space: normal; }
+.ui2 .u2-alts.is-card { margin-top: 0; border-top: 0; }
+.ui2 .u2-alts-hd { cursor: default; font-size: inherit; font-weight: inherit; }
+.ui2 .u2-tl.is-side .u2-tb.is-open { bottom: 2px; }
+.ui2 .u2-tl.is-side .u2-tb.is-open::before { border-radius: 3px 10px 10px 3px; box-shadow: inset 3px 0 0 var(--blue), inset 0 0 0 2px var(--blue); }
+/* 3열의 여행 시트: 오른쪽 자리에 시트, 지도는 왼쪽·가운데를 함께 쓴다(여행지 고르기 지도를 넓게) */
+.ui2.is-w3.is-tripwide .u2-lcol { width: calc(100% - 2 * var(--pad) - var(--gap) - var(--tw)); }
+.ui2.is-w3.is-tripwide .u2-sheet { left: auto; right: var(--pad); width: var(--tw); }
+.ui2.is-w3.is-tripwide .u2-fab-trip { max-width: calc(100% - 2 * var(--pad) - var(--gap) - var(--tw) - 32px); }
+.ui2.is-w3 .u2-toastwrap { left: calc(var(--pad) + var(--lw) + var(--gap) + 12px); right: auto; width: calc(var(--mw) - 24px); bottom: calc(var(--bot) + 14px); }
+.ui2.is-w3.has-foot .u2-toastwrap { bottom: calc(var(--bot) + 86px); }
+.ui2.is-w3.is-tripwide .u2-toastwrap { left: calc(var(--pad) + 12px); width: calc(100% - 2 * var(--pad) - var(--gap) - var(--tw) - 24px); bottom: calc(var(--bot) + 14px); }
+
+/* ── 하루 안 순서 바꾸기·끌어 놓기(T-078 9단계, plan.js) ── */
+/* 손가락으로 0.5초 누르면 블록이 살짝 들린다(그대로 떼면 메뉴, 움직이면 끌기). 끄는 동안 원래 블록은 옅게, 손가락을 따라 이름표, 놓을 자리에 파랑 선, 날짜 칩은 파랑 테 */
+.ui2 .u2-tb.is-lift { z-index: 3; transform: scale(1.02); transition: transform .2s var(--spring); }
+.ui2 .u2-tb.is-lift::before { box-shadow: inset 3px 0 0 var(--blue), 0 6px 16px rgba(65, 98, 124, .28); }
+.ui2 .u2-tb.is-dragging { opacity: .45; }
+.ui2 .u2-dropline { position: absolute; z-index: 4; left: var(--bx); right: 0; height: 3px; border-radius: 2px; background: var(--blue); box-shadow: 0 0 0 2px var(--cream); pointer-events: none; }
+.ui2 .u2-dropline::before { content: ""; position: absolute; left: -5px; top: -3.5px; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); }
+.ui2 .u2-dragghost { position: absolute; z-index: 21; left: 0; top: 0; display: flex; flex-direction: column; max-width: 240px; padding: 6px 12px 7px; border-radius: 12px; background: var(--blue); color: var(--on-blue); box-shadow: 0 6px 18px rgba(65, 98, 124, .35); pointer-events: none; }
+.ui2 .u2-dragghost b { font-size: var(--fs-body); line-height: 20px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui2 .u2-dragghost small { font-size: var(--fs-label); line-height: 16px; font-weight: 600; color: var(--on-blue-2); }
+.ui2 .u2-dragghost small:empty { display: none; }
+.ui2 .u2-chip.is-drop { background: var(--sky-tint); box-shadow: inset 0 0 0 2.5px var(--blue), var(--shadow-pick); }
+.ui2.is-dnd, .ui2.is-dnd * { -webkit-user-select: none; user-select: none; cursor: grabbing; }
+/* 숙박 모드의 대안 경로 겹침(T-078 9단계, map2.js): 지금 경로는 옅은 파랑 띠, 대안 경로는 지금처럼 점선 길(진하게) */
+.ui2 .u2m-route.is-ghost { stroke: var(--blue); stroke-opacity: .28; stroke-width: 7; stroke-dasharray: none; }
+.ui2 .u2m-route.is-ghost.is-branch { stroke-width: 5; }
+.ui2 .u2m-glegend[hidden] { display: none; }
+.ui2 .u2m-glegend .u2m-route.is-train { stroke-width: 3; stroke-dasharray: .1 6; }
+/* 메뉴 판 안의 닫기(읽기 프로그램·키보드용): 키보드 초점이 오면 보인다 */
+.ui2 .u2-menu-x { position: absolute; top: 4px; right: 0; display: flex; align-items: center; gap: 4px; height: var(--tap); padding: 0 14px 0 10px; border-radius: var(--r-pill); background: var(--blue); color: var(--on-blue); font-size: var(--fs-sub); font-weight: 700; opacity: 0; pointer-events: none; }
+.ui2 .u2-menu-x:focus { opacity: 1; pointer-events: auto; }
 
 /* ── 움직임 ── */
 /* ── 숙박 구역 고르기(T-078 8단계, 1판 S4의 추천 구역 칩): 고른 도시 줄 아래에 펼친다 ── */
@@ -1013,6 +1097,7 @@
 .ui2 .u2-zp-none { font-size: var(--fs-sub); line-height: 1.5; color: var(--ink-2); }
 
 @keyframes u2-sheetin { from { transform: translateY(100%); } }
+@keyframes u2-popin { from { opacity: 0; transform: translateY(10px) scale(.96); } }
 @keyframes u2-fabin { from { opacity: 0; transform: translateY(-8px) scale(.94); } }
 @keyframes u2-rise { from { opacity: 0; transform: translateY(8px) scale(.94); } }
 @keyframes u2-fade { from { opacity: 0; } }

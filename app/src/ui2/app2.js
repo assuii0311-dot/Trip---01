@@ -17,17 +17,22 @@
 // 8단계: 메뉴 시트(menu.js). 오른쪽 위 메뉴 단추에서 내려오는 판 한 장에 묶음 머리(공유, 여행 저장소, 서브 수립자, 데이터와 출처, 앱 정보)를 두고 그 자리에서 펼친다.
 // 1판 S7 공유·S8 설정의 기능을 옮겼다. 저장 상태(저장 안 된 변경, 오래됨, 충돌, 메인의 대기 제안)는 메뉴 단추의 점과 메뉴 머리의 한 줄로 보인다(menumodel.syncStatus).
 // 공유 링크로 열었는데 Key가 없으면 메뉴를 열고 여행 저장소 묶음을 펼친다. 브라우저 확인 창은 쓰지 않는다(모두 확인 시트).
+// 9단계: 넓은 화면 배치(layoutmodel.js, 문서 04 4절). 600px 미만은 지금과 같고, 600~1023px은 2열(왼쪽 지도, 오른쪽 시트 판), 1024px 이상은 3열(왼쪽 지도와 일정 모드의 날짜 띠,
+// 가운데 시트, 오른쪽 장소 설명·비용(숙박 모드는 전체 일정 대안), 모드 구분 단추는 화면 위 가운데). 여행 시트는 3열에서 오른쪽 자리에 두고 지도가 왼쪽·가운데를 함께 쓴다.
+// 작은 시트(확인·메뉴)는 넓은 화면에서 가운데 카드로 뜬다(CSS). 키보드: 덮개를 닫으면 연 단추로 초점을 돌리고, 메뉴가 열린 동안 Tab은 메뉴 단추와 메뉴 판 안에서만 돈다.
+// 모드를 바꿔도 펼친 설명이 남는다(nav2.switchMode2). 하루 안 순서 바꾸기·끌어 놓기는 plan.js.
 import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { useTripController } from "./controller.js";
-import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2, pendingNav2, restoreNav2 } from "../state/nav2.js";
-import { Sheet, SHEET_RULE, ModeSwitch, TripFab, MenuFab, MapButton, Toast, ConfirmSheet, ProposalSheet } from "./components.js";
+import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2, pendingNav2, restoreNav2, switchMode2, listKey2 } from "../state/nav2.js";
+import { Sheet, SHEET_RULE, ModeSwitch, TripFab, MenuFab, MapButton, Toast, ConfirmSheet, ProposalSheet, DateStrip } from "./components.js";
+import { layoutOf, columns, slotsFor } from "./layoutmodel.js";
 import { Icon, CompassRose } from "./icons.js";
 import { dayRuns, cityRows, tripLabel, localName } from "./model.js";
 import { TripMap } from "./map2.js";
 import { overviewScene, dayScene } from "./mapmodel.js";
-import { Overview, DayView, PlanSheets, usePlanUi, itinDayOf } from "./plan.js";
-import { usePlacesView, PlacesView, PlacesFooter } from "./places.js";
-import { useStayView, StayView } from "./stay.js";
+import { Overview, DayView, PlanSheets, usePlanUi, itinDayOf, PlanSide, CostCard } from "./plan.js";
+import { usePlacesView, PlacesView, PlacesFooter, PlacesSide } from "./places.js";
+import { useStayView, StayView, StaySide } from "./stay.js";
 import { altRows } from "./staymodel.js";
 import { useTripView, TripSheet, TripFooter } from "./trip.js";
 import { tripAction } from "./tripmodel.js";
@@ -36,6 +41,33 @@ import { placeName } from "../data/places.js";
 import { KIND_LABEL, MEMO_MAX } from "../engines/e7/proposals.js";
 import { MenuPanel } from "./menu.js";
 import { syncStatus, stampText } from "./menumodel.js";
+
+/** 키보드 초점을 받을 수 있는 것(메뉴 판의 Tab 돌기) */
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const viewW = () => (typeof innerWidth === "number" && innerWidth > 0 ? innerWidth : 390);
+
+/**
+ * 저장 충돌(흙빛 경고와 선택지, 8단계). T-078 9단계(문서 04 10절): 열리면 첫 단추로 초점을 옮기고 Tab은 이 상자 안에서만 돈다.
+ * 고를 때까지 닫지 않는다(Esc로 닫지 않는다: 둘 가운데 하나를 골라야 저장을 이어 간다)
+ */
+function ConflictDialog({ t }) {
+  const ref = useRef(null);
+  useEffect(() => { const b = ref.current && ref.current.querySelector("button"); if (b) b.focus({ preventScroll: true }); }, []);
+  const onKeyDown = (e) => {
+    if (e.key !== "Tab" || !ref.current) return;
+    const items = [...ref.current.querySelectorAll(FOCUSABLE)]; if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); items[items.length - 1].focus(); } else if (!e.shiftKey && i === items.length - 1) { e.preventDefault(); items[0].focus(); }
+  };
+  return html`<section class="u2-dialog" ref=${ref} role="dialog" aria-modal="true" aria-labelledby="u2-conflict-title" onKeyDown=${onKeyDown}>
+    <h2 id="u2-conflict-title">저장 충돌</h2>
+    <p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>다른 기기에서 먼저 저장했습니다${t.conflict.date ? ` (${stampText(t.conflict.date)})` : ""}. 어떻게 할까요?</span></p>
+    <div class="u2-actions">
+      <button type="button" class="u2-btn is-primary" onClick=${t.conflictLoadLatest}>최신 불러오기(내 변경은 기기에 보존)</button>
+      <button type="button" class="u2-btn is-quiet" onClick=${t.conflictOverwrite}>덮어쓰기</button>
+    </div>
+  </section>`;
+}
 
 /** 1판 화면 주소(?ui=2를 뺀다. 공유 링크의 ?repo= 같은 다른 값은 남긴다) */
 const v1Href = () => { try { const u = new URL(location.href); u.searchParams.delete("ui"); return u.pathname + u.search; } catch { return "./"; } };
@@ -110,7 +142,17 @@ export function App2({ data, loader }) {
       if (afterPop.current) { const a = afterPop.current; afterPop.current = null; go(a); }
     };
     // Esc는 덮개를 닫는다. 새 여행을 만드는 중의 여행 시트는 닫지 않는다
-    const onKey = (e) => { if (e.key === "Escape" && navRef.current.overlay && !(forcedRef.current && navRef.current.overlay === "trip")) { e.preventDefault(); closeOverlay(); } };
+    // 메뉴가 열린 동안 Tab은 메뉴 단추(닫기)와 메뉴 판 안에서만 돈다(T-078 9단계, 문서 04 10절). 작은 시트가 위에 떠 있으면 그 시트가 맡는다
+    const onKey = (e) => {
+      if (e.key === "Escape" && navRef.current.overlay && !(forcedRef.current && navRef.current.overlay === "trip")) { e.preventDefault(); closeOverlay(); return; }
+      if (e.key !== "Tab" || navRef.current.overlay !== "menu" || document.querySelector(".ui2 .u2-small")) return;
+      const fab = document.querySelector(".ui2 .u2-fab-menu"), panel = document.querySelector(".ui2 .u2-menu");
+      if (!fab || !panel) return;
+      const items = [fab, ...panel.querySelectorAll(FOCUSABLE)].filter((x) => x.getClientRects().length > 0);
+      const i = items.indexOf(document.activeElement);
+      e.preventDefault();
+      items[i < 0 ? (e.shiftKey ? items.length - 1 : 0) : (i + (e.shiftKey ? -1 : 1) + items.length) % items.length].focus();
+    };
     addEventListener("popstate", onPop); addEventListener("keydown", onKey);
     return () => { removeEventListener("popstate", onPop); removeEventListener("keydown", onKey); };
   }, []);
@@ -131,6 +173,12 @@ export function App2({ data, loader }) {
   const drifted = t.drift.missing.length + t.drift.removed.length > 0 || t.dayDrift; // 일정을 만든 뒤 고른 장소나 날짜별 여행지(박 수·순서)가 달라졌다(문서 03 4.1의 점)
   const overlay = nav.overlay;
   const tripOpen = overlay === "trip" || forced; // 여행 만들기·고치기 시트(덮개). 새 여행을 만드는 중이면 메뉴를 열어도 그 아래에 둔다
+  // 넓은 화면 배치(T-078 9단계): 화면 폭으로 폰·2열·3열을 고르고, 내용의 자리(slots)를 정한다
+  const [vw, setVw] = useState(viewW);
+  useEffect(() => { const on = () => setVw(viewW()); addEventListener("resize", on); return () => removeEventListener("resize", on); }, []);
+  const layout = layoutOf(vw), cols = columns(vw), wide = layout !== "phone";
+  const slots = slotsFor(layout, { mode: nav.mode, trip: tripOpen, hasTrip });
+  const colVars = !cols ? {} : cols.layout === "three" ? { "--pad": cols.pad + "px", "--gap": cols.gap + "px", "--lw": cols.left + "px", "--mw": cols.mid + "px", "--rw": cols.right + "px" } : { "--pad": cols.pad + "px", "--gap": cols.gap + "px", "--pw": cols.panel + "px" };
   // 여행 시트(T-078 7단계): 시트·지도(여행지 고르기)·맨 아래 단추가 같이 쓰는 값
   const tv = useTripView({ t, cities: data.cities, active: tripOpen });
   // 새 여행을 만드는 중에는 여행 시트를 닫지 않는다(덮개가 비면 다시 연다)
@@ -181,7 +229,7 @@ export function App2({ data, loader }) {
   const pui = usePlanUi(t, { go: (...a) => goRef.current(...a), ask, getNav: () => navRef.current });
   const day = nav.day && t.days[nav.day - 1] ? nav.day : null; // 계획이 막 바뀌어 아직 다듬기 전이면 개요로 본다
   /** 모드 단추: 덮개가 열린 채 지금 모드를 누르면 덮개만 닫는다 */
-  const onMode = (k) => (overlay && k === nav.mode ? closeOverlay() : go({ mode: k, overlay: null, place: null }));
+  const onMode = (k) => (overlay && k === nav.mode ? closeOverlay() : go(switchMode2(navRef.current, k))); // 펼친 설명은 모드마다 기억했다가 돌아오면 되살린다(T-078 9단계)
 
   // --- 지도 장면(2단계): 일정 모드에서 날짜를 고르면 그날 지도, 그 밖에는 여행 개요(전체 경로) ---
   // 식당·카페처럼 도시 파일(2등급)에 있는 장소는 그 도시 파일을 읽어야 좌표를 안다. 읽는 동안은 지도를 기다리게 한다
@@ -202,8 +250,9 @@ export function App2({ data, loader }) {
       mapScene = { ...pv.scene, hideNames: baseNames(nav.city) }; // 바탕 지도의 같은 도시 이름은 감춘다(가장자리 이름표·핀 이름표와 겹치지 않게)
     } else if (nav.mode === "stay" && sv.active) {
       // 대안의 머리를 누르면 그 안의 경로(여행 순서·박 수·이동 시간)를 개요 지도로, 아니면 고른 도시의 추천 숙박 구역
+      // T-078 9단계: 지금 경로(rows)를 옅게 겹쳐 견준다(mapmodel ghostRows)
       mapScene = sv.previewAlt
-        ? overviewScene({ rows: altRows(sv.previewAlt), cityOf: t.cityById, nameOf: cityName, localOf: (id) => localName(t.cityById(id)), legOf: t.interLeg, namesOf: baseNames })
+        ? overviewScene({ rows: altRows(sv.previewAlt), cityOf: t.cityById, nameOf: cityName, localOf: (id) => localName(t.cityById(id)), legOf: t.interLeg, namesOf: baseNames, ghostRows: rows })
         : { ...sv.scene, hideNames: baseNames(sv.cityId) };
     } else if (dd) {
       const c = t.cityById(dd.cityId);
@@ -256,17 +305,17 @@ export function App2({ data, loader }) {
   } else if (nav.mode === "plan" && day) {
     // 하루 일정은 내용에 맞추되 최대 66%, 장소를 펼치면 내용에 맞추되 최대 82%(문서 04 4절). 접으면 66%로 돌아간다
     frac = nav.place ? SHEET_RULE.open : SHEET_RULE.day; fit = true; sheetLabel = `${day}일째 일정`;
-    body = html`<${DayView} t=${t} n=${day} runs=${runs} cityName=${cityName} pickDay=${pickDay} flash=${dayFlash} place=${nav.place} onToggle=${togglePlace} onShow=${showPlace} openPlace=${openPlace} pui=${pui} />`;
+    body = html`<${DayView} t=${t} n=${day} runs=${runs} cityName=${cityName} pickDay=${pickDay} flash=${dayFlash} place=${nav.place} onToggle=${togglePlace} onShow=${showPlace} openPlace=${openPlace} pui=${pui} side=${slots.right} />`;
   } else if (nav.mode === "plan") {
-    body = html`<${Overview} t=${t} runs=${runs} rows=${rows} cityName=${cityName} pickDay=${pickDay} openPlace=${openPlace} pui=${pui} />`;
+    body = html`<${Overview} t=${t} runs=${runs} rows=${rows} cityName=${cityName} pickDay=${pickDay} openPlace=${openPlace} pui=${pui} side=${slots.right} />`;
   } else if (nav.mode === "places") {
     // 장소 모드(T-078 5단계): 시트는 62%, 장소를 펼치면 82%(문서 04 4절. 목록이 길어 내용 맞춤은 쓰지 않는다)
     sheetLabel = "장소"; frac = nav.place ? SHEET_RULE.open : SHEET_RULE.base;
-    body = html`<${PlacesView} t=${t} nav=${nav} v=${pv} go=${go} onToggle=${togglePlace} onShow=${showPlace} ask=${ask} cityRows=${rows} cityName=${cityName} />`;
+    body = html`<${PlacesView} t=${t} nav=${nav} v=${pv} go=${go} onToggle=${togglePlace} onShow=${showPlace} ask=${ask} cityRows=${rows} cityName=${cityName} side=${slots.right} />`;
   } else {
     // 숙박 모드(T-078 6단계): 시트는 62%(문서 04 4절)
     sheetLabel = "숙박";
-    body = html`<${StayView} t=${t} sv=${sv} go=${go} ask=${ask} cityName=${cityName} />`;
+    body = html`<${StayView} t=${t} sv=${sv} go=${go} ask=${ask} cityName=${cityName} side=${slots.right} />`;
   }
   // 일정이 아직 없으면 시트 맨 아래에 "일정 만들기" 하나(문서 04 4절: 아래 고정 단추는 시트 안 맨 아래에 하나만). 1판 S5의 "일정 생성"
   if (hasTrip && !tripOpen && !overlay && nav.mode === "plan" && !plan.itinerary && t.canEdit) {
@@ -276,8 +325,7 @@ export function App2({ data, loader }) {
   if (hasTrip && !tripOpen && !overlay && nav.mode === "places" && t.canEdit) footer = html`<${PlacesFooter} t=${t} pui=${pui} />`;
   // 숙박 모드의 맨 아래: "일정 다시 만들기"(문서 03 4.3. 일정이 없으면 "일정 만들기"). 장소 모드와 같은 단추(바뀐 내용이 있으면 점)
   if (hasTrip && !tripOpen && !overlay && nav.mode === "stay" && t.canEdit) footer = html`<${PlacesFooter} t=${t} pui=${pui} />`;
-  const exList = (nav.explore && nav.explore.list) || "rec";
-  const scrollKey = tripOpen ? "trip" : `${nav.mode}:${nav.mode === "plan" ? day || "" : nav.mode === "places" ? `${nav.city || ""}:${exList}` : ""}`;
+  const scrollKey = listKey2(nav, { trip: tripOpen, day }); // 모드별 목록 위치의 열쇠(nav2, T-078 9단계에서 옮김)
 
   // 메뉴가 열리면 제목으로 초점을 옮긴다(키보드·읽기 프로그램). 닫으면 펼친 묶음을 접는다(다음에 열 때 묶음 머리만 보인다)
   const menuHead = useRef(null);
@@ -285,40 +333,61 @@ export function App2({ data, loader }) {
   useEffect(() => {
     if (overlay === "menu" && menuHead.current) menuHead.current.focus({ preventScroll: true });
     if (prevOverlay.current === "menu" && overlay !== "menu") setMenuGroup(null); // 닫힐 때만(열면서 고른 묶음은 지우지 않는다: Key가 없을 때의 여행 저장소)
+    // 덮개를 닫으면 초점을 연 단추로 돌려준다(T-078 9단계, 문서 04 10절). 닫힌 덮개 안에 있던 초점은 사라져 문서 맨 앞으로 갔다
+    const lost = typeof document !== "undefined" && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected);
+    if (lost && prevOverlay.current && prevOverlay.current !== overlay) {
+      const b = document.querySelector(prevOverlay.current === "menu" ? ".ui2 .u2-fab-menu" : ".ui2 .u2-fab-trip");
+      if (b) b.focus({ preventScroll: true });
+    }
     prevOverlay.current = overlay;
   }, [overlay]);
   // 저장 상태(T-078 8단계): 메뉴 단추의 점(파랑: 저장 안 된 변경·대기 제안, 흙빛: 충돌·오래됨)
   const sstat = syncStatus({ connected: !!t.sync.connected, dirty: !!t.sync.dirty, stale: !!t.sync.stale, conflict: !!t.conflict, role: t.role, pending: t.pendingCount || 0 });
 
-  return html`<div class=${"ui2" + (overlay === "menu" ? " is-menu" : "")}>
-    <${TripMap} scene=${mapScene} onCity=${nav.mode === "stay" ? null : onMapCity} onPin=${onMapPin} onPick=${tripOpen ? tv.onPick : null} focus=${mapScene && (mapScene.kind === "day" || mapScene.kind === "places") ? nav.place : null}
-      label=${mapScene && mapScene.kind === "pick" ? `지도: 여행지 고르기. 도시 점을 누른 채 이름을 보고 떼면 고릅니다. 시트의 "목록에서 찾기"로도 고를 수 있습니다` : mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : mapScene && mapScene.kind === "places" ? `지도: ${pv.city ? destName(pv.city) : ""} 가 볼 곳` : mapScene && mapScene.kind === "stay" ? `지도: ${cityName(sv.cityId)} 추천 숙박 구역` : nav.mode === "stay" && sv.previewAlt ? `지도: ${sv.previewAlt.title}의 경로` : "지도: 여행 경로"} />
-    <div class="u2-frame" aria-hidden="true"></div>
-    <div class=${"u2-foot" + (hasTrip && nav.place && !overlay && ((nav.mode === "plan" && day) || nav.mode === "places") ? " is-tight" : "")}>
-      ${hasTrip && nav.mode === "plan" && day && !overlay && html`<${MapButton} icon="chevLeft" label="전체 경로" onClick=${() => pickDay(null)} />`}
-      <${CompassRose} />
-    </div>
+  const modeSwitch = hasTrip && !newTrip && html`<${ModeSwitch} mode=${tripOpen ? null : nav.mode} dots=${{ plan: drifted }} onMode=${onMode} />`;
+  const mapLabel = mapScene && mapScene.kind === "pick" ? `지도: 여행지 고르기. 도시 점을 누른 채 이름을 보고 떼면 고릅니다. 시트의 "목록에서 찾기"로도 고를 수 있습니다` : mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : mapScene && mapScene.kind === "places" ? `지도: ${pv.city ? destName(pv.city) : ""} 가 볼 곳` : mapScene && mapScene.kind === "stay" ? `지도: ${cityName(sv.cityId)} 추천 숙박 구역` : nav.mode === "stay" && sv.previewAlt ? `지도: ${sv.previewAlt.title}의 경로와 지금 경로` : "지도: 여행 경로";
+  const closePlace = () => go({ place: null });
+  // 넓은 화면 3열의 오른쪽 열(T-078 9단계): 일정·장소 모드는 펼친 장소 설명(문서 03 4.2), 숙박 모드는 전체 일정 대안. 아래에 예상 비용
+  const rightCol = slots.right && hasTrip && html`<aside class="u2-rcol" aria-label=${nav.mode === "stay" ? "전체 일정 대안과 예상 비용" : "장소 설명과 예상 비용"}>
+    ${nav.mode === "plan" ? html`<${PlanSide} t=${t} n=${day} place=${nav.place} onShow=${showPlace} onClose=${closePlace} openPlace=${openPlace} />`
+      : nav.mode === "places" ? html`<${PlacesSide} t=${t} id=${nav.place} onShow=${showPlace} onClose=${closePlace} />`
+      : html`<${StaySide} t=${t} sv=${sv} ask=${ask} cityName=${cityName} />`}
+    <${CostCard} t=${t} />
+  </aside>`;
+  const rootCls = "ui2" + (overlay === "menu" ? " is-menu" : "") + (layout === "two" ? " is-w2" : layout === "three" ? " is-w3" : "") + (slots.trip ? " is-tripwide" : "") + (footer ? " has-foot" : "") + (slots.dates === "left" && hasTrip ? " has-ldates" : "");
 
+  // 차례(키보드 Tab과 읽기 프로그램): 위 단추 → 모드 구분 → 시트 → 오른쪽 열 → 날짜 띠(3열) → 지도. 지도는 핀이 많아 맨 뒤에 둔다(T-078 9단계).
+  // 겹침은 z-index가 정하므로 그리는 차례를 바꿔도 모양은 같다
+  return html`<div class=${rootCls} style=${colVars}>
     <${TripFab} label=${newTrip ? "새 여행" : label} expanded=${tripOpen} ariaLabel=${forced ? (newTrip ? "새 여행 만들기, 시트 맨 위로" : "여행 만들기, 시트 맨 위로") : null}
       onClick=${() => (forced ? (overlay === "menu" ? closeOverlay() : tripTop()) : overlay === "trip" ? closeOverlay() : go({ overlay: "trip", place: null, ...(navRef.current.sheet === "low" ? { sheet: "auto" } : {}) }))} />
+    ${slots.seg === "top" && modeSwitch && html`<div class="u2-topseg">${modeSwitch}</div>`}
     <${MenuFab} open=${overlay === "menu"} badge=${sstat.badge} badgeText=${sstat.fab} onClick=${() => (overlay === "menu" ? closeOverlay() : go({ overlay: "menu" }))} />
 
-    <${Sheet} step=${nav.sheet} frac=${frac} fit=${fit} label=${sheetLabel} scrollKey=${scrollKey} footer=${footer} onStep=${(s) => go({ sheet: s }, { replace: true })}
-      top=${hasTrip && !newTrip && html`<${ModeSwitch} mode=${tripOpen ? null : nav.mode} dots=${{ plan: drifted }} onMode=${onMode} />`}>
+    <${Sheet} step=${nav.sheet} frac=${frac} fit=${fit && !wide} wide=${wide} label=${sheetLabel} scrollKey=${scrollKey} footer=${footer} onStep=${(s) => go({ sheet: s }, { replace: true })}
+      top=${slots.seg === "sheet" ? modeSwitch : null}>
       ${body}
     </${Sheet}>
+    ${rightCol}
+
+    <div class="u2-lcol">
+      ${slots.dates === "left" && hasTrip && html`<section class="u2-ldates" aria-label="날짜 고르기">
+        <p class="u2-cap"><${Icon} name="calendar" size=${16} />날짜</p>
+        <${DateStrip} runs=${runs} cityName=${cityName} selected=${day} onSelect=${pickDay} flash=${dayFlash} wrap=${true} /></section>`}
+      <div class="u2-mapbox">
+        <${TripMap} scene=${mapScene} onCity=${nav.mode === "stay" ? null : onMapCity} onPin=${onMapPin} onPick=${tripOpen ? tv.onPick : null} focus=${mapScene && (mapScene.kind === "day" || mapScene.kind === "places") ? nav.place : null} label=${mapLabel} />
+        <div class="u2-frame" aria-hidden="true"></div>
+        <div class=${"u2-foot" + (hasTrip && nav.place && !overlay && !wide && ((nav.mode === "plan" && day) || nav.mode === "places") ? " is-tight" : "")}>
+          ${hasTrip && nav.mode === "plan" && day && !overlay && html`<${MapButton} icon="chevLeft" label="전체 경로" onClick=${() => pickDay(null)} />`}
+          <${CompassRose} />
+        </div>
+      </div>
+    </div>
 
     ${overlay === "menu" && html`<div class="u2-scrim" onClick=${closeOverlay}></div>
-      <${MenuPanel} t=${t} data=${data} open=${menuGroup} setOpen=${setMenuGroup} ask=${ask} headRef=${menuHead} v1Href=${v1Href()} />`}
+      <${MenuPanel} t=${t} data=${data} open=${menuGroup} setOpen=${setMenuGroup} ask=${ask} headRef=${menuHead} v1Href=${v1Href()} onClose=${closeOverlay} />`}
 
-    ${t.conflict && html`<section class="u2-dialog" role="dialog" aria-modal="true" aria-label="저장 충돌">
-      <h2>저장 충돌</h2>
-      <p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>다른 기기에서 먼저 저장했습니다${t.conflict.date ? ` (${stampText(t.conflict.date)})` : ""}. 어떻게 할까요?</span></p>
-      <div class="u2-actions">
-        <button type="button" class="u2-btn is-primary" onClick=${t.conflictLoadLatest}>최신 불러오기(내 변경은 기기에 보존)</button>
-        <button type="button" class="u2-btn is-quiet" onClick=${t.conflictOverwrite}>덮어쓰기</button>
-      </div>
-    </section>`}
+    ${t.conflict && html`<${ConflictDialog} t=${t} />`}
 
     <${PlanSheets} t=${t} pui=${pui} />
     ${t.proposalDraft && html`<${ProposalSheet} draft=${t.proposalDraft} dates=${t.dates} describe=${t.describe} onSubmit=${t.submitProposal} onClose=${() => t.setProposalDraft(null)} kindLabel=${KIND_LABEL} memoMax=${MEMO_MAX} />`}

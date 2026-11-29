@@ -23,6 +23,7 @@ import { placeName } from "../data/places.js";
 import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews } from "../util/destinations.js";
 import { itineraryDaysDrift } from "./staymodel.js";
+import { reorderPinned, mergeDay } from "./ordermodel.js";
 import { josa } from "./tripmodel.js";
 
 // 1판 app.js에서 복사(T-078): 기기 저장 키와 상수. 1판과 같은 키를 써서 두 판이 같은 여행·설정을 본다
@@ -290,6 +291,35 @@ export function useTripController(data, loader, opts = {}) {
       if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else setNotice(msg);
     } finally { setGenBusy(false); }
   }
+  /**
+   * 하루 안 순서 바꾸기(2판 추가, T-078 9단계: 블록 메뉴의 "앞으로/뒤로"와 타임라인 안 끌어 놓기. 문서 03 2판 4.3, 문서 04 2판 10절). 메인 수립자(와 연결 전 기기)만.
+   * order: 그날 일정 장소의 새 차례. 1판 S4의 위로·아래로(moveInDay)처럼 그날 직접 배치한 장소(plan.days)의 차례를 새 차례에 맞추고(ordermodel.reorderPinned),
+   * 그날 일정만 새 차례로 다시 계산한다: 그날 하루를 E4 generate에 넘기며 차례를 고정한다(1판 runGenerate의 "이 날 재생성"이 다른 날에 쓰는 lockedOrder와 같다).
+   * 그래서 시각·이동·식사 칸이 새 차례로 바뀌고, 다른 날과 날짜에 들지 못한 장소는 그대로다. 새 차례로 시간이 모자라 빠진 장소는 날짜에 들지 못한 장소로 간다(ordermodel.mergeDay).
+   * 1판과 다른 점: 1판의 위로·아래로는 배치 목록의 차례만 바꿨고, 일정 생성은 경로 순서를 다시 정해(E4 orderRoute) 그 차례를 쓰지 않았다(일정표 순서는 바뀌지 않았다).
+   * 전체 다시 만들기·다른 날로 옮기기·빼기는 지금처럼 모든 날의 경로 순서를 다시 정하므로 바꾼 차례가 다시 정해진다(그날만 다시 만들 때 다른 날의 차례는 남는다)
+   */
+  async function reorderDay(date, order) {
+    if (!can(roleRef.current, "edit")) { deny(); return; }
+    const plan0 = planRef.current, it0 = plan0.itinerary;
+    const d0 = buildDays(plan0).find((d) => d.date === date);
+    if (!it0 || !d0 || !Array.isArray(order) || !order.length) return;
+    setGenBusy(true);
+    try {
+      let places = order.map(getPlace);
+      if (places.some((p) => !p)) { try { await loaderWithCache.tier2(d0.cityId); } catch {} places = order.map(getPlace); } // 식당·카페처럼 도시 파일에 있는 장소
+      if (places.some((p) => !p)) throw new Error("장소 정보를 읽지 못했습니다");
+      const all = new Map(places.map((p) => [p.id, p]));
+      const tf = await travelFor(d0.cityId, [...new Set(places.map((p) => p.city).filter(Boolean))]);
+      const ids = places.map((p) => p.id);
+      const r = generate({ days: [{ ...d0, lockedOrder: ids }], placesByCity: { __all: all, [d0.cityId]: places }, assigned: { [date]: ids }, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: () => tf, meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00" });
+      const day = r.days[0];
+      setPlan((pl) => ({ ...pl, days: reorderPinned(pl.days || {}, date, ids), itinerary: mergeDay(pl.itinerary, date, { ...day, overflow: [...(day.overflow || []), ...r.overflow.map((o) => o.id)].filter((x, i, a) => a.indexOf(x) === i) }) }));
+    } catch (e) {
+      const msg = "순서를 바꾸지 못했습니다: " + (e.message || e);
+      if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else setNotice(msg);
+    } finally { setGenBusy(false); }
+  }
   /** 예상 비용(E6). 1판은 비용 패널을 열 때 계산했다. 일정이 없으면 null */
   const estimate = () => (planRef.current.itinerary ? estimateCost({ itinerary: planRef.current.itinerary, getPlace, cityOf: cityById, trip: planRef.current.trip, lodging: planRef.current.lodging, faresByCity: Object.fromEntries([...travelCache.entries()].map(([k, v]) => [k, v.tidx?.fares || []])) }) : null);
 
@@ -447,7 +477,7 @@ export function useTripController(data, loader, opts = {}) {
     setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest,
     moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,
     // 일정 생성
-    runGenerate,
+    runGenerate, reorderDay, // reorderDay: 2판 추가(T-078 9단계)
     // 설정·저장소·역할·제안
     setCfg, onCheck, onInit, onLoad, onSave, doSave, onDisconnect, onSetSubs, refreshProposals, propose, setProposalDraft, submitProposal, onDecide, onRestoreMine, onDropMine,
     conflictLoadLatest, conflictOverwrite, conflictDismiss,

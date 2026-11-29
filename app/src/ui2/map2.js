@@ -82,7 +82,7 @@ export function createTripMap(host, cb = {}) {
   try {
     map = new maplibregl.Map({
       container: gl, style: BLANK_STYLE, center: SPAIN.center, zoom: SPAIN.zoom, attributionControl: false,
-      dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, renderWorldCopies: false, fadeDuration: 150,
+      dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0, renderWorldCopies: false, fadeDuration: prefersReducedMotion() ? 0 : 150, // 동작 줄이기: 이름표·타일이 서서히 나타나지 않게(T-078 9단계)
       locale: { "Map.Title": "지도" },
     });
   } catch { gl.remove(); return null; }
@@ -133,6 +133,11 @@ export function createTripMap(host, cb = {}) {
       if (cls === "is-sel") sv("circle", { r: 6 }, s); else { sv("circle", { class: "halo", r: 6 }, s); sv("circle", { r: 2.2 }, s); }
       sp.appendChild(document.createTextNode(text)); };
     item("is-sel", "고른 곳"); item("is-taste", "취향에 맞는 도시"); }
+  // 숙박 모드의 대안 경로 겹침(T-078 9단계): 지금 경로(옅은 띠) · 이 안(점선 길). 색만으로 뜻을 전하지 않게 글로 적는다(문서 04 3절)
+  const ghostLegend = el("p", "u2m-legend u2m-glegend", foot); ghostLegend.hidden = true;
+  { const item = (cls, text) => { const sp = el("span", cls, ghostLegend); const s = sv("svg", { viewBox: "0 0 24 10", width: 24, height: 10, "aria-hidden": "true", focusable: "false" }, sp);
+      sv("path", { class: "u2m-route " + (cls === "is-now" ? "is-ghost" : "is-train"), d: "M2 5H22" }, s); sp.appendChild(document.createTextNode(text)); };
+    item("is-now", "지금 경로"); item("is-alt", "이 안의 경로"); }
   const scale = el("div", "u2m-scale", foot); scale.setAttribute("aria-hidden", "true");
   const scaleText = el("span", "", scale), scaleBarEl = el("i", "", scale);
   const attr = el("a", "u2m-attr", foot);
@@ -143,6 +148,17 @@ export function createTripMap(host, cb = {}) {
   const size = () => ({ W: host.clientWidth || 390, H: host.clientHeight || 844 });
   /** 위 단추 아래부터 시트 위까지가 보이는 지도다 */
   const visRect = (inset = 8) => { const { W, H } = size(); return { x0: inset, y0: inset, x1: W - inset, y1: Math.max(inset + 40, H - S.bottom - inset) }; };
+  /**
+   * 지도 위쪽을 덮는 떠 있는 단추(와 나침반)의 높이(px, 아래 8px까지). 폰·2열은 여행 이름 단추가 지도 위에 있어 FOCUS_TOP(68)이고,
+   * 넓은 화면 3열은 단추가 지도 상자 밖(화면 위 줄)에 있고 지도 오른쪽 위의 나침반만 덮는다(T-078 9단계)
+   */
+  const fabCover = () => {
+    const root = host.closest(".ui2"); if (!root) return FOCUS_TOP;
+    const hb = host.getBoundingClientRect(); let y = 0;
+    // 3열은 나침반이 지도 오른쪽 위에 있다(시안 B1)
+    root.querySelectorAll(root.classList.contains("is-w3") ? ".u2-fab, .u2-compass" : ".u2-fab").forEach((e) => { const r = e.getBoundingClientRect(); if (r.width && r.right > hb.left && r.left < hb.right && r.bottom > hb.top && r.top < hb.top + 120) y = Math.max(y, r.bottom - hb.top + 8); });
+    return Math.round(y);
+  };
 
   // ── 장면 층 ──
   function newLayer() {
@@ -243,7 +259,9 @@ export function createTripMap(host, cb = {}) {
     const { W, H } = size();
     // 위: 떠 있는 단추(16+44) 아래에 깃발·⚠ 높이. 아래: 지도 아래 줄(나침반, 축척·출처) 위
     // 숙박은 지도 아래 줄에 구역 안내 한 줄이 더 있어 그만큼(20px) 더 띄운다(T-078 6단계)
-    let top = kind === "overview" ? 96 : kind === "pick" ? 80 : 104, bottom = S.bottom + (kind === "stay" ? 86 : 66), side = kind === "pick" ? (W < 600 ? 30 : 80) : W < 600 ? 50 : 90;
+    // 아래: 지도 아래 줄 오른쪽(축척·출처)이 좁은 지도(넓은 화면 3열)에서 세 줄로 높아지면 그만큼 더 띄운다(T-078 9단계. 폰·2열은 지금 값 그대로)
+    let top = kind === "overview" ? 96 : kind === "pick" ? 80 : 104, bottom = S.bottom + Math.max(kind === "stay" ? 86 : 66, host.closest(".is-w3") ? foot.offsetHeight + 16 : 0), side = kind === "pick" ? (W < 600 ? 30 : 80) : W < 600 ? 50 : 90;
+    top = Math.max(36, top - FOCUS_TOP + fabCover()); // 떠 있는 단추가 지도를 덮지 않으면(3열) 그만큼 덜 띄운다(깃발·⚠ 높이 36px은 남긴다)
     // 보이는 칸이 너무 좁으면 위·아래 여백을 줄인다(시트를 높게 올렸을 때)
     const room = H - top - bottom;
     if (room < 60) { const k = Math.max(0, (H - 60) / (top + bottom)); top = Math.round(top * k); bottom = Math.round(bottom * k); }
@@ -312,6 +330,16 @@ export function createTripMap(host, cb = {}) {
     });
     // 경로선: 굽힘은 화면 모양에만 달려 있으므로 지금 투영으로 정한다
     const pts = Object.fromEntries(scene.cities.map((c) => [c.id, proj(c)]));
+    // 지금 경로(숙박 모드에서 대안을 볼 때, T-078 9단계): 대안 경로 아래에 옅은 띠로 깔아 견준다. 이름표·깃발은 대안 쪽만 그린다
+    if (scene.ghost) {
+      const gg = sv("g", { class: "u2m-ghost" }, L.lines), gp = Object.fromEntries(scene.ghost.cities.map((c) => [c.id, c]));
+      scene.ghost.segs.forEach((sg, k) => {
+        const a = gp[sg.from], b = gp[sg.to]; if (!a || !b) return;
+        const bend = bendFor(proj(a), proj(b), { branch: sg.branch, k });
+        const line = sv("path", { class: "u2m-route is-ghost" + (sg.branch ? " is-branch" : "") }, gg);
+        L.paths.push({ els: [line], d: () => { const pa = map.project([a.lon, a.lat]), pb = map.project([b.lon, b.lat]); return curve([pa.x, pa.y], [pb.x, pb.y], bend).d; } });
+      });
+    }
     const mid = `u2m-m${Math.random().toString(36).slice(2, 8)}`;
     const mask = intro ? sv("mask", { id: mid, maskUnits: "userSpaceOnUse", x: -5000, y: -5000, width: 10000, height: 10000 }, L.defs) : null;
     const g = sv("g", intro ? { mask: `url(#${mid})` } : {}, L.lines);
@@ -542,7 +570,7 @@ export function createTripMap(host, cb = {}) {
   function placePeek() {
     const L = S.layer, pt = L && L.peek && L.pick && L.pick.byId.get(S.hot); if (!pt) return;
     const { W } = size(), w = L.peek.offsetWidth, h = L.peek.offsetHeight, [x, y] = pt.xy;
-    const below = y - h - 22 < FOCUS_TOP; // 위쪽 떠 있는 단추 밑으로 들어가지 않게
+    const below = y - h - 22 < Math.max(8, fabCover()); // 위쪽 떠 있는 단추 밑으로 들어가지 않게
     const left = Math.min(W - 8 - w, Math.max(8, x - w / 2)), top = below ? y + 20 : y - h - 20;
     L.peek.classList.toggle("is-below", below);
     L.peek.style.transform = `translate(${Math.round(left)}px,${Math.round(top)}px)`;
@@ -555,7 +583,7 @@ export function createTripMap(host, cb = {}) {
     const L = S.layer; if (!L || !L.far.length) return;
     // 장소를 펼쳐 둔 동안은 가장자리 이름표를 감춘다: 시트가 82%까지 올라가 지도 칸이 좁고, 펼친 장소의 핀과 이름표를 가린다(T-078 5단계)
     if (S.focus) { L.edges.forEach((e) => e.el.remove()); L.edges = []; S.edgeKey = "focus"; return; }
-    const r = visRect(14); r.y0 = Math.max(r.y0, 76); r.y1 = Math.max(r.y0 + 60, r.y1 - 64); // 위 단추 아래부터 지도 아래 줄(나침반·축척·출처) 위까지
+    const r = visRect(14); r.y0 = Math.max(r.y0, fabCover() + 8); r.y1 = Math.max(r.y0 + 60, r.y1 - 64); // 위 단추 아래부터 지도 아래 줄(나침반·축척·출처) 위까지
     const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
     const all = L.far.map((p) => ({ p, pt: L.points.find((q) => q.id === p.id) })).filter((x) => x.pt).map((x) => ({ ...x, e: edgePoint({ x: x.pt.xy[0], y: x.pt.xy[1] }, r) })).filter((x) => x.e);
     all.sort((a, b) => Math.hypot(a.pt.xy[0] - cx, a.pt.xy[1] - cy) - Math.hypot(b.pt.xy[0] - cx, b.pt.xy[1] - cy));
@@ -606,9 +634,9 @@ export function createTripMap(host, cb = {}) {
   function centerFocus(ms) {
     const L = S.layer, p = S.focus && L ? L.points.find((q) => q.id === S.focus) : null;
     if (!p) return false;
-    const { H } = size(), bottom = Math.max(FOCUS_TOP + 24, H - S.bottom - FOCUS_FOOT);
+    const { H } = size(), top = Math.max(12, fabCover()), bottom = Math.max(top + 24, H - S.bottom - FOCUS_FOOT);
     S.pendingLayout = true; // 옮긴 뒤(moveend) 이름표를 떠 있는 단추·지도 아래 줄을 피해 다시 놓는다
-    map.easeTo({ center: map.unproject([p.xy[0], p.xy[1] + H / 2 - (FOCUS_TOP + bottom) / 2]), duration: reduced ? 0 : ms, essential: true });
+    map.easeTo({ center: map.unproject([p.xy[0], p.xy[1] + H / 2 - (top + bottom) / 2]), duration: reduced ? 0 : ms, essential: true });
     return true;
   }
 
@@ -707,7 +735,7 @@ export function createTripMap(host, cb = {}) {
       if (scene && scene.pending) return;
       const prev = S.scene;
       if (prev && scene && prev.key === scene.key) return;
-      S.hot = null; legend.hidden = !scene || scene.kind !== "pick"; scale.hidden = !legend.hidden;
+      S.hot = null; legend.hidden = !scene || scene.kind !== "pick"; ghostLegend.hidden = !scene || !scene.ghost; scale.hidden = !legend.hidden;
       if (!scene) { dropLayer(S.layer, true); S.layer = null; S.scene = null; note.hidden = true; map.jumpTo(SPAIN); updateScale(); return; }
       const frame = (s) => s && s.kind + "|" + sceneBounds(s).map((p) => p.map((v) => v.toFixed(5)).join(",")).join(";");
       const sameFrame = !!prev && frame(prev) === frame(scene);
@@ -749,7 +777,9 @@ export function createTripMap(host, cb = {}) {
       relayout();
       const p = S.focus && L.points.find((q) => q.id === S.focus);
       if (!p) return;
-      centerFocus(450);
+      // 장면을 바꾸며 날아가는 중이면(모드를 바꿨다 돌아와 펼친 설명이 되살아날 때, T-078 9단계) 도착한 뒤에 옮긴다. 바로 옮기면 날기가 멈춰 확대가 덜 된다
+      const wait = (S.flightEnd || 0) - performance.now();
+      if (wait > 0) { const want = S.focus; setTimeout(() => { if (S.focus === want) centerFocus(450); }, wait + 60); } else centerFocus(450);
       sparkle(p.el.querySelector("svg") || p.el);
     },
     /** 시트 높이(px). 지도에 보이는 칸이 바뀐다: 사용자가 지도를 움직이지 않았으면 장면을 다시 맞추고, 움직였으면 보던 가운데를 지킨다 */

@@ -34,7 +34,7 @@ const Msg = ({ msg }) => (msg ? (msg.ok ? html`<p class="u2-mnote" role="status"
 /**
  * 메뉴 시트. t: controller, data: 기준 데이터(출처 표기, 도시), open: 펼친 묶음 키(없으면 null), setOpen, ask: 확인 시트, headRef: 제목(열릴 때 초점), v1Href: 1판 화면 주소
  */
-export function MenuPanel({ t, data, open, setOpen, ask, headRef, v1Href }) {
+export function MenuPanel({ t, data, open, setOpen, ask, headRef, v1Href, onClose = null }) {
   const st = t.sync || {};
   const role = t.role, connected = !!st.connected;
   const acc = menuAccess({ role, connected });
@@ -67,9 +67,12 @@ export function MenuPanel({ t, data, open, setOpen, ask, headRef, v1Href }) {
     repo: connected ? html`<span class=${"u2-mg-state" + (status.badge === "warn" ? " is-warn" : "")}>${status.state === "dirty" ? "저장 안 됨" : status.state === "stale" ? "오래됨" : status.state === "conflict" ? "충돌" : "연결됨"}</span>` : null,
     data: html`<span class="u2-mg-v">${dataDate(data.attribution && data.attribution.generated)}</span>`,
   };
-  return html`<section class="u2-menu" ref=${panel} aria-label="메뉴">
+  // T-078 9단계(문서 04 10절): 뒤를 덮는 판이라 대화 상자(aria-modal)로 알린다. 닫기는 위의 메뉴 단추(X)가 맡고, 판 밖으로 나갈 수 없는 읽기 프로그램을 위해
+  // 판 안에도 "메뉴 닫기"를 둔다(평소에는 숨기고 키보드 초점이 오면 보인다). Tab은 메뉴 단추와 이 판 안에서만 돈다(app2.js)
+  return html`<section class="u2-menu" ref=${panel} role="dialog" aria-modal="true" aria-labelledby="u2-menu-title">
     <div class="u2-menu-hd">
-      <h2 tabindex="-1" ref=${headRef}>메뉴</h2>
+      <h2 tabindex="-1" ref=${headRef} id="u2-menu-title">메뉴</h2>
+      ${onClose && html`<button type="button" class="u2-menu-x" onClick=${onClose}><${Icon} name="close" size=${16} />메뉴 닫기</button>`}
       <div class=${"u2-sync" + (status.badge === "warn" ? " is-warn" : status.badge ? " is-dot" : "")} role="status">
         <${Icon} name=${status.badge === "warn" ? "alert" : status.state === "dirty" ? "export" : connected ? "check" : "data"} size=${16} />
         <span>${status.line}</span>
@@ -149,7 +152,7 @@ function ShareBody({ t, data, acc, setOpen }) {
     ${!plan.itinerary ? html`<p class="u2-mnote">일정을 만들면 날짜별 구글맵 경로 링크가 생깁니다. 경유지는 모바일 구글맵에 맞춰 3곳씩 나눕니다.</p>`
       : html`<p class="u2-mnote">숙소(일정의 출발점)에서 그날 장소를 차례로 잇는 도보 경로입니다. 경유지는 3곳씩 나눕니다.</p>
         <ul class="u2-dlinks">${days.map((d) => html`<li key=${d.date}><p class="u2-dl-hd"><b>${d.n}일째</b> ${d.dateText} · ${d.city}</p>
-          ${d.links.length === 0 ? html`<p class="u2-mnote">장소 없음</p>` : d.links.map((l) => html`<a class="u2-dl" href=${l.url} target="_blank" rel="noopener" aria-label=${`${d.n}일째 ${l.label}: ${l.route}, 구글맵에서 열기`}>
+          ${d.links.length === 0 ? html`<p class="u2-mnote">장소 없음</p>` : d.links.map((l) => html`<a class="u2-dlink" href=${l.url} target="_blank" rel="noopener" aria-label=${`${d.n}일째 ${l.label}: ${l.route}, 구글맵에서 열기`}>
             <span class="u2-dl-k">${l.label}</span><span class="u2-dl-r">${l.route}</span><${Icon} name="chevRight" size=${16} /></a>`)}</li>`)}</ul>`}
 
     <h3 class="u2-mh3">계획 파일</h3>

@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { defaultNav2, applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, loadNav2, initialNav2, pendingNav2, restoreNav2, NAV2_KEY, MODES, SHEET_STEPS, defaultExplore2, sanitizeExplore2, EXPLORE_LISTS, BALANCES } from "../../app/src/state/nav2.js";
+import { defaultNav2, applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, loadNav2, initialNav2, pendingNav2, restoreNav2, switchMode2, listKey2, NAV2_KEY, MODES, SHEET_STEPS, defaultExplore2, sanitizeExplore2, EXPLORE_LISTS, BALANCES } from "../../app/src/state/nav2.js";
 
 const memStorage = () => { const mem = new Map(); return { mem, getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, v) }; };
 const CTX = { dayCount: 10, cityIds: ["Q2807", "Q5836", "Q8717"], hasPlace: (id) => ["Q160112", "osm:n1308942334"].includes(id) };
 const EX0 = { list: "rec", q: "", cat: null, balance: null }; // 장소 모드 보기 상태의 기본값(T-078 5단계)
 
 test("nav2: 기본값", () => {
-  assert.deepEqual(defaultNav2(), { mode: "plan", day: null, city: null, place: null, overlay: null, sheet: "auto", explore: EX0, stayCity: null });
+  assert.deepEqual(defaultNav2(), { mode: "plan", day: null, city: null, place: null, overlay: null, sheet: "auto", explore: EX0, stayCity: null, opened: {} });
   assert.deepEqual(defaultExplore2(), EX0);
   assert.deepEqual(MODES, ["plan", "places", "stay"]);
   assert.deepEqual(SHEET_STEPS, ["low", "auto", "high"]);
@@ -95,7 +95,7 @@ test("nav2: 방문 기록에 남기는 바뀜", () => {
 
 test("nav2: 저장해 둔 값이나 주소를 지금 계획에 맞게 다듬는다", () => {
   const raw = { mode: "places", day: 7, city: "Q8717", place: "Q160112", overlay: "menu", sheet: "high", extra: 1 };
-  assert.deepEqual(sanitizeNav2(raw, CTX), { mode: "places", day: 7, city: "Q8717", place: "Q160112", overlay: "menu", sheet: "high", explore: EX0, stayCity: null });
+  assert.deepEqual(sanitizeNav2(raw, CTX), { mode: "places", day: 7, city: "Q8717", place: "Q160112", overlay: "menu", sheet: "high", explore: EX0, stayCity: null, opened: {} });
   // 없는 날짜, 여행에서 빠진 도시, 열 수 없는 장소는 거른다
   const moved = sanitizeNav2(raw, { dayCount: 5, cityIds: ["Q2807"], hasPlace: () => false });
   assert.equal(moved.day, null); assert.equal(moved.city, null); assert.equal(moved.place, null); assert.equal(moved.mode, "places"); assert.equal(moved.sheet, "high");
@@ -115,7 +115,7 @@ test("nav2: 기기에 적고 읽기. 펼친 장소와 덮개는 적지 않는다
   assert.equal(loadNav2(s), null);
   assert.ok(saveNav2(s, applyNav2(defaultNav2(), { mode: "places", city: "Q2807", day: 3, place: "Q160112", overlay: "menu", sheet: "low" })));
   assert.ok(s.mem.has(NAV2_KEY));
-  assert.deepEqual(loadNav2(s), { mode: "places", day: 3, city: "Q2807", place: null, overlay: null, sheet: "low", explore: EX0, stayCity: null });
+  assert.deepEqual(loadNav2(s), { mode: "places", day: 3, city: "Q2807", place: null, overlay: null, sheet: "low", explore: EX0, stayCity: null, opened: {} });
   s.mem.set(NAV2_KEY, "{broken"); assert.equal(loadNav2(s), null);
   assert.equal(saveNav2({ setItem() { throw new Error("full"); } }, defaultNav2()), false);
   assert.equal(loadNav2({ getItem() { throw new Error("denied"); } }), null);
@@ -125,11 +125,11 @@ test("nav2: 앱을 열 때의 처음 위치(기기 값 + 주소)", () => {
   const s = memStorage();
   assert.deepEqual(initialNav2(s, "", CTX), defaultNav2()); // 아무것도 없으면 기본값
   saveNav2(s, applyNav2(defaultNav2(), { mode: "stay", day: 2, city: "Q2807", sheet: "high" }));
-  assert.deepEqual(initialNav2(s, "", CTX), { mode: "stay", day: 2, city: "Q2807", place: null, overlay: null, sheet: "high", explore: EX0, stayCity: null }); // 주소가 없으면 기기 값
-  assert.deepEqual(initialNav2(s, "#input/1", CTX), { mode: "stay", day: 2, city: "Q2807", place: null, overlay: null, sheet: "high", explore: EX0, stayCity: null }); // 1판 주소는 무시
-  assert.deepEqual(initialNav2(s, "#plan/5/p/Q160112", CTX), { mode: "plan", day: 5, city: "Q2807", place: "Q160112", overlay: null, sheet: "high", explore: EX0, stayCity: null }); // 주소가 이긴다
-  assert.deepEqual(initialNav2(s, "#places/Q9999", CTX), { mode: "places", day: 2, city: null, place: null, overlay: null, sheet: "high", explore: EX0, stayCity: null }); // 여행에 없는 도시
-  assert.deepEqual(initialNav2(s, "#plan/12", CTX), { mode: "plan", day: null, city: "Q2807", place: null, overlay: null, sheet: "high", explore: EX0, stayCity: null }); // 없는 날짜는 개요
+  assert.deepEqual(initialNav2(s, "", CTX), { mode: "stay", day: 2, city: "Q2807", place: null, overlay: null, sheet: "high", explore: EX0, stayCity: null, opened: {} }); // 주소가 없으면 기기 값
+  assert.deepEqual(initialNav2(s, "#input/1", CTX), { mode: "stay", day: 2, city: "Q2807", place: null, overlay: null, sheet: "high", explore: EX0, stayCity: null, opened: {} }); // 1판 주소는 무시
+  assert.deepEqual(initialNav2(s, "#plan/5/p/Q160112", CTX), { mode: "plan", day: 5, city: "Q2807", place: "Q160112", overlay: null, sheet: "high", explore: EX0, stayCity: null, opened: {} }); // 주소가 이긴다
+  assert.deepEqual(initialNav2(s, "#places/Q9999", CTX), { mode: "places", day: 2, city: null, place: null, overlay: null, sheet: "high", explore: EX0, stayCity: null, opened: {} }); // 여행에 없는 도시
+  assert.deepEqual(initialNav2(s, "#plan/12", CTX), { mode: "plan", day: null, city: "Q2807", place: null, overlay: null, sheet: "high", explore: EX0, stayCity: null, opened: {} }); // 없는 날짜는 개요
   assert.equal(initialNav2(s, "#menu", CTX).overlay, "menu"); assert.equal(initialNav2(s, "#menu", CTX).mode, "stay");
 });
 
@@ -236,4 +236,49 @@ test("nav2: 숙박 모드의 고른 도시를 기억한다(T-078 6단계, 문서
   assert.equal(back.mode, "stay"); assert.equal(back.stayCity, "Q8717"); assert.equal(back.city, "Q2807");
   // 처음 주소에서 되살릴 것에는 들지 않는다(주소에 없으므로)
   assert.equal(pendingNav2(hashToNav2("#stay"), back), null);
+});
+
+
+test("nav2: 모드를 바꿔도 펼친 설명이 남는다(T-078 9단계, 문서 03 4.1)", () => {
+  const go = (n, patch) => sanitizeNav2(applyNav2(n, patch), CTX);
+  // 2일째 블록을 펼친 채 장소 모드로 갔다가 돌아온다
+  let n = go(defaultNav2(), { day: 2, place: "Q160112" });
+  n = go(n, switchMode2(n, "places"));
+  assert.equal(n.mode, "places"); assert.equal(n.place, null); assert.deepEqual(n.opened.plan, { id: "Q160112", day: 2, city: null });
+  assert.equal(navToHash2(n), "#places");
+  n = go(n, { city: "Q2807" });
+  n = go(n, switchMode2(n, "plan"));
+  assert.equal(n.mode, "plan"); assert.equal(n.day, 2); assert.equal(n.place, "Q160112"); assert.equal(navToHash2(n), "#plan/2/p/Q160112");
+  // 장소 모드의 펼침도 같은 도시면 되살린다. 다른 도시로 바뀌었으면 펼치지 않는다
+  n = go(n, { mode: "places", place: "osm:n1308942334" });
+  n = go(n, switchMode2(n, "stay"));
+  assert.equal(n.place, null); assert.deepEqual(n.opened.places, { id: "osm:n1308942334", day: null, city: "Q2807" });
+  assert.equal(go(n, switchMode2(n, "places")).place, "osm:n1308942334");
+  assert.equal(go(go(n, { city: "Q8717" }), switchMode2(go(n, { city: "Q8717" }), "places")).place, null);
+  // 일정 모드에서 날짜가 달라졌으면(개요로 돌아갔으면) 펼치지 않는다
+  const m = go(defaultNav2(), { day: 3, place: "Q160112" });
+  const away = go(m, switchMode2(m, "stay"));
+  assert.equal(go(go(away, { day: null }), switchMode2(go(away, { day: null }), "plan")).place, null);
+  // 펼치지 않고 떠나면 그 모드의 기억을 지운다
+  const shut = go(go(n, { mode: "plan", day: 2, place: null }), {});
+  const left = go(shut, switchMode2(shut, "places"));
+  assert.equal(left.opened.plan, undefined);
+  // 같은 모드를 누르면 펼침을 그대로 둔다. 모르는 모드는 바꾸지 않는다
+  assert.deepEqual(switchMode2(go(defaultNav2(), { day: 2, place: "Q160112" }), "plan"), { mode: "plan", overlay: null });
+  assert.deepEqual(switchMode2(defaultNav2(), "input"), {});
+  // 열 수 없는 장소의 기억은 다듬을 때 빠지고, 기기에는 적지 않는다
+  assert.deepEqual(sanitizeNav2({ opened: { plan: { id: "Q404", day: 2 }, places: { id: "Q160112", city: "Q2807" }, stay: { id: "Q160112" } } }, CTX).opened, { places: { id: "Q160112", day: null, city: "Q2807" } });
+  const s = memStorage(); saveNav2(s, n);
+  assert.deepEqual(loadNav2(s).opened, {});
+});
+
+test("nav2: 모드별 목록 위치의 열쇠(문서 03 4.1)", () => {
+  const n = defaultNav2();
+  assert.equal(listKey2(n), "plan:");
+  assert.equal(listKey2(applyNav2(n, { day: 3 })), "plan:3");
+  assert.equal(listKey2(applyNav2(n, { day: 3 }), { day: null }), "plan:"); // 아직 다듬기 전의 날짜는 화면이 비운다
+  assert.equal(listKey2(applyNav2(n, { mode: "places", city: "Q2807" })), "places:Q2807:rec");
+  assert.equal(listKey2(applyNav2(n, { mode: "places", city: "Q2807", explore: { list: "all" } })), "places:Q2807:all");
+  assert.equal(listKey2(applyNav2(n, { mode: "stay", stayCity: "Q2807" })), "stay:"); // 숙박은 목록 하나
+  assert.equal(listKey2(applyNav2(n, { mode: "stay" }), { trip: true }), "trip");
 });

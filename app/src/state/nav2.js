@@ -6,6 +6,9 @@
 // 1판과 달리 범주 칩은 하나만 고른다(cat). 주소에는 넣지 않고 기기에만 적는다(1판과 같다).
 // 숙박 모드의 고른 도시(지도가 추천 숙박 구역을 보이는 도시)는 stayCity에 둔다(T-078 6단계, 문서 03 4.1). 장소 모드의 도시(city)와 따로 기억하고,
 // 주소(#stay)에는 넣지 않고 기기에만 적는다. 비어 있으면 화면이 첫 여행지를 쓴다.
+// 모드별 펼친 설명(opened, T-078 9단계, 문서 03 4.1 "다른 모드에 다녀와도 보던 자리가 남는다"): 일정·장소 모드에서 펼쳐 둔 장소를 모드를 떠날 때 적어 두고,
+// 돌아오면 같은 날(일정)·같은 도시(장소)일 때 다시 펼친다(switchMode2). 새로 고치면 남기지 않는다(펼친 설명은 빼고, 기기에 적지 않는다).
+// 모드별 목록 위치의 열쇠(listKey2)도 여기서 만든다(시트가 열쇠마다 목록 위치를 기억한다. 새로 고치면 처음부터).
 export const NAV2_KEY = "trip01.nav2.v1";
 export const MODES = ["plan", "places", "stay"]; // 일정 · 장소 · 숙박
 export const OVERLAYS = ["trip", "menu"]; // 여행 만들기·고치기 시트, 메뉴
@@ -21,14 +24,54 @@ export function defaultExplore2() {
 }
 
 export function defaultNav2() {
-  return { mode: "plan", day: null, city: null, place: null, overlay: null, sheet: "auto", explore: defaultExplore2(), stayCity: null };
+  return { mode: "plan", day: null, city: null, place: null, overlay: null, sheet: "auto", explore: defaultExplore2(), stayCity: null, opened: {} };
 }
 
 /** 바꿀 부분만 받아 새 상태를 만든다. 주어지지 않은 항목은 그대로 둔다. explore는 그 안의 항목 단위로 합친다(1판 applyNav와 같다) */
 export function applyNav2(nav, patch = {}) {
   const next = { ...nav, ...(patch || {}) };
   if (patch && patch.explore) next.explore = { ...((nav && nav.explore) || defaultExplore2()), ...patch.explore };
+  if (patch && patch.opened) next.opened = { ...((nav && nav.opened) || {}), ...patch.opened };
   return next;
+}
+
+/** 모드별 펼친 설명 한 칸을 다듬는다: {id, day(일정), city(장소)} 또는 null */
+function sanitizeOpened(raw, hasPlace) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const m of ["plan", "places"]) {
+    const o = raw[m];
+    if (!o || typeof o !== "object" || typeof o.id !== "string" || !o.id || !hasPlace(o.id)) continue;
+    out[m] = { id: o.id, day: Number.isInteger(o.day) ? o.day : null, city: typeof o.city === "string" ? o.city : null };
+  }
+  return out;
+}
+
+/**
+ * 모드 바꾸기(모드 구분 단추). 떠나는 모드(일정·장소)에서 펼쳐 둔 장소를 opened에 적고, 가는 모드에 적어 둔 펼침이 같은 날(일정)·같은 도시(장소)의 것이면 되살린다.
+ * 같은 모드를 누르면 펼침을 그대로 둔다. 돌려주는 값은 바꿀 부분(applyNav2에 넘긴다): {mode, overlay: null, place, opened}
+ */
+export function switchMode2(nav, mode) {
+  const cur = nav && MODES.includes(nav.mode) ? nav.mode : "plan";
+  if (!MODES.includes(mode)) return {};
+  if (mode === cur) return { mode, overlay: null };
+  const opened = { ...((nav && nav.opened) || {}) };
+  if (cur === "plan" || cur === "places") opened[cur] = nav.place ? { id: nav.place, day: cur === "plan" ? nav.day ?? null : null, city: cur === "places" ? nav.city ?? null : null } : null;
+  const o = opened[mode];
+  const back = !!o && (mode === "plan" ? o.day != null && o.day === (nav.day ?? null) : mode === "places" && o.city != null && o.city === (nav.city ?? null));
+  return { mode, overlay: null, place: back ? o.id : null, opened };
+}
+
+/**
+ * 모드별 목록 위치의 열쇠(시트가 열쇠마다 목록 위치를 기억한다, 문서 03 4.1). 여행 시트는 "trip", 일정은 날짜마다(개요는 "plan:"),
+ * 장소는 도시와 목록(추천·전체 후보)마다, 숙박은 하나. day: 지금 보이는 날짜 번호(아직 다듬기 전의 계획이면 화면이 null을 준다)
+ */
+export function listKey2(nav, { trip = false, day = nav && nav.day } = {}) {
+  if (trip) return "trip";
+  const mode = nav && MODES.includes(nav.mode) ? nav.mode : "plan";
+  if (mode === "plan") return `plan:${day || ""}`;
+  if (mode === "places") return `places:${nav.city || ""}:${(nav.explore && nav.explore.list) || "rec"}`;
+  return "stay:";
 }
 
 /**
@@ -112,12 +155,13 @@ export function sanitizeNav2(raw, { dayCount = 0, cityIds = [], hasPlace = () =>
     sheet: SHEET_STEPS.includes(r.sheet) ? r.sheet : d.sheet,
     explore: sanitizeExplore2(r.explore, catIds),
     stayCity: typeof r.stayCity === "string" && cityIds.includes(r.stayCity) ? r.stayCity : null,
+    opened: sanitizeOpened(r.opened, hasPlace),
   };
 }
 
-/** 기기에 적어 두는 값. 펼친 장소와 덮개는 적지 않는다(문서 03 4.1: 새로 고쳐도 남되 펼친 설명은 뺀다. 덮개는 주소로만 다시 연다) */
+/** 기기에 적어 두는 값. 펼친 장소(모드별 펼침 포함)와 덮개는 적지 않는다(문서 03 4.1: 새로 고쳐도 남되 펼친 설명은 뺀다. 덮개는 주소로만 다시 연다) */
 export function saveNav2(storage, nav) {
-  try { storage.setItem(NAV2_KEY, JSON.stringify({ ...nav, place: null, overlay: null })); return true; } catch { return false; }
+  try { storage.setItem(NAV2_KEY, JSON.stringify({ ...nav, place: null, overlay: null, opened: {} })); return true; } catch { return false; }
 }
 export function loadNav2(storage) {
   try { const raw = storage.getItem(NAV2_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }

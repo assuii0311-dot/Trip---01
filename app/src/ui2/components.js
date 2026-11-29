@@ -92,13 +92,18 @@ export function Fold({ open = false, cls = "u2-ex", style = null, children }) {
  * auto 높이는 frac × 화면 높이이고, fit이면 내용 높이에 맞추되 그 값을 넘지 않는다.
  * 손잡이를 끌면 높이가 따라오고, 놓으면 가까운 단계로 간다(onStep). 손잡이는 키보드로도 움직인다(위·아래 화살표, Home, End, Enter).
  * 시트 높이는 .ui2의 CSS 변수 --sh로 알려 지도 액자·지도 아래 줄·알림이 시트 위에 놓이게 한다.
- * scrollKey가 바뀌면 그 열쇠에서 보던 목록 위치로 돌아간다(문서 03 4.1 모드별 목록 위치. 새로 고치면 처음부터)
+ * scrollKey가 바뀌면 그 열쇠에서 보던 목록 위치로 돌아간다(문서 03 4.1 모드별 목록 위치. 새로 고치면 처음부터).
+ * T-078 9단계: 목록 위치는 밀 때마다 적는다(전에는 열쇠가 바뀐 뒤에 읽어, 새 내용이 짧으면 줄어든 위치가 적혔다). 열쇠가 바뀐 직후 위치를 되돌리는 동안의 밀림은 적지 않는다.
+ * wide(넓은 화면 2열·3열, T-078 9단계): 시트는 화면 높이를 다 쓰는 판이라 손잡이와 높이 단계가 없고, --sh는 0이다(지도가 시트에 덮이지 않는다)
  */
-export function Sheet({ step = "auto", frac = SHEET_RULE.base, fit = false, onStep, label = "시트", top = null, footer = null, scrollKey = "", children }) {
+export function Sheet({ step = "auto", frac = SHEET_RULE.base, fit = false, onStep, label = "시트", top = null, footer = null, scrollKey = "", wide = false, children }) {
   const el = useRef(null), body = useRef(null), inner = useRef(null);
   const [vh, setVh] = useState(viewportH);
   const [natural, setNatural] = useState(0);
   const scrollMem = useRef(new Map());
+  const keyRef = useRef(scrollKey), guard = useRef(0);
+  if (keyRef.current !== scrollKey) { keyRef.current = scrollKey; guard.current = Date.now() + 600; } // 새 내용으로 줄어든 위치(브라우저가 맞춘 값)를 옛 열쇠에 적지 않게
+  const onScroll = () => { if (Date.now() < guard.current || !body.current) return; scrollMem.current.set(keyRef.current, body.current.scrollTop); };
   useEffect(() => { const on = () => setVh(viewportH()); addEventListener("resize", on); return () => removeEventListener("resize", on); }, []);
   // 내용 맞춤: 손잡이·모드 단추·바닥 단추를 뺀 몫 + 내용 높이
   useEffect(() => {
@@ -116,12 +121,15 @@ export function Sheet({ step = "auto", frac = SHEET_RULE.base, fit = false, onSt
   const stepPx = { low: SHEET_FRAC.low * vh, auto: autoPx, high: Math.max(SHEET_FRAC.high * vh, autoPx) };
   const px = Math.round(stepPx[step] ?? autoPx);
   const setVar = (v) => { const root = el.current && el.current.closest(".ui2"); if (root) root.style.setProperty("--sh", Math.round(v) + "px"); };
-  useEffect(() => { setVar(px); }, [px]);
-  // 모드별 목록 위치
+  useEffect(() => { setVar(wide ? 0 : px); }, [px, wide]);
+  // 모드별 목록 위치: 그 열쇠에서 보던 위치로 돌아간다. 내용이 아직 짧으면(읽는 중) 몇 프레임 다시 맞춘다
   useEffect(() => {
     const b = body.current; if (!b) return;
-    b.scrollTop = scrollMem.current.get(scrollKey) || 0;
-    return () => { scrollMem.current.set(scrollKey, b.scrollTop); };
+    const want = scrollMem.current.get(scrollKey) || 0;
+    let n = 0, raf = 0;
+    const put = () => { b.scrollTop = want; if (Math.abs(b.scrollTop - want) > 1 && n++ < 20) raf = requestAnimationFrame(put); else guard.current = 0; };
+    put();
+    return () => cancelAnimationFrame(raf);
   }, [scrollKey]);
 
   const go = (name) => {
@@ -157,11 +165,11 @@ export function Sheet({ step = "auto", frac = SHEET_RULE.base, fit = false, onSt
     if (!next) return; e.preventDefault(); go(next);
   };
   const pct = Math.round((px / vh) * 100);
-  return html`<section class="u2-sheet" ref=${el} style=${{ height: px + "px" }} aria-label=${label}>
-    <div class="u2-grab" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="시트 높이(위·아래 화살표로 바꾸기)" aria-valuemin="15" aria-valuemax="94" aria-valuenow=${pct} aria-valuetext=${`화면의 ${pct}%`}
-      onPointerDown=${onPointerDown} onPointerMove=${onPointerMove} onPointerUp=${onPointerUp} onPointerCancel=${onPointerUp} onKeyDown=${onKeyDown}></div>
+  return html`<section class=${"u2-sheet" + (wide ? " is-wide" : "")} ref=${el} style=${wide ? {} : { height: px + "px" }} aria-label=${label}>
+    ${!wide && html`<div class="u2-grab" role="separator" aria-orientation="horizontal" tabindex="0" aria-label="시트 높이(위·아래 화살표로 바꾸기)" aria-valuemin="15" aria-valuemax="94" aria-valuenow=${pct} aria-valuetext=${`화면의 ${pct}%`}
+      onPointerDown=${onPointerDown} onPointerMove=${onPointerMove} onPointerUp=${onPointerUp} onPointerCancel=${onPointerUp} onKeyDown=${onKeyDown}></div>`}
     ${top}
-    <div class="u2-scroll" ref=${body}><div class="u2-inner" ref=${inner}>${children}</div></div>
+    <div class="u2-scroll" ref=${body} onScroll=${onScroll}><div class="u2-inner" ref=${inner}>${children}</div></div>
     ${footer && html`<div class="u2-sfoot">${footer}</div>`}
   </section>`;
 }
@@ -193,9 +201,10 @@ export function ModeSwitch({ mode, onMode, dots = {} }) {
  * 날짜 띠(문서 04 5절): 흰 칩에 큰 날짜 번호와 "5/2 일", 고른 날은 파랑. 칩 위에 도시 이름과 이어지는 금빛 점선. 가로로 밀린다.
  * runs: model.dayRuns의 결과, cityName(cityId): 도시 이름. 고른 칩을 다시 누르면 고름을 푼다(onSelect(null)).
  * flash: 사용자가 날짜를 고른 순간 부모가 바꾸는 값. 있으면 고른 칩 안에서 한 번 반짝인다(뒤로 가기·새로 고침으로 고른 날에는 부모가 비운다).
- * 개요와 하루 화면은 띠를 따로 그리므로 반짝임 여부는 부모(app2)가 들고 있다
+ * 개요와 하루 화면은 띠를 따로 그리므로 반짝임 여부는 부모(app2)가 들고 있다.
+ * wrap(넓은 화면 3열의 왼쪽 열, T-078 9단계): 밀지 않고 줄을 바꿔 모두 보인다(시안 B1 데스크톱). 칩의 data-n은 블록을 끌어 놓을 날짜다(T-078 9단계)
  */
-export function DateStrip({ runs = [], cityName = (id) => id, selected = null, onSelect, flash = null }) {
+export function DateStrip({ runs = [], cityName = (id) => id, selected = null, onSelect, flash = null, wrap = false }) {
   const ref = useRef(null);
   const mounted = useRef(false);
   // 고른 칩을 띠 가운데로(띠 밖에 있으면 보이게). 처음 그릴 때는 바로, 그 뒤에는 부드럽게
@@ -209,10 +218,10 @@ export function DateStrip({ runs = [], cityName = (id) => id, selected = null, o
     mounted.current = true;
   }, [selected, runs.length]);
   const pick = (n) => onSelect && onSelect(n === selected ? null : n);
-  return html`<div class="u2-strip" ref=${ref} role="group" aria-label="날짜">
+  return html`<div class=${"u2-strip" + (wrap ? " is-wrap" : "")} ref=${ref} role="group" aria-label="날짜">
     ${runs.map((r, gi) => html`<div class=${"u2-grp" + (r.days.length === 1 ? " is-one" : "")} key=${gi + ":" + r.cityId}>
       <div class="u2-band" aria-hidden="true"><span>${cityName(r.cityId)}</span></div>
-      <div class="u2-chips">${r.days.map((d) => { const on = d.n === selected; return html`<button type="button" class="u2-chip" key=${d.n} aria-pressed=${on ? "true" : "false"} aria-label=${`${d.n}일차 ${longDate(d.date)} ${cityName(r.cityId)}`} onClick=${() => pick(d.n)}>
+      <div class="u2-chips">${r.days.map((d) => { const on = d.n === selected; return html`<button type="button" class="u2-chip" key=${d.n} data-n=${d.n} aria-pressed=${on ? "true" : "false"} aria-label=${`${d.n}일차 ${longDate(d.date)} ${cityName(r.cityId)}`} onClick=${() => pick(d.n)}>
         <b>${d.n}</b><small>${shortDate(d.date)}</small>${on && flash && html`<${Sparks} play=${flash} />`}</button>`; })}</div>
     </div>`)}
   </div>`;
@@ -295,7 +304,17 @@ function SmallSheet({ label, role = "dialog", onClose, cls = "", children }) {
     // 처음 초점: data-autofocus가 있으면 그 단추(세 선택지 확인 시트의 "취소"), 없으면 본문의 첫 단추(메뉴 줄, 확인 시트의 "그만두기"), 없으면 시트의 첫 단추
     const el = ref.current; const first = el && (el.querySelector("[data-autofocus]") || (el.querySelector(".u2-small-body") || el).querySelector(FOCUSABLE) || el.querySelector(FOCUSABLE));
     if (first) first.focus({ preventScroll: true }); else if (el) el.focus({ preventScroll: true });
-    return () => { if (prev && prev.isConnected && typeof prev.focus === "function") prev.focus({ preventScroll: true }); };
+    // 닫히면 연 단추로 초점을 돌린다. 그 단추가 고른 동작 때문에 잠깐 잠겨 있으면(일정을 다시 계산하는 동안) 풀릴 때 돌린다(T-078 9단계, 3초까지)
+    return () => {
+      if (!prev || typeof prev.focus !== "function") return;
+      const lost = () => !document.activeElement || document.activeElement === document.body;
+      // 연 단추가 다시 그려져 바뀌었으면(목록이 새로 그려졌을 때) 같은 이름(aria-label)의 단추를 찾는다
+      const label = prev.getAttribute && prev.getAttribute("aria-label"), tag = prev.tagName;
+      const now = () => (prev.isConnected ? prev : label && typeof CSS !== "undefined" ? document.querySelector(`.ui2 ${tag}[aria-label="${CSS.escape(label)}"]`) : null);
+      const back = () => { const el = now(); if (el && !el.disabled) { el.focus({ preventScroll: true }); return true; } return false; };
+      if (back()) return;
+      let n = 0; const tm = setInterval(() => { if (++n > 30 || !lost() || back()) clearInterval(tm); }, 100);
+    };
   }, []);
   const onKeyDown = (e) => {
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (onClose) onClose(); return; }

@@ -2,7 +2,8 @@
 // 시트: 머리말 "머무는 곳 이야기", 숙박 합계 "숙박 N박"과 기간 일치 표시, 박 수 띠, 제안 박 수 설명 한 줄, 도시 줄(순서 ▲▼, 이름·원어, 날짜 범위, 추천 구역, 박 수 − 수 +),
 // 전체 일정 대안("다른 안 보기"를 누르면 그 자리에서 펼침), 맨 아래 "일정 다시 만들기"(app2가 장소 모드와 같은 단추를 둔다).
 // 지도: 고른 도시(처음은 첫 여행지)의 추천 숙박 구역(옅은 점선 원)과 그 도시에서 고른 장소 점(mapmodel.stayScene). 도시 줄을 누르면 지도가 그 도시로 간다.
-// 대안을 펼쳐 안의 머리를 누르면 지도에 그 안의 경로를 보인다(app2가 mapmodel.overviewScene으로 그린다. 지금 경로와 겹쳐 그리지는 않는다).
+// 대안을 펼쳐 안의 머리를 누르면 지도에 그 안의 경로를 보인다(app2가 mapmodel.overviewScene으로 그린다. T-078 9단계: 지금 경로를 옅게 겹쳐 견준다).
+// 넓은 화면 3열(T-078 9단계)에서는 전체 일정 대안이 오른쪽 열(StaySide)로 가고, 늘 펼쳐 둔다.
 // 1판에서 복사(T-078): screens/s4_arrange.js 숙박 탭(박 수 입력 → setLodging, 순서 ▲▼ → moveCity, 추천 구역 e2.lodgingZones, 제안 일수 설명, 고른 장소가 일정보다 많다는 경고),
 // components/trip_alts.js(전체 일정 대안, 배치가 있으면 유지할지 묻기, 들를 만한 곳 → 여행지에 추가), app.js의 moveDest·applyAlt·addDest(controller에 복사되어 있다).
 // 역할(1판과 같다): 메인 수립자(와 연결 전 기기)만 박 수·순서를 바꾸고 대안을 적용한다. 서브 수립자는 바꿀 수 없어 메모 제안을 보낼 수 있고, 공유자는 보기만 한다.
@@ -56,7 +57,7 @@ export function useStayView({ t, cityId = null, active = false, tier2Ready = fal
 /**
  * 숙박 모드 시트(문서 03 2판 "숙박 모드"). sv: useStayView의 값, go: 화면 위치 바꾸기(nav2), ask: 확인 시트, cityName(id): 여행지 이름
  */
-export function StayView({ t, sv, go, ask, cityName }) {
+export function StayView({ t, sv, go, ask, cityName, side = false }) {
   const [intro] = useState(() => !stayIntroShown);
   useEffect(() => { stayIntroShown = true; }, []);
   const plan = t.plan, trip = plan.trip, order = trip.cities || [];
@@ -78,7 +79,7 @@ export function StayView({ t, sv, go, ask, cityName }) {
     ${t.role === "sub" && html`<div class="u2-stay-role"><p class="u2-small-note">서브 수립자: 박 수·순서·대안은 메인 수립자가 바꿉니다. 바꾸고 싶은 점은 메모로 제안할 수 있습니다.</p>
       <button type="button" class="u2-btn is-quiet is-sm" aria-haspopup="dialog" onClick=${() => t.propose("memo")}>메모 제안 보내기</button></div>`}
     ${t.role === "viewer" && html`<p class="u2-small-note u2-rolenote">열람만 할 수 있습니다.</p>`}
-    <${AltSection} t=${t} sv=${sv} ask=${ask} cityName=${cityName} />`;
+    ${!side && html`<${AltSection} t=${t} sv=${sv} ask=${ask} cityName=${cityName} />`}`;
 }
 
 /**
@@ -194,10 +195,10 @@ function ZonePicker({ t, sv, cityId, name }) {
  * "이 안 적용"(메인 수립자만): 날짜에 배치한 장소가 있으면 확인 시트로 "유지하고 적용 / 배치 풀고 적용 / 취소"를 묻는다(1판 TripAlts의 altask). 적용과 여행지 추가는 되돌릴 수 있다.
  * 안의 머리를 누르면 지도에 그 안의 경로를 보인다(다시 누르면 숙박 구역 지도로). 여행지가 한 곳이면 안내 문구만
  */
-function AltSection({ t, sv, ask, cityName }) {
+function AltSection({ t, sv, ask, cityName, card = false }) {
   const order = t.plan.trip.cities || [];
   if (order.length < 2) return html`<p class="u2-note u2-alt-none">여행지를 둘 이상 고르면 순서와 박 수를 바꾼 안을 견줄 수 있습니다.</p>`;
-  const open = sv.altOpen, alts = t.tripAlts;
+  const open = card || sv.altOpen, alts = t.tripAlts; // 넓은 화면 3열의 오른쪽 열(card)은 늘 펼쳐 둔다(T-078 9단계)
   const assigned = Object.values(t.plan.days || {}).flat().length; // 1판 app.js의 assignedCount
   const kinds = alts ? alts.map((a) => a.title).join(" · ") : `기본안 · 이동 최소안 · 대표 명소안${t.prof.tastes.length ? " · 취향안" : ""}`;
   const apply = async (a) => {
@@ -213,18 +214,26 @@ function AltSection({ t, sv, ask, cityName }) {
   };
   const addStop = (id) => t.withUndo(`${cityName(id)}을(를) 여행지에 추가했습니다.`, () => t.addDest(id));
   const anyEst = !!alts && alts.some((a) => a.estimateLegs > 0);
-  return html`<section class="u2-alts" aria-label="전체 일정 대안">
-    <button type="button" class="u2-altbtn" aria-expanded=${open ? "true" : "false"} aria-controls="u2-alts-ex" onClick=${() => sv.setAltOpen(!open)}>
-      <${Icon} name="route" size=${20} /><span><b>다른 안 보기</b><small>${kinds}</small></span><${Icon} name="chevDown" cls="u2-cost-chev" size=${18} />
-    </button>
-    <${Fold} open=${open} cls="u2-ex u2-altfold"><div class="u2-alts-in" id="u2-alts-ex">
+  const body = html`<div class="u2-alts-in" id="u2-alts-ex">
       ${!alts ? html`<p class="u2-alt-intro">도시 사이 이동 시간을 읽는 중…</p>` : html`
         <p class="u2-alt-intro">같은 여행지를 기준만 바꿔 짠 안입니다. 적용하면 여행지 순서, 박 수, 추천 기준이 함께 바뀝니다. 안의 이름을 누르면 지도에 그 경로를 보입니다.</p>
         ${alts.map((a) => html`<${AltCard} key=${a.key} v=${altView(a, cityName)} on=${sv.preview === a.key} canEdit=${t.canEdit}
           onPreview=${() => sv.setPreview(sv.preview === a.key ? null : a.key)} onApply=${() => apply(a)} onAddStop=${addStop} />`)}
         <p class="u2-alt-note">${anyEst ? ALT_ESTIMATE_NOTE : TIMETABLE_NOTE}</p>`}
-    </div></${Fold}>
+    </div>`;
+  if (card) return html`<section class="u2-alts is-card" aria-label="전체 일정 대안">
+    <h2 class="u2-altbtn u2-alts-hd"><${Icon} name="route" size=${20} /><span><b>전체 일정 대안</b><small>${kinds}</small></span></h2>${body}</section>`;
+  return html`<section class="u2-alts" aria-label="전체 일정 대안">
+    <button type="button" class="u2-altbtn" aria-expanded=${open ? "true" : "false"} aria-controls="u2-alts-ex" onClick=${() => sv.setAltOpen(!open)}>
+      <${Icon} name="route" size=${20} /><span><b>다른 안 보기</b><small>${kinds}</small></span><${Icon} name="chevDown" cls="u2-cost-chev" size=${18} />
+    </button>
+    <${Fold} open=${open} cls="u2-ex u2-altfold">${body}</${Fold}>
   </section>`;
+}
+
+/** 넓은 화면 3열 오른쪽 열의 전체 일정 대안 카드(T-078 9단계): 가운데 열의 도시 줄·박 수와 왼쪽 지도의 경로를 함께 보며 안을 견준다 */
+export function StaySide({ t, sv, ask, cityName }) {
+  return html`<section class="u2-card u2-rplace u2-ralts" aria-label="전체 일정 대안"><div class="u2-rplace-in"><${AltSection} t=${t} sv=${sv} ask=${ask} cityName=${cityName} card=${true} /></div></section>`;
 }
 
 /** 대안 한 안(1판 TripAlts의 altcard를 2판 모양으로). v: staymodel.altView의 값 */

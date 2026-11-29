@@ -257,8 +257,10 @@ export const legTag = (leg) => (leg && leg.confidence === "computed" ? "계산" 
  * nameOf(id): 한국어 이름, localOf(id): 원어 이름, legOf(from, to): 도시 간 이동({mode, min, confidence}), 자료를 읽는 중이면 undefined, 계산할 수 없으면 null,
  * namesOf(id): 그 도시의 원어 이름들(바탕 지도에서 감출 이름).
  * pending이 참이면 이동 값을 아직 읽는 중이다(지도는 기다렸다가 한 번에 그린다).
+ * ghostRows(T-078 9단계): 숙박 모드에서 대안의 경로를 보일 때 견줄 지금 경로(model.cityRows). 주면 ghost: {segs: [{from, to, branch}], cities: [{id, lat, lon}]}를 붙인다
+ * (지도는 지금 경로를 옅게, 대안 경로를 진하게 그린다). 지금 경로와 대안의 경로(구간과 당일 가지)가 같으면 붙이지 않는다
  */
-export function overviewScene({ rows = [], cityOf, nameOf = (id) => id, localOf = () => "", legOf = () => null, namesOf = () => [] }) {
+export function overviewScene({ rows = [], cityOf, nameOf = (id) => id, localOf = () => "", legOf = () => null, namesOf = () => [], ghostRows = null }) {
   const plan = routePlan(rows);
   const cities = plan.stops.map((s) => {
     const c = cityOf(s.cityId), r = rows[s.index];
@@ -272,7 +274,16 @@ export function overviewScene({ rows = [], cityOf, nameOf = (id) => id, localOf 
   const key = "o|" + cities.map((c) => `${c.id}.${c.stay ? 1 : 0}.${c.branch ? 1 : 0}.${c.meta}`).join(",") + "|" + segs.map((g) => (g.leg ? `${g.leg.mode}${g.leg.min}${legTag(g.leg)}` : "-")).join(",");
   // 바탕 지도의 같은 도시 이름(원어)은 감춘다: 우리 이름표와 겹쳐 두 번 보이지 않게
   const hideNames = [...new Set(cities.flatMap((c) => namesOf(c.id) || []).filter(Boolean))];
-  return { kind: "overview", key, cities, segs, pending, hideNames };
+  const out = { kind: "overview", key, cities, segs, pending, hideNames };
+  if (Array.isArray(ghostRows) && ghostRows.length) {
+    const g = routePlan(ghostRows);
+    const gc = g.stops.map((x) => { const c = cityOf(x.cityId); return c && Number.isFinite(c.lat) && Number.isFinite(c.lon) ? { id: x.cityId, lat: c.lat, lon: c.lon, stay: x.stay } : null; }).filter(Boolean);
+    const gh = new Set(gc.map((c) => c.id));
+    const gs = g.segs.filter((x) => gh.has(x.from) && gh.has(x.to)).map((x) => ({ from: x.from, to: x.to, branch: x.branch }));
+    const sig = (list) => list.map((x) => `${x.from}>${x.to}${x.branch ? "b" : ""}`).join(",");
+    if (gs.length && sig(gs) !== sig(segs)) { out.ghost = { segs: gs, cities: gc }; out.key += "|g:" + sig(gs); }
+  }
+  return out;
 }
 
 /**
