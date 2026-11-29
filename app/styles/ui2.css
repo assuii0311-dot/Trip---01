@@ -553,6 +553,111 @@
 .ui2 textarea.u2-input { font-size: var(--fs-body); line-height: 1.5; resize: vertical; }
 .ui2 .u2-input:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
 
+/* ── 장소 모드(T-078 5단계, 문서 04 5절 장소 줄·범주 칩·6절, 시안 B2 #s5) ── */
+/* 지도: 범주 칩에 들지 않는 핀·이름표·가장자리 이름표는 흐리게 */
+.ui2 .u2m-ppin.is-dim { opacity: .3; }
+.ui2 .u2m-edge[hidden] { display: none; }
+.ui2 .u2m-edge b { min-width: 0; max-width: 11em; overflow: hidden; text-overflow: ellipsis; } /* 긴 원어 이름(전체 후보)이 화면 밖으로 나가지 않게 */
+.ui2 .u2m-edge.is-dim > span > * { opacity: .4; } /* 가장자리 이름표는 바탕을 그대로 두고 글만 흐리게(밑의 지도·핀이 비쳐 겹쳐 보이지 않게) */
+.ui2 .u2m-plab.is-dim:not(.is-on) { opacity: .35; }
+/* 머리: 도시 이름 단추(누르면 그 자리에 도시 목록)와 고른 곳 수 */
+.ui2 .u2-cityb { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: var(--tap); margin: -7px 0; padding-right: 4px; vertical-align: top; }
+.ui2 .u2-cityb-nm { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui2 .u2-cityb .u2-loc { flex: 0 20 auto; min-width: 0; margin-left: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 자리가 모자라면 원어 이름부터 줄인다 */
+.ui2 .u2-cityb-chev { flex: none; color: var(--ink-2); transition: transform .45s var(--spring); }
+.ui2 .u2-cityb[aria-expanded="true"] .u2-cityb-chev { transform: rotate(180deg); }
+.ui2 .u2-pcount { font-size: var(--fs-sub); line-height: 20px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ui2 .u2-pcount b { font-size: var(--fs-name); font-weight: 700; color: var(--blue); }
+/* 도시 목록: 도시 그림, 이름·원어, 소개 한 줄(한국어 여행지 소개의 첫 문장), 날짜 범위와 고른 곳 수 */
+.ui2 .u2-ex.u2-cityfold, .ui2 .u2-ex.u2-customfold { margin: 0; }
+.ui2 .u2-citylist { padding: 4px 0 8px; }
+.ui2 .u2-cityrow { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 6px 8px; border-bottom: 1px dashed var(--line); text-align: left; }
+.ui2 .u2-cityrow.is-current { background: var(--sky-tint); border-radius: var(--r-card); border-bottom-color: transparent; }
+.ui2 .u2-cityrow-tx { min-width: 0; display: flex; flex-direction: column; }
+.ui2 .u2-cityrow-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 22px; }
+.ui2 .u2-cityrow-nm b { font-size: var(--fs-name); font-weight: 600; letter-spacing: -.01em; }
+.ui2 .u2-cityrow-nm .u2-loc { margin-left: 6px; font-size: var(--fs-tag); }
+.ui2 .u2-cityrow-in { font-size: var(--fs-tag); line-height: 18px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ui2 .u2-cityrow-n { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--fs-tag); line-height: 18px; color: var(--ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ui2 .u2-cityrow-n small { font-size: var(--fs-tag); font-weight: 600; color: var(--blue); }
+.ui2 .u2-clearcity { margin-top: 8px; }
+/* 추천 / 전체 후보(모드 구분 단추보다 가볍게: 고른 칸은 흰 바탕에 파랑 글자) */
+.ui2 .u2-lseg { display: inline-grid; grid-template-columns: auto auto; margin-top: 10px; border-radius: var(--r-pill); background: var(--cream-2); }
+.ui2 .u2-lseg > button { height: var(--tap); display: flex; padding: 4px; }
+.ui2 .u2-lseg > button > span { display: flex; align-items: center; justify-content: center; padding: 0 16px; border-radius: 18px; font-size: var(--fs-sub); font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background .25s, color .25s, box-shadow .25s; }
+.ui2 .u2-lseg > button[aria-pressed="true"] > span { background: #fff; color: var(--blue); font-weight: 700; box-shadow: 0 1px 4px rgba(65, 98, 124, .2); }
+/* 전체 후보의 이름 검색(문서 04 10절: 시트 모양의 입력 상자) */
+.ui2 .u2-search { display: flex; align-items: center; gap: 6px; margin-top: 8px; min-height: var(--tap); padding-left: 12px; border-radius: var(--r-card); background: #fff; box-shadow: inset 0 0 0 1.5px var(--line-2); color: var(--ink-2); }
+.ui2 .u2-search:focus-within { box-shadow: inset 0 0 0 2px var(--blue); }
+.ui2 .u2-search-in { flex: 1; min-width: 0; height: var(--tap); border: 0; outline: 0; padding: 0; background: none; color: var(--ink); font: inherit; font-size: var(--fs-name); -webkit-appearance: none; appearance: none; }
+.ui2 .u2-search-in::-webkit-search-cancel-button { display: none; }
+.ui2 .u2-search-x { flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center; color: var(--ink-2); }
+/* 범주 칩: 한 줄 가로 스크롤, 단색 선 아이콘 + 이름 + 수. 고른 칩은 파랑과 ✓ */
+.ui2 .u2-cats { display: flex; gap: 6px; overflow-x: auto; margin: 6px calc(-1 * var(--gut)) 0; padding: 0 var(--gut); scrollbar-width: none; scroll-padding: 0 var(--gut); -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+.ui2 .u2-cats::-webkit-scrollbar { display: none; }
+.ui2 .u2-cats::after { content: ""; flex: 0 0 14px; }
+.ui2 .u2-cat { flex: none; height: var(--tap); display: flex; align-items: center; }
+.ui2 .u2-cat > span { display: flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px 0 10px; border-radius: var(--r-chip); background: #fff; box-shadow: inset 0 0 0 1px var(--line); font-size: var(--fs-sub); font-weight: 600; white-space: nowrap; transition: background .25s, color .25s, box-shadow .25s; }
+.ui2 .u2-cat > span > .u2-ic { color: var(--blue); }
+.ui2 .u2-cat small { font-size: var(--fs-label); font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.ui2 .u2-cat[aria-pressed="true"] > span { background: var(--blue); color: var(--on-blue); box-shadow: var(--shadow-pick); }
+.ui2 .u2-cat[aria-pressed="true"] > span > .u2-ic, .ui2 .u2-cat[aria-pressed="true"] small { color: var(--on-blue-2); }
+/* 추천 기준(대표 명소 중심 · 균형 · 취향 중심) */
+.ui2 .u2-bal { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; }
+.ui2 .u2-bal-k { margin-right: 4px; font-size: var(--fs-tag); font-weight: 600; color: var(--ink-2); }
+.ui2 .u2-bal > button { height: var(--tap); display: flex; align-items: center; }
+.ui2 .u2-bal > button > span { display: flex; align-items: center; height: 30px; padding: 0 10px; border-radius: 15px; background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); font-size: var(--fs-tag); font-weight: 600; color: var(--ink-2); white-space: nowrap; transition: background .25s, color .25s, box-shadow .25s; }
+.ui2 .u2-bal > button[aria-pressed="true"] > span { background: var(--sky-tint); color: var(--blue); box-shadow: inset 0 0 0 1.5px var(--blue); }
+/* 묶음(인기, 취향: 범주, 전체 후보, 그 밖에 고른 곳)과 장소 줄 */
+.ui2 .u2-pwait { color: var(--ink-2); font-size: var(--fs-sub); }
+.ui2 .u2-pgrp { margin-top: 10px; }
+.ui2 .u2-pgt { display: flex; align-items: baseline; gap: 6px; padding-bottom: 5px; border-bottom: 1px solid var(--line); font-size: var(--fs-tag); line-height: 18px; font-weight: 700; }
+.ui2 .u2-pgt small { font-size: var(--fs-label); font-weight: 500; color: var(--ink-2); }
+.ui2 .u2-pl { list-style: none; }
+.ui2 .u2-pr { border-bottom: 1px dashed var(--line); }
+.ui2 .u2-pgroups.is-intro .u2-pr { animation: u2-rise .55s var(--spring) var(--d, 0s) both; }
+.ui2 .u2-prr { display: grid; grid-template-columns: minmax(0, 1fr) var(--tap); column-gap: 4px; align-items: center; }
+.ui2 .u2-pm { display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 8px; align-items: start; width: 100%; min-width: 0; min-height: 56px; padding: 8px 0; text-align: left; }
+.ui2 .u2-pm-mk { width: 12px; height: 12px; margin-top: 5px; justify-self: center; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--blue); transition: background .2s; }
+.ui2 .u2-pr.is-on .u2-pm-mk { background: var(--blue); }
+.ui2 .u2-pm-tx { min-width: 0; display: flex; flex-direction: column; }
+.ui2 .u2-pm-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 22px; }
+.ui2 .u2-pm-nm b { font-size: var(--fs-name); font-weight: 600; letter-spacing: -.01em; transition: color .2s; }
+.ui2 .u2-pm-nm .u2-loc { margin-left: 6px; font-size: var(--fs-tag); }
+.ui2 .u2-pr.is-open .u2-pm-nm b { color: var(--blue); }
+.ui2 .u2-pm-ln { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sub); line-height: 20px; color: var(--ink-2); }
+.ui2 .u2-pm-ln.is-orig { font-style: italic; }
+.ui2 .u2-pm-why { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 1px; font-size: var(--fs-tag); line-height: 18px; }
+.ui2 .u2-pm-rs { color: var(--blue); font-weight: 600; }
+.ui2 .u2-pm-chk { display: inline-flex; align-items: center; gap: 3px; color: var(--warn); font-weight: 600; }
+/* + / ✓ 원형 단추(누름 칸 44px, 보이는 원 34px. 시안 B2 .add) */
+.ui2 .u2-add { width: var(--tap); height: var(--tap); display: grid; place-items: center; color: var(--blue); }
+.ui2 .u2-add > i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.5px var(--blue); transition: background .2s, color .2s, box-shadow .2s; }
+.ui2 .u2-add[aria-pressed="true"] > i { background: var(--blue); color: var(--on-blue); box-shadow: 0 2px 6px rgba(65, 98, 124, .25); }
+/* 줄 아래 펼침(placebody.js)과 그 안의 넣기·빼기 단추 */
+.ui2 .u2-ex.u2-pex { margin: 0 0 0 18px; }
+.ui2 .u2-ex.u2-pex.is-open { margin-bottom: 10px; }
+.ui2 .u2-pex .u2-ex-in { border-radius: 3px 10px 10px 10px; box-shadow: inset 3px 0 0 var(--blue), inset 0 0 0 1.5px rgba(65, 98, 124, .3); }
+.ui2 .u2-ex.u2-pex.is-loose { margin: 0; }
+.ui2 .u2-ex.u2-pex.is-loose.is-open { margin: 10px 0 0; }
+.ui2 .u2-pex-pick { margin-top: 10px; }
+.ui2 .u2-pex-ic { display: inline-grid; place-items: center; font-style: normal; }
+.ui2 .u2-pempty { margin-top: 8px; }
+.ui2 .u2-addall { margin-top: 12px; }
+/* 직접 추가 */
+.ui2 .u2-custom { margin-top: 16px; border-top: 1px solid var(--line); }
+.ui2 .u2-custom-hd { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; color: var(--blue); text-align: left; }
+.ui2 .u2-custom-hd > span { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: var(--fs-body); line-height: 20px; font-weight: 700; color: var(--ink); }
+.ui2 .u2-custom-hd small { font-size: var(--fs-tag); line-height: 18px; font-weight: 400; color: var(--ink-2); }
+.ui2 .u2-custom-chev { color: var(--ink-2); transition: transform var(--t-fold) var(--ease); }
+.ui2 .u2-custom-hd[aria-expanded="true"] .u2-custom-chev { transform: rotate(180deg); }
+.ui2 .u2-custom-body { padding: 0 2px 8px; }
+.ui2 .u2-custom-ll { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ui2 .u2-custom-ll .u2-field { margin: 0; }
+.ui2 .u2-custom-body .u2-input { width: 100%; }
+/* 시트 맨 아래 "일정 다시 만들기"의 점(고른 장소가 바뀜, 문서 03 4.1) */
+.ui2 .u2-btn-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--on-blue); }
+
 /* ── 넓은 화면: 이번 단계는 폰 배치만(시트는 가운데 560px). 3열 배치는 다음 단계 ──
    시트가 화면 폭을 다 덮지 않으므로 액자는 화면 아래까지 두른다 */
 @media (min-width: 600px) {

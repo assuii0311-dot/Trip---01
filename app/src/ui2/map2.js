@@ -3,11 +3,11 @@
 // 새 외부 호출은 없다(규칙 11: tiles.openfreemap.org, 폴백 tile.openstreetmap.org). 2판은 벡터 타일의 색을 mapstyle.js로 바꾼다.
 // 지도 위 그림(경로선, 깃발, 핀, 이름표, 숙박 구역 원)은 지도 캔버스 위의 SVG·HTML 층에 그리고, 지도가 움직일 때마다 위도·경도를 화면 좌표로 다시 옮긴다.
 // 이 층은 누름을 받지 않는다(지도가 끌기·확대를 받게). 핀·도시를 누르면 지도의 누름 자리에서 가장 가까운 대상을 고른다. 키보드는 각 단추로 오간다.
-// 장면(scene, mapmodel.js): overview(여행 개요), day(하루), places(장소 모드: 다음 단계에서 연결), stay(숙박 모드: 다음 단계에서 연결).
+// 장면(scene, mapmodel.js): overview(여행 개요), day(하루), places(장소 모드: T-078 5단계에서 연결), stay(숙박 모드: 다음 단계에서 연결).
 /* global maplibregl */
 import { html, useEffect, useRef } from "../lib.js";
 import { recolorStyle } from "./mapstyle.js";
-import { curve, bendFor, aroundPoint, onCurve, curveLabelPos, curveSamples, layoutLabels, spreadPoints, metersPerPixel, scaleBar, dirKo, edgePoint, edgeText, splitNearFar, legTag } from "./mapmodel.js";
+import { curve, bendFor, aroundPoint, onCurve, curveLabelPos, curveSamples, layoutLabels, spreadPoints, metersPerPixel, scaleBar, dirKo, edgePoint, edgeText, splitNearFar, placesFrame, legTag } from "./mapmodel.js";
 import { ICONS, MODE_ICON } from "./icons.js";
 import { prefersReducedMotion, sparkle } from "./components.js";
 import { hav } from "../data/places.js";
@@ -185,7 +185,10 @@ export function createTripMap(host, cb = {}) {
   function relayout() {
     const L = S.layer; if (!L) return;
     reposition(L);
+    // 가장자리 이름표(장소 모드)를 먼저 놓고 핀 이름표가 그 아래에 깔리지 않게 장애물로 넣는다(T-078 5단계)
+    updateEdges(true);
     const obstacles = uiObstacles();
+    for (const e of L.edges) if (e.box) obstacles.push({ ...e.box, w: 40 });
     // 점(도시·핀·깃발)은 무겁게: 이름표가 점을 덮지 않게(문서 04 6절)
     for (const p of L.points) for (const o of p.obst) obstacles.push({ x0: p.xy[0] + o[0], y0: p.xy[1] + o[1], x1: p.xy[0] + o[2], y1: p.xy[1] + o[3], w: o[4] ?? 40, owner: p.owner });
     // 경로선은 아주 가벼운 장애물: 같은 값이면 길을 덮지 않는 자리를 고르고, 이름표를 감출 만큼 감점하지는 않는다
@@ -204,7 +207,6 @@ export function createTripMap(host, cb = {}) {
     });
     reposition(L);
     S.layoutZoom = map.getZoom(); S.pendingLayout = false;
-    updateEdges(true);
   }
   // aroundPoint의 후보는 이름표 크기 0으로 만든 뒤 여기서 크기만큼 옮긴다(크기는 이름표마다 다르다)
   function anchorShift(side, w, h) {
@@ -232,7 +234,7 @@ export function createTripMap(host, cb = {}) {
     const pts = [];
     if (scene.kind === "overview") scene.cities.forEach((c) => pts.push([c.lon, c.lat]));
     else if (scene.kind === "day") { (scene.pins.length ? scene.pins : scene.city ? [scene.city] : []).forEach((p) => pts.push([p.lon, p.lat])); }
-    else if (scene.kind === "places") { const s = splitNearFar(scene.pins || []); (s.near.length ? s.near : scene.pins || []).forEach((p) => pts.push([p.lon, p.lat])); if (!pts.length && scene.city) pts.push([scene.city.lon, scene.city.lat]); }
+    else if (scene.kind === "places") { placesFrame(scene.pins || []).forEach((p) => pts.push([p.lon, p.lat])); if (!pts.length && scene.city) pts.push([scene.city.lon, scene.city.lat]); }
     else if (scene.kind === "stay") {
       for (const z of scene.zones || []) { const dLat = (z.radius || 400) / 111320, dLon = dLat / Math.cos((z.lat * Math.PI) / 180); pts.push([z.lon - dLon, z.lat - dLat], [z.lon + dLon, z.lat + dLat]); }
       (scene.dots || []).forEach((p) => pts.push([p.lon, p.lat]));
@@ -377,19 +379,22 @@ export function createTripMap(host, cb = {}) {
     const l = addLabel(L, { id: "c:" + city.id, node: lab, cands: around(p, { gap: 12 }), pos: null });
     l.pos = posAround(p, l);
   }
-  /** 장소 모드(다음 단계에서 연결): 후보 핀은 빈 원, 고른 핀은 채운 원 ✓. 지도 밖 장소는 가장자리 이름표 */
+  /**
+   * 장소 모드(T-078 5단계에서 연결): 후보 핀은 빈 원, 고른 핀은 채운 원 ✓. 고른 범주 칩에 들지 않는 핀(dim)은 흐리게. 지도 밖 장소는 가장자리 이름표.
+   * 처음 한 번은 핀이 차례로 놓인다(문서 04 7절)
+   */
   function buildPlaces(L, scene, intro) {
     const pins = scene.pins || [];
     pins.forEach((p, i) => {
-      const node = el(cb.onPin ? "button" : "div", "u2m-ppin" + (p.picked ? " is-picked" : ""));
+      const node = el(cb.onPin ? "button" : "div", "u2m-ppin" + (p.picked ? " is-picked" : "") + (p.dim ? " is-dim" : ""));
       if (cb.onPin) node.type = "button"; else node.setAttribute("aria-hidden", "true");
       const s = sv("svg", { viewBox: "-22 -22 44 44", width: 44, height: 44, "aria-hidden": "true", focusable: "false" }, node);
       sv("circle", { class: "ring", r: 15 }, s); sv("circle", { class: "pc", r: 9 }, s); sv("path", { class: "ck", d: "M-4 .3l2.7 2.7 5.3-5.6" }, s);
       if (intro) { node.classList.add("u2m-drop"); delay(node, 0.25 + Math.min(i, 12) * 0.06); }
-      const pt = addPoint(L, { id: p.id, lat: p.lat, lon: p.lon, node, hit: 22, obst: [[-11, -11, 11, 11]], onClick: cb.onPin ? () => cb.onPin(p.id) : null, label: `${p.name}, ${p.picked ? "고른 곳" : "후보"}, 목록에서 보기` });
-      const lab = el("div", "u2m-plab" + (p.picked ? " is-soft" : "")); lab.textContent = p.name;
-      // 이름표는 아직 고르지 않은 후보부터 둔다(시안 B2). 자리가 모자라면 고른 곳의 이름표를 뺀다
-      const l = addLabel(L, { id: p.id, node: lab, optional: true, cands: around(pt, { gap: 13 }), pos: null, prio: p.picked ? 100 + i : i });
+      const pt = addPoint(L, { id: p.id, lat: p.lat, lon: p.lon, node, hit: 22, obst: [[-11, -11, 11, 11]], onClick: cb.onPin ? () => cb.onPin(p.id) : null, label: `${p.name}, ${p.picked ? "고른 곳" : "후보"}${p.dim ? ", 고른 범주 밖" : ""}, 목록에서 보기` });
+      const lab = el("div", "u2m-plab" + (p.picked ? " is-soft" : "") + (p.dim ? " is-dim" : "")); lab.textContent = p.name;
+      // 이름표는 아직 고르지 않은 후보부터 둔다(시안 B2). 자리가 모자라면 고른 곳의 이름표를, 그다음 흐린 핀의 이름표를 뺀다
+      const l = addLabel(L, { id: p.id, node: lab, optional: true, cands: around(pt, { gap: 13 }), pos: null, prio: (p.dim ? 200 : p.picked ? 100 : 0) + i });
       l.pos = posAround(pt, l);
     });
     L.far = splitNearFar(pins).far; // 가장자리 이름표 후보: 가운데에서 먼 곳(지도를 맞출 때 뺀 곳, 시안 B2). 화면 밖에 있을 때만 보인다
@@ -422,6 +427,8 @@ export function createTripMap(host, cb = {}) {
   const MAX_EDGE = 4;
   function updateEdges(full) {
     const L = S.layer; if (!L || !L.far.length) return;
+    // 장소를 펼쳐 둔 동안은 가장자리 이름표를 감춘다: 시트가 82%까지 올라가 지도 칸이 좁고, 펼친 장소의 핀과 이름표를 가린다(T-078 5단계)
+    if (S.focus) { L.edges.forEach((e) => e.el.remove()); L.edges = []; S.edgeKey = "focus"; return; }
     const r = visRect(14); r.y0 = Math.max(r.y0, 76); r.y1 = Math.max(r.y0 + 60, r.y1 - 64); // 위 단추 아래부터 지도 아래 줄(나침반·축척·출처) 위까지
     const cx = (r.x0 + r.x1) / 2, cy = (r.y0 + r.y1) / 2;
     const all = L.far.map((p) => ({ p, pt: L.points.find((q) => q.id === p.id) })).filter((x) => x.pt).map((x) => ({ ...x, e: edgePoint({ x: x.pt.xy[0], y: x.pt.xy[1] }, r) })).filter((x) => x.e);
@@ -434,7 +441,7 @@ export function createTripMap(host, cb = {}) {
       L.edges.forEach((e) => e.el.remove()); L.edges = [];
       const center = map.unproject([cx, cy]);
       show.forEach((x) => {
-        const node = el(cb.onPin ? "button" : "div", "u2m-edge" + (x.p.picked ? " is-picked" : ""), L.labs);
+        const node = el(cb.onPin ? "button" : "div", "u2m-edge" + (x.p.picked ? " is-picked" : "") + (x.p.dim ? " is-dim" : ""), L.labs);
         if (cb.onPin) { node.type = "button"; node.addEventListener("click", () => cb.onPin(x.p.id)); }
         const box = el("span", "", node);
         const arrow = el("span", "u2m-arrow", box); arrow.appendChild(iconEl("chevUp", 14));
@@ -448,15 +455,20 @@ export function createTripMap(host, cb = {}) {
       });
       S.edgeKey = key;
     }
-    // 자리: 가장자리 점을 가운데로 하되 이름표가 상자 안에 들게, 서로 겹치면 지도 가운데 쪽으로 한 줄씩 비킨다
+    // 자리: 가장자리 점을 가운데로 하되 이름표가 상자 안에 들게, 서로 겹치면 지도 가운데 쪽으로 한 줄씩 비킨다.
+    // 두 줄을 넘게 비켜야 하면 그 이름표는 감춘다(지도 가운데의 핀을 덮지 않게, T-078 5단계: 전체 후보에서 세 줄째가 가운데를 덮었다)
     const placed = [];
     L.edges.forEach((ed) => {
       const x = out.find((o) => o.p.id === ed.id); if (!x) return;
       let ex = Math.min(r.x1 - ed.w / 2, Math.max(r.x0 + ed.w / 2, x.e.x)), ey = Math.min(r.y1 - ed.h / 2, Math.max(r.y0 + ed.h / 2, x.e.y));
       const step = (ey > cy ? -1 : 1) * (ed.h + 2);
-      for (let guard = 0; guard < placed.length + 1 && placed.some((q) => Math.abs(q[0] - ex) < (q[2] + ed.w) / 2 && Math.abs(q[1] - ey) < ed.h); guard++) ey += step;
+      let moved = 0;
+      for (let guard = 0; guard < placed.length + 1 && placed.some((q) => Math.abs(q[0] - ex) < (q[2] + ed.w) / 2 && Math.abs(q[1] - ey) < ed.h); guard++) { ey += step; moved += 1; }
+      ed.el.hidden = moved > 1;
+      if (moved > 1) { ed.box = null; return; }
       placed.push([ex, ey, ed.w]);
-      ed.el.style.transform = `translate(${(ex - ed.w / 2).toFixed(1)}px,${(ey - ed.h / 2).toFixed(1)}px)`;
+      ed.box = { x0: ex - ed.w / 2, y0: ey - ed.h / 2, x1: ex + ed.w / 2, y1: ey + ed.h / 2 };
+      ed.el.style.transform = `translate(${Math.round(ex - ed.w / 2)}px,${Math.round(ey - ed.h / 2)}px)`; // 정수 px: 단추 높이가 44px에서 어긋나지 않게(점과 같다)
       ed.arrow.style.transform = `rotate(${((x.e.angle * 180) / Math.PI + 90).toFixed(0)}deg)`;
     });
   }

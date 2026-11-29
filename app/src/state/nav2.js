@@ -2,20 +2,45 @@
 // 여행 시트나 메뉴를 덮어 열었는지, 시트를 어느 높이로 두었는지를 한곳에 둔다. 순수 함수만 있다. 테스트는 tests/app/nav2.test.js
 // 1판의 nav.js(D-036)와 같은 방식이다: 주소(#...)와 기기(localStorage)에 적고, 읽을 때 지금 계획에 맞게 다듬는다.
 // 다듬어 빠진 처음 주소의 날짜·도시·펼침은 pendingNav2로 기억했다가 계획을 읽은 뒤 restoreNav2로 되살린다(T-078 4단계).
+// 장소 모드의 보기 상태(추천/전체 후보, 검색어, 범주 칩, 추천 기준)는 explore에 둔다(T-078 5단계, 문서 03 4.1). 1판 nav.js의 explore와 같은 자리이고,
+// 1판과 달리 범주 칩은 하나만 고른다(cat). 주소에는 넣지 않고 기기에만 적는다(1판과 같다).
 export const NAV2_KEY = "trip01.nav2.v1";
 export const MODES = ["plan", "places", "stay"]; // 일정 · 장소 · 숙박
 export const OVERLAYS = ["trip", "menu"]; // 여행 만들기·고치기 시트, 메뉴
 // 시트 높이 단계. auto는 모드별 규칙 높이(문서 04 4절: 개요·장소·숙박 62%, 하루 일정은 내용에 맞추되 최대 66%, 장소 펼침 최대 82%),
 // low는 지도를 넓게 보는 낮은 단계, high는 목록을 넓게 보는 높은 단계다. 비율은 화면 쪽(components.js)이 정한다
 export const SHEET_STEPS = ["low", "auto", "high"];
+export const EXPLORE_LISTS = ["rec", "all"]; // 장소 모드의 목록: 추천 · 전체 후보
+export const BALANCES = ["landmark", "balance", "other"]; // 추천 기준: 대표 명소 중심 · 균형 · 취향 중심(D-049). null이면 여행에 정한 기준을 쓴다
 
-export function defaultNav2() {
-  return { mode: "plan", day: null, city: null, place: null, overlay: null, sheet: "auto" };
+/** 장소 모드의 보기 상태 기본값. balance가 null이면 여행의 추천 기준(trip.foreignBalance)을 쓴다(1판 nav.explore.balance와 같다) */
+export function defaultExplore2() {
+  return { list: "rec", q: "", cat: null, balance: null };
 }
 
-/** 바꿀 부분만 받아 새 상태를 만든다. 주어지지 않은 항목은 그대로 둔다 */
+export function defaultNav2() {
+  return { mode: "plan", day: null, city: null, place: null, overlay: null, sheet: "auto", explore: defaultExplore2() };
+}
+
+/** 바꿀 부분만 받아 새 상태를 만든다. 주어지지 않은 항목은 그대로 둔다. explore는 그 안의 항목 단위로 합친다(1판 applyNav와 같다) */
 export function applyNav2(nav, patch = {}) {
-  return { ...nav, ...(patch || {}) };
+  const next = { ...nav, ...(patch || {}) };
+  if (patch && patch.explore) next.explore = { ...((nav && nav.explore) || defaultExplore2()), ...patch.explore };
+  return next;
+}
+
+/**
+ * 장소 모드의 보기 상태를 다듬는다. catIds를 주면(앱 데이터의 범주 ID) 그 밖의 범주는 비운다.
+ * 모르는 목록은 추천으로, 검색어는 문자열만, 추천 기준은 세 값 가운데 하나 또는 null
+ */
+export function sanitizeExplore2(raw, catIds = null) {
+  const d = defaultExplore2(), e = raw && typeof raw === "object" ? raw : {};
+  return {
+    list: EXPLORE_LISTS.includes(e.list) ? e.list : d.list,
+    q: typeof e.q === "string" ? e.q : d.q,
+    cat: typeof e.cat === "string" && e.cat && (!Array.isArray(catIds) || catIds.includes(e.cat)) ? e.cat : null,
+    balance: BALANCES.includes(e.balance) ? e.balance : null,
+  };
 }
 
 /**
@@ -58,7 +83,7 @@ export function hashToNav2(hash) {
 /**
  * 방문 기록에 새로 남길 바뀜인가(문서 03 4.1: 모드나 날짜가 바뀔 때만 남긴다. 뒤로 가기는 직전 모드·날짜).
  * 덮개(여행 시트·메뉴)를 여는 것도 새로 남긴다: 뒤로 가기가 덮개를 닫는다(추정: 폰 브라우저에서 기대하는 동작).
- * 장소 펼침·접힘, 장소 모드의 도시, 시트 높이는 지금 기록을 고쳐 쓴다
+ * 장소 펼침·접힘, 장소 모드의 도시와 보기 상태(explore), 시트 높이는 지금 기록을 고쳐 쓴다
  */
 export function isNewEntry2(prev, next) {
   if (!prev) return true;
@@ -70,9 +95,10 @@ export function isNewEntry2(prev, next) {
 
 /**
  * 저장해 둔 상태나 주소에서 온 값을 지금 계획에 맞게 다듬는다.
- * dayCount: 지금 여행의 날 수(없는 날짜 번호는 개요로), cityIds: 지금 여행지(없는 도시는 비움), hasPlace: 그 장소를 지금 열 수 있는가
+ * dayCount: 지금 여행의 날 수(없는 날짜 번호는 개요로), cityIds: 지금 여행지(없는 도시는 비움), hasPlace: 그 장소를 지금 열 수 있는가,
+ * catIds: 앱 데이터의 범주 ID(장소 모드의 범주 칩. 주지 않으면 범주 이름을 따지지 않는다)
  */
-export function sanitizeNav2(raw, { dayCount = 0, cityIds = [], hasPlace = () => false } = {}) {
+export function sanitizeNav2(raw, { dayCount = 0, cityIds = [], hasPlace = () => false, catIds = null } = {}) {
   const d = defaultNav2(), r = raw && typeof raw === "object" ? raw : {};
   const day = typeof r.day === "number" || (typeof r.day === "string" && /^\d+$/.test(r.day)) ? Number(r.day) : NaN;
   return {
@@ -82,6 +108,7 @@ export function sanitizeNav2(raw, { dayCount = 0, cityIds = [], hasPlace = () =>
     place: typeof r.place === "string" && r.place && hasPlace(r.place) ? r.place : null,
     overlay: OVERLAYS.includes(r.overlay) ? r.overlay : null,
     sheet: SHEET_STEPS.includes(r.sheet) ? r.sheet : d.sheet,
+    explore: sanitizeExplore2(r.explore, catIds),
   };
 }
 

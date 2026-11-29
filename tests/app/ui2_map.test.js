@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { recolorStyle, recolorLayer, paintColors, MAP_COLORS } from "../../app/src/ui2/mapstyle.js";
-import { routePlan, curve, bendFor, aroundPoint, onCurve, curveLabelPos, curveSamples, layoutLabels, spreadPoints, metersPerPixel, scaleBar, dirKo, edgePoint, edgeText, splitNearFar, shortName, needsCheck, dayPins, legTag, overviewScene, dayScene, placesScene, stayScene, ZONE_RADIUS_M } from "../../app/src/ui2/mapmodel.js";
+import { routePlan, curve, bendFor, aroundPoint, onCurve, curveLabelPos, curveSamples, layoutLabels, spreadPoints, metersPerPixel, scaleBar, dirKo, edgePoint, edgeText, splitNearFar, placesFrame, shortName, needsCheck, dayPins, legTag, overviewScene, dayScene, placesScene, stayScene, ZONE_RADIUS_M } from "../../app/src/ui2/mapmodel.js";
 
 // OpenFreeMap liberty 스타일(2026-11-29 받음)의 레이어 모양을 줄여 옮긴 표본. 색 값은 원본 그대로다
 const STYLE = {
@@ -220,7 +220,22 @@ test("개요 장면: 도시 점·박 수·이동 값(계산/추정). 이동 자�
 test("장소·숙박 장면(다음 단계에서 연결): 좌표 없는 것은 빼고, 구역 반지름 기본값", () => {
   const p = placesScene({ city: { id: "Q2807" }, pins: [{ id: "a", name: "프라도 미술관(국립 프라도 미술관)", lat: 40.41, lon: -3.69, picked: true }, { id: "b", name: "x", lat: NaN, lon: 1 }] });
   assert.equal(p.kind, "places"); assert.deepEqual(p.pins.map((x) => [x.id, x.name]), [["a", "프라도 미술관"]]);
+  // 범주 칩에 들지 않는 핀은 dim(T-078 5단계). 고름·흐림이 바뀌면 장면 열쇠가 바뀐다(지도가 다시 그린다)
+  const pin = { id: "a", name: "프라도 미술관", lat: 40.41, lon: -3.69 };
+  const k0 = placesScene({ city: { id: "Q2807" }, pins: [pin] }), k1 = placesScene({ city: { id: "Q2807" }, pins: [{ ...pin, dim: true }] }), k2 = placesScene({ city: { id: "Q2807" }, pins: [{ ...pin, picked: true }] });
+  assert.equal(k0.pins[0].dim, false); assert.equal(k1.pins[0].dim, true);
+  assert.equal(new Set([k0.key, k1.key, k2.key]).size, 3);
   const s = stayScene({ city: { id: "Q2807" }, zones: [{ id: "n7188805010", name: "Sol", lat: 40.417256, lon: -3.704452 }, { id: "z", lat: null, lon: 1 }], dots: [{ id: "a", name: "솔", lat: 40.4169, lon: -3.7035 }] });
   assert.equal(s.kind, "stay"); assert.equal(s.zones.length, 1); assert.equal(s.zones[0].radius, ZONE_RADIUS_M); assert.equal(s.dots.length, 1);
   assert.notEqual(s.key, stayScene({ city: { id: "Q2807" }, zones: [] }).key);
+});
+
+test("장소 모드 지도가 맞출 점: 가운데 2.5km 안이 절반 이상이면 그 점들, 아니면 모두(T-078 5단계: 섬)", () => {
+  const near = [{ lat: 40.4138, lon: -3.6922 }, { lat: 40.4167, lon: -3.7036 }, { lat: 40.4181, lon: -3.7144 }];
+  const far = { lat: 40.453, lon: -3.6883 }; // 베르나베우: 가운데(중앙값)에서 약 4km
+  assert.deepEqual(placesFrame([...near, far]), near);
+  // 섬처럼 흩어진 점(그란카나리아섬 범위 안에서 꾸민 좌표): 가운데 가까운 점이 절반이 안 되면 모두에 맞춘다
+  const isle = [{ lat: 27.76, lon: -15.57 }, { lat: 27.96, lon: -15.57 }, { lat: 28.1, lon: -15.42 }, { lat: 27.99, lon: -15.64 }, { lat: 27.84, lon: -15.44 }];
+  assert.deepEqual(placesFrame(isle), isle);
+  assert.deepEqual(placesFrame([]), []);
 });

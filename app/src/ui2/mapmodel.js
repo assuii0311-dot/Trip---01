@@ -209,6 +209,15 @@ export function splitNearFar(points = [], radius = 2500) {
   return { center, near, far };
 }
 
+/**
+ * 장소 모드 지도가 맞출 점(T-078 5단계). 가운데에서 radius 안의 점이 절반 이상이면 그 점들(먼 곳은 가장자리 이름표로, 시안 B2),
+ * 아니면(섬처럼 장소가 넓게 흩어진 여행지) 모든 점. 가운데의 한두 곳만 크게 확대되어 나머지가 모두 지도 밖으로 나가지 않게 한다
+ */
+export function placesFrame(points = [], radius = 2500) {
+  const s = splitNearFar(points, radius);
+  return s.near.length * 2 >= points.length ? s.near : points;
+}
+
 // ── 하루 지도의 핀 ──
 /** 지도 핀 이름: 한국어 이름 끝의 괄호 속 다른 이름을 뺀다("국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)" → 앞부분) */
 export function shortName(name) {
@@ -278,12 +287,13 @@ export function dayScene({ n, city, itineraryDay = null, getPlace = () => null, 
 }
 
 /**
- * 장소 모드 지도의 장면(다음 단계에서 화면에 연결). city: {id, name, lat, lon}, pins: [{id, name, lat, lon, picked}].
- * 지도는 가운데에서 2.5km 안의 핀에 맞추고, 화면 밖 핀은 가장자리 이름표로 보인다(map2.js)
+ * 장소 모드 지도의 장면(T-078 5단계에서 화면에 연결). city: {id, name, lat, lon}, pins: [{id, name, lat, lon, picked, dim}].
+ * dim: 고른 범주 칩에 들지 않는 핀(흐리게 보인다, 문서 04 6절·시안 B2). 지도는 가운데에서 2.5km 안의 핀에 맞추고, 화면 밖 핀은 가장자리 이름표로 보인다(map2.js).
+ * 고름·흐림이 바뀌어도 핀의 자리가 같으면 지도는 움직이지 않는다(map2.js: 같은 틀이면 다시 맞추지 않는다)
  */
 export function placesScene({ city, pins = [] }) {
-  const ok = pins.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => ({ ...p, name: shortName(p.name) }));
-  return { kind: "places", key: `p|${city ? city.id : ""}|` + ok.map((p) => `${p.id}.${p.picked ? 1 : 0}`).join(","), city, pins: ok };
+  const ok = pins.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => ({ ...p, name: shortName(p.name), dim: !!p.dim }));
+  return { kind: "places", key: `p|${city ? city.id : ""}|` + ok.map((p) => `${p.id}.${p.picked ? 1 : 0}${p.dim ? "d" : ""}`).join(","), city, pins: ok };
 }
 
 /**
