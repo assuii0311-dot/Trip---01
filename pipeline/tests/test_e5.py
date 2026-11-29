@@ -303,6 +303,8 @@ def test_terms_conditions_by_city_and_community():
     assert tm.normalize("로사스에 있는 모더니즘 건물", TERMS, {"city": "Q11822", "community": "Q5705"}) == "로제스에 있는 모데르니스메 건물"
     assert tm.normalize("글로사스와 로사스, 모데르니스메", TERMS, {"city": "Q2807", "community": "Q5756"}) == "글로사스와 로사스, 모데르니스모"  # 다른 도시의 로사스는 그대로, 카탈루냐 밖은 모데르니스모
     assert tm.normalize("모데르니스메", TERMS, {"city": "Q1", "community": None}) == "모데르니스메"  # 자치주를 모르는 장소는 건드리지 않는다
+    kept = tm.compile_terms({"keep": ["카탈루냐 모데르니스메"], "terms": [{"to": "모데르니스모", "from": ["모데르니스메"], "not_community": ["Q5705"]}]})
+    assert tm.normalize("카탈루냐 모데르니스메 작가와 이 건물의 모데르니스메", kept, {"city": "Q10400", "community": "Q5783"}) == "카탈루냐 모데르니스메 작가와 이 건물의 모데르니스모"  # D-072: 다른 지방의 장소라도 카탈루냐의 것을 말할 때는 보호 구절로 지킨다
     assert tm.applies({}, None) and not tm.applies({"city": {"Q1"}}, None)
 
 
