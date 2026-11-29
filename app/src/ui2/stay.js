@@ -6,13 +6,15 @@
 // 1판에서 복사(T-078): screens/s4_arrange.js 숙박 탭(박 수 입력 → setLodging, 순서 ▲▼ → moveCity, 추천 구역 e2.lodgingZones, 제안 일수 설명, 고른 장소가 일정보다 많다는 경고),
 // components/trip_alts.js(전체 일정 대안, 배치가 있으면 유지할지 묻기, 들를 만한 곳 → 여행지에 추가), app.js의 moveDest·applyAlt·addDest(controller에 복사되어 있다).
 // 역할(1판과 같다): 메인 수립자(와 연결 전 기기)만 박 수·순서를 바꾸고 대안을 적용한다. 서브 수립자는 바꿀 수 없어 메모 제안을 보낼 수 있고, 공유자는 보기만 한다.
+// T-078 8단계: 숙박 구역 고르기(1판 S4의 추천 구역 칩). 고른 도시 줄 아래에 추천 구역(최대 3곳)을 펼치고, 고르면 setLodging으로 계획에 적는다(일정이 그 구역에서 하루를 시작).
+// 지도는 그 도시의 추천 구역을 모두 원으로 그리고 고른 구역은 진한 실선 원과 "고른 숙박 구역" 이름표로 가른다.
 import { html, useEffect, useRef, useState } from "../lib.js";
 import { StoryHead, Fold, Tag, sparkle } from "./components.js";
 import { Icon, MODE_ICON } from "./icons.js";
 import { periodTitle, localName, dayRangeText, nightsText, cityRows } from "./model.js";
 import { stayScene } from "./mapmodel.js";
 import { placeTitle, TIMETABLE_NOTE } from "./daymodel.js";
-import { NIGHTS_MIN, NIGHTS_MAX, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, staySubline } from "./staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "./staymodel.js";
 import { destName, inDest } from "../data/dest.js";
 
 // 도시 줄은 앱을 연 뒤 숙박 모드를 처음 볼 때만 차례로 올라오고, 박 수 띠는 그때만 모든 칸이 차례로 자란다(문서 04 7절: 다시 그릴 때 되풀이하지 않는다)
@@ -22,7 +24,7 @@ let stayIntroShown = false;
  * 숙박 모드의 값(시트와 지도가 같이 쓴다). app2가 늘 부르고(훅 차례), active일 때만 지도 장면을 만든다.
  * t: controller, cityId: 고른 도시(nav2.stayCity, 없으면 첫 여행지), active: 숙박 모드를 보고 있는가,
  * tier2Ready: 고른 도시의 도시 파일(2등급)을 읽었는가(식당·카페처럼 그 파일에 있는 고른 장소는 읽어야 좌표를 안다. app2가 읽는다).
- * 돌려주는 값: {active, cityId, altOpen, setAltOpen, preview, setPreview, previewAlt, scene, needTier2, picksOf, zoneOf}
+ * 돌려주는 값: {active, cityId, altOpen, setAltOpen, preview, setPreview, previewAlt, scene, needTier2, picksOf, zoneOf, choicesOf}
  */
 export function useStayView({ t, cityId = null, active = false, tier2Ready = false }) {
   const [altOpen, setAltOpenS] = useState(false);
@@ -35,17 +37,20 @@ export function useStayView({ t, cityId = null, active = false, tier2Ready = fal
   const picksOf = (cid) => { const c = t.cityById(cid); return c ? sel.map((id) => t.getPlace(id)).filter((p) => p && inDest(p, c)) : []; };
   /** 그 여행지의 숙박 구역(staymodel.stayZone: 1판 S4의 추천 1위, 1판에서 골라 둔 구역이 있으면 그 구역) */
   const zoneOf = (cid) => stayZone(t.cityById(cid), picksOf(cid), (t.plan.lodging || {})[cid]);
+  /** 그 여행지의 숙박 구역 고르기 목록(staymodel.zoneChoices: 1판 S4의 추천 구역 칩 최대 3곳과 골라 둔 구역) */
+  const choicesOf = (cid) => zoneChoices(t.cityById(cid), picksOf(cid), (t.plan.lodging || {})[cid]);
   const city = active && cityId ? t.cityById(cityId) || null : null;
   const previewAlt = city && preview ? (t.tripAlts || []).find((a) => a.key === preview) || null : null;
   const unresolved = !!city && sel.some((id) => !t.getPlace(id));
   let scene = null;
   if (city && !previewAlt) {
-    // 숙박이 있는 도시만 구역 원을 그린다(박 수 0은 숙박 없음). 고른 장소 점은 구역이 왜 거기인지 보인다(구역은 고른 곳의 가운데에서 가깝다)
-    const z = t.nightsOf(city.id) > 0 ? zoneOf(city.id).zone : null;
-    scene = stayScene({ city: { id: city.id, name: destName(city), lat: city.lat, lon: city.lon }, zones: z ? [z] : [], dots: picksOf(city.id).map((p) => ({ id: p.id, name: placeTitle(p), lat: p.lat, lon: p.lon })) });
+    // 숙박이 있는 도시만 구역 원을 그린다(박 수 0은 숙박 없음). 추천 구역(최대 3곳)을 모두 그리고 고른 구역은 chosen(T-078 8단계).
+    // 고른 장소 점은 구역이 왜 거기인지 보인다(구역은 고른 곳의 가운데에서 가깝다)
+    const zs = t.nightsOf(city.id) > 0 ? choicesOf(city.id).zones.map((z) => ({ id: z.id, name: z.name, lat: z.lat, lon: z.lon, chosen: z.chosen })) : [];
+    scene = stayScene({ city: { id: city.id, name: destName(city), lat: city.lat, lon: city.lon }, zones: zs, dots: picksOf(city.id).map((p) => ({ id: p.id, name: placeTitle(p), lat: p.lat, lon: p.lon })) });
     if (unresolved && !tier2Ready) scene.pending = true; // 도시 파일을 읽는 동안 지도는 기다렸다가 한 번에 그린다
   }
-  return { active: !!city, cityId: city ? city.id : null, altOpen, setAltOpen, preview: previewAlt ? preview : null, setPreview, previewAlt, scene, needTier2: unresolved && !tier2Ready, picksOf, zoneOf };
+  return { active: !!city, cityId: city ? city.id : null, altOpen, setAltOpen, preview: previewAlt ? preview : null, setPreview, previewAlt, scene, needTier2: unresolved && !tier2Ready, picksOf, zoneOf, choicesOf };
 }
 
 /**
@@ -148,7 +153,39 @@ function StayRow({ t, sv, go, r, i, count, cityName }) {
       <span class="u2-sr-n"><b>${nightsText(n)}</b><small>${range}</small></span>
       <button type="button" class="u2-round" aria-label=${`${name} 1박 늘리기`} disabled=${n >= NIGHTS_MAX} onClick=${() => setN(n + 1)}><${Icon} name="plus" size=${18} /></button>
     </span>` : html`<span class="u2-sr-n"><b>${nightsText(n)}</b><small>${range}</small></span>`}
+    <${Fold} open=${on && n > 0} cls="u2-ex u2-zfold"><${ZonePicker} t=${t} sv=${sv} cityId=${r.cityId} name=${name} /></${Fold}>
   </li>`;
+}
+
+/**
+ * 숙박 구역 고르기(T-078 8단계, 1판 S4 숙박 탭의 추천 구역 칩에서 복사): 고른 도시 줄 아래에 추천 구역(최대 3곳, 숙박 수 순)과 근거 한 줄.
+ * 메인 수립자(와 연결 전 기기)가 누르면 그 구역을 계획에 적고(setLodging, 1판과 같은 값) "되돌리기" 알림. 고른 구역은 ✓와 "고른 구역", 지도에서는 진한 실선 원.
+ * 구역이 없으면 1판처럼 이유를 보인다. 서브 수립자·공유자는 보기만 한다(1판은 칩을 잠갔다)
+ */
+function ZonePicker({ t, sv, cityId, name }) {
+  const city = t.cityById(cityId);
+  const ch = sv.choicesOf(cityId);
+  const hasIt = !!t.plan.itinerary;
+  const choose = (z) => {
+    if (!t.canEdit) { t.deny(); return; }
+    if (z.chosen) return;
+    const patch = zonePatch(city, z.id); if (!patch) return;
+    t.withUndo(`${name} 숙박 구역: ${z.name || "고른 구역"}. ${hasIt ? "일정을 다시 만들면 이 구역에서 하루를 시작합니다." : "일정을 만들면 이 구역에서 하루를 시작합니다."}`, () => t.setLodging(cityId, patch));
+  };
+  return html`<div class="u2-zp" role="group" aria-label=${`${name} 숙박 구역 고르기`}>
+    <p class="u2-zp-hd">숙박 구역 고르기</p>
+    ${ch.zones.length === 0 ? html`<p class="u2-zp-none">${zoneNone(ch.why)}</p><p class="u2-zp-note">일정은 도시 중심에서 시작합니다.</p>` : html`
+      <ul class="u2-zl">${ch.zones.map((z) => {
+        const why = zoneReason(z, ch.focus), label = z.name || "이름 없는 구역";
+        const inner = html`<span class=${"u2-zr-mk" + (z.chosen ? " is-on" : "")} aria-hidden="true">${z.chosen && html`<${Icon} name="check" size=${14} />`}</span>
+          <span class="u2-zr-tx"><b lang="es">${label}</b><small>${why}</small></span>
+          ${z.chosen && html`<span class="u2-zr-tag">고른 구역</span>`}`;
+        return html`<li key=${z.id}>${t.canEdit
+          ? html`<button type="button" class=${"u2-zr" + (z.chosen ? " is-on" : "")} aria-pressed=${z.chosen ? "true" : "false"} aria-label=${`${label}, ${why}${z.chosen ? ", 고른 구역" : ", 이 구역 고르기"}`} onClick=${() => choose(z)}>${inner}</button>`
+          : html`<div class=${"u2-zr is-ro" + (z.chosen ? " is-on" : "")}>${inner}</div>`}</li>`;
+      })}</ul>
+      <p class="u2-zp-note">${zoneHint(!!ch.chosenId, hasIt)}${t.canEdit ? "" : " 구역은 메인 수립자가 고릅니다."}</p>`}
+  </div>`;
 }
 
 /**

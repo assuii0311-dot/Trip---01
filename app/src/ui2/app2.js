@@ -14,7 +14,9 @@
 // 7단계: 여행 만들기·고치기 시트(trip.js). 기간(달력 띠), 인원, 취향, 여행지(지도의 도시 점을 누른 채 확인 → 떼면 고름, 목록에서 찾기), 더 정하기(공항·여행 형태),
 // 취향에 맞는 도시, 맨 아래 "일정 만들기"(처음)·"일정 다시 만들기"(고치기). 여행이 없으면(처음 쓰는 사람) 앱을 열 때 이 시트가 지도 위에 열린 채 시작하고
 // 왼쪽 위 단추는 "새 여행"이다. 만들기를 누를 때까지는 시트를 닫지 않는다. 다 만들면 일정 모드 개요로 간다. 지도는 여행지 고르기(mapmodel.pickScene).
-// 메뉴의 내용은 다음 단계에서 채운다(지금은 제목과 "준비 중").
+// 8단계: 메뉴 시트(menu.js). 오른쪽 위 메뉴 단추에서 내려오는 판 한 장에 묶음 머리(공유, 여행 저장소, 서브 수립자, 데이터와 출처, 앱 정보)를 두고 그 자리에서 펼친다.
+// 1판 S7 공유·S8 설정의 기능을 옮겼다. 저장 상태(저장 안 된 변경, 오래됨, 충돌, 메인의 대기 제안)는 메뉴 단추의 점과 메뉴 머리의 한 줄로 보인다(menumodel.syncStatus).
+// 공유 링크로 열었는데 Key가 없으면 메뉴를 열고 여행 저장소 묶음을 펼친다. 브라우저 확인 창은 쓰지 않는다(모두 확인 시트).
 import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { useTripController } from "./controller.js";
 import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2, pendingNav2, restoreNav2 } from "../state/nav2.js";
@@ -32,12 +34,15 @@ import { tripAction } from "./tripmodel.js";
 import { destName } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { KIND_LABEL, MEMO_MAX } from "../engines/e7/proposals.js";
+import { MenuPanel } from "./menu.js";
+import { syncStatus, stampText } from "./menumodel.js";
 
 /** 1판 화면 주소(?ui=2를 뺀다. 공유 링크의 ?repo= 같은 다른 값은 남긴다) */
 const v1Href = () => { try { const u = new URL(location.href); u.searchParams.delete("ui"); return u.pathname + u.search; } catch { return "./"; } };
 
 export function App2({ data, loader }) {
   const goRef = useRef(null);
+  const [menuGroup, setMenuGroup] = useState(null); // 메뉴에서 펼친 묶음(T-078 8단계). 메뉴를 닫으면 접는다
   // 확인 시트(T-078 3단계: 브라우저 confirm·alert 대신). ask()는 질문을 띄우고 고른 답(참·거짓)을 돌려준다
   // alt를 주면 세 번째 선택지(답은 "alt", T-078 6단계 대안 적용의 "배치 풀고 적용")
   const [dialog, setDialog] = useState(null);
@@ -48,9 +53,9 @@ export function App2({ data, loader }) {
     onGenerated: () => goRef.current && goRef.current({ mode: "plan", overlay: null, ...(navRef.current && navRef.current.mode !== "plan" ? { place: null } : {}) }),
     // 1판: 화면에서 따로 고른 추천 기준을 지워 안의 기준이 쓰이게 한다(1판 app.js applyAlt의 go({explore: {balance: null}}))
     onAltApplied: () => goRef.current && goRef.current({ explore: { balance: null } }, { replace: true, auto: true }),
-    onNeedKey: () => goRef.current && goRef.current({ overlay: "menu" }, { replace: true }), // 1판: 설정 탭. 2판에서 설정은 메뉴 안에 있다
+    onNeedKey: () => { setMenuGroup("repo"); if (goRef.current) goRef.current({ overlay: "menu" }, { replace: true }); }, // 1판: 설정 탭. 2판에서 설정은 메뉴의 여행 저장소 묶음에 있다
     onAlert: (text) => setDialog({ title: "일정을 만들지 못했습니다", text, ok: "확인", cancel: null, warn: true }), // 1판: alert
-    confirm: (o) => ask(o), // 1판: 여행지 빼기의 브라우저 confirm(T-078 7단계)
+    confirm: (o) => ask(o), // 1판의 브라우저 확인 창 대신 확인 시트: 여행지 빼기(T-078 7단계), 고른 장소 지우기·덮어쓰기(T-078 8단계)
   });
   const plan = t.plan, trip = plan.trip;
   const cityIds = trip.cities || [];
@@ -129,7 +134,8 @@ export function App2({ data, loader }) {
   // 여행 시트(T-078 7단계): 시트·지도(여행지 고르기)·맨 아래 단추가 같이 쓰는 값
   const tv = useTripView({ t, cities: data.cities, active: tripOpen });
   // 새 여행을 만드는 중에는 여행 시트를 닫지 않는다(덮개가 비면 다시 연다)
-  useEffect(() => { if (forced && !nav.overlay) go({ overlay: "trip", place: null }, { replace: true, auto: true }); }, [forced, nav.overlay]);
+  // 지금 위치(navRef)로 본다: 같은 때 앱을 열며 메뉴를 연 경우(공유 링크에 Key가 없을 때, T-078 8단계) 그린 때의 값(nav)은 아직 덮개가 없어 메뉴를 여행 시트로 덮어썼다
+  useEffect(() => { if (forced && !navRef.current.overlay) go({ overlay: "trip", place: null }, { replace: true, auto: true }); }, [forced, nav.overlay]);
   // 저장소에서 계획을 읽어 와(공유 링크) 여행이 생기면 새 여행이 아니다: 시트를 닫고 그 여행을 본다. 이 시트에서 사용자가 고친 것이 있으면(만드는 중) 그대로 둔다
   useEffect(() => {
     if (!(newTrip && hasTrip && !tv.edited.current)) return;
@@ -273,11 +279,18 @@ export function App2({ data, loader }) {
   const exList = (nav.explore && nav.explore.list) || "rec";
   const scrollKey = tripOpen ? "trip" : `${nav.mode}:${nav.mode === "plan" ? day || "" : nav.mode === "places" ? `${nav.city || ""}:${exList}` : ""}`;
 
-  // 메뉴가 열리면 제목으로 초점을 옮긴다(키보드·읽기 프로그램)
+  // 메뉴가 열리면 제목으로 초점을 옮긴다(키보드·읽기 프로그램). 닫으면 펼친 묶음을 접는다(다음에 열 때 묶음 머리만 보인다)
   const menuHead = useRef(null);
-  useEffect(() => { if (overlay === "menu" && menuHead.current) menuHead.current.focus(); }, [overlay]);
+  const prevOverlay = useRef(overlay);
+  useEffect(() => {
+    if (overlay === "menu" && menuHead.current) menuHead.current.focus({ preventScroll: true });
+    if (prevOverlay.current === "menu" && overlay !== "menu") setMenuGroup(null); // 닫힐 때만(열면서 고른 묶음은 지우지 않는다: Key가 없을 때의 여행 저장소)
+    prevOverlay.current = overlay;
+  }, [overlay]);
+  // 저장 상태(T-078 8단계): 메뉴 단추의 점(파랑: 저장 안 된 변경·대기 제안, 흙빛: 충돌·오래됨)
+  const sstat = syncStatus({ connected: !!t.sync.connected, dirty: !!t.sync.dirty, stale: !!t.sync.stale, conflict: !!t.conflict, role: t.role, pending: t.pendingCount || 0 });
 
-  return html`<div class="ui2">
+  return html`<div class=${"ui2" + (overlay === "menu" ? " is-menu" : "")}>
     <${TripMap} scene=${mapScene} onCity=${nav.mode === "stay" ? null : onMapCity} onPin=${onMapPin} onPick=${tripOpen ? tv.onPick : null} focus=${mapScene && (mapScene.kind === "day" || mapScene.kind === "places") ? nav.place : null}
       label=${mapScene && mapScene.kind === "pick" ? `지도: 여행지 고르기. 도시 점을 누른 채 이름을 보고 떼면 고릅니다. 시트의 "목록에서 찾기"로도 고를 수 있습니다` : mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : mapScene && mapScene.kind === "places" ? `지도: ${pv.city ? destName(pv.city) : ""} 가 볼 곳` : mapScene && mapScene.kind === "stay" ? `지도: ${cityName(sv.cityId)} 추천 숙박 구역` : nav.mode === "stay" && sv.previewAlt ? `지도: ${sv.previewAlt.title}의 경로` : "지도: 여행 경로"} />
     <div class="u2-frame" aria-hidden="true"></div>
@@ -288,7 +301,7 @@ export function App2({ data, loader }) {
 
     <${TripFab} label=${newTrip ? "새 여행" : label} expanded=${tripOpen} ariaLabel=${forced ? (newTrip ? "새 여행 만들기, 시트 맨 위로" : "여행 만들기, 시트 맨 위로") : null}
       onClick=${() => (forced ? (overlay === "menu" ? closeOverlay() : tripTop()) : overlay === "trip" ? closeOverlay() : go({ overlay: "trip", place: null, ...(navRef.current.sheet === "low" ? { sheet: "auto" } : {}) }))} />
-    <${MenuFab} open=${overlay === "menu"} onClick=${() => (overlay === "menu" ? closeOverlay() : go({ overlay: "menu" }))} />
+    <${MenuFab} open=${overlay === "menu"} badge=${sstat.badge} badgeText=${sstat.fab} onClick=${() => (overlay === "menu" ? closeOverlay() : go({ overlay: "menu" }))} />
 
     <${Sheet} step=${nav.sheet} frac=${frac} fit=${fit} label=${sheetLabel} scrollKey=${scrollKey} footer=${footer} onStep=${(s) => go({ sheet: s }, { replace: true })}
       top=${hasTrip && !newTrip && html`<${ModeSwitch} mode=${tripOpen ? null : nav.mode} dots=${{ plan: drifted }} onMode=${onMode} />`}>
@@ -296,15 +309,11 @@ export function App2({ data, loader }) {
     </${Sheet}>
 
     ${overlay === "menu" && html`<div class="u2-scrim" onClick=${closeOverlay}></div>
-      <section class="u2-menu" aria-label="메뉴">
-        <h2 tabindex="-1" ref=${menuHead}>메뉴</h2>
-        <p class="u2-soon">공유, 내보내기, 설정, 데이터 기준일, 출처는 준비 중입니다. 지금은 1판에서 쓸 수 있습니다.</p>
-        <div class="u2-actions"><a class="u2-btn is-quiet" href=${v1Href()}>1판 열기</a></div>
-      </section>`}
+      <${MenuPanel} t=${t} data=${data} open=${menuGroup} setOpen=${setMenuGroup} ask=${ask} headRef=${menuHead} v1Href=${v1Href()} />`}
 
     ${t.conflict && html`<section class="u2-dialog" role="dialog" aria-modal="true" aria-label="저장 충돌">
       <h2>저장 충돌</h2>
-      <p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>다른 기기에서 먼저 저장했습니다${t.conflict.date ? ` (${new Date(t.conflict.date).toLocaleString("ko-KR")})` : ""}. 어떻게 할까요?</span></p>
+      <p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>다른 기기에서 먼저 저장했습니다${t.conflict.date ? ` (${stampText(t.conflict.date)})` : ""}. 어떻게 할까요?</span></p>
       <div class="u2-actions">
         <button type="button" class="u2-btn is-primary" onClick=${t.conflictLoadLatest}>최신 불러오기(내 변경은 기기에 보존)</button>
         <button type="button" class="u2-btn is-quiet" onClick=${t.conflictOverwrite}>덮어쓰기</button>

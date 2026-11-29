@@ -228,6 +228,11 @@ test("장소·숙박 장면(다음 단계에서 연결): 좌표 없는 것은 �
   const s = stayScene({ city: { id: "Q2807" }, zones: [{ id: "n7188805010", name: "Sol", lat: 40.417256, lon: -3.704452 }, { id: "z", lat: null, lon: 1 }], dots: [{ id: "a", name: "솔", lat: 40.4169, lon: -3.7035 }] });
   assert.equal(s.kind, "stay"); assert.equal(s.zones.length, 1); assert.equal(s.zones[0].radius, ZONE_RADIUS_M); assert.equal(s.dots.length, 1);
   assert.notEqual(s.key, stayScene({ city: { id: "Q2807" }, zones: [] }).key);
+  // T-078 8단계: 추천 구역 여러 곳과 고른 구역. 고른 구역이 바뀌면 열쇠가 바뀐다(다시 그린다)
+  const Z = [{ id: "a", lat: 40.41, lon: -3.70 }, { id: "b", lat: 40.42, lon: -3.69 }];
+  const s1 = stayScene({ city: { id: "Q2807" }, zones: Z }), s2 = stayScene({ city: { id: "Q2807" }, zones: [Z[0], { ...Z[1], chosen: true }] });
+  assert.deepEqual(s1.zones.map((z) => z.chosen), [false, false]); assert.deepEqual(s2.zones.map((z) => z.chosen), [false, true]);
+  assert.notEqual(s1.key, s2.key);
 });
 
 test("장소 모드 지도가 맞출 점: 가운데 2.5km 안이 절반 이상이면 그 점들, 아니면 모두(T-078 5단계: 섬)", () => {

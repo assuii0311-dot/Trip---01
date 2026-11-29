@@ -17,7 +17,6 @@ import { localName } from "./model.js";
 import { destinationList, tasteRanking, isPopular } from "../util/destinations.js";
 import { airportLabel, airportSub, searchAirports } from "../util/airports.js";
 import { destName, isIsland } from "../data/dest.js";
-import { removeSelections } from "../state/plan.js";
 
 const ROW_H = 44; // 달력 한 줄(주)의 높이(px). CSS .u2-cal-row와 같은 값
 
@@ -99,15 +98,12 @@ export function TripSheet({ t, v, airports = [], cities = [], newTrip = false, a
   const names = sel.map((id) => { const c = t.cityById(id); return c ? destName(c) : id; });
   const tastes = trip.tastes || [];
   const n = t.plan.selection.length;
-  /** 1판 app.js clearPicks("all")에서 복사(T-078): 고른 장소를 모두 지운다. 2판: 확인 시트와 되돌리기 알림(문서 03 4.3: 전체는 여행 고치기 시트) */
-  const clearAll = async () => {
-    if (ro) { t.deny(); return; }
-    const ids = [...t.getPlan().selection]; if (!ids.length) return;
-    const ok = await ask({ title: "고른 장소 지우기", text: `고른 장소 ${ids.length}곳을 모두 지웁니다. 날짜 배치도 함께 지워집니다.`, ok: "모두 지우기" });
-    if (!ok) return;
-    v.edited.current = true;
-    t.withUndo(`고른 장소 ${ids.length}곳을 지웠습니다.`, () => t.setPlan((p) => removeSelections(p, ids)));
-  };
+  /**
+   * 고른 장소를 모두 지운다(문서 03 2판 4.3: 전체는 여행 고치기 시트). 선택한 여행지에 속하지 않는 장소(여행지를 빼기 전에 고른 곳)만 지울 수도 있다(1판 S2·S4의 "지우기").
+   * controller.clearPicks(1판 app.js에서 복사): 확인 시트와 되돌리기 알림(T-078 8단계)
+   */
+  const clearAll = async (which = "all") => { if (ro) { t.deny(); return; } if (await t.clearPicks(which)) v.edited.current = true; };
+  const orphan = !newTrip && !ro ? t.picksOf(null).length : 0;
   return html`<h1 class="u2-vh">${newTrip ? "새 여행 만들기" : "여행 고치기"}</h1>
     ${ro && html`<p class="u2-small-note u2-rolenote">${t.role === "sub" ? "서브 수립자는 여행을 볼 수만 있습니다. 메인 수립자만 기간·여행지·취향을 고칠 수 있습니다." : "열람만 할 수 있습니다. 메인 수립자만 여행을 고칠 수 있습니다."}</p>`}
     <${Calendar} trip=${trip} ro=${ro} onRange=${(r) => v.upd(r)} />
@@ -131,7 +127,10 @@ export function TripSheet({ t, v, airports = [], cities = [], newTrip = false, a
       <span><b>더 정하기<span>공항 · 여행 형태</span></b><small>${moreSummary(trip, airports)}</small></span><${Icon} name="chevDown" cls="u2-morebtn-chev" size=${18} /></button>
     <${Fold} open=${v.more} cls="u2-ex u2-morefold"><${MoreForm} t=${t} v=${v} airports=${airports} cities=${cities} /></${Fold}>
     ${tastes.length > 0 && html`<${TasteCities} t=${t} v=${v} />`}
-    ${!newTrip && !ro && n > 0 && html`<button type="button" class="u2-btn is-quiet is-sm u2-clearall" onClick=${clearAll}><${Icon} name="trash" size=${16} />고른 장소 ${n}곳 모두 지우기</button>`}`;
+    ${!newTrip && !ro && (n > 0 || orphan > 0) && html`<div class="u2-clears">
+      ${n > 0 && html`<button type="button" class="u2-btn is-quiet is-sm u2-clearall" onClick=${() => clearAll("all")}><${Icon} name="trash" size=${16} />고른 장소 ${n}곳 모두 지우기</button>`}
+      ${orphan > 0 && html`<button type="button" class="u2-btn is-quiet is-sm u2-clearorphan" onClick=${() => clearAll("orphan")}><${Icon} name="trash" size=${16} />여행지 밖에서 고른 ${orphan}곳 지우기</button>`}
+    </div>`}`;
 }
 
 // ── 기간: 달력 띠 ──

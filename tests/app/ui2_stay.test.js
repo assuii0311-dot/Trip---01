@@ -1,9 +1,9 @@
 // 2판 숙박 모드의 순수 함수(T-078 6단계): 숙박 합계와 기간 일치, 박 수 띠, 숙박 구역, 도시 줄의 구역 글, 일정을 만든 뒤 날짜별 여행지 바뀜, 전체 일정 대안 표기, 대안 경로의 줄
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, altView, altRows, staySubline } from "../../app/src/ui2/staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "../../app/src/ui2/staymodel.js";
 import { lodgingCheck, setLodging, emptyPlan } from "../../app/src/state/plan.js";
-import { tripAlternatives, daysToNights } from "../../app/src/engines/e2.js";
+import { tripAlternatives, daysToNights, lodgingZones } from "../../app/src/engines/e2.js";
 import { cityRows } from "../../app/src/ui2/model.js";
 
 // 고정 입력: data/cities.json.gz(2026-11-25 기준)의 마드리드 구역 가운데 숙박 수 상위 6곳(id, 이름, 좌표, 종류, 숙박 수)
@@ -80,6 +80,38 @@ test("숙박 모드: 숙박 구역(1판 S4의 추천 1위, 골라 둔 구역, �
   assert.deepEqual(stayZone(null, []), { zone: null, chosen: false, why: "data" });
   // 좌표가 없는 고른 장소는 가운데 계산에서 뺀다
   assert.equal(stayZone(MADRID, [PRADO, SOL, PALACIO, { id: "x" }]).zone.name, "Sol");
+});
+
+test("숙박 모드: 숙박 구역 고르기(T-078 8단계: 1판 S4의 추천 구역 칩과 같은 목록·차례, 고르면 1판과 같은 값을 적는다)", () => {
+  const c = zoneChoices(MADRID, [PRADO, SOL, PALACIO]);
+  // 1판 S4: lodgingZones(도시, 그 여행지에서 고른 장소)의 최대 3곳, 숙박 수 순
+  assert.deepEqual(c.zones.map((z) => z.id), lodgingZones(MADRID, [PRADO, SOL, PALACIO]).zones.map((z) => z.id));
+  assert.deepEqual(c.zones.map((z) => [z.name, z.lodging, z.dist, z.chosen]), [["Sol", 111, 92, false], ["Barrio de las Letras", 92, 282, false], ["Chueca", 83, 760, false]]);
+  assert.equal(c.focus, "picks"); assert.equal(c.why, null); assert.equal(c.chosenId, null);
+  assert.equal(zoneChoices(MADRID, []).focus, "center"); // 고른 장소가 없으면 도시 중심에서
+  // 고르면 1판 칩의 onSetLodging과 같은 값: {zone, zoneName, zoneLat, zoneLon}(구역 자료의 이름·좌표)
+  const v1patch = (zz) => ({ zone: zz.id, zoneName: zz.name, zoneLat: MADRID.districts.find((d) => d.id === zz.id).lat, zoneLon: MADRID.districts.find((d) => d.id === zz.id).lon });
+  for (const zz of lodgingZones(MADRID, [PRADO, SOL, PALACIO]).zones) assert.deepEqual(zonePatch(MADRID, zz.id), v1patch(zz));
+  assert.equal(zonePatch(MADRID, "nope"), null); assert.equal(zonePatch(null, "n7188805010"), null);
+  // 적은 뒤의 계획: 박 수는 그대로 두고 구역만 바뀐다(일정 생성은 zoneLat이 있으면 그 구역에서 하루를 시작한다)
+  let p = setLodging(emptyPlan(), "Q2807", { nights: 3 });
+  p = setLodging(p, "Q2807", zonePatch(MADRID, "n1862937674"));
+  assert.deepEqual(p.lodging.Q2807, { nights: 3, zone: "n1862937674", zoneName: "Barrio de las Letras", zoneLat: 40.415269, zoneLon: -3.700892 });
+  const after = zoneChoices(MADRID, [PRADO, SOL, PALACIO], p.lodging.Q2807);
+  assert.deepEqual(after.zones.map((z) => z.chosen), [false, true, false]); assert.equal(after.chosenId, "n1862937674");
+  // 골라 둔 구역이 고른 장소가 바뀌어 지금 목록 밖이면 끝에 붙인다
+  const out = zoneChoices(MADRID, [PRADO], { zone: "n1862923374", zoneName: "Barrio de los Austrias", zoneLat: 40.415344, zoneLon: -3.708234 });
+  assert.equal(out.zones.length, 4); assert.deepEqual(out.zones[3], { id: "n1862923374", name: "Barrio de los Austrias", lat: 40.415344, lon: -3.708234, lodging: 42, dist: null, chosen: true, extra: true });
+  // 구역이 없을 때의 이유(1판 S4: "구역 데이터 없음. 도시 중심 반경 1km")
+  assert.deepEqual(zoneChoices(MADRID, [BERNA]).zones, []); assert.equal(zoneChoices(MADRID, [BERNA]).why, "far");
+  assert.equal(zoneChoices({ id: "x", lat: 40, lon: -3, districts: [] }, [PRADO]).why, "data");
+  assert.equal(zoneNone("data"), "구역 데이터 없음. 도시 중심 반경 1km");
+  assert.equal(zoneNone("far"), "고른 곳 1.5km 안에 구역 데이터 없음. 도시 중심 반경 1km");
+  // 근거 한 줄(1판 칩의 "숙박 N곳 · 추천 장소 중심에서 Xm")
+  assert.deepEqual(c.zones.map((z) => zoneReason(z, c.focus)), ["숙소 111곳 · 고른 곳 가운데에서 92m", "숙소 92곳 · 고른 곳 가운데에서 282m", "숙소 83곳 · 고른 곳 가운데에서 760m"]);
+  assert.equal(zoneReason({ lodging: 5, dist: 1234 }, "center"), "숙소 5곳 · 도시 중심에서 1.2km");
+  assert.equal(zoneReason(out.zones[3]), "고른 장소가 바뀌어 지금은 추천 밖");
+  assert.match(zoneHint(false), /고르지 않으면 도시 중심에서 시작합니다/); assert.match(zoneHint(true, true), /다시 만들 때 반영/);
 });
 
 test("숙박 모드: 도시 줄의 구역 글", () => {

@@ -3,8 +3,9 @@
 // 1판과 다른 점(2판 화면에 맞춤): 화면 이동(1판 nav)은 앱 틀(app2.js, nav2)이 맡고, 여기서는 opts의 콜백으로 알린다.
 //   opts.onGenerated(): 일정을 만든 뒤(1판은 일정표 탭으로 갔다), opts.onNeedKey(): 공유 링크로 열었는데 Key가 없을 때(1판은 설정 탭으로 갔다),
 //   opts.onAltApplied(alt): 전체 일정 대안을 적용한 뒤(1판은 화면에서 따로 고른 추천 기준을 지웠다),
-//   opts.onAlert(text): 일정 생성 실패 알림(1판은 브라우저 alert. 2판은 확인 시트로 보인다, T-078 3단계),
-//   opts.confirm({title, text, ok, cancel}) → Promise<boolean>: 여행지 빼기의 확인(1판은 브라우저 confirm. 2판은 확인 시트, T-078 7단계).
+//   opts.onAlert(text): 일정 생성 실패 알림(1판은 브라우저 알림창. 2판은 확인 시트로 보인다, T-078 3단계. 없으면 아래 알림 줄),
+//   opts.confirm: 물음 {title, text, ok, cancel, warn}을 받아 Promise<boolean>을 돌려주는 확인(1판은 브라우저 확인 창. 2판은 확인 시트). 여행지 빼기(T-078 7단계),
+//   고른 장소 한꺼번에 지우기·저장 충돌의 덮어쓰기(T-078 8단계). 주지 않으면 묻지 않고 그만둔다(되돌릴 수 없는 동작을 확인 없이 하지 않는다).
 // 알림은 문자열 대신 {text, undo, id}를 쓴다(문서 04 5절: 되돌릴 수 있는 동작에는 "되돌리기" 단추). 1판의 문자열 알림은 notify로 바꿨다.
 import { useEffect, useMemo, useRef, useState } from "../lib.js";
 import { generate, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
@@ -42,6 +43,8 @@ const NOTICE_UNDO_MS = 8000; // 되돌리기 단추가 있는 알림은 조금 �
 export function useTripController(data, loader, opts = {}) {
   const optsRef = useRef(opts); optsRef.current = opts;
   const emit = (name, ...args) => { const fn = optsRef.current && optsRef.current[name]; if (typeof fn === "function") fn(...args); };
+  /** 확인 시트로 묻는다(T-078 8단계: 브라우저 확인 창을 쓰지 않는다). 답(참·거짓)을 돌려준다. 물을 곳이 없으면 거짓 */
+  const askUser = (o) => { const fn = optsRef.current && optsRef.current.confirm; return typeof fn === "function" ? Promise.resolve(fn(o)) : Promise.resolve(false); };
 
   // --- 1판 app.js에서 복사(T-078): 계획·설정·동기화 상태 ---
   const [plan, setPlanState] = useState(() => loadPlan(localStorage));
@@ -162,8 +165,7 @@ export function useTripController(data, loader, opts = {}) {
     if (ids.length || lodged) {
       const what = [ids.length ? `고른 장소 ${ids.length}곳과 그 날짜 배치` : "", lodged ? "숙박 설정(박 수·숙박 구역)" : ""].filter(Boolean).join(", ");
       const text = `${josa(name, ["을", "를"])} 여행지에서 빼면 그곳의 ${what}도 함께 빠집니다.`;
-      const ask = optsRef.current && optsRef.current.confirm;
-      const ok = typeof ask === "function" ? await ask({ title: "여행지 빼기", text, ok: "빼기", cancel: "그만두기" }) : window.confirm(`${text} 계속할까요?`);
+      const ok = await askUser({ title: "여행지 빼기", text, ok: "빼기", cancel: "그만두기" });
       if (!ok) return false;
     }
     const before = planRef.current;
@@ -171,14 +173,22 @@ export function useTripController(data, loader, opts = {}) {
     notify(ids.length ? `여행지에서 뺌 · ${name}(고른 장소 ${ids.length}곳 함께)` : `여행지에서 뺌 · ${name}`, () => { setPlan(before); clearNotice(); });
     return true;
   };
-  /** which: "all" 전부, "orphan" 선택한 여행지에 속하지 않는 장소, 그 밖에는 여행지 ID */
-  const clearPicks = (which = "all") => {
-    if (!can(roleRef.current, "edit")) { deny(); return; }
+  /**
+   * 고른 장소 한꺼번에 지우기. which: "all" 전부, "orphan" 선택한 여행지에 속하지 않는 장소, 그 밖에는 여행지 ID.
+   * 지울 장소와 결과 계획은 1판과 같다(removeSelections). 2판에서 바뀐 것(T-078 8단계, 문서 03 2판 4.3): 브라우저 확인 창 대신 확인 시트(opts.confirm)로 묻고,
+   * 지운 뒤 "되돌리기" 알림(문서 04 5절)을 띄운다. 돌려주는 값: 지웠으면 참(지울 것이 없거나 그만두었거나 권한이 없으면 거짓)
+   */
+  const clearPicks = async (which = "all") => {
+    if (!can(roleRef.current, "edit")) { deny(); return false; }
     const pl = planRef.current; const ids = which === "all" ? [...pl.selection] : picksOf(which === "orphan" ? null : which);
-    if (!ids.length) return;
+    if (!ids.length) return false;
     const label = which === "all" ? "고른 장소" : which === "orphan" ? "선택한 여행지에 속하지 않는 장소" : `${destName(cityById(which))}에서 고른 장소`;
-    if (!window.confirm(`${label} ${ids.length}곳을 모두 지웁니다. 날짜 배치도 함께 지워집니다. 계속할까요?`)) return;
-    setPlan((p) => removeSelections(p, ids)); setNotice(`${label} ${ids.length}곳을 지웠습니다.`);
+    const ok = await askUser({ title: "고른 장소 지우기", text: `${label} ${ids.length}곳을 모두 지웁니다. 날짜 배치도 함께 지워집니다.`, ok: "모두 지우기", cancel: "그만두기" });
+    if (!ok) return false;
+    const before = planRef.current;
+    setPlan((p) => removeSelections(p, ids));
+    notify(`${label} ${ids.length}곳을 지웠습니다.`, () => { setPlan(before); clearNotice(); });
+    return true;
   };
   /** 여행지의 장소 전부를 그 여행지의 날짜에 나눠 배정한다(E4 spreadOverDays). 하루 용량을 넘는 장소는 미배치로 남긴다 */
   const autoAssign = (destId) => {
@@ -275,9 +285,9 @@ export function useTripController(data, loader, opts = {}) {
       setPlan((pl) => ({ ...pl, itinerary: { ...r, generated: new Date().toISOString() } }));
       emit("onGenerated", { onlyDate }); // 1판: 일정표 탭으로 갔다
     } catch (e) {
-      // 2판: 브라우저 알림창 대신 화면의 확인 시트(opts.onAlert)로 알린다. 없으면 1판처럼 alert
+      // 2판: 브라우저 알림창 대신 화면의 확인 시트(opts.onAlert)로 알린다. 없으면 알림 줄(T-078 8단계: 브라우저 창을 쓰지 않는다)
       const msg = "일정 생성 실패: " + (e.message || e);
-      if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else alert(msg);
+      if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else setNotice(msg);
     } finally { setGenBusy(false); }
   }
   /** 예상 비용(E6). 1판은 비용 패널을 열 때 계산했다. 일정이 없으면 null */
@@ -377,9 +387,14 @@ export function useTripController(data, loader, opts = {}) {
   const onDropMine = () => { try { localStorage.removeItem(MINE_KEY); } catch {} setHasMine(false); };
   // 저장 충돌의 두 선택지(1판 app.js의 충돌 창 단추에서 복사)
   /** 최신 불러오기: 내 변경은 기기에 보존해 두고 저장소의 최신 계획을 읽는다 */
-  const conflictLoadLatest = async () => { const mine = planRef.current; try { await onLoad(); localStorage.setItem(MINE_KEY, JSON.stringify(mine)); setHasMine(true); setNotice("최신 계획을 불러왔습니다. 내 변경은 메뉴의 설정에서 다시 적용할 수 있습니다."); } catch {} setConflict(null); };
-  /** 덮어쓰기: 확인을 거쳐 내 변경으로 저장소를 덮는다 */
-  const conflictOverwrite = async () => { if (confirm("정말 내 변경으로 덮어쓸까요? 상대의 변경이 사라집니다.")) { try { await doSave(true); } catch {} setConflict(null); } };
+  const conflictLoadLatest = async () => { const mine = planRef.current; try { await onLoad(); localStorage.setItem(MINE_KEY, JSON.stringify(mine)); setHasMine(true); setNotice("최신 계획을 불러왔습니다. 내 변경은 메뉴의 여행 저장소에서 다시 적용할 수 있습니다."); } catch {} setConflict(null); };
+  /** 덮어쓰기: 확인을 거쳐 내 변경으로 저장소를 덮는다. 2판(T-078 8단계): 브라우저 확인 창 대신 확인 시트. 그만두면 충돌 창이 남는다(1판과 같다) */
+  const conflictOverwrite = async () => {
+    const ok = await askUser({ title: "덮어쓰기", text: "정말 내 변경으로 덮어쓸까요? 상대의 변경이 사라집니다.", ok: "덮어쓰기", cancel: "그만두기", warn: true });
+    if (!ok) return;
+    try { await doSave(true); } catch {}
+    setConflict(null);
+  };
   const conflictDismiss = () => setConflict(null);
 
   // 마지막으로 읽은 버전과 저장 안 된 변경 여부를 기기에 적어 둔다(다음에 열 때 내 변경을 덮어쓰지 않기 위해)
@@ -392,7 +407,7 @@ export function useTripController(data, loader, opts = {}) {
       if (q && parseRepo(q) && q !== c.repo) { c = { repo: q }; setCfg(c); try { localStorage.removeItem(SYNCMETA_KEY); } catch {} } // 다른 여행의 Key·토큰은 쓰지 않는다
     } catch {}
     if (!parseRepo(c.repo)) return;
-    if (!c.key || validateKey(c.key)) { emit("onNeedKey"); setNotice("공유받은 여행입니다. 메뉴의 설정에서 Key를 입력하고 불러오기를 누르세요."); return; } // 1판: 설정 탭으로 갔다
+    if (!c.key || validateKey(c.key)) { emit("onNeedKey"); setNotice("공유받은 여행입니다. 메뉴의 여행 저장소에서 Key를 입력하고 불러오기를 누르세요."); return; } // 1판: 설정 탭으로 갔다. 2판: 메뉴의 여행 저장소 묶음
     const m = readMeta();
     onLoad({ keepDraft: m && m.dirty ? m : null }).then((msg) => setNotice(msg)).catch((e) => setNotice(`여행 저장소를 읽지 못했습니다: ${e.message || e}`));
   }, []);

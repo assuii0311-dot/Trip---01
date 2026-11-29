@@ -426,17 +426,25 @@ export function createTripMap(host, cb = {}) {
     });
     L.far = splitNearFar(pins).far; // 가장자리 이름표 후보: 가운데에서 먼 곳(지도를 맞출 때 뺀 곳, 시안 B2). 화면 밖에 있을 때만 보인다
   }
-  /** 숙박 모드(T-078 6단계에서 연결): 추천 숙박 구역(옅은 점선 원, 위치 표시), 그 도시에서 고른 장소 점 */
+  /**
+   * 숙박 모드(T-078 6단계에서 연결): 추천 숙박 구역(옅은 점선 원, 위치 표시), 그 도시에서 고른 장소 점.
+   * T-078 8단계: 추천 구역을 최대 3곳 그리고, 고른 구역은 진한 실선 원과 "고른 숙박 구역" 이름표(늘 보인다)로 가른다. 나머지 이름표는 자리가 있을 때만(첫 추천은 고른 구역이 없을 때 늘)
+   */
   function buildStay(L, scene, intro) {
-    (scene.zones || []).forEach((z) => {
-      const c = sv("circle", { class: "u2m-zone" + (intro ? " u2m-zonein" : "") }, L.lines);
+    const zs = scene.zones || [], anyChosen = zs.some((z) => z.chosen);
+    // 고른 구역을 맨 나중에 그려 다른 원 위에 오게 한다
+    zs.map((z, i) => ({ z, i })).sort((a, b) => (a.z.chosen ? 1 : 0) - (b.z.chosen ? 1 : 0) || a.i - b.i).forEach(({ z, i }) => {
+      const c = sv("circle", { class: "u2m-zone" + (z.chosen ? " is-chosen" : "") + (intro ? " u2m-zonein" : "") }, L.lines);
       L.circles.push({ el: c, lngLat: [z.lon, z.lat], radius: z.radius || 400, xy: [0, 0], r: 0 });
       const zr = L.circles[L.circles.length - 1];
-      const node = el("div", "u2m-zlab"); const b = el("b", "", node); b.textContent = "추천 숙박 구역";
+      // 이름표: 고른 구역은 "고른 숙박 구역" + 이름, 고른 구역이 없을 때의 첫 추천은 "추천 숙박 구역" + 이름, 나머지는 이름만(겹치면 감춘다)
+      const must = z.chosen || (!anyChosen && i === 0);
+      const node = el("div", "u2m-zlab" + (z.chosen ? " is-chosen" : ""));
+      if (must || !z.name) { const b = el("b", "", node); b.textContent = z.chosen ? "고른 숙박 구역" : "추천 숙박 구역"; }
       if (z.name) { const lo = el("span", "u2-loc", node); lo.textContent = z.name; }
-      // 이름표는 원 가운데(k 0), 겹치면 원의 위(k −1)·아래(k 1) 바깥
-      const zonePos = (k) => [zr.xy[0] - l.w / 2, zr.xy[1] + (k < 0 ? -zr.r - 4 - l.h : k > 0 ? zr.r + 4 : -l.h / 2)];
-      const l = addLabel(L, { id: "z:" + (z.id || z.name), node, cands: () => [[0, 0], [-1, 2], [1, 3]].map(([k, pen]) => { const [x, y] = zonePos(k); return { x, y, k, pen }; }), pos: (q) => zonePos(q.k), prio: 0 });
+      // 이름표는 원 가운데(k 0), 겹치면 원 안의 위·아래(k ±0.5, T-078 8단계: 구역이 여럿일 때 이름표가 제 원 안에 남게), 그다음 원의 위(k −1)·아래(k 1) 바깥
+      const zonePos = (k) => [zr.xy[0] - l.w / 2, zr.xy[1] + (k === -1 ? -zr.r - 4 - l.h : k === 1 ? zr.r + 4 : k * zr.r - l.h / 2)];
+      const l = addLabel(L, { id: "z:" + (z.id || z.name), node, optional: !must, cands: () => [[0, 0], [-0.5, 1], [0.5, 1.2], [-1, 2], [1, 3]].map(([k, pen]) => { const [x, y] = zonePos(k); return { x, y, k, pen }; }), pos: (q) => zonePos(q.k), prio: must ? 0 : 5 + i });
     });
     (scene.dots || []).forEach((p, i) => {
       const node = el("div", "u2m-sdot"); node.setAttribute("aria-hidden", "true");

@@ -298,13 +298,14 @@ export function placesScene({ city, pins = [] }) {
 }
 
 /**
- * 숙박 모드 지도의 장면(T-078 6단계에서 화면에 연결, stay.js useStayView). zones: [{id, name, lat, lon, radius(m)}](cities.json의 districts 좌표, e2.lodgingZones의 1위 또는 1판에서 고른 구역),
- * dots: 그 도시에서 고른 장소 [{id, name, lat, lon}]. 구역 원은 경계가 아니라 위치 표시다(문서 04 6절)
+ * 숙박 모드 지도의 장면(T-078 6단계에서 화면에 연결, stay.js useStayView). zones: [{id, name, lat, lon, radius(m), chosen}](cities.json의 districts 좌표,
+ * e2.lodgingZones의 추천 구역 최대 3곳과 고른 구역. T-078 8단계: chosen이면 고른 구역으로 그린다), dots: 그 도시에서 고른 장소 [{id, name, lat, lon}].
+ * 구역 원은 경계가 아니라 위치 표시다(문서 04 6절). 고른 구역이 바뀌면 열쇠가 바뀌어 다시 그린다
  */
 export function stayScene({ city, zones = [], dots = [] }) {
-  const z = zones.filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon)).map((x) => ({ ...x, radius: x.radius || ZONE_RADIUS_M }));
+  const z = zones.filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lon)).map((x) => ({ ...x, radius: x.radius || ZONE_RADIUS_M, chosen: !!x.chosen }));
   const d = dots.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon)).map((p) => ({ ...p, name: shortName(p.name) }));
-  return { kind: "stay", key: `s|${city ? city.id : ""}|` + z.map((x) => x.id || x.name).join(",") + "|" + d.map((p) => p.id).join(","), city, zones: z, dots: d };
+  return { kind: "stay", key: `s|${city ? city.id : ""}|` + z.map((x) => (x.id || x.name) + (x.chosen ? "*" : "")).join(",") + "|" + d.map((p) => p.id).join(","), city, zones: z, dots: d };
 }
 /** 숙박 구역 원의 반지름(m). 구역 경계 데이터가 아니라 위치를 보이려는 표시용 크기(추정, 시안 B2와 같은 값) */
 export const ZONE_RADIUS_M = 400;

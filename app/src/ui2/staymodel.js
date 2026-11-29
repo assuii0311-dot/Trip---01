@@ -2,9 +2,10 @@
 // docs/03-screen-flow.md 2판 "숙박 모드"·4.1·4.5, docs/04-design-rules.md 2판 5절(박 수 조절, 도시 줄)·6절(숙박 모드 지도)·9절(표기).
 // 1판에서 복사(T-078)한 계산: state/plan.js lodgingCheck(박 수 합계와 기간), screens/s4_arrange.js의 숙박 구역(e2.lodgingZones, 고른 장소 중심),
 // components/trip_alts.js의 전체 일정 대안 표기(순서와 일수, 구간, 이동 시간 합, 4시간 넘는 구간과 들를 만한 곳, 일수보다 많이 고른 여행지).
+// T-078 8단계: 숙박 구역 고르기(1판 S4의 추천 구역 칩, 최대 3곳 → setLodging)를 되살렸다(zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint).
 import { lodgingZones } from "../engines/e2.js";
 import { modeKo } from "../engines/e3.js";
-import { fmtMinutes } from "../util/format.js";
+import { fmtMinutes, fmtDistance } from "../util/format.js";
 import { nightsText } from "./model.js";
 
 /** 박 수의 범위. 1판 S4 숙박 일수 입력과 같다(min 0, max 30) */
@@ -72,6 +73,55 @@ export function stayZone(city, picks = [], lodging = {}) {
   const d = top && ds.find((x) => x.id === top.id);
   if (d) return { zone: { id: d.id, name: top.name || null, lat: d.lat, lon: d.lon }, chosen: false, why: null };
   return { zone: null, chosen: false, why: ds.length ? "far" : "data" };
+}
+
+/**
+ * 숙박 구역 고르기(T-078 8단계, 1판 S4 숙박 탭의 추천 구역 칩에서 복사): 그 여행지에서 고른 장소(없으면 도시 중심)의 중앙값에서 1.5km 안(섬은 거리 제한 없음),
+ * 숙박 수 순 최대 3곳(e2.lodgingZones, 1판과 같은 목록과 차례). 골라 둔 구역(lodging.zone)은 chosen이고, 고른 장소가 바뀌어 지금 목록 밖이면 끝에 붙인다(extra).
+ * city: 도시 레코드(districts), picks: 그 여행지에서 고른 장소({lat, lon}), lodging: plan.lodging[도시].
+ * 돌려주는 값: {zones: [{id, name, lat, lon, lodging, dist, chosen, extra}], chosenId, focus: "picks"|"center", why: null|"far"|"data"}
+ * why는 목록이 비었을 때의 이유: "far"(구역 자료는 있으나 1.5km 안에 없음), "data"(그 도시에 구역 자료가 없음)
+ */
+export function zoneChoices(city, picks = [], lodging = {}) {
+  if (!city) return { zones: [], chosenId: null, focus: "center", why: "data" };
+  const ds = city.districts || [], l = lodging || {};
+  const pts = (picks || []).filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+  const zones = lodgingZones(city, pts).zones.map((z) => {
+    const d = ds.find((x) => x.id === z.id) || {};
+    return { id: z.id, name: z.name || null, lat: d.lat, lon: d.lon, lodging: z.lodging, dist: z.dist, chosen: !!l.zone && l.zone === z.id, extra: false };
+  }).filter((z) => Number.isFinite(z.lat) && Number.isFinite(z.lon));
+  if (l.zone && !zones.some((z) => z.chosen)) {
+    const sz = stayZone(city, pts, l);
+    const d = ds.find((x) => x.id === l.zone);
+    if (sz.chosen) zones.push({ ...sz.zone, lodging: d ? d.lodging : null, dist: null, chosen: true, extra: true });
+  }
+  return { zones, chosenId: l.zone || null, focus: pts.length ? "picks" : "center", why: zones.length ? null : ds.length ? "far" : "data" };
+}
+
+/**
+ * 구역을 고를 때 계획에 적을 값(1판 S4 칩의 onSetLodging과 같은 값): {zone, zoneName, zoneLat, zoneLon}. 일정 생성은 zoneLat이 있으면 그 구역에서 하루를 시작한다(controller.buildDays).
+ * 구역 자료에 없는 ID면 null
+ */
+export function zonePatch(city, zoneId) {
+  const d = ((city && city.districts) || []).find((x) => x.id === zoneId);
+  return d ? { zone: zoneId, zoneName: d.n, zoneLat: d.lat, zoneLon: d.lon } : null;
+}
+
+/** 구역 줄의 근거 한 줄(1판 칩의 title "숙박 N곳 · 추천 장소 중심에서 Xm"을 2판 말로). 지금 목록 밖인 고른 구역은 그 사실만 */
+export function zoneReason(z, focus = "picks") {
+  if (!z) return "";
+  if (z.extra) return "고른 장소가 바뀌어 지금은 추천 밖";
+  const where = focus === "picks" ? "고른 곳 가운데" : "도시 중심";
+  return [Number.isFinite(z.lodging) ? `숙소 ${z.lodging}곳` : "", Number.isFinite(z.dist) ? `${where}에서 ${fmtDistance(Math.max(0, z.dist))}` : ""].filter(Boolean).join(" · ");
+}
+/** 구역이 없을 때의 이유(1판 S4의 "구역 데이터 없음. 도시 중심 반경 1km"). why: zoneChoices의 why */
+export function zoneNone(why) {
+  return why === "far" ? "고른 곳 1.5km 안에 구역 데이터 없음. 도시 중심 반경 1km" : "구역 데이터 없음. 도시 중심 반경 1km";
+}
+/** 고르기 안내: 고른 구역이 일정의 출발점이 된다(1판 app.js buildDays의 origin). hasItinerary: 일정을 이미 만들었는가 */
+export function zoneHint(chosen, hasItinerary = false) {
+  if (chosen) return hasItinerary ? "고른 구역에서 하루를 시작합니다. 바꾸면 일정을 다시 만들 때 반영됩니다." : "고른 구역에서 하루를 시작하게 일정을 만듭니다.";
+  return "구역을 고르면 그곳에서 하루를 시작하게 일정을 만듭니다. 고르지 않으면 도시 중심에서 시작합니다.";
 }
 
 /**

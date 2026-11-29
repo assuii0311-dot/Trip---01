@@ -225,10 +225,14 @@ export function TripFab({ label, expanded = false, onClick, ariaLabel = null }) 
     <span class="u2-fab-label">${label}</span><${Icon} name="chevDown" cls="u2-fab-chev" />
   </button>`;
 }
-/** 오른쪽 위 메뉴(공유, 내보내기, 설정, 데이터 기준일, 출처). 열려 있으면 파랑 바탕의 닫기 단추 */
-export function MenuFab({ open = false, onClick }) {
-  return html`<button type="button" class="u2-fab u2-fab-menu" aria-expanded=${open ? "true" : "false"} aria-label=${open ? "메뉴 닫기" : "메뉴 열기: 공유, 내보내기, 설정, 데이터 기준일, 출처"} onClick=${onClick}>
-    <${Icon} name=${open ? "close" : "menu"} size=${20} />
+/**
+ * 오른쪽 위 메뉴(공유, 내보내기, 설정, 데이터 기준일, 출처). 열려 있으면 파랑 바탕의 닫기 단추.
+ * badge(T-078 8단계, 저장 상태): "dot"이면 파랑 점(저장 안 된 변경, 대기 제안), "warn"이면 흙빛 점(저장 충돌, 오래됨). badgeText는 읽는 이름에 붙인다
+ */
+export function MenuFab({ open = false, onClick, badge = null, badgeText = "" }) {
+  const extra = !open && badge && badgeText ? ` · ${badgeText}` : "";
+  return html`<button type="button" class="u2-fab u2-fab-menu" aria-expanded=${open ? "true" : "false"} aria-label=${open ? "메뉴 닫기" : `메뉴 열기: 공유, 내보내기, 설정, 데이터 기준일, 출처${extra}`} onClick=${onClick}>
+    <${Icon} name=${open ? "close" : "menu"} size=${20} />${!open && badge && html`<span class=${"u2-fab-dot" + (badge === "warn" ? " is-warn" : "")} aria-hidden="true"></span>`}
   </button>`;
 }
 /** 지도 위의 작은 떠 있는 단추(예: 전체 경로) */

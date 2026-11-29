@@ -17,7 +17,6 @@ import { ALL_LIMIT, BALANCE_LABEL, placesEyebrow, cityIntro, matchesCat, categor
 import { recommendForDestination } from "../engines/e2.js";
 import { filterPlaces, sortByProminence } from "../data/places.js";
 import { inDest, destName } from "../data/dest.js";
-import { removeSelections } from "../state/plan.js";
 
 // 목록 줄은 앱을 연 뒤 장소 모드를 처음 볼 때만 차례로 올라온다(문서 04 7절: 다시 그릴 때 되풀이하지 않는다)
 let placesIntroShown = false;
@@ -188,16 +187,8 @@ export function PlacesView({ t, nav, v, go, onToggle, onShow, ask, cityRows = []
   const loc = localName(c);
   const setEx = (patch, extra = {}) => go({ explore: patch, ...extra });
   const onCat = (k) => { const p = place ? t.getPlace(place) : null; setEx({ cat: k }, place && p && !matchesCat(p, k) ? { place: null } : {}); };
-  /** 1판 app.js clearPicks(여행지 ID)에서 복사(T-078): 이 여행지에서 고른 장소를 모두 지운다. 2판: 확인 시트와 되돌리기 알림 */
-  const clearCity = async () => {
-    if (!t.canEdit) { t.deny(); return; }
-    const ids = t.picksOf(c.id); if (!ids.length) return;
-    const label = `${destName(c)}에서 고른 장소`;
-    const ok = await ask({ title: "고른 곳 지우기", text: `${label} ${ids.length}곳을 모두 지웁니다. 날짜 배치도 함께 지워집니다.`, ok: "모두 지우기" });
-    if (!ok) return;
-    setCityOpen(false);
-    t.withUndo(`${label} ${ids.length}곳을 지웠습니다.`, () => t.setPlan((p) => removeSelections(p, ids)));
-  };
+  /** 이 여행지에서 고른 장소를 모두 지운다(문서 03 2판 4.3: 도시별은 장소 모드의 도시 머리 메뉴). controller.clearPicks(1판 app.js에서 복사): 확인 시트와 되돌리기 알림(T-078 8단계) */
+  const clearCity = async () => { if (await t.clearPicks(c.id)) setCityOpen(false); };
   /** 1판 S2의 "추천 N곳 모두 담기"(addMany)에서 복사(T-078). 2판: 되돌리기 알림 */
   const addAll = () => { const ids = v.restRec; if (!ids.length) return; t.withUndo(`추천 ${ids.length}곳을 담았습니다.`, () => t.addMany(ids)); };
   const empty = !v.loading && v.rowIds.length === 0;
