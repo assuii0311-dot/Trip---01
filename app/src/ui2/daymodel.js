@@ -1,0 +1,252 @@
+// 2판 일정 모드에 보일 값을 만드는 순수 함수(T-078 3단계, docs/03-screen-flow.md 2판 "일정 모드", docs/04-design-rules.md 2판 5절·9절).
+// 하루 타임라인의 구간(블록, 이동 막대, 빈 시간, 식사)과 높이 배치, 확인 필요 이유, 날·도시의 대표 장소 이름, 비용 막대, 도시 사이 이동 카드 값.
+// DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_day.test.js
+import { toHHMM, toMin, EDGE_BUFFER_MIN } from "../engines/e4.js";
+import { modeKo, perDayKo, gmapsTransitCities } from "../engines/e3.js";
+import { fmtDistance, fmtMinutes } from "../util/format.js";
+import { sortByProminence, placeName } from "../data/places.js";
+import { needsCheck, shortName } from "./mapmodel.js";
+
+// ── 표기(문서 04 9절) ──
+/** 시각 "09:15". 24시를 넘으면 엔진(toHHMM)과 같이 0시부터 다시 센다 */
+export const hhmm = (min) => toHHMM(Math.max(0, Math.round(min)));
+/** 걸리는 시간 "12분", "1시간 20분", "2시간" */
+export const dur = (min) => fmtMinutes(Math.max(0, Math.round(min)));
+/** 거리 "850m", "1.2km" */
+export const dist = (m) => fmtDistance(Math.max(0, m));
+/** 금액 "€1,700"(소수점 없음) */
+export const eur = (v) => `€${Math.round(v).toLocaleString("en-US")}`;
+/** 금액 범위 "€1,700~2,520". 같으면 "€15" */
+export const eurRange = (a, b) => (Math.round(a) === Math.round(b) ? eur(a) : `${eur(a)}~${Math.round(b).toLocaleString("en-US")}`);
+
+// ── 확인 필요(문서 03 4절, D-021 ①⑤) ──
+/**
+ * 일정 생성의 영업시간 표시(flag)가 뜻하는 이유. 1판 S5의 FLAG 문구("영업시간 확인 필요(정보 없음)", "(참고값과 불일치)")를 블록 한 줄에 드는 짧은 이유로 옮겼다.
+ * closed_or_short는 E4가 머무는 끝 시각이 참고 영업시간의 마감보다 늦을 때 붙인다(e4 placeDay)
+ */
+export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_short: "마감을 넘길 수 있음" };
+/** 확인 필요 이유 목록(없으면 빈 목록). item: 일정 항목, place: 장소 레코드 */
+export function checkReasons(item, place) {
+  if (!needsCheck(item, place)) return [];
+  const out = [];
+  if (item && item.flag) out.push(FLAG_REASON[item.flag] || "영업시간 확인 필요");
+  if (place && place.ver === false) out.push("검증되지 않은 장소");
+  return out;
+}
+/**
+ * 일정 전체의 확인 필요 장소(날짜 순, 그날 순서). itinerary: 일정 생성 결과, getPlace(id).
+ * 돌려주는 값: [{date, id, reasons}]
+ */
+export function itineraryChecks(itinerary, getPlace = () => null) {
+  const out = [];
+  for (const d of (itinerary && itinerary.days) || []) for (const it of d.items || []) {
+    if (!it || it.kind !== "place") continue;
+    const r = checkReasons(it, getPlace(it.id));
+    if (r.length) out.push({ date: d.date, id: it.id, reasons: r });
+  }
+  return out;
+}
+
+// ── 이름 ──
+/** 장소의 원어 이름(문서 04 2절 명칭 병기). 바스크어·카탈루냐어·갈리시아어가 있으면 "현지 명칭 · 스페인어". 한국어 이름과 같으면 빈 문자열 */
+export function placeLocal(p) {
+  const n = (p && p.n) || {};
+  const regional = n.ca || n.eu || n.gl;
+  const s = regional && n.local ? `${n.local}${n.es && n.es !== n.local ? " · " + n.es : ""}` : n.local || n.es || n.en || "";
+  return s && s !== placeName(p || {}) ? s : "";
+}
+/** 화면에 쓰는 장소 이름: 한국어(없으면 현지어) 끝의 괄호 속 다른 이름을 뺀 것 */
+export const placeTitle = (p) => (p ? shortName(placeName(p)) : "");
+/**
+ * 대표 장소 이름 n개: 장소 가운데 알려진 정도(sortByProminence: 사이트링크, 조회수)가 높은 n곳을 골라 원래 순서(일정 순서)대로 돌려준다.
+ * 정보를 읽지 못한 장소는 건너뛴다. 데이터에 날 제목이 없으므로 이름을 지어내지 않고 장소 이름으로 대신한다
+ */
+export function pickNames(ids = [], getPlace = () => null, n = 3) {
+  const seen = new Set(), list = [];
+  ids.forEach((id, i) => { if (seen.has(id)) return; seen.add(id); const p = getPlace(id); if (p) list.push({ p, i }); });
+  const top = new Set(sortByProminence(list.map((x) => x.p)).slice(0, n).map((p) => p.id));
+  return list.filter((x) => top.has(x.p.id)).sort((a, b) => a.i - b.i).map((x) => placeTitle(x.p));
+}
+/** 하루의 장소 ID(일정 순서) */
+export const dayPlaceIds = (day) => ((day && day.items) || []).filter((it) => it && it.kind === "place").map((it) => it.id);
+/**
+ * 그날 제목(문서 03 2판 "그날 제목"): 데이터에 날 제목이 없으므로 그날 대표 장소 이름 1~2개를 잇는다.
+ * 둘을 이은 글이 maxLen자를 넘으면 가장 알려진 하나만 쓴다. 장소가 없으면 빈 문자열
+ */
+export function dayTitle(day, getPlace = () => null, { max = 2, maxLen = 16 } = {}) {
+  const ids = dayPlaceIds(day), names = pickNames(ids, getPlace, max);
+  if (names.length > 1 && names.join(" · ").length > maxLen) return pickNames(ids, getPlace, 1)[0];
+  return names.join(" · ");
+}
+/**
+ * 개요 도시 줄의 둘째 줄: 그 도시 날들의 대표 장소 이름 2~3개. itinDays: 일정의 날들(그 도시의 날만 쓴다).
+ * 일정이 없으면 fallbackIds(그 여행지에서 고른 장소)에서 고른다. 이을 글이 없으면 빈 문자열
+ */
+export function cityLine(cityId, itinDays = [], getPlace = () => null, { n = 3, fallbackIds = [] } = {}) {
+  const ids = itinDays.filter((d) => d && d.cityId === cityId).flatMap(dayPlaceIds);
+  return pickNames(ids.length ? ids : fallbackIds, getPlace, n).join(" · ");
+}
+
+// ── 하루 요약 ──
+/**
+ * 하루 머리의 요약(문서 03: 시각 범위·장소 수·도보 합계). 시각은 일정 생성 요약(summary)의 시작(출발)과 끝,
+ * 도보는 걷는 이동만 더한다(미터와 분). travelMin은 모든 이동 시간의 합, warn은 이동이 하루의 40%를 넘는가(E4)
+ */
+export function dayStats(day) {
+  const items = (day && day.items) || [], s = (day && day.summary) || {};
+  const places = items.filter((it) => it && it.kind === "place");
+  const walks = places.map((it) => it.travel).filter((t) => t && t.mode === "walk" && t.min > 0);
+  const first = items[0], last = items[items.length - 1];
+  const start = Number.isFinite(s.start) ? s.start : first ? first.start - ((first.travel && first.travel.min) || 0) : null;
+  const end = Number.isFinite(s.end) ? s.end : last ? last.end : null;
+  return {
+    start, end, places: places.length,
+    walkM: walks.reduce((a, t) => a + (t.m || 0), 0), walkMin: walks.reduce((a, t) => a + t.min, 0),
+    travelMin: Number.isFinite(s.travelMin) ? s.travelMin : places.reduce((a, it) => a + ((it.travel && it.travel.min) || 0), 0),
+    share: Number.isFinite(s.travelShare) ? s.travelShare : null, warn: !!s.warn,
+  };
+}
+/**
+ * 그날 일정의 끝 시각(분): 일정 생성이 쓴 하루 끝(trip.dayEnd, 기본 22:00). 떠나는 날은 출발 시각에서 공항·역 여유를 뺀 값(e4 generate와 같은 계산).
+ * bd: 날짜 배분(controller.buildDays)의 그날({edge, departAt, departMode})
+ */
+export function dayEndMin(bd, trip = {}) {
+  const start = toMin(trip.dayStart || "09:00"), end = toMin(trip.dayEnd || "22:00");
+  if (bd && bd.edge === "depart" && bd.departAt) return Math.max(start, toMin(bd.departAt) - (EDGE_BUFFER_MIN[bd.departMode] ?? 60));
+  return end;
+}
+
+// ── 타임라인 구간 ──
+/**
+ * 그날 일정을 시간 구간으로 나눈다(문서 04 5절: 블록, 이동 막대, 빈 시간). 일정 생성의 순서 그대로다:
+ * 장소마다 앞 장소(첫 장소는 출발지)에서의 이동(leg) → 기다림(wait: 영업 시작·예약 시각까지) → 머묾(place). 식사 칸(meal)은 그 자리에.
+ * end를 주면 마지막 항목 뒤부터 end까지를 빈 시간(free)으로 둔다. 1분이 안 되는 틈은 버린다.
+ * 돌려주는 값: [{type: "leg"|"wait"|"place"|"meal"|"free", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg에는 travel·first·to
+ */
+export function daySegments(day, { end = null } = {}) {
+  const items = ((day && day.items) || []).filter(Boolean);
+  if (!items.length) return [];
+  const st = dayStats(day);
+  let t = Number.isFinite(st.start) ? Math.min(st.start, items[0].start) : items[0].start;
+  const out = [];
+  const gap = (a, b, type = "wait") => { if (b - a >= 1) out.push({ type, t0: a, t1: b }); };
+  let no = 0, firstPlace = true;
+  for (const it of items) {
+    if (it.kind === "meal") { gap(t, it.start); out.push({ type: "meal", t0: Math.max(t, it.start), t1: it.end, meal: it.meal }); t = Math.max(t, it.end); continue; }
+    if (it.kind !== "place") continue;
+    const tr = it.travel || null, tm = tr && tr.min > 0 ? tr.min : 0;
+    if (tm > 0) { const t1 = Math.max(t, Math.min(t + tm, it.start)); out.push({ type: "leg", t0: t, t1, travel: tr, first: firstPlace, to: it.id }); t = t1; }
+    gap(t, it.start);
+    no += 1; firstPlace = false;
+    const s = Math.max(t, it.start);
+    out.push({ type: "place", t0: s, t1: Math.max(s, it.end), id: it.id, no, item: it });
+    t = Math.max(t, it.end);
+  }
+  if (Number.isFinite(end) && end - t >= 1) out.push({ type: "free", t0: t, t1: end });
+  return out;
+}
+
+/** 타임라인 1분의 높이(px). 시트에 쓸 수 있는 높이(avail)에 하루가 들어가게 하되 lo~hi 사이로(추정: 시안 B1의 0.58~1.3을 폰 글자 크기에 맞춰 좁힘) */
+export function timelineScale(spanMin, availPx, { lo = 0.6, hi = 1.1 } = {}) {
+  if (!(spanMin > 0) || !(availPx > 0)) return lo;
+  return Math.min(hi, Math.max(lo, availPx / spanMin));
+}
+
+/**
+ * 구간의 높이와 시각 눈금(문서 04 5절: 높이는 시간에 비례하되 최소 44px).
+ * 높이 = 걸린 분 × k를 구간마다 size(seg)의 {min, max} 안으로 맞춘다. 블록·이동 글자가 들어갈 최소 높이 때문에 눈금 간격은 고르지 않을 수 있고,
+ * 눈금은 그 시각이 든 구간 안에서 비례 자리에 둔다(구간 사이에서 시각이 어긋나지 않는다). 앞 눈금과 tickGap px보다 가까운 눈금은 뺀다.
+ * 돌려주는 값: {segs: [{...seg, y, h, ticks: [{t, y}]}], ticks: [{t, y}](전체 기준 y), height}. 구간 안 눈금의 y는 그 구간 위쪽 기준이다
+ */
+export function layoutTimeline(segs = [], { k = 0.6, size = () => ({}), tickGap = 16 } = {}) {
+  let y = 0;
+  const out = segs.map((s) => {
+    const d = Math.max(0, s.t1 - s.t0), lim = size(s) || {};
+    const min = Number.isFinite(lim.min) ? lim.min : 0, max = Number.isFinite(lim.max) ? lim.max : Infinity;
+    const h = Math.round(Math.min(Math.max(d * k, min), Math.max(min, max)) * 10) / 10;
+    const r = { ...s, y: Math.round(y * 10) / 10, h, ticks: [] };
+    y += h;
+    return r;
+  });
+  const ticks = [];
+  if (out.length) {
+    const start = out[0].t0, end = out[out.length - 1].t1;
+    let lastY = -Infinity;
+    for (let T = Math.ceil(start / 60) * 60; T <= end; T += 60) {
+      const s = out.find((g) => g.t0 <= T && T < g.t1) || (T === end ? out[out.length - 1] : null);
+      if (!s) continue;
+      const ry = s.t1 > s.t0 ? ((T - s.t0) / (s.t1 - s.t0)) * s.h : 0;
+      const gy = Math.round((s.y + ry) * 10) / 10;
+      if (gy - lastY < tickGap) continue;
+      lastY = gy;
+      s.ticks.push({ t: T, y: Math.round(ry * 10) / 10 });
+      ticks.push({ t: T, y: gy });
+    }
+  }
+  return { segs: out, ticks, height: Math.round(y * 10) / 10 };
+}
+
+// ── 이동 글자 ──
+/** 이동 값의 표시: 사전 계산 값은 "계산", 그 밖(직선 추정, 대중교통 추정)은 "추정"(문서 04 9절) */
+export const confTag = (x) => (x && x.confidence === "computed" ? "계산" : "추정");
+/**
+ * 블록 사이 이동 막대의 글(문서 04 5절 "도보 11분 · 900m" + 계산/추정). 1판 S5의 이동 줄과 같은 내용:
+ * 수단·시간·거리, 대중교통 노선, 대안(수단과 시간), 대중교통이면 구글맵 경로 링크
+ */
+export function legView(tr) {
+  if (!tr) return null;
+  const main = `${modeKo(tr.mode)} ${dur(tr.min)}${tr.m ? ` · ${dist(tr.m)}` : ""}`;
+  const route = Array.isArray(tr.legs) && tr.legs.length ? tr.legs.map((l) => l.route).filter(Boolean).join(" → ") : "";
+  const alts = (tr.alternatives || []).map((a) => `${modeKo(a.mode)} ${dur(a.min)}`).join(" · ");
+  return { mode: tr.mode, main, tag: confTag(tr), route, alts, link: tr.link || null };
+}
+
+// ── 도시 사이 이동 카드 ──
+/** 1판 trip_alts.js에서 복사(T-078): 추정 시간 안내 */
+export const ESTIMATE_NOTE = "(추정)이 붙은 시간은 거리로 어림한 값이며 실제 시간표가 아닙니다. 운행 여부와 시간을 직접 확인하세요.";
+/** 시간표가 아닌 값 모두에 붙이는 안내(문서 03 4절, D-051) */
+export const TIMETABLE_NOTE = "앱의 이동 시간은 계획용 값이며 실제 시간표가 아닙니다. 운행 여부와 시간을 직접 확인하세요.";
+/**
+ * 도시 사이 이동 카드(문서 03 2판 "일정 모드: 하루"). ic: 일정 하루의 intercity({from, to, leg: {best, alternatives, options, link}}), cityOf(id).
+ * 링크는 1판 S5와 같이 도시를 찾으면 늘 도시 이름 링크(gmapsTransitCities, D-058·D-060)로 다시 만들고, 못 찾으면 저장된 링크를 쓴다.
+ * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link}. best·alts의 항목은 {mode, label, min, km, perDay, tag}
+ */
+export function intercityView(ic, cityOf = () => null) {
+  if (!ic || !ic.leg || !ic.leg.best) return null;
+  const opt = (o) => ({ mode: o.mode, label: modeKo(o.mode), min: o.min, time: dur(o.min), km: o.km ?? null, dist: o.km ? dist(o.km * 1000) : "", perDay: perDayKo(o.perDay), tag: confTag(o) });
+  const options = ic.leg.options && ic.leg.options.length ? ic.leg.options : [ic.leg.best, ...(ic.leg.alternatives || [])];
+  const a = cityOf(ic.from), b = cityOf(ic.to);
+  return {
+    from: ic.from, to: ic.to, best: opt(ic.leg.best),
+    alts: options.filter((o) => o !== ic.leg.best && !(o.mode === ic.leg.best.mode && o.min === ic.leg.best.min)).sort((x, y) => x.min - y.min).map(opt),
+    hasTrain: options.some((o) => o.mode === "train"), hasEstimate: options.some((o) => o.confidence === "estimate"),
+    link: a && b ? gmapsTransitCities(a, b) : ic.leg.link || ic.leg.best.link || null,
+  };
+}
+
+// ── 비용 막대 ──
+/** 비용 항목(1판 비용 패널과 같은 다섯 항목, 같은 순서) */
+export const COST_KEYS = [["lodging", "숙박"], ["transit", "대중교통"], ["taxi", "택시"], ["entry", "입장"], ["meals", "식비"]];
+/**
+ * 항목별 범위 막대(문서 04 5절 비용). cost: e6 estimateCost의 결과. 막대는 모든 항목의 최댓값을 폭 1로 둔 비율이다(from, width는 0~1).
+ * 값이 없는 항목은 missing과 이유(1판 패널의 "—", "입력 전")를 둔다: 숙박은 박 수를 정하지 않았을 때, 교통은 이용이 없거나 요금표가 없을 때
+ */
+export function costRows(cost) {
+  if (!cost || !cost.total) return [];
+  const t = cost.total;
+  const ok = (v) => v && Number.isFinite(v.min) && Number.isFinite(v.max);
+  const top = Math.max(1, ...COST_KEYS.map(([k]) => (ok(t[k]) ? t[k].max : 0)));
+  const used = (k) => (cost.days || []).some((d) => d[k]);
+  const pending = (k) => (cost.days || []).some((d) => d[k] && d[k].confidence === "none");
+  return COST_KEYS.map(([key, label]) => {
+    if (ok(t[key])) return { key, label, min: t[key].min, max: t[key].max, from: t[key].min / top, width: Math.max(0, t[key].max - t[key].min) / top, text: eurRange(t[key].min, t[key].max) };
+    const reason = key === "lodging" ? "박 수를 정하면 더함" : pending(key) ? "요금표 입력 전" : used(key) ? "자료 없음" : "이용 없음";
+    return { key, label, missing: true, reason, text: "—" };
+  });
+}
+/** 비용 한 줄에 쓰는 합계와 든 항목 이름 */
+export function costSummary(cost) {
+  if (!cost || !cost.grand || !Number.isFinite(cost.grand.min)) return null;
+  const rows = costRows(cost);
+  return { min: cost.grand.min, max: cost.grand.max, text: eurRange(cost.grand.min, cost.grand.max), parts: rows.filter((r) => !r.missing).map((r) => r.label) };
+}

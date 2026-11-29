@@ -2,7 +2,8 @@
 // 일정 생성·다시 만들기, 이동 계산, 저장과 충돌 처리, 제안. 1판을 건드리지 않고 복사해 두며, 마지막 단계에서 1판을 지우면 이 파일이 유일한 코드가 된다.
 // 1판과 다른 점(2판 화면에 맞춤): 화면 이동(1판 nav)은 앱 틀(app2.js, nav2)이 맡고, 여기서는 opts의 콜백으로 알린다.
 //   opts.onGenerated(): 일정을 만든 뒤(1판은 일정표 탭으로 갔다), opts.onNeedKey(): 공유 링크로 열었는데 Key가 없을 때(1판은 설정 탭으로 갔다),
-//   opts.onAltApplied(alt): 전체 일정 대안을 적용한 뒤(1판은 화면에서 따로 고른 추천 기준을 지웠다).
+//   opts.onAltApplied(alt): 전체 일정 대안을 적용한 뒤(1판은 화면에서 따로 고른 추천 기준을 지웠다),
+//   opts.onAlert(text): 일정 생성 실패 알림(1판은 브라우저 alert. 2판은 확인 시트로 보인다, T-078 3단계).
 // 알림은 문자열 대신 {text, undo, id}를 쓴다(문서 04 5절: 되돌릴 수 있는 동작에는 "되돌리기" 단추). 1판의 문자열 알림은 notify로 바꿨다.
 import { useEffect, useMemo, useRef, useState } from "../lib.js";
 import { generate, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
@@ -33,7 +34,7 @@ const NOTICE_UNDO_MS = 8000; // 되돌리기 단추가 있는 알림은 조금 �
  * 여행 계획 상태와 동작. data는 main.js가 읽은 기준 데이터, loader는 데이터 로더(makeLoader).
  * @param {object} data
  * @param {object} loader
- * @param {{onGenerated?: Function, onNeedKey?: Function, onAltApplied?: Function}} [opts]
+ * @param {{onGenerated?: Function, onNeedKey?: Function, onAltApplied?: Function, onAlert?: Function}} [opts]
  */
 export function useTripController(data, loader, opts = {}) {
   const optsRef = useRef(opts); optsRef.current = opts;
@@ -83,6 +84,15 @@ export function useTripController(data, loader, opts = {}) {
     const before = planRef.current;
     fn();
     if (can(roleRef.current, "edit") && planRef.current !== before) notify(text, () => { setPlan(before); clearNotice(); });
+  };
+  /**
+   * 되돌릴 수 있는 비동기 편집(2판 추가, T-078 3단계: 일정 다시 만들기·다른 날로 옮기기·빼기). fn(일정 생성처럼 기다리는 동작)이 끝난 뒤
+   * 계획이 바뀌었으면 실행 전 계획(그때의 일정 포함)으로 돌아가는 "되돌리기" 알림을 띄운다. text는 글 또는 끝난 뒤의 글을 만드는 함수
+   */
+  const withUndoAsync = async (text, fn) => {
+    const before = planRef.current;
+    await fn();
+    if (can(roleRef.current, "edit") && planRef.current !== before) notify(typeof text === "function" ? text() : text, () => { setPlan(before); clearNotice(); });
   };
   // 서브 수립자의 편집 동작은 제안으로 바뀐다(와이어프레임 S4, E7 4절 6항)
   const byId = useMemo(() => new Map(data.tier1.map((p) => [p.id, p])), [data.tier1]); // 1판은 그릴 때마다 만들었다. 같은 값이라 한 번만 만든다
@@ -248,7 +258,11 @@ export function useTripController(data, loader, opts = {}) {
       r.days.forEach((d, i) => { const src = days0[i].intercityFrom; if (src && inter0) { const a = data.cities.find((c) => c.id === src), b = data.cities.find((c) => c.id === d.cityId); if (a && b) d.intercity = { from: src, to: d.cityId, leg: intercityLeg(a, b, inter0) }; } });
       setPlan((pl) => ({ ...pl, itinerary: { ...r, generated: new Date().toISOString() } }));
       emit("onGenerated", { onlyDate }); // 1판: 일정표 탭으로 갔다
-    } catch (e) { alert("일정 생성 실패: " + (e.message || e)); } finally { setGenBusy(false); }
+    } catch (e) {
+      // 2판: 브라우저 알림창 대신 화면의 확인 시트(opts.onAlert)로 알린다. 없으면 1판처럼 alert
+      const msg = "일정 생성 실패: " + (e.message || e);
+      if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else alert(msg);
+    } finally { setGenBusy(false); }
   }
   /** 예상 비용(E6). 1판은 비용 패널을 열 때 계산했다. 일정이 없으면 null */
   const estimate = () => (planRef.current.itinerary ? estimateCost({ itinerary: planRef.current.itinerary, getPlace, cityOf: cityById, trip: planRef.current.trip, lodging: planRef.current.lodging, faresByCity: Object.fromEntries([...travelCache.entries()].map(([k, v]) => [k, v.tidx?.fares || []])) }) : null);
@@ -393,9 +407,10 @@ export function useTripController(data, loader, opts = {}) {
     // 계산값
     prof, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, dViews, tripAlts, pickedBy, interLeg,
     getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
+    getPlan: () => planRef.current, // 2판 추가(T-078 3단계): 기다리는 동작이 끝난 뒤 다시 그리기 전의 최신 계획을 읽는다(알림 글)
     // 계획 편집
     setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest,
-    moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo,
+    moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,
     // 일정 생성
     runGenerate,
     // 설정·저장소·역할·제안

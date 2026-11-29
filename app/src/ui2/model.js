@@ -1,5 +1,6 @@
 // 2판 화면에 보일 값을 만드는 순수 함수(날짜 표기, 날짜 띠의 도시 묶음, 개요의 도시 줄). DOM과 네트워크를 모른다(규칙 11).
 // 테스트는 tests/app/ui2_model.test.js. 표기는 docs/04-design-rules.md(2판) 9절을 따른다.
+import { destName } from "../data/dest.js";
 
 export const DOW_KO = "일월화수목금토";
 
@@ -87,4 +88,12 @@ export function tripSubline({ start, end, people, cityCount = 0 }) {
   if (Number(people) > 0) parts.push(`${Number(people)}명`);
   if (cityCount > 0) parts.push(`도시 ${cityCount}곳`);
   return parts.join(" · ");
+}
+
+/** 여행지의 원어 이름(문서 04 2절 명칭 병기): 현지어, 스페인어와 다르면 "현지 명칭 · 스페인어". 한국어 이름과 같으면 비운다(1단계 app2.js에서 옮김, T-078 3단계) */
+export function localName(c) {
+  const n = (c && c.n) || {};
+  const local = n.local || n.es || n.en || "";
+  const both = n.es && local && n.es !== local ? `${local} · ${n.es}` : local;
+  return both && both !== destName(c) ? both : "";
 }

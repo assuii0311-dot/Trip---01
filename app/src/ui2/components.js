@@ -248,3 +248,101 @@ export function Toast({ notice, onClose }) {
     </div>`}
   </div>`;
 }
+
+// ── 작은 시트(T-078 3단계): 확인 시트, 메뉴 시트, 제안 보내기 ──
+const FOCUSABLE = 'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/**
+ * 작은 시트 틀: 뒤를 흐리게 덮고 화면 아래에서 올라온다(시트와 같은 크림 바탕, 위 모서리 22px). 열리면 첫 단추로 초점을 옮기고,
+ * 닫히면 연 단추로 돌려준다. Esc와 덮개 누르기로 닫는다(onClose). Esc는 여기서 멈춰 앱의 덮개 닫기와 겹치지 않게 한다
+ */
+function SmallSheet({ label, role = "dialog", onClose, cls = "", children }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const prev = typeof document !== "undefined" ? document.activeElement : null;
+    // 초점을 옮길 때 화면을 밀지 않는다(preventScroll): 올라오는 중인 시트로 초점을 옮기면 브라우저가 앱 틀(.ui2)을 밀어 올린다
+    // 처음 초점: 본문의 첫 단추(메뉴 줄, 확인 시트의 "그만두기"), 없으면 시트의 첫 단추
+    const el = ref.current; const first = el && ((el.querySelector(".u2-small-body") || el).querySelector(FOCUSABLE) || el.querySelector(FOCUSABLE));
+    if (first) first.focus({ preventScroll: true }); else if (el) el.focus({ preventScroll: true });
+    return () => { if (prev && prev.isConnected && typeof prev.focus === "function") prev.focus({ preventScroll: true }); };
+  }, []);
+  const onKeyDown = (e) => {
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (onClose) onClose(); return; }
+    if (e.key !== "Tab" || !ref.current) return; // 초점이 시트 밖으로 나가지 않게 돈다
+    const items = [...ref.current.querySelectorAll(FOCUSABLE)]; if (!items.length) return;
+    const i = items.indexOf(document.activeElement);
+    if (e.shiftKey && i <= 0) { e.preventDefault(); items[items.length - 1].focus(); }
+    else if (!e.shiftKey && i === items.length - 1) { e.preventDefault(); items[0].focus(); }
+  };
+  return html`<div class="u2-dscrim" onClick=${onClose}></div>
+    <section class=${"u2-small " + cls} ref=${ref} role=${role} aria-modal="true" aria-label=${label} tabindex="-1" onKeyDown=${onKeyDown}>${children}</section>`;
+}
+
+/**
+ * 확인 시트(문서 04 5절, T-078 3단계: 브라우저 confirm·alert 대신). 질문과 단추 두 개(그만두기 · 하기). cancel이 null이면 단추 하나(알림).
+ * warn이면 질문 줄을 흙빛 ⚠로 보인다(확인이 필요하거나 잘못된 상태에만, 문서 04 3절)
+ */
+export function ConfirmSheet({ title = null, text, ok = "확인", cancel = "그만두기", warn = false, onOk, onCancel }) {
+  return html`<${SmallSheet} label=${title || text} role="alertdialog" onClose=${cancel === null ? onOk : onCancel} cls="u2-confirm">
+    ${title && html`<h2 class="u2-small-title">${title}</h2>`}
+    ${warn ? html`<p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>${text}</span></p>` : html`<p class="u2-confirm-q">${text}</p>`}
+    <div class="u2-confirm-row">
+      ${cancel !== null && html`<button type="button" class="u2-btn is-quiet" onClick=${onCancel}>${cancel}</button>`}
+      <button type="button" class="u2-btn is-primary" onClick=${onOk}>${ok}</button>
+    </div>
+  </${SmallSheet}>`;
+}
+
+/** 메뉴 시트: 제목(과 작은 보조 줄), 닫기 단추, 줄 목록. 블록 메뉴·날짜 머리 메뉴·날짜 고르기에 쓴다 */
+export function MenuSheet({ title, sub = null, label = null, onClose, onBack = null, children }) {
+  return html`<${SmallSheet} label=${label || title} onClose=${onClose} cls="u2-menusheet">
+    <header class="u2-small-hd">
+      ${onBack && html`<button type="button" class="u2-small-x" aria-label="뒤로" onClick=${onBack}><${Icon} name="chevLeft" size=${18} /></button>`}
+      <div class="u2-small-ttl"><h2 class="u2-small-title">${title}</h2>${sub && html`<p class="u2-small-sub">${sub}</p>`}</div>
+      <button type="button" class="u2-small-x" aria-label="닫기" onClick=${onClose}><${Icon} name="close" size=${18} /></button>
+    </header>
+    <div class="u2-small-body">${children}</div>
+  </${SmallSheet}>`;
+}
+/** 메뉴 시트의 한 줄(44px 이상): 아이콘, 글, 보조 글, 오른쪽 값 */
+export function MenuRow({ icon = null, label, sub = null, value = null, onClick, disabled = false, current = false }) {
+  return html`<button type="button" class=${"u2-mrow" + (current ? " is-current" : "")} disabled=${disabled} aria-current=${current ? "true" : undefined} onClick=${onClick}>
+    ${icon && html`<${Icon} name=${icon} size=${18} />`}
+    <span class="u2-mrow-tx"><span class="u2-mrow-lb">${label}</span>${sub && html`<small>${sub}</small>`}</span>
+    ${value != null && html`<span class="u2-mrow-v">${value}</span>`}
+  </button>`;
+}
+
+/**
+ * 제안 보내기 시트(서브 수립자, E7 4절 6항). 1판 components/proposal_sheet.js에서 복사(T-078): 대상과 변경 내용을 보여 주고 메모를 받아 보낸다.
+ * 2판: 작은 시트 모양, 날짜는 2판 표기. describe(draft)는 사람이 읽는 한 줄, onSubmit(draft, memo)는 보내기(실패하면 던진다)
+ */
+export function ProposalSheet({ draft, dates = [], describe, onSubmit, onClose, kindLabel = {}, memoMax = 500 }) {
+  const [memo, setMemo] = useState("");
+  const [date, setDate] = useState((draft.value && draft.value.date) || "");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const withDate = draft.kind === "add"; // 추가 제안은 배치할 날짜를 함께 고를 수 있다
+  const current = withDate ? { ...draft, value: { ...draft.value, date: date || undefined } } : draft;
+  const needMemo = draft.kind === "memo";
+  const send = async () => {
+    setBusy(true); setErr(null);
+    try { await onSubmit(current, memo); } catch (e) { setErr(e.message || String(e)); setBusy(false); }
+  };
+  return html`<${SmallSheet} label="제안 보내기" onClose=${onClose} cls="u2-propose">
+    <header class="u2-small-hd"><div class="u2-small-ttl"><h2 class="u2-small-title">제안 보내기 <span class="u2-tag is-gold">${kindLabel[draft.kind] || draft.kind}</span></h2></div>
+      <button type="button" class="u2-small-x" aria-label="닫기" onClick=${onClose}><${Icon} name="close" size=${18} /></button></header>
+    <div class="u2-small-body">
+      ${!needMemo && html`<p class="u2-confirm-q">${describe({ ...current, memo })}</p>`}
+      ${needMemo && draft.target && draft.target.name && html`<p class="u2-confirm-q">${draft.target.name}에 대한 메모</p>`}
+      ${withDate && dates.length > 0 && html`<label class="u2-field"><span>배치할 날짜(선택)</span><select class="u2-input" value=${date} onChange=${(e) => setDate(e.target.value)}><option value="">정하지 않음</option>${dates.map((d, i) => html`<option value=${d}>${i + 1}일째 ${shortDate(d)}</option>`)}</select></label>`}
+      <label class="u2-field"><span>${needMemo ? "메모" : "덧붙일 말(선택)"}</span>
+        <textarea class="u2-input" rows="3" maxlength=${memoMax} value=${memo} placeholder=${needMemo ? "메인 수립자에게 전할 내용" : "제안하는 이유"} onInput=${(e) => setMemo(e.target.value)}></textarea></label>
+      <p class="u2-small-note">제안은 계획과 따로 저장됩니다. 메인 수립자가 승인해야 계획에 반영됩니다.</p>
+      ${err && html`<p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>보내지 못했습니다: ${err}</span></p>`}
+      <div class="u2-confirm-row">
+        <button type="button" class="u2-btn is-quiet" onClick=${onClose}>취소</button>
+        <button type="button" class="u2-btn is-primary" disabled=${busy || (needMemo && !memo.trim())} onClick=${send}>${busy ? "보내는 중…" : "제안 보내기"}</button>
+      </div>
+    </div>
+  </${SmallSheet}>`;
+}

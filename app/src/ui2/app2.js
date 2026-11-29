@@ -2,51 +2,35 @@
 // 주소 체계(nav2)를 모드·날짜·펼침·덮개와 맞추고, 뒤로 가기는 직전 모드·날짜로 간다.
 // 1단계: 일정 모드의 여행 개요(머리, 날짜 띠, 도시 줄)와 날짜를 고른 상태의 머리·날짜 띠.
 // 2단계: 지도(map2.js). 여행 개요는 전체 경로, 날짜를 고르면 그날 도시로 확대한 번호 핀과 도보 경로. 장소·숙박 모드의 지도는 다음 단계에서 연결한다(지금은 전체 경로).
-// 하루 타임라인, 장소·숙박 모드, 여행 시트, 메뉴의 내용은 다음 단계에서 채운다(지금은 제목과 "준비 중").
+// 3단계: 일정 모드(plan.js). 여행 개요(확인 필요 칩, 도시 줄의 대표 장소, 예상 비용, 날짜에 들지 못한 장소, 일정 만들기)와 하루(시간 비례 타임라인,
+// 도시 사이 이동 카드, 블록 메뉴, 날짜 머리 메뉴). 블록·지도 핀을 누르면 주소에 /p/장소 ID를 붙이고 지도 핀을 강조한다. 확인 시트가 브라우저 confirm·alert를 대신한다.
+// 장소·숙박 모드, 여행 시트, 메뉴의 내용은 다음 단계에서 채운다(지금은 제목과 "준비 중").
 import { html, useEffect, useRef, useState } from "../lib.js";
 import { useTripController } from "./controller.js";
 import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2 } from "../state/nav2.js";
-import { Sheet, SHEET_RULE, ModeSwitch, DateStrip, TripFab, MenuFab, MapButton, StoryHead, Toast } from "./components.js";
-import { Icon, CityArt, CompassRose } from "./icons.js";
-import { dayRuns, cityRows, periodTitle, tripSubline, tripLabel, longDate, nightsText, dayRangeText } from "./model.js";
+import { Sheet, SHEET_RULE, ModeSwitch, TripFab, MenuFab, MapButton, StoryHead, Toast, ConfirmSheet, ProposalSheet } from "./components.js";
+import { Icon, CompassRose } from "./icons.js";
+import { dayRuns, cityRows, periodTitle, tripLabel, localName } from "./model.js";
 import { TripMap } from "./map2.js";
 import { overviewScene, dayScene } from "./mapmodel.js";
+import { Overview, DayView, PlanSheets, usePlanUi, itinDayOf } from "./plan.js";
 import { destName } from "../data/dest.js";
 import { placeName } from "../data/places.js";
+import { KIND_LABEL, MEMO_MAX } from "../engines/e7/proposals.js";
 
 /** 1판 화면 주소(?ui=2를 뺀다. 공유 링크의 ?repo= 같은 다른 값은 남긴다) */
 const v1Href = () => { try { const u = new URL(location.href); u.searchParams.delete("ui"); return u.pathname + u.search; } catch { return "./"; } };
 
-/** 원어 이름(문서 04 2절 명칭 병기): 현지어, 스페인어와 다르면 "현지 명칭 · 스페인어". 한국어 이름과 같으면 비운다 */
-function localName(c) {
-  const n = (c && c.n) || {};
-  const local = n.local || n.es || n.en || "";
-  const both = n.es && local && n.es !== local ? `${local} · ${n.es}` : local;
-  return both && both !== destName(c) ? both : "";
-}
-
-// 개요의 도시 줄은 앱을 연 뒤 처음 보일 때만 올라오며 나타난다(문서 04 7절: 날짜를 바꾸거나 다시 그릴 때 되풀이하지 않는다)
-let overviewIntroShown = false;
-/** 일정 모드의 여행 개요: 이야기 머리말, 기간·인원·도시 수, 날짜 띠, 도시 줄(도시 그림, 이름·원어, 날짜 범위, 박 수) */
-function Overview({ t, trip, cityIds, runs, rows, cityName, pickDay, flash }) {
-  const [intro] = useState(() => !overviewIntroShown);
-  useEffect(() => { overviewIntroShown = true; }, []);
-  return html`<${StoryHead} eyebrow="여행 이야기 차례" title=${periodTitle(trip.start, trip.end)} sub=${tripSubline({ start: trip.start, end: trip.end, people: trip.people, cityCount: cityIds.length })} />
-    <${DateStrip} runs=${runs} cityName=${cityName} selected=${null} onSelect=${pickDay} flash=${flash} />
-    <ul class=${"u2-cities" + (intro ? " is-intro" : "")} aria-label="도시 차례">
-      ${rows.map((r, i) => { const c = t.cityById(r.cityId), loc = localName(c), range = dayRangeText(r.first, r.last), nt = r.count ? nightsText(r.nights) : "날짜 없음";
-        const inner = html`<${CityArt} cityId=${r.cityId} size=${30} /><span class="u2-crw-nm"><b>${cityName(r.cityId)}</b>${loc && html`<span class="u2-loc">${loc}</span>`}</span><span class="u2-crw-nt">${range}<b>${nt}</b></span>`;
-        return html`<li key=${r.cityId} style=${{ "--d": `${(0.2 + i * 0.06).toFixed(2)}s` }}>${r.count
-          ? html`<button type="button" class="u2-crw" aria-label=${`${cityName(r.cityId)} ${range} ${nt}, ${r.first}일차 보기`} onClick=${() => pickDay(r.first)}>${inner}</button>`
-          : html`<div class="u2-crw">${inner}</div>`}</li>`; })}
-    </ul>`;
-}
-
 export function App2({ data, loader }) {
   const goRef = useRef(null);
+  // 확인 시트(T-078 3단계: 브라우저 confirm·alert 대신). ask()는 질문을 띄우고 고른 답(참·거짓)을 돌려준다
+  const [dialog, setDialog] = useState(null);
+  const ask = (o) => new Promise((resolve) => setDialog({ ok: "확인", cancel: "그만두기", ...o, resolve }));
+  const answer = (v) => { const d = dialog; setDialog(null); if (d && d.resolve) d.resolve(v); };
   const t = useTripController(data, loader, {
     onGenerated: () => goRef.current && goRef.current({ mode: "plan", overlay: null }), // 1판: 일정표 탭
     onNeedKey: () => goRef.current && goRef.current({ overlay: "menu" }, { replace: true }), // 1판: 설정 탭. 2판에서 설정은 메뉴 안에 있다
+    onAlert: (text) => setDialog({ title: "일정을 만들지 못했습니다", text, ok: "확인", cancel: null, warn: true }), // 1판: alert
   });
   const plan = t.plan, trip = plan.trip;
   const cityIds = trip.cities || [];
@@ -110,6 +94,12 @@ export function App2({ data, loader }) {
   const [dayFlash, setDayFlash] = useState(null);
   const flashSeq = useRef(0);
   const pickDay = (n) => { if (n) { flashSeq.current += 1; setDayFlash(flashSeq.current); } else setDayFlash(null); go({ mode: "plan", day: n, place: null }); };
+  /** 그 날로 가서 장소를 펼친다(개요의 확인 필요 칩) */
+  const openPlace = (n, id) => { flashSeq.current += 1; setDayFlash(flashSeq.current); go({ mode: "plan", day: n, place: id }); };
+  /** 블록·지도 핀: 주소에 /p/장소 ID를 붙이거나 뗀다(펼침은 방문 기록을 고쳐 쓴다, nav2.isNewEntry2) */
+  const togglePlace = (id) => go({ place: navRef.current.place === id ? null : id });
+  // 일정 모드의 메뉴 시트와 동작(plan.js)
+  const pui = usePlanUi(t, { go: (...a) => goRef.current(...a), ask, getNav: () => navRef.current });
   const day = nav.day && t.days[nav.day - 1] ? nav.day : null; // 계획이 막 바뀌어 아직 다듬기 전이면 개요로 본다
   /** 모드 단추: 덮개가 열린 채 지금 모드를 누르면 덮개만 닫는다 */
   const onMode = (k) => (overlay && k === nav.mode ? closeOverlay() : go({ mode: k, overlay: null, place: null }));
@@ -124,7 +114,7 @@ export function App2({ data, loader }) {
     const dd = nav.mode === "plan" && day ? t.days[day - 1] : null;
     if (dd) {
       const c = t.cityById(dd.cityId);
-      const it = (plan.itinerary && plan.itinerary.days || []).find((x) => x.date === dd.date) || null;
+      const it = itinDayOf(plan, dd.date);
       mapScene = dayScene({ n: day, city: c ? { id: c.id, name: destName(c), local: localName(c), lat: c.lat, lon: c.lon } : null, itineraryDay: it, getPlace: t.getPlace, nameOf: placeName, hideNames: baseNames(dd.cityId) });
       if (mapScene.missing && !tier2Done.has(dd.cityId)) mapScene.pending = true;
     } else {
@@ -142,7 +132,7 @@ export function App2({ data, loader }) {
   const onMapCity = (id) => { const r = rows.find((x) => x.cityId === id); if (r && r.first) pickDay(r.first); };
 
   // --- 시트 내용 ---
-  let sheetLabel = "여행 일정", frac = SHEET_RULE.base, fit = false, body;
+  let sheetLabel = "여행 일정", frac = SHEET_RULE.base, fit = false, body, footer = null;
   if (!hasTrip) {
     sheetLabel = "새 여행";
     body = html`<${StoryHead} eyebrow="새 여행" title="여행이 아직 없습니다" />
@@ -154,13 +144,10 @@ export function App2({ data, loader }) {
       <p class="u2-soon">여행 만들기·고치기는 준비 중입니다. 지금은 1판에서 고칠 수 있습니다.</p>
       <div class="u2-actions"><a class="u2-btn is-quiet" href=${v1Href()}>1판에서 고치기</a></div>`;
   } else if (nav.mode === "plan" && day) {
-    const d = t.days[day - 1];
     frac = SHEET_RULE.day; fit = true; sheetLabel = `${day}일째 일정`;
-    body = html`<${StoryHead} eyebrow=${`${day}일째 이야기`} title=${longDate(d.date)} small=${cityName(d.cityId)} />
-      <${DateStrip} runs=${runs} cityName=${cityName} selected=${day} onSelect=${pickDay} flash=${dayFlash} />
-      <p class="u2-soon">하루 일정은 준비 중입니다.</p>`;
+    body = html`<${DayView} t=${t} n=${day} runs=${runs} cityName=${cityName} pickDay=${pickDay} flash=${dayFlash} place=${nav.place} onToggle=${togglePlace} pui=${pui} />`;
   } else if (nav.mode === "plan") {
-    body = html`<${Overview} t=${t} trip=${trip} cityIds=${cityIds} runs=${runs} rows=${rows} cityName=${cityName} pickDay=${pickDay} flash=${null} />`;
+    body = html`<${Overview} t=${t} runs=${runs} rows=${rows} cityName=${cityName} pickDay=${pickDay} openPlace=${openPlace} pui=${pui} />`;
   } else if (nav.mode === "places") {
     sheetLabel = "장소";
     const c = nav.city ? t.cityById(nav.city) : null, loc = localName(c);
@@ -171,6 +158,10 @@ export function App2({ data, loader }) {
     body = html`<${StoryHead} eyebrow="머무는 곳 이야기" title="숙박" />
       <p class="u2-soon">숙박 계획은 준비 중입니다.</p>`;
   }
+  // 일정이 아직 없으면 시트 맨 아래에 "일정 만들기" 하나(문서 04 4절: 아래 고정 단추는 시트 안 맨 아래에 하나만). 1판 S5의 "일정 생성"
+  if (hasTrip && !overlay && nav.mode === "plan" && !plan.itinerary && t.canEdit) {
+    footer = html`<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy || plan.selection.length === 0} onClick=${pui.actions.generate}>${t.genBusy ? "만드는 중…" : "일정 만들기"}</button>`;
+  }
   const scrollKey = !hasTrip ? "new" : overlay === "trip" ? "trip" : `${nav.mode}:${nav.mode === "plan" ? day || "" : nav.mode === "places" ? nav.city || "" : ""}`;
 
   // 메뉴가 열리면 제목으로 초점을 옮긴다(키보드·읽기 프로그램)
@@ -178,7 +169,7 @@ export function App2({ data, loader }) {
   useEffect(() => { if (overlay === "menu" && menuHead.current) menuHead.current.focus(); }, [overlay]);
 
   return html`<div class="ui2">
-    <${TripMap} scene=${mapScene} onCity=${onMapCity} label=${mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : "지도: 여행 경로"} />
+    <${TripMap} scene=${mapScene} onCity=${onMapCity} onPin=${togglePlace} focus=${mapScene && mapScene.kind === "day" ? nav.place : null} label=${mapScene && mapScene.kind === "day" ? `지도: ${day}일째 장소` : "지도: 여행 경로"} />
     <div class="u2-frame" aria-hidden="true"></div>
     <div class="u2-foot">
       ${hasTrip && nav.mode === "plan" && day && !overlay && html`<${MapButton} icon="chevLeft" label="전체 경로" onClick=${() => pickDay(null)} />`}
@@ -188,7 +179,7 @@ export function App2({ data, loader }) {
     <${TripFab} label=${label} expanded=${overlay === "trip" || !hasTrip} onClick=${() => (!hasTrip ? null : overlay === "trip" ? closeOverlay() : go({ overlay: "trip", place: null }))} />
     <${MenuFab} open=${overlay === "menu"} onClick=${() => (overlay === "menu" ? closeOverlay() : go({ overlay: "menu" }))} />
 
-    <${Sheet} step=${nav.sheet} frac=${frac} fit=${fit} label=${sheetLabel} scrollKey=${scrollKey} onStep=${(s) => go({ sheet: s }, { replace: true })}
+    <${Sheet} step=${nav.sheet} frac=${frac} fit=${fit} label=${sheetLabel} scrollKey=${scrollKey} footer=${footer} onStep=${(s) => go({ sheet: s }, { replace: true })}
       top=${hasTrip && html`<${ModeSwitch} mode=${overlay === "trip" ? null : nav.mode} dots=${{ plan: drifted }} onMode=${onMode} />`}>
       ${body}
     </${Sheet}>
@@ -208,6 +199,10 @@ export function App2({ data, loader }) {
         <button type="button" class="u2-btn is-quiet" onClick=${t.conflictOverwrite}>덮어쓰기</button>
       </div>
     </section>`}
+
+    <${PlanSheets} t=${t} pui=${pui} />
+    ${t.proposalDraft && html`<${ProposalSheet} draft=${t.proposalDraft} dates=${t.dates} describe=${t.describe} onSubmit=${t.submitProposal} onClose=${() => t.setProposalDraft(null)} kindLabel=${KIND_LABEL} memoMax=${MEMO_MAX} />`}
+    ${dialog && html`<${ConfirmSheet} title=${dialog.title || null} text=${dialog.text} ok=${dialog.ok} cancel=${dialog.cancel} warn=${!!dialog.warn} onOk=${() => answer(true)} onCancel=${() => answer(false)} />`}
 
     <${Toast} notice=${t.notice} onClose=${t.clearNotice} />
   </div>`;
