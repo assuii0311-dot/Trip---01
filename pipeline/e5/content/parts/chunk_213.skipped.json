@@ -1,0 +1,18 @@
+[
+ {
+  "id": "osm:n12594087078",
+  "reason": "현지 이름 'Mesa Mota'가 출처 어디에도 없다. 출처(위키보야지 en 'San Cristóbal de La Laguna')는 1977년 3월 27일 로스 로데오스 공항 사고 희생자 583명을 기리는 '국제 테네리페 기념물(International Tenerife Memorial)'을 설명하며, 이 기념물이 메사 모타에 있다거나 같은 대상이라는 문장이 없다. 분류(nature)도 출처의 대상(기념물)과 맞지 않는다."
+ },
+ {
+  "id": "osm:w195579977",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킨다. 현지 이름은 방문자 센터('Cueva del Viento Centro de Visitantes')인데, 출처(위키보야지 en 'Icod de los Vinos')는 용암 동굴 자체(순위, 소규모 안내 관람, 복장, 예매)를 설명하고 방문자 센터에 대한 내용이 없다. 동굴 이름도 출처 본문에 나오지 않는다."
+ },
+ {
+  "id": "osm:w28267589",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킨다. 현지 이름 'Roques de García'는 바위 지형들의 무리인데, 출처(위키보야지 en 'Teide National Park')는 그 무리에 속한 높이 27m의 바위 기둥 하나(영어 이름 칸의 Roque Cinchado로 보임)를 설명한다. 출처의 'Roques García'가 바위 무리의 이름인지 옛 정상의 이름인지도 문장이 불분명해, 무리 전체에 대해 쓸 수 있는 내용이 없다."
+ },
+ {
+  "id": "osm:w122872998",
+  "reason": "출처가 'Shopping mall' 한 낱말뿐이라 이름(Centro Comercial, 쇼핑센터)을 되풀이할 뿐이고 그 밖에 알 수 있는 내용이 없다."
+ }
+]
