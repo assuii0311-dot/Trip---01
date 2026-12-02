@@ -1,0 +1,10 @@
+[
+ {
+  "id": "Q141221801",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킨다. 장소의 이름(local·es)은 라스 우엘가스 왕립 수도원 박물관(Museo del Real Monasterio de las Huelgas)인데 출처 글(위키보야주 en 'Burgos (city)')은 1187년에 세운 시토회 수녀원 자체를 설명하고 박물관에 관한 내용이 없으며, 박물관이라는 것은 위키데이터 한 줄뿐이다. 수도원은 앱에 Q1539949(산타 마리아 라 레알 데 라스 우엘가스 수도원)로 이미 있다."
+ },
+ {
+  "id": "Q43172581",
+  "reason": "현지 이름 'Conjunto de Arbolado y Alameda de Ciudad'가 출처 어디에도 없다. 출처(위키백과 es 'Alameda del Parral')는 에레스마강 가의 정원 산책로 파세오 데 라 알라메다 델 파랄(Paseo de la Alameda del Parral)만 설명하고, 위키데이터는 '문화 경관'이라고만 적어 두 이름이 같은 대상이라는 문장이 없다(Alameda del Parral은 이름 칸의 en에만 있음)."
+ }
+]
