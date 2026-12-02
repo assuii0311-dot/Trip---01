@@ -1,0 +1,14 @@
+[
+ {
+  "id": "Q5755139",
+  "reason": "문서 제목과 이름 칸은 'Casa de la Cámara Episcopal'인데 본문(위키백과 es)은 'El Palacio Episcopal o Casas de Verdugo'만 설명하고, 둘이 같은 대상이라는 문장이 출처에 없다. 같은 묶음의 osm:n669636399(아귀메스 역사 박물관)의 출처는 그 박물관이 옛 주교 궁전(former Episcopal Palace)에 들어 있다고 적는다."
+ },
+ {
+  "id": "Q23979723",
+  "reason": "출처 글이 다른 곳의 해변을 설명한다. 묶음의 도시는 아가에테(Agaete)인데 위키보이지 글은 'Haría' 문서에 실린 것으로 예(Yé) 마을에서 걸어서 절벽을 내려가는 해변을 설명한다. 위키데이터 설명('playa española', 'beach in Spain')만으로는 무엇인지 알 수 있는 내용이 없다."
+ },
+ {
+  "id": "osm:n12588099631",
+  "reason": "이름(Roque de las Nieves, 바위)과 분류(nature)는 자연 지형인데 출처(위키보이지 'Western Gran Canaria')는 16세기 플랑드르 화가의 세 폭 제단화가 있는 작은 성당을 설명해 서로 다른 대상을 가리킨다. 출처의 성당은 앱에 이미 있는 Ermita de Nuestra Señora de las Nieves(Q5835985, 아가에테)로 보인다(추정)."
+ }
+]
