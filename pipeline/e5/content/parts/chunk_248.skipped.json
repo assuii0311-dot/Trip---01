@@ -1,0 +1,14 @@
+[
+ {
+  "id": "Q11641279",
+  "reason": "출처가 장소(건물)가 아니라 기관과 문서 컬렉션만 설명한다. 위키백과(es) 'Archivo Histórico de la Nobleza'는 국가 소유의 기록 보관 기관(1992~2017년의 옛 이름, 문화부 소속)만 다루고 건물이나 위치에 관한 내용이 없으며, 톨레도라는 위치는 위키데이터 en 한 줄('cultural property in Toledo, Spain')에만 있다."
+ },
+ {
+  "id": "Q30249265",
+  "reason": "출처 위키백과(es 'Real Fundación de Toledo')는 도시 유산 보호가 목적인 재단(단체)만 설명하고 건물이나 장소에 관한 내용이 없다. 박물관이라는 내용은 위키데이터 en 한 줄('museum in Toledo, Spain')뿐이고 'Museo Victorio Macho'는 이름 칸에만 있다. 앱의 Q106282891(Museo de Victorio Macho)과 같은 곳으로 보인다."
+ },
+ {
+  "id": "Q6080051",
+  "reason": "문서 제목과 본문의 이름이 다르다. 위키백과(es) 제목은 'Plaza de San Antonio (Cádiz)'인데 본문은 '산 프란시스코 광장(plaza de San Francisco)'을 설명하며(넓이 750㎡), 두 이름이 같은 대상이라는 문장이 출처에 없다."
+ }
+]
