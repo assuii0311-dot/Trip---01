@@ -75,3 +75,76 @@ test("spreadOverDays: 하루 용량을 넘지 않게 날짜에 나누고, 남는
   assert.equal(Object.values(few.byDate).flat().length, 6); assert.deepEqual(few.rest, []);
   assert.deepEqual(spreadOverDays(fx.places.slice(0, 2), [], 4), { byDate: {}, rest: fx.places.slice(0, 2).map((p) => p.id) });
 });
+
+// T-081: "이 날 다시 만들기"(다른 날은 지난 일정의 순서로 고정, lockedOrder)에서 장소가 일정과 초과분 어디에도 남지 않던 결함(E4 4절 9항)
+const km54 = (a, b) => { const p = Math.PI / 180, x = Math.sin((b.lat - a.lat) * p / 2) ** 2 + Math.cos(a.lat * p) * Math.cos(b.lat * p) * Math.sin((b.lon - a.lon) * p / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const tr54 = (a, b) => { const d = km54(a, b); return { min: Math.round(d * 14), mode: "walk", m: Math.round(d * 1000) }; };
+const placeIds = (d) => d.items.filter((i) => i.kind === "place").map((i) => i.id);
+
+test("generate: 하루만 다시 만들면 순서가 고정된 날은 그대로 두고, 새 장소는 다시 만드는 날이나 초과분에 남는다(T-081)", () => {
+  const fx = JSON.parse(readFileSync(new URL("./fixtures/madrid54.json", import.meta.url), "utf8"));
+  const all = new Map(fx.places.map((p) => [p.id, p]));
+  const days = Array.from({ length: 10 }, (_, i) => ({ date: `2027-05-${String(i + 1).padStart(2, "0")}`, cityId: "Q2807", origin: { lat: 40.4169, lon: -3.7033 } }));
+  const common = { travelFor: () => tr54, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00" };
+  // 지난 일정: 앞 44곳으로 만든다. 그 뒤 10곳을 새로 골랐다
+  const prev = generate({ ...common, days, placesByCity: { Q2807: fx.places.slice(0, 44), __all: all } });
+  const added = fx.places.slice(44).map((p) => p.id);
+  // 2일째만 다시 만들기: 앱(1판 runGenerate, 2판 controller.runGenerate)처럼 다른 날은 지난 일정의 순서로 고정하고 배치에 넣는다
+  const days2 = days.map((d, i) => (i === 1 ? { ...d } : { ...d, lockedOrder: placeIds(prev.days[i]) }));
+  const assigned = Object.fromEntries(days2.filter((d) => d.lockedOrder).map((d) => [d.date, d.lockedOrder]));
+  const r = generate({ ...common, days: days2, placesByCity: { Q2807: fx.places, __all: all }, assigned });
+  days2.forEach((d, i) => { if (d.lockedOrder) assert.deepEqual(placeIds(r.days[i]), d.lockedOrder, `${i + 1}일째는 순서 그대로`); });
+  const placed = r.days.flatMap(placeIds), over = r.overflow.map((o) => o.id);
+  assert.equal(new Set([...placed, ...over]).size, placed.length + over.length); // 겹친 장소 없음
+  assert.equal(placed.length + over.length, fx.places.length); // 고치기 전에는 고정된 날로 나뉜 장소가 빠졌다
+  const day2 = new Set(placeIds(r.days[1]));
+  assert.ok(added.every((id) => day2.has(id) || over.includes(id)), "새 장소는 2일째나 초과분에");
+  assert.ok(added.some((id) => day2.has(id)), "새 장소 일부는 2일째에 들어간다");
+});
+
+test("generate: 다시 만드는 날에 들지 못한 장소는 순서가 고정된 다음 날로 넘기지 않고 초과분으로, 날이 모두 고정된 도시의 새 장소도 초과분으로(T-081)", () => {
+  const b1 = mk("b1", 40.4200, -3.7000), b2 = mk("b2", 40.4210, -3.7010);
+  const all = new Map([...P, b1, b2].map((p) => [p.id, p]));
+  const O = { lat: 40.4169, lon: -3.7033 };
+  const days = [{ date: "2027-05-01", cityId: "Q2807", origin: O }, { date: "2027-05-02", cityId: "Q2807", origin: O, lockedOrder: ["debod"] }, { date: "2027-05-03", cityId: "B", origin: O, lockedOrder: ["b1"] }];
+  const r = generate({ days, placesByCity: { Q2807: P, B: [b1, b2], __all: all }, assigned: { "2027-05-02": ["debod"], "2027-05-03": ["b1"] }, travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "11:00" });
+  assert.ok(r.days[0].overflow.length > 0, "1일째에 들지 못한 장소가 있는 입력");
+  assert.deepEqual(placeIds(r.days[1]), ["debod"]); // 넘친 장소를 받지 않는다
+  assert.deepEqual(placeIds(r.days[2]), ["b1"]); // 새 장소 b2를 받지 않는다
+  const over = r.overflow.map((o) => o.id);
+  assert.ok(r.days[0].overflow.every((id) => over.includes(id)), "1일째에 들지 못한 장소는 초과분");
+  assert.deepEqual(r.overflow.find((o) => o.id === "b2"), { id: "b2", reason: "시간 부족" });
+  const placed = r.days.flatMap(placeIds);
+  assert.equal(new Set([...placed, ...over]).size, P.length + 2); assert.equal(placed.length + over.length, P.length + 2);
+  assert.deepEqual(generate({ days, placesByCity: { Q2807: P, B: [b1, b2], __all: all }, assigned: { "2027-05-02": ["debod"], "2027-05-03": ["b1"] }, travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "11:00" }), r); // 결정적
+});
+
+test("placeDay: 고정된 순서(order)에 들지 않은 장소는 버리지 않고 초과분으로 돌린다(T-081 안전장치)", () => {
+  const d = placeDay({ start: "09:00", end: "22:00", places: P.slice(0, 3).map((p) => ({ p, dwell: 60 })), origin: { lat: 40.4169, lon: -3.7033 }, travel, meals: [], order: [2, 0] });
+  assert.deepEqual(d.items.filter((i) => i.kind === "place").map((i) => i.id), [P[2].id, P[0].id]); // 고정된 순서 그대로
+  assert.deepEqual(d.overflow, [P[1].id]);
+});
+
+// 고정값: 2도시 10일(앞 5일 A, 뒤 5일 B) 54곳 전체 생성의 고치기 전 엔진 출력("장소id@시작 분"). 전체 다시 만들기에는 고정된 순서가 없으므로 같아야 한다
+test("generate: 순서가 고정된 날이 없으면(전체 다시 만들기) 결과가 고치기 전과 같다(T-081)", () => {
+  const fx = JSON.parse(readFileSync(new URL("./fixtures/madrid54.json", import.meta.url), "utf8"));
+  const s = [...fx.places].sort((a, b) => a.lon - b.lon || (a.id < b.id ? -1 : 1));
+  const days = Array.from({ length: 10 }, (_, i) => ({ date: `2027-05-${String(i + 1).padStart(2, "0")}`, cityId: i < 5 ? "A" : "B", origin: { lat: 40.4169, lon: -3.7033 } }));
+  const r = generate({ days, placesByCity: { A: s.slice(0, 27), B: s.slice(27), __all: new Map(fx.places.map((p) => [p.id, p])) }, travelFor: () => tr54, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00" });
+  const got = { days: r.days.map((d) => d.items.filter((i) => i.kind === "place").map((i) => `${i.id}@${i.start}`).join(" ")), overflow: r.overflow.map((o) => o.id).join(" ") };
+  assert.deepEqual(got, {
+    days: [
+      "Q604921@696 Q1368571@973",
+      "Q1046524@603",
+      "Q3109752@570 Q2568412@845 Q49101402@1037 Q1367970@1273",
+      "Q2473884@630 Q2838423@896 Q3845616@1055",
+      "Q2268271@544 Q5117097@726 Q1123493@939 Q3682887@1078 Q6770825@1307",
+      "Q2982559@545 Q5117080@692",
+      "Q3321632@720 Q4889526@978 Q5117102@1115 Q3889284@1254",
+      "Q3567521@549 Q2079615@687 Q160112@899 Q3321174@1083 Q1794858@1268",
+      "Q460889@600 Q2917041@862 Q7131757@1004 Q570665@1140",
+      "Q1131807@563 Q2420025@701 Q3891623@913 Q5117114@1103 Q1352282@1243",
+    ],
+    overflow: "Q4407295 Q5117018 Q3827251 Q171517 Q7415013 Q211250 Q205524 Q1070622 Q1140249 Q976019 Q3288223 Q1687025 Q1849031 Q2628455 Q1164358 Q876383 Q1592523 Q756621 Q2054035",
+  });
+});

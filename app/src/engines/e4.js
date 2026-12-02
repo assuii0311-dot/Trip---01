@@ -122,13 +122,17 @@ export function placeDay({ start, end, places, origin, travel, meals = [], hours
     items.push({ kind: "place", id: p.id, start: st, end: st + dwell, dwell, travel: tr, flag, fixed: fixedAt != null });
     travelTotal += tr.min; walkM += tr.mode === "walk" ? (tr.m || 0) : 0; t = st + dwell; cur = p;
   }
+  // 안전장치(T-081, E4 4절 9항): 고정된 순서(order)에 들지 않은 장소는 버리지 않고 초과분으로 돌린다
+  if (order) { const inOrder = new Set(order); places.forEach((x, i) => { if (!inOrder.has(i)) overflow.push(x.p.id); }); }
   const dayLen = Math.max(1, e0 - s0);
   return { items, overflow, summary: { places: items.filter((i) => i.kind === "place").length, travelMin: travelTotal, walkM, start: s0, end: t, travelShare: Math.round(travelTotal / dayLen * 100) / 100, warn: travelTotal / dayLen > TRAVEL_SHARE_MAX } };
 }
 
 /**
- * 전체 일정 생성(E4 4절). dayPlan: [{date, cityId, origin, places:[p...], fixed:{id:HHMM}, locked:bool}]
+ * 전체 일정 생성(E4 4절). dayPlan: [{date, cityId, origin, places:[p...], fixed:{id:HHMM}, locked:bool, lockedOrder?:[id...]}]
  * assigned: 날짜별로 사용자가 배치한 장소 id 목록(배치된 것은 그 날에 둔다). 나머지 도시 장소는 k-means로 나눈다.
+ * lockedOrder가 있는 날(순서가 고정된 날, "이 날 다시 만들기"의 다른 날)에는 나머지 장소를 나눠 넣지 않고 넘친 장소도 넘기지 않는다.
+ * 그 도시에 순서가 고정되지 않은 날이 없으면 나머지 장소는 초과분이 된다(E4 4절 9항, T-081)
  */
 export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, edges = {} }) {
   const out = []; const overflow = [];
@@ -136,12 +140,15 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   const byCityDays = {}; days.forEach((d, i) => { (byCityDays[d.cityId] ||= []).push(i); });
   const planned = new Set(Object.values(assigned).flat());
   const auto = {}; // dayIndex → place objects
+  const stranded = {}; // dayIndex(그 도시의 마지막 날) → 넣을 날이 없어 초과분으로 보낼 장소(T-081)
   for (const [cityId, idxs] of Object.entries(byCityDays)) {
     const free = (placesByCity[cityId] || []).filter((p) => !planned.has(p.id));
-    const groups = clusterPlaces(free, idxs.length);
+    const open = idxs.filter((i) => !days[i].lockedOrder); // 순서가 고정되지 않은 날(T-081). 전체 다시 만들기에서는 idxs와 같다
+    if (!open.length) { if (free.length) stranded[idxs[idxs.length - 1]] = free; continue; }
+    const groups = clusterPlaces(free, open.length);
     // 묶음을 날짜에 배정: 묶음 중심 경도 순 ↔ 날짜 순(결정적)
     groups.sort((a, b) => (a.reduce((s, i) => s + free[i].lon, 0) / a.length) - (b.reduce((s, i) => s + free[i].lon, 0) / b.length));
-    groups.forEach((g, gi) => { auto[idxs[gi % idxs.length]] = (auto[idxs[gi % idxs.length]] || []).concat(g.map((i) => free[i])); });
+    groups.forEach((g, gi) => { auto[open[gi % open.length]] = (auto[open[gi % open.length]] || []).concat(g.map((i) => free[i])); });
   }
   days.forEach((d, di) => {
     const fixedList = (assigned[d.date] || []).map((id) => placesByCity.__all.get(id)).filter(Boolean);
@@ -151,9 +158,11 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
     if (d.edge === "depart" && d.departAt) end = toHHMM(Math.max(toMin(dayStart), toMin(d.departAt) - (EDGE_BUFFER_MIN[d.departMode] ?? 60)));
     const day = placeDay({ start, end, places: list.map((p) => ({ p, dwell: dwellOf(p, dwellOverrides), fixedAt: fixed[p.id] ? toMin(fixed[p.id]) : null })), origin: d.origin, travel: tf(d.cityId), meals, order: d.lockedOrder ? d.lockedOrder.map((id) => list.findIndex((p) => p.id === id)).filter((i) => i >= 0) : undefined });
     out.push({ date: d.date, cityId: d.cityId, origin: d.origin, ...day });
-    // 넘친 장소는 같은 도시의 다음 날로 넘긴다(한 번만)
-    if (day.overflow.length && di + 1 < days.length && days[di + 1].cityId === d.cityId) auto[di + 1] = (auto[di + 1] || []).concat(day.overflow.map((id) => placesByCity.__all.get(id)));
+    // 넘친 장소는 같은 도시의 다음 날로 넘긴다(한 번만). 다음 날이 순서가 고정된 날이면 넘기지 않고 초과분으로(T-081)
+    const next = days[di + 1];
+    if (day.overflow.length && next && next.cityId === d.cityId && !next.lockedOrder) auto[di + 1] = (auto[di + 1] || []).concat(day.overflow.map((id) => placesByCity.__all.get(id)));
     else overflow.push(...day.overflow.map((id) => ({ id, reason: "시간 부족" })));
+    if (stranded[di]) overflow.push(...stranded[di].map((p) => ({ id: p.id, reason: "시간 부족" })));
   });
   return { days: out, overflow };
 }
