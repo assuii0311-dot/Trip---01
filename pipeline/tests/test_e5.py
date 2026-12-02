@@ -124,6 +124,11 @@ def test_place_validate_rules():
     assert "상세 단락이 평서문으로 끝나지 않음" in pl.validate({**REC, "detail_ko": "첫 단락이다.\n둘째 단락"})
     assert "상세에 빈 단락" in pl.validate({**REC, "detail_ko": "첫 단락이다.\n\n셋째 단락이다."})
     assert "금지어 '입장료'" in pl.validate({**REC, "detail_ko": "입장료는 비싸다.\n둘째 단락이다."})
+    # 금지어를 품은 바른 용어는 세지 않는다(D-075 B12). 예외 구절 밖의 금지어는 그대로 잡는다
+    assert pl.validate({**REC, "summary_ko": "낭만주의 양식의 정원이다."}) == []
+    assert pl.validate({**REC, "detail_ko": "UEFA 유로파리그 결승이 열렸다.\n둘째 단락이다."}) == []
+    assert "금지어 '낭만'" in pl.validate({**REC, "summary_ko": "낭만주의 양식의 낭만적인 정원이다."})
+    assert "금지어 '유로'" in pl.validate({**REC, "summary_ko": "유로파리그 결승의 표는 50유로였다."})
     assert "요약 없음" in pl.validate({**REC, "summary_ko": ""}) and any("200자 초과" in p for p in pl.validate({**REC, "summary_ko": "가" * 200 + "다."}))
 
 
