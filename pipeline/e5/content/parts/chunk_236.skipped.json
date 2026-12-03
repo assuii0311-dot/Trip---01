@@ -10,5 +10,9 @@
  {
   "id": "osm:n12588099631",
   "reason": "이름(Roque de las Nieves, 바위)과 분류(nature)는 자연 지형인데 출처(위키보이지 'Western Gran Canaria')는 16세기 플랑드르 화가의 세 폭 제단화가 있는 작은 성당을 설명해 서로 다른 대상을 가리킨다. 출처의 성당은 앱에 이미 있는 Ermita de Nuestra Señora de las Nieves(Q5835985, 아가에테)로 보인다(추정)."
+ },
+ {
+  "id": "Q5861674",
+  "reason": "축제(종교 행사)다. 장소가 아니므로 건너뛴다(D-075 B8, T-079 단계 2에서 뺌)."
  }
 ]
