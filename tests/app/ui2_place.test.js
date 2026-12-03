@@ -1,7 +1,7 @@
 // 2판 장소 설명 펼침의 순수 함수(T-078 4단계): 명칭 병기, 분류, 검증, 영업시간·가격, 예약 제안, 원문 대체, 출처 표기(1판과 같은 문구), 구글맵 링크, 대안 장소
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, mapLinks, cityQueryName, altRows } from "../../app/src/ui2/placemodel.js";
+import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows } from "../../app/src/ui2/placemodel.js";
 import { reservationHint } from "../../app/src/engines/e2.js";
 
 // 고정 입력: data/places_tier1.json.gz·places_tier2/Q2807.json.gz(2026-11-25 기준)와 data/e5/places(2026-11-15 생성)에서 옮겼다. 필요한 칸만 남겼다
@@ -139,6 +139,27 @@ test("ui2 place: 출처 표기(1판 상세와 같은 문구와 링크)", () => {
   assert.equal(baseSourceView(PRADO).text, "출처: Wikidata(CC0) · Wikivoyage(CC BY-SA 4.0)"); // 원문 샤드에서 문서를 못 찾으면 문서 이름 없이
   assert.equal(baseSourceView(SERVANDO).text, "출처: Wikidata(CC0) · © OpenStreetMap contributors(ODbL)");
   assert.deepEqual(baseSourceView(CUSTOM), { text: "", links: [] }); // 직접 추가한 장소에는 출처가 없다
+});
+
+test("ui2 place: 라이선스 링크(D-078 E5, data/LICENSE-DATA.md와 같은 주소, 그 장소가 쓰는 데이터만)", () => {
+  const keys = (a) => a.map((x) => x.label);
+  assert.deepEqual(keys(licenseLinks(PRADO, { ko: KO_PRADO })), ["CC0 1.0", "CC BY-SA 4.0"]); // Wikidata + Wikivoyage·생성 설명
+  assert.deepEqual(keys(licenseLinks(DEBOD)), ["CC0 1.0", "ODbL 1.0", "CC BY-SA 4.0"]);
+  assert.deepEqual(keys(licenseLinks(SERVANDO)), ["CC0 1.0", "ODbL 1.0"]); // 한국어 설명도 Wikivoyage도 없다
+  assert.deepEqual(keys(licenseLinks(SERVANDO, { ko: KO_PRADO })), ["CC0 1.0", "ODbL 1.0", "CC BY-SA 4.0"]); // 생성 설명은 CC BY-SA 4.0
+  assert.deepEqual(keys(licenseLinks(TXAKO)), ["CC0 1.0"]);
+  assert.deepEqual(keys(licenseLinks(TXAKO, { fallbackWv: true })), ["CC0 1.0", "CC BY-SA 4.0"]); // Wikivoyage 원문 앞부분을 보일 때
+  assert.deepEqual(licenseLinks(CUSTOM), []); // 직접 추가한 장소
+  assert.deepEqual(licenseLinks(null), []);
+  // 주소는 data/LICENSE-DATA.md의 링크와 같다
+  assert.deepEqual(Object.values(LICENSES).map((x) => x.url), ["https://creativecommons.org/publicdomain/zero/1.0/", "https://opendatacommons.org/licenses/odbl/1-0/", "https://creativecommons.org/licenses/by-sa/4.0/"]);
+});
+
+test("ui2 place: 원문에 소수가 있는 가격은 원문대로(D-078 E4, 반올림하지 않는다)", () => {
+  assert.equal(priceView({ price: { eur: 8.5, raw: "€8.5", free: false, src: "wikivoyage" } }).value, "€8.50");
+  assert.equal(priceView({ price: { eur: 4.2, raw: "4,2€", free: false, src: "wikivoyage" } }).value, "€4.20");
+  assert.equal(priceView({ price: { eur: 12, raw: "€12", free: false, src: "wikivoyage" } }).value, "€12"); // 정수에는 소수점을 붙이지 않는다
+  assert.equal(priceView({ price: { eur: 12, raw: "€12", free: false, src: "wikivoyage" } }).orig, ""); // 값과 같은 원문은 다시 보이지 않는다
 });
 
 test("ui2 place: 구글맵 링크 2개(1판과 같은 형식)와 대안 장소(점수 없이)", () => {

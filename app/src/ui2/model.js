@@ -69,8 +69,23 @@ export function cityRows(order = [], days = [], nightsOf = () => 1) {
   });
 }
 
-/** 떠 있는 단추의 여행 이름. 여행에 이름 항목이 없으므로 여행지와 일수로 만든다(데이터에 없는 이름은 짓지 않는다) */
-export function tripLabel(names = [], dayCount = 0) {
+/** 여행 이름 칸의 최대 글자 수(D-078 E1). 추정: 폰 떠 있는 단추에 한 줄로 들고 넘치면 말줄임으로 자르므로 넉넉히 40자 */
+export const TRIP_NAME_MAX = 40;
+/**
+ * 계획의 여행 이름(trip.name, D-078 E1)을 화면에 쓸 꼴로: 앞뒤 공백을 떼고 줄바꿈·연속 공백을 한 칸으로, TRIP_NAME_MAX자까지.
+ * 이름 항목이 없는 예전 계획·공유 계획이나 문자열이 아닌 값은 빈 문자열(자동 이름을 쓴다)
+ */
+export function tripName(v) {
+  if (typeof v !== "string") return "";
+  return [...v.replace(/\s+/g, " ").trim()].slice(0, TRIP_NAME_MAX).join("").trim();
+}
+/**
+ * 떠 있는 단추의 여행 이름. 사용자가 여행 시트에서 붙인 이름(name)이 있으면 그 이름, 없으면(비우면) 여행지와 일수로 만든 자동 이름
+ * "마드리드 외 4곳 · 10일"(D-078 E1. 데이터에 없는 이름은 짓지 않는다)
+ */
+export function tripLabel(names = [], dayCount = 0, name = "") {
+  const own = tripName(name);
+  if (own) return own;
   if (!names.length) return "새 여행";
   const head = names.length > 1 ? `${names[0]} 외 ${names.length - 1}곳` : names[0];
   return dayCount > 0 ? `${head}${names.length > 1 ? " · " : " "}${dayCount}일` : head;

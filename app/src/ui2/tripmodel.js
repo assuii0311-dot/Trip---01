@@ -198,8 +198,11 @@ export function tripErrors(trip = {}) {
 
 /**
  * 맨 아래 단추의 동작(문서 03 4.3): 일정이 있으면 "다시 만들기"(regen), 일정이 없고 고른 장소가 있으면 "만들기"(generate),
- * 고른 장소가 없으면 일정 모드 개요로 가기만 한다(go: 개요에서 장소 모드로 이어 간다. 1판 S1의 "장소 고르러 가기"와 같은 자리)
+ * 고른 장소가 없으면 "장소 고르러 가기"(pick: 장소 모드로 보낸다. D-078 E8, 1판 S1의 "장소 고르러 가기"와 같은 이름).
+ * 여행 시트, 일정 모드 개요, 숙박 모드의 맨 아래 단추가 쓴다(장소 모드는 고를 때까지 "일정 만들기"를 누를 수 없게 둔다)
  */
 export function tripAction({ hasItinerary = false, selectionCount = 0 } = {}) {
-  return hasItinerary ? "regen" : selectionCount > 0 ? "generate" : "go";
+  return hasItinerary ? "regen" : selectionCount > 0 ? "generate" : "pick";
 }
+/** 맨 아래 단추의 이름(tripAction의 값마다) */
+export const ACTION_LABEL = { regen: "일정 다시 만들기", generate: "일정 만들기", pick: "장소 고르러 가기" };

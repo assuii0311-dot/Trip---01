@@ -165,6 +165,25 @@ export function baseSourceView(p, wvPage = null) {
   return { text: parts.length || links.length ? `출처: ${parts.join(" · ")}` : "", links };
 }
 
+/** 데이터 라이선스 원문 주소(data/LICENSE-DATA.md와 같은 주소, D-025). 누를 때만 여는 링크다(앱이 부르는 외부 호출이 아니다) */
+export const LICENSES = {
+  cc0: { label: "CC0 1.0", url: "https://creativecommons.org/publicdomain/zero/1.0/" },
+  odbl: { label: "ODbL 1.0", url: "https://opendatacommons.org/licenses/odbl/1-0/" },
+  bysa: { label: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/" },
+};
+/**
+ * 펼친 장소 설명의 라이선스 링크(D-078 E5, 문서 04 9절). 그 장소 설명에 쓰인 데이터의 라이선스만, CC0 → ODbL → CC BY-SA 차례로 한 번씩.
+ * Wikidata(src.wd) → CC0 1.0, OpenStreetMap(src.osm) → ODbL 1.0, Wikivoyage(src.wv, Wikivoyage 영업시간·가격 참고값, 원문 앞부분) → CC BY-SA 4.0,
+ * 한국어 생성 설명(ko, 위키백과·위키보야지를 바탕으로 만든 글) → CC BY-SA 4.0. fallbackWv: 한국어 설명 대신 Wikivoyage 원문 앞부분을 보이는가.
+ * 돌려주는 값: [{key, label, url}]
+ */
+export function licenseLinks(p, { ko = null, fallbackWv = false } = {}) {
+  const s = (p && p.src) || {};
+  const wvRef = (p && p.hrs_src === "wikivoyage") || (p && p.price && p.price.src === "wikivoyage");
+  const keys = [s.wd && "cc0", s.osm && s.osm.length && "odbl", ((s.wv && s.wv.length) || wvRef || fallbackWv || ko) && "bysa"].filter(Boolean);
+  return keys.map((k) => ({ key: k, ...LICENSES[k] }));
+}
+
 // ── 구글맵 링크 2개(1판과 같은 형식, D-035. 사용자가 열 때만 나가는 링크) ──
 /**
  * cityName: 장소가 든 도시의 원어 이름(1판: es → local → en). 돌려주는 값: {place: 이름 검색 링크(이름이 없으면 null), coord: 좌표 링크(좌표가 없으면 null)}

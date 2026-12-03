@@ -52,6 +52,23 @@ export function reorderPinned(days = {}, date, order = []) {
   return next.every((id, i) => id === pinned[i]) ? days : { ...days, [date]: next };
 }
 
+/** 장소를 직접 배치한 날짜(plan.days에서 그 장소가 든 날). 없으면 null(일정 생성이 날짜를 정한 장소) */
+export function pinnedDate(days = {}, id) {
+  for (const [date, ids] of Object.entries(days || {})) if (Array.isArray(ids) && ids.includes(id)) return date;
+  return null;
+}
+/**
+ * 블록 메뉴의 "고른 곳은 두고 날짜만 풀기"(D-078 E19, 1판 S4의 "미배치로 ✕") 줄. 1판처럼 직접 배치한 장소(plan.days)만 풀 수 있다.
+ * pinned: 직접 배치한 날짜(pinnedDate), locked: 잠근 장소(다시 만들어도 그 날에 둔다. 날짜만 풀어도 그 날에 남으므로 먼저 잠금을 풀게 한다. 1판의 잠금은 일정표에, 미배치로는 배치 화면에 따로 있었다),
+ * propose: 서브 수립자(제안으로 보낸다), busy: 일정을 만드는 중. 돌려주는 값: {label, sub, disabled}
+ */
+export function unpinView({ pinned = null, locked = false, propose = false, busy = false } = {}) {
+  const label = propose ? "날짜만 풀기 제안" : "고른 곳은 두고 날짜만 풀기";
+  if (!pinned) return { label, sub: "날짜를 직접 정하지 않은 장소입니다. 일정을 만들 때 날짜가 정해집니다", disabled: true };
+  if (locked) return { label, sub: propose ? "잠근 장소입니다. 메인 수립자가 잠금을 풀어야 날짜를 풀 수 있습니다" : "잠근 장소입니다. 잠금을 풀어야 날짜를 풀 수 있습니다", disabled: true };
+  return { label, sub: propose ? "고른 장소에 두고 날짜 지정만 풀자고 제안합니다" : "고른 장소에 두고 날짜 지정만 풀어 일정을 다시 만듭니다", disabled: !!busy };
+}
+
 /**
  * 하루만 다시 계산한 일정(newDay: E4 generate가 그날 하루로 만든 결과)을 전체 일정에 넣는다. 그날의 도시 사이 이동(intercity)은 그대로 두고,
  * 새로 시간이 모자라 빠진 장소는 날짜에 들지 못한 장소(overflow)에 "시간 부족"으로 더한다. 다른 날과 이미 있던 overflow는 그대로다

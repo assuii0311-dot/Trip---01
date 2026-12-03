@@ -74,7 +74,7 @@ export function syncStatus({ connected = false, dirty = false, stale = false, co
 }
 
 /**
- * 공유 링크(1판 S7과 같은 형식): 앱 주소(경로까지) + ?repo=저장소. 미리 보기 매개변수(?ui=2)와 Key는 넣지 않는다.
+ * 공유 링크(1판 S7과 같은 형식): 앱 주소(경로까지) + ?repo=저장소. 화면 판 매개변수(?ui=)와 Key는 넣지 않는다(받는 사람은 기본 화면인 2판으로 연다, T-078 10단계).
  * loc: {origin, pathname}. 저장소가 없으면 null
  */
 export function shareUrl(cfg, loc) {
@@ -210,8 +210,8 @@ export function resultText(label, { message = null, err = null } = {}) {
   return { ok: false, text: `${label} 실패: ${hint ? `${hint} (${raw})` : raw}` };
 }
 
-/** 앱 정보(1판 S8에서 개발용 묶음 번호를 뺐다) */
-export const APP_NAME = "Trip01 v0.1";
+/** 앱 정보(1판 S8에서 개발용 묶음 번호를 뺐다). 판 번호(1판의 "v0.1")는 근거가 확인되지 않아 이름만 둔다(D-078 E12) */
+export const APP_NAME = "Trip01";
 export const ROLE_HELP = "메인 수립자는 편집·저장·승인, 서브 수립자는 열람과 제안을 하고, 공유자는 열람만 합니다.";
 /** 화면에 보이면 안 되는 개발용 표시(테스트와 점검용): 설계 문서 번호 (E7)·(R-27)·(R-09)·(D-011), 묶음 번호, 엔진 이름 */
 export const DEV_TEXT = /\((?:E\d|R-\d+|D-\d+|F-\d+|P-\d+)\)|묶음\s*\d|\bE[1-7]\b|\bR-\d+\b|\bD-\d{3}\b/;

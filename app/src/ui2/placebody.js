@@ -11,7 +11,7 @@ import { md5 } from "../util/hash.js";
 import { makeSpeaker } from "../util/speech.js";
 import { hasPlaceKoShard } from "../data/places.js";
 import { reservationHint } from "../engines/e2.js";
-import { nameView, categoryView, verifyView, topChecks, hoursView, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, mapLinks, cityQueryName, altRows } from "./placemodel.js";
+import { nameView, categoryView, verifyView, topChecks, hoursView, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows } from "./placemodel.js";
 
 /** 파이프라인과 같은 샤드 키: md5(id)의 앞 두 자리(1판 s6_detail.js md5Prefix와 같다) */
 const shardOf = (id) => md5(String(id)).slice(0, 2);
@@ -86,6 +86,8 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
   const alts = altRows(t.placeAltsOf(id));
   const notes = (t.plan.notes || []).filter((n) => n.placeId === id);
   const gen = genNoteView(ko), base = baseSourceView(p, src && src.en ? src.en.page : null);
+  // 라이선스 링크(D-078 E5): 출처 줄 아래에 그 장소 설명이 쓴 데이터의 라이선스 원문 링크. 메뉴의 "데이터 라이선스 전문 보기"는 그대로 둔다
+  const lic = licenseLinks(p, { ko, fallbackWv: !!fb && !!src && !src.none && !!(src.en || src.es) });
 
   // 분류 줄(1판 상세의 칩). 블록 아래에서는 맨 위, 이름 머리가 있으면 이름 아래
   const catLine = html`<p class="u2-pb-cat">${cat.icon && html`<${Icon} name=${cat.icon} size=${16} />`}<span>${cat.items.length ? cat.items.map((x, i) => html`${i > 0 && " · "}<span class="u2-nw" key=${i}>${x}</span>`) : "분류 없음"}</span></p>`;
@@ -162,5 +164,6 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
     <p class="u2-pb-ver">${ver.warn ? html`<${Tag} kind="check">${ver.cv}</${Tag}>` : html`<span>${ver.cv}</span>`}${d && d.confidence && html`<span> · 설명 신뢰도 ${d.confidence}</span>`}</p>
     ${gen && html`<p class="u2-pb-src">${gen.lead}${gen.links.map((l, i) => html`${i > 0 && ", "}<a href=${l.url} target="_blank" rel="noopener">${l.label}</a>`)}${gen.wikidata && html`${gen.links.length > 0 && ", "}Wikidata 설명`}${gen.tail}</p>`}
     ${(base.text || base.links.length > 0) && html`<p class="u2-pb-src">${base.text}${base.links.map((l) => html` · <a href=${l.url} target="_blank" rel="noopener">${l.label}</a>`)}</p>`}
+    ${lic.length > 0 && html`<p class="u2-pb-src u2-pb-lic">라이선스: ${lic.map((l, i) => html`${i > 0 && " · "}<a key=${l.key} href=${l.url} target="_blank" rel="noopener license" aria-label=${`${l.label} 라이선스 전문(새 창)`}>${l.label}</a>`)}</p>`}
   </div>`;
 }

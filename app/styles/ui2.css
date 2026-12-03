@@ -583,6 +583,8 @@
 .ui2 .u2-pb-ver { margin-top: 10px; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
 .ui2 .u2-pb-src { margin-top: 4px; font-size: var(--fs-label); line-height: 22px; color: var(--ink-2); overflow-wrap: anywhere; }
 .ui2 .u2-pb-src a { padding: 15px 0; color: var(--blue); text-underline-offset: 2px; }
+/* 라이선스 링크(D-078 E5): 이름이 짧아("CC0 1.0") 누름 영역을 44px 이상으로 넓히고, 음수 여백으로 줄 높이는 그대로 둔다 */
+.ui2 .u2-pb-lic a { display: inline-block; min-width: var(--tap); padding: 11px 0; margin: -11px 0; text-align: center; white-space: nowrap; }
 /* 대안 장소에서 돌아가기 */
 .ui2 .u2-pb-back { display: flex; align-items: center; gap: 4px; min-height: var(--tap); margin: -8px 0 0 -4px; padding-right: 8px; font-size: var(--fs-sub); font-weight: 700; color: var(--blue); }
 /* 이동 막대: 점선 막대 + "도보 11분 · 900m" + 계산/추정 */
@@ -929,6 +931,11 @@
 .ui2 .u2-rt-c { display: inline-flex; align-items: center; gap: 3px; margin-right: 3px; white-space: nowrap; }
 .ui2 .u2-rt-c > .u2-ic { flex: none; color: var(--ink-2); }
 .ui2 .u2-rt .u2-ph { font-size: var(--fs-tag); line-height: 18px; font-weight: 500; color: var(--ink-2); }
+/* 여행 이름(D-078 E1): 이름 칸과 아래 안내 한 줄. 비운 칸의 안내 글(자동 이름)은 보조색으로 대비 4.5:1 이상 */
+.ui2 .u2-frow.u2-rname { grid-template-columns: 58px minmax(0, 1fr); padding: 6px 0 2px; border-bottom: 0; }
+.ui2 .u2-rname .u2-input { width: 100%; min-width: 0; font-size: var(--fs-body); }
+.ui2 .u2-rname .u2-input::placeholder { color: var(--ink-2); opacity: 1; }
+.ui2 .u2-fnote { margin: 0 0 6px 64px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .ui2 .u2-find { grid-column: 2; grid-row: 1; height: var(--tap); display: flex; align-items: center; }
 .ui2 .u2-find > span { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px 0 8px; border-radius: 16px; background: #fff; color: var(--blue); box-shadow: inset 0 0 0 1.5px rgba(65, 98, 124, .35); font-size: var(--fs-tag); font-weight: 700; white-space: nowrap; transition: background .25s, color .25s; }
 .ui2 .u2-find[aria-expanded="true"] > span { background: var(--blue); color: var(--on-blue); box-shadow: none; }

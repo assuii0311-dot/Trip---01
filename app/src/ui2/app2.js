@@ -21,6 +21,8 @@
 // 가운데 시트, 오른쪽 장소 설명·비용(숙박 모드는 전체 일정 대안), 모드 구분 단추는 화면 위 가운데). 여행 시트는 3열에서 오른쪽 자리에 두고 지도가 왼쪽·가운데를 함께 쓴다.
 // 작은 시트(확인·메뉴)는 넓은 화면에서 가운데 카드로 뜬다(CSS). 키보드: 덮개를 닫으면 연 단추로 초점을 돌리고, 메뉴가 열린 동안 Tab은 메뉴 단추와 메뉴 판 안에서만 돈다.
 // 모드를 바꿔도 펼친 설명이 남는다(nav2.switchMode2). 하루 안 순서 바꾸기·끌어 놓기는 plan.js.
+// 10단계(D-078): 2판이 기본 화면이다(main.js, 1판은 ?ui=1). 여행 이름(trip.name, 비우면 자동 이름), 고른 장소가 없을 때 "장소 고르러 가기"(여행 시트·개요·숙박 모드 → 장소 모드),
+// 숙박 구역만 바꿔도 "일정 다시 만들기" 점(controller.zoneDrift). 뒤로 가기는 여행 시트·메뉴를 닫고(덮개), 고른 날짜를 다시 누르면 개요로 간다(DateStrip, 문서 03 4.1).
 import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { useTripController } from "./controller.js";
 import { applyNav2, navToHash2, hashToNav2, isNewEntry2, sanitizeNav2, saveNav2, initialNav2, pendingNav2, restoreNav2, switchMode2, listKey2 } from "../state/nav2.js";
@@ -33,9 +35,9 @@ import { overviewScene, dayScene } from "./mapmodel.js";
 import { Overview, DayView, PlanSheets, usePlanUi, itinDayOf, PlanSide, CostCard } from "./plan.js";
 import { usePlacesView, PlacesView, PlacesFooter, PlacesSide } from "./places.js";
 import { useStayView, StayView, StaySide } from "./stay.js";
-import { altRows } from "./staymodel.js";
+import { altRows, driftState } from "./staymodel.js";
 import { useTripView, TripSheet, TripFooter } from "./trip.js";
-import { tripAction } from "./tripmodel.js";
+import { tripAction, ACTION_LABEL } from "./tripmodel.js";
 import { destName } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { KIND_LABEL, MEMO_MAX } from "../engines/e7/proposals.js";
@@ -69,8 +71,8 @@ function ConflictDialog({ t }) {
   </section>`;
 }
 
-/** 1판 화면 주소(?ui=2를 뺀다. 공유 링크의 ?repo= 같은 다른 값은 남긴다) */
-const v1Href = () => { try { const u = new URL(location.href); u.searchParams.delete("ui"); return u.pathname + u.search; } catch { return "./"; } };
+/** 1판 화면 주소(T-078 10단계: 2판이 기본이라 ?ui=1을 붙인다. 공유 링크의 ?repo= 같은 다른 값은 남기고, 2판의 #주소는 1판이 읽지 않으므로 뺀다) */
+const v1Href = () => { try { const u = new URL(location.href); u.searchParams.set("ui", "1"); return u.pathname + u.search; } catch { return "./?ui=1"; } };
 
 export function App2({ data, loader }) {
   const goRef = useRef(null);
@@ -167,10 +169,11 @@ export function App2({ data, loader }) {
   // --- 화면에 보일 값 ---
   const cityName = (id) => { const c = t.cityById(id); return c ? destName(c) : id; };
   const names = cityIds.map(cityName);
-  const label = tripLabel(names, trip.start && trip.end ? dayCount : 0);
+  const label = tripLabel(names, trip.start && trip.end ? dayCount : 0, trip.name); // 붙인 이름이 있으면 그 이름, 없으면 자동 이름(D-078 E1)
   const runs = dayRuns(t.days);
   const rows = cityRows(cityIds, t.days, t.nightsOf);
-  const drifted = t.drift.missing.length + t.drift.removed.length > 0 || t.dayDrift; // 일정을 만든 뒤 고른 장소나 날짜별 여행지(박 수·순서)가 달라졌다(문서 03 4.1의 점)
+  // 일정을 만든 뒤 고른 장소, 날짜별 여행지(박 수·순서), 숙박 구역(D-078 E11)이 달라졌다(문서 03 4.1의 점)
+  const drifted = driftState(t).any;
   const overlay = nav.overlay;
   const tripOpen = overlay === "trip" || forced; // 여행 만들기·고치기 시트(덮개). 새 여행을 만드는 중이면 메뉴를 열어도 그 아래에 둔다
   // 넓은 화면 배치(T-078 9단계): 화면 폭으로 폰·2열·3열을 고르고, 내용의 자리(slots)를 정한다
@@ -198,18 +201,25 @@ export function App2({ data, loader }) {
   /**
    * 여행 시트 맨 아래 "일정 만들기"·"일정 다시 만들기"(문서 03 3절·4.3): 입력을 확인하고(1판 S1의 검증) 일정 모드 개요로 간다.
    * 일정이 있으면 다시 만들고(되돌리기 알림, 장소·숙박 모드의 "일정 다시 만들기"와 같다), 일정이 없고 고른 장소가 있으면 만든다(1판 "일정 생성").
-   * 고른 장소가 없으면(새 여행) 개요로 가서 장소 모드로 이어 가게 알린다(1판 S1의 "장소 고르러 가기"가 요약 화면으로 간 것과 같은 자리)
+   * 고른 장소가 없으면(새 여행) 단추가 "장소 고르러 가기"이고 장소 모드로 보낸다(D-078 E8, 1판 S1의 "장소 고르러 가기"). 도시는 보던 도시(여행지에 있으면), 없으면 첫 여행지
    */
   const makeTrip = async () => {
     if (!t.canEdit) { t.deny(); return; }
     if (t.genBusy || !tv.check()) return;
     const act = tripAction({ hasItinerary: !!t.getPlan().itinerary, selectionCount: t.getPlan().selection.length });
     setNewTrip(false);
+    if (act === "pick") {
+      const dests = t.getPlan().trip.cities || [], cur = navRef.current.city;
+      leaveTrip({ mode: "places", day: null, place: null, city: cur && dests.includes(cur) ? cur : dests[0] || null });
+      t.notify("여행을 만들었습니다. 가 볼 곳을 고른 뒤 맨 아래 \"일정 만들기\"를 누르세요.");
+      return;
+    }
     leaveTrip({ mode: "plan", day: null, place: null });
     if (act === "regen") await t.withUndoAsync("일정을 다시 만들었습니다.", () => t.runGenerate());
-    else if (act === "generate") await t.runGenerate();
-    else t.notify("여행을 만들었습니다. 장소 모드에서 가 볼 곳을 고르면 일정을 만들 수 있습니다.");
+    else await t.runGenerate();
   };
+  /** 고른 장소가 없을 때의 "장소 고르러 가기"(D-078 E8): 일정 모드 개요·숙박 모드의 맨 아래 단추. 모드 구분 단추의 "장소"와 같다(모드마다 기억한 자리) */
+  const toPlaces = () => go(switchMode2(navRef.current, "places"));
   /** 새 여행을 만드는 중에 왼쪽 위 "새 여행"을 누르면 시트 맨 위로(닫을 수 없다, 시안 B2) */
   const tripTop = () => { const sc = typeof document !== "undefined" && document.querySelector(".ui2 .u2-sheet .u2-scroll"); if (sc) try { sc.scrollTo({ top: 0, behavior: "smooth" }); } catch { sc.scrollTop = 0; } };
   // 날짜를 고른 순간의 반짝임(문서 04 7절). 사용자가 고를 때만 값을 바꾸고, 뒤로 가기로 바뀐 날에는 비운다
@@ -318,13 +328,16 @@ export function App2({ data, loader }) {
     body = html`<${StayView} t=${t} sv=${sv} go=${go} ask=${ask} cityName=${cityName} side=${slots.right} />`;
   }
   // 일정이 아직 없으면 시트 맨 아래에 "일정 만들기" 하나(문서 04 4절: 아래 고정 단추는 시트 안 맨 아래에 하나만). 1판 S5의 "일정 생성"
+  // 고른 장소도 없으면 "장소 고르러 가기"(D-078 E8)로 장소 모드에 보낸다
   if (hasTrip && !tripOpen && !overlay && nav.mode === "plan" && !plan.itinerary && t.canEdit) {
-    footer = html`<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy || plan.selection.length === 0} onClick=${pui.actions.generate}>${t.genBusy ? "만드는 중…" : "일정 만들기"}</button>`;
+    footer = plan.selection.length === 0
+      ? html`<button type="button" class="u2-btn is-primary u2-btn-wide" onClick=${toPlaces}><${Icon} name="pin" size=${18} />${ACTION_LABEL.pick}</button>`
+      : html`<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy} onClick=${pui.actions.generate}>${t.genBusy ? "만드는 중…" : ACTION_LABEL.generate}</button>`;
   }
-  // 장소 모드의 맨 아래: "일정 만들기" 또는 "일정 다시 만들기"(문서 03 4.3. 1판 S3의 "일정 만들기 ▶")
+  // 장소 모드의 맨 아래: "일정 만들기" 또는 "일정 다시 만들기"(문서 03 4.3. 1판 S3의 "일정 만들기 ▶"). 고를 때까지는 누를 수 없다
   if (hasTrip && !tripOpen && !overlay && nav.mode === "places" && t.canEdit) footer = html`<${PlacesFooter} t=${t} pui=${pui} />`;
-  // 숙박 모드의 맨 아래: "일정 다시 만들기"(문서 03 4.3. 일정이 없으면 "일정 만들기"). 장소 모드와 같은 단추(바뀐 내용이 있으면 점)
-  if (hasTrip && !tripOpen && !overlay && nav.mode === "stay" && t.canEdit) footer = html`<${PlacesFooter} t=${t} pui=${pui} />`;
+  // 숙박 모드의 맨 아래: "일정 다시 만들기"(문서 03 4.3. 일정이 없으면 "일정 만들기", 고른 장소도 없으면 "장소 고르러 가기"). 장소 모드와 같은 단추(바뀐 내용이 있으면 점)
+  if (hasTrip && !tripOpen && !overlay && nav.mode === "stay" && t.canEdit) footer = html`<${PlacesFooter} t=${t} pui=${pui} onPick=${toPlaces} />`;
   const scrollKey = listKey2(nav, { trip: tripOpen, day }); // 모드별 목록 위치의 열쇠(nav2, T-078 9단계에서 옮김)
 
   // 메뉴가 열리면 제목으로 초점을 옮긴다(키보드·읽기 프로그램). 닫으면 펼친 묶음을 접는다(다음에 열 때 묶음 머리만 보인다)

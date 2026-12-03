@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DAYS, BUDGET, MEALS, addDays, dayDiff, weekStart, localToday, calendarWeeks, weekIndexOf, rowMonthDay, monthCaption, dateLabel, pickDay, nightsDays, periodText, josa,
-  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, airportShort, moreSummary, tripErrors, tripAction } from "../../app/src/ui2/tripmodel.js";
+  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL } from "../../app/src/ui2/tripmodel.js";
 import { pickScene, PICK_FRAME_M } from "../../app/src/ui2/mapmodel.js";
 import { destinationList, filterDestinations, searchOthers, tasteRanking, destViews, tasteReasons } from "../../app/src/util/destinations.js";
 import { emptyTrip, validateTrip } from "../../app/src/state/store.js";
@@ -150,10 +150,12 @@ test("입력 확인: 1판 validateTrip과 같은 조건, 기간·여행지 문�
   assert.deepEqual(tripErrors({ ...emptyTrip(), start: "2027-05-01", end: "2027-05-03", cities: ["Q2807"] }), {});
 });
 
-test("맨 아래 단추: 일정이 있으면 다시 만들기, 고른 장소가 있으면 만들기, 없으면 개요로", () => {
+test("맨 아래 단추: 일정이 있으면 다시 만들기, 고른 장소가 있으면 만들기, 없으면 장소 고르러 가기(D-078 E8)", () => {
   assert.equal(tripAction({ hasItinerary: true, selectionCount: 0 }), "regen");
   assert.equal(tripAction({ hasItinerary: false, selectionCount: 3 }), "generate");
-  assert.equal(tripAction({ hasItinerary: false, selectionCount: 0 }), "go");
+  assert.equal(tripAction({ hasItinerary: false, selectionCount: 0 }), "pick");
+  assert.equal(tripAction(), "pick");
+  assert.deepEqual(["regen", "generate", "pick"].map((k) => ACTION_LABEL[k]), ["일정 다시 만들기", "일정 만들기", "장소 고르러 가기"]);
 });
 
 test("여행지 고르기 지도 장면: 고른 순서 번호, 취향 원, 먼 섬은 틀에서 빼고, 고르거나 취향을 바꾸면 열쇠가 바뀐다", () => {

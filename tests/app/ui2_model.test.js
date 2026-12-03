@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dateParts, shortDate, longDate, periodTitle, nightsText, dayRangeText, dayRuns, cityRows, tripLabel, tripSubline } from "../../app/src/ui2/model.js";
+import { dateParts, shortDate, longDate, periodTitle, nightsText, dayRangeText, dayRuns, cityRows, tripLabel, tripSubline, tripName, TRIP_NAME_MAX } from "../../app/src/ui2/model.js";
+import { emptyPlan, migrate } from "../../app/src/state/plan.js";
+import { exportPlanJson, importPlanJson } from "../../app/src/engines/export.js";
 
 test("ui2 model: 날짜 표기(문서 04 9절)", () => {
   assert.deepEqual(dateParts("2027-05-01"), { y: 2027, m: 5, d: 1, dow: "토" });
@@ -52,4 +54,28 @@ test("ui2 model: 여행 이름과 보조 줄", () => {
   assert.equal(tripSubline({ start: "2027-05-01", end: "2027-05-01", people: 1, cityCount: 1 }), "2027년 · 당일 · 1명 · 도시 1곳");
   assert.equal(tripSubline({ start: "2027-12-30", end: "2028-01-02", people: 2, cityCount: 0 }), "2027~2028년 · 3박 4일 · 2명");
   assert.equal(tripSubline({ start: "", end: "", people: 2, cityCount: 3 }), "2명 · 도시 3곳");
+});
+
+test("ui2 model: 여행 이름 칸(D-078 E1): 붙인 이름이 먼저, 비우면 자동 이름", () => {
+  const five = ["마드리드", "톨레도", "코르도바", "세비야", "그라나다"];
+  assert.equal(tripLabel(five, 10, "엄마와 스페인"), "엄마와 스페인");
+  assert.equal(tripLabel(five, 10, ""), "마드리드 외 4곳 · 10일");
+  assert.equal(tripLabel(five, 10, "   "), "마드리드 외 4곳 · 10일"); // 공백만이면 비운 것
+  assert.equal(tripLabel(five, 10, undefined), "마드리드 외 4곳 · 10일"); // 이름 항목이 없는 예전 계획
+  assert.equal(tripLabel(five, 10, 42), "마드리드 외 4곳 · 10일"); // 문자열이 아니면 쓰지 않는다
+  assert.equal(tripLabel([], 0, "봄 여행"), "봄 여행"); // 여행지를 고르기 전에도 이름이 있으면 그 이름
+  assert.equal(tripName("  봄\n여행   둘째 주 "), "봄 여행 둘째 주");
+  assert.equal(tripName("가".repeat(TRIP_NAME_MAX + 5)).length, TRIP_NAME_MAX);
+  assert.equal(tripName(null), "");
+});
+
+test("ui2 model: 여행 이름 칸은 예전 저장 데이터·계획 파일과 함께 쓴다(D-078 E1)", () => {
+  // 이름이 없는 예전 계획: 읽어도 이름 항목이 생기지 않고 자동 이름을 쓴다
+  const old = migrate({ trip: { start: "2027-05-01", end: "2027-05-10", cities: ["Q2807"], people: 2 }, selection: [] });
+  assert.equal(old.trip.name, undefined);
+  assert.equal(tripLabel(["마드리드"], 10, old.trip.name), "마드리드 10일");
+  // 이름이 있는 계획: 기기 저장(migrate)과 계획 파일 내보내기·가져오기에서 그대로 남는다
+  const p = { ...emptyPlan(), trip: { ...emptyPlan().trip, name: "엄마와 스페인" } };
+  assert.equal(migrate(JSON.parse(JSON.stringify(p))).trip.name, "엄마와 스페인");
+  assert.equal(importPlanJson(exportPlanJson(p)).trip.name, "엄마와 스페인");
 });

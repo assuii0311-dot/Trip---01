@@ -68,8 +68,8 @@ test("메뉴: 저장 상태(메뉴 단추의 점, 머리 한 줄)", () => {
   assert.equal(syncStatus({ connected: true, role: "viewer" }).line, "연결됨 · 공유자(열람) · 최신");
 });
 
-test("메뉴: 공유 링크는 1판과 같은 형식(경로 + ?repo=). 미리 보기 ?ui=2와 Key는 넣지 않는다", () => {
-  const loc = { origin: "https://example.github.io", pathname: "/Trip---01/", search: "?ui=2", hash: "#menu" };
+test("메뉴: 공유 링크는 1판과 같은 형식(경로 + ?repo=). 화면 판 값(?ui=)과 Key는 넣지 않는다(받는 사람은 기본 화면인 2판)", () => {
+  const loc = { origin: "https://example.github.io", pathname: "/Trip---01/", search: "?ui=1", hash: "#menu" };
   assert.equal(shareUrl({ repo: "someone/trip-2027", key: "correct horse battery" }, loc), "https://example.github.io/Trip---01/?repo=someone%2Ftrip-2027");
   // 1판 S7: `${location.origin}${location.pathname}?repo=${encodeURIComponent(cfg.repo)}`
   const v1 = (cfg) => `${loc.origin}${loc.pathname}?repo=${encodeURIComponent(cfg.repo)}`;
@@ -187,6 +187,7 @@ test("메뉴: 개발용 문구(설계 문서 번호, 묶음 번호, 엔진 이�
   // 1판 화면에 있던 개발용 표시는 이 검사에 걸린다
   for (const s of ["여행 저장소 (E7)", "구글맵 일괄 저장 (R-27)", "계획 파일 (R-09)", "암호화된 파일만 올라갑니다(D-011)", "Trip01 v0.1 (묶음 9)"]) assert.match(s, DEV_TEXT, s);
   for (const s of [APP_NAME, ROLE_HELP, MYMAPS_NOTE, roleText("local"), syncStatus({ connected: false }).line, proposalNote("viewer"), proposalNote("local")]) assert.doesNotMatch(s, DEV_TEXT, s);
+  assert.equal(APP_NAME, "Trip01"); // 앱 정보는 이름만(판 번호는 근거가 없어 보이지 않는다, D-078 E12)
   // menu.js·menumodel.js의 화면 글(주석을 뺀 소스)에 개발용 표시와 데이터 통계(장소 수·1등급 수·도시 수)가 없다
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !/^\s*\/\//.test(l)).map((l) => l.replace(/\s\/\/ .*$/, "")).join("\n");
   for (const f of ["menu.js", "menumodel.js"]) {

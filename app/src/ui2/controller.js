@@ -22,7 +22,7 @@ import { makeProposal, applyProposal, describeProposal } from "../engines/e7/pro
 import { placeName } from "../data/places.js";
 import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews } from "../util/destinations.js";
-import { itineraryDaysDrift } from "./staymodel.js";
+import { itineraryDaysDrift, itineraryZoneDrift } from "./staymodel.js";
 import { reorderPinned, mergeDay } from "./ordermodel.js";
 import { josa } from "./tripmodel.js";
 
@@ -463,10 +463,12 @@ export function useTripController(data, loader, opts = {}) {
   const drift = itineraryDrift(plan);
   // 2판 추가(T-078 6단계, 문서 03 4.1): 일정을 만든 뒤 박 수·여행지 순서·기간이 바뀌어 날짜별 여행지가 달라졌는가. 1판 itineraryDrift는 고른 장소만 본다(1판 함수는 고치지 않는다)
   const dayDrift = itineraryDaysDrift(plan.itinerary, days);
+  // 2판 추가(T-078 10단계, D-078 E11): 일정을 만든 뒤 숙박 구역(그 도시 날들의 출발점 origin)만 바뀌었는가
+  const zoneDrift = itineraryZoneDrift(plan.itinerary, days);
 
   return {
     // 상태
-    plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift,
+    plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift, zoneDrift,
     // 계산값
     prof, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, dViews, tripAlts, pickedBy, interLeg,
     getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),

@@ -1,7 +1,8 @@
 // 2판 장소 모드의 순수 함수(T-078 5단계): 머리말, 도시 소개 한 줄, 범주 칩, 추천 두 묶음과 근거, 확인 필요, 그 밖에 고른 곳, 지도 핀, 직접 추가 입력
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_LIMIT, PIN_LIMIT, BALANCE_LABEL, placesEyebrow, cityIntro, matchesCat, categoryChips, rowChecks, recGroups, allWhy, rowView, extraIds, pinsOf, pickedCount, parseCustom, allCountText } from "../../app/src/ui2/placesmodel.js";
+import { ALL_LIMIT, PIN_LIMIT, BALANCE_LABEL, placesEyebrow, cityIntro, matchesCat, categoryChips, rowChecks, listChecks, recGroups, allWhy, rowView, extraIds, pinsOf, pickedCount, parseCustom, allCountText } from "../../app/src/ui2/placesmodel.js";
+import { hoursView } from "../../app/src/ui2/placemodel.js";
 import { recommend } from "../../app/src/engines/e2.js";
 import { addCustomPlace, emptyPlan } from "../../app/src/state/plan.js";
 
@@ -64,6 +65,15 @@ test("장소 모드: 확인 필요(영업시간 정보 없음, 검증되지 않�
   assert.deepEqual(rowChecks(null), []);
 });
 
+test("장소 모드: 목록 줄에는 '영업시간 정보 없음'을 보이지 않는다(D-078 E7, 펼친 설명과 타임라인에만)", () => {
+  assert.deepEqual(listChecks(PRADO), []);
+  assert.deepEqual(listChecks(SOL), []);
+  assert.deepEqual(listChecks(TXAKO), ["검증되지 않은 장소"]);
+  assert.deepEqual(listChecks(null), []);
+  // 펼친 설명은 그대로 영업시간 확인 필요를 보인다(placemodel.hoursView: 원문이 없으면 "정보 없음")
+  assert.equal(hoursView(SOL).check, "정보 없음");
+});
+
 test("장소 모드: 추천 두 묶음(인기·취향)과 근거. 묶음과 수는 E2 결과 그대로(1판 S3와 같다)", () => {
   const recs = recommend(ALL, { tastes: ["museum"], dayCapacity: 4, days: 1, balance: "balance" });
   const g = recGroups(recs, { tastes: ["museum"], categories: CATS });
@@ -100,7 +110,8 @@ test("장소 모드: 전체 후보 줄의 근거와 장소 줄", () => {
   assert.deepEqual(rowView(PRADO).line, { text: PRADO.line, lang: "ko" });
   assert.deepEqual(rowView(SOL).line, { text: "square in Madrid, Spain", lang: "en" }); // 한국어가 없으면 Wikidata 설명 원문(영어 → 스페인어)
   assert.deepEqual(rowView(SOL, ["", null, "광장·거리"]).why, ["광장·거리"]);
-  assert.deepEqual(rowView(TXAKO).checks, ["영업시간 정보 없음", "검증되지 않은 장소"]);
+  assert.deepEqual(rowView(TXAKO).checks, ["검증되지 않은 장소"]); // 목록 줄에는 영업시간 정보 없음을 보이지 않는다(D-078 E7)
+  assert.deepEqual(rowView(SOL).checks, []);
 });
 
 test("장소 모드: 그 밖에 고른 곳(목록에 없는 이 도시의 고른 곳, 빼도 이 보기에서는 남는다)", () => {

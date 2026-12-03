@@ -147,6 +147,44 @@ export function itineraryDaysDrift(itinerary, days = []) {
   return a.some((d, i) => !d || !b[i] || d.date !== b[i].date || d.cityId !== b[i].cityId);
 }
 
+/** 두 좌표가 같은 곳인가(숫자로 읽을 수 없으면 판단하지 않는다: null) */
+const sameSpot = (a, b) => {
+  const la = Number(a && a.lat), lo = Number(a && a.lon), lb = Number(b && b.lat), mb = Number(b && b.lon);
+  if (!a || !b || a.lat == null || b.lat == null || ![la, lo, lb, mb].every(Number.isFinite)) return null;
+  return Math.abs(la - lb) < 1e-7 && Math.abs(lo - mb) < 1e-7;
+};
+/**
+ * 일정을 만든 뒤 숙박 구역(하루의 출발점)이 바뀌었는가(문서 03 4.1의 점, D-078 E11).
+ * 일정 생성은 그 도시 날들을 고른 숙박 구역(없으면 도시 중심)에서 시작한다(controller.buildDays의 origin → E4 placeDay). 만든 일정의 날에도 그 출발점(origin)이 남는다.
+ * 같은 날짜·같은 여행지인 날 가운데 출발점 좌표가 달라진 날이 있으면 참. 날짜별 여행지가 바뀐 것은 itineraryDaysDrift가 본다.
+ * 출발점이 없거나 좌표를 읽을 수 없는 날(예전 일정)은 견주지 않는다. itinerary: plan.itinerary, days: [{date, cityId, origin: {lat, lon}}]
+ */
+export function itineraryZoneDrift(itinerary, days = []) {
+  if (!itinerary || !Array.isArray(itinerary.days)) return false;
+  const now = new Map((days || []).filter(Boolean).map((d) => [d.date, d]));
+  return itinerary.days.some((d) => {
+    const b = d && now.get(d.date);
+    return !!b && b.cityId === d.cityId && sameSpot(d.origin, b.origin) === false;
+  });
+}
+
+/** 점을 찍은 까닭의 주어(DriftLine 문구): "고른 장소가", "고른 장소와 숙박 구역이", "고른 장소, 날짜별 여행지(박 수·순서)와 숙박 구역이" */
+export function driftSubject({ picks = false, days = false, zone = false } = {}) {
+  const items = [picks && "고른 장소", days && "날짜별 여행지(박 수·순서)", zone && "숙박 구역"].filter(Boolean);
+  if (!items.length) return "";
+  const last = items[items.length - 1], mark = last === "숙박 구역" ? "이" : "가";
+  return items.length === 1 ? last + mark : `${items.slice(0, -1).join(", ")}와 ${last}${mark}`;
+}
+/**
+ * 일정을 만든 뒤 바뀐 것(문서 03 4.1: 일정 모드 칸과 "일정 다시 만들기"의 점). src: controller의 값 {drift: {missing, removed}, dayDrift, zoneDrift}.
+ * 돌려주는 값: {picks: 고른 장소, days: 날짜별 여행지, zone: 숙박 구역(D-078 E11), any, subject: DriftLine 문구의 주어}
+ */
+export function driftState(src = {}) {
+  const d = (src && src.drift) || {};
+  const picks = (d.missing || []).length + (d.removed || []).length > 0, days = !!(src && src.dayDrift), zone = !!(src && src.zoneDrift);
+  return { picks, days, zone, any: picks || days || zone, subject: driftSubject({ picks, days, zone }) };
+}
+
 /**
  * 전체 일정 대안 한 안의 화면 값(1판 components/trip_alts.js에서 복사(T-078)해 2판 표기로): 순서와 박 수, 구간별 수단·시간·계산/추정,
  * 이동 시간 합, 4시간 넘는 구간과 들를 만한 곳, 고른 장소가 일수보다 많은 여행지. a: e2.tripAlternatives의 한 안, nameOf(id): 여행지 이름

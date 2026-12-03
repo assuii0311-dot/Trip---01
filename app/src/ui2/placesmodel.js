@@ -52,6 +52,13 @@ export function rowChecks(p) {
   if (p.ver === false) out.push("검증되지 않은 장소");
   return out;
 }
+/**
+ * 장소 모드 목록 줄의 확인 필요(D-078 E7): rowChecks에서 "영업시간 정보 없음"을 뺀다. 마드리드 1등급의 약 85%에 붙어 목록 줄이 모두 흙빛이 되므로
+ * 영업시간은 펼친 설명(placemodel.hoursView)과 하루 타임라인(daymodel.checkReasons)에서만 알린다. 검증되지 않은 장소는 줄에도 보인다
+ */
+export function listChecks(p) {
+  return rowChecks(p).filter((x) => x !== "영업시간 정보 없음");
+}
 
 const catNames = (ids, categories) => ids.map((id) => ((categories || []).find((c) => c.id === id) || {}).ko || id);
 
@@ -89,7 +96,7 @@ export function allWhy(p, categories = []) {
  * 돌려주는 값: {id, p, title, local, line: {text, lang} | null, why: [], checks: []}
  */
 export function rowView(p, why = []) {
-  return { id: p.id, p, title: placeTitle(p), local: placeLocal(p), line: placeLine(p), why: why.filter(Boolean), checks: rowChecks(p) };
+  return { id: p.id, p, title: placeTitle(p), local: placeLocal(p), line: placeLine(p), why: why.filter(Boolean), checks: listChecks(p) };
 }
 
 /**

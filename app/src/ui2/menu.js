@@ -277,10 +277,10 @@ function DataBody({ data, e5Index }) {
     <a class="u2-mlink" href="data/LICENSE-DATA.md" target="_blank" rel="noopener">데이터 라이선스 전문 보기<${Icon} name="chevRight" size=${16} /></a>`;
 }
 
-// ── 앱 정보(1판 S8, 개발용 묶음 번호를 뺐다) ──
+// ── 앱 정보(1판 S8, 개발용 묶음 번호를 뺐다). 2판이 기본 화면이다(T-078 10단계). 1판은 주소에 ?ui=1을 붙여 연다(v1Href) ──
 function AboutBody({ v1Href }) {
   return html`<p class="u2-mnote"><b>${APP_NAME}</b> · 여행 계획 앱</p>
     <p class="u2-mnote">${ROLE_HELP}</p>
-    <p class="u2-mnote">지금 보는 화면은 새 화면의 미리 보기입니다. 예전 화면(1판)도 그대로 쓸 수 있습니다.</p>
+    <p class="u2-mnote">예전 화면(1판)도 당분간 그대로 쓸 수 있습니다. 같은 기기에 저장한 여행을 함께 씁니다.</p>
     <a class="u2-btn is-quiet is-sm" href=${v1Href}>예전 화면 열기</a>`;
 }

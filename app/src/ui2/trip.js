@@ -11,9 +11,10 @@ import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { Fold, Sparks, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon } from "./icons.js";
 import { pickScene } from "./mapmodel.js";
-import { MAX_DAYS, BUDGET, MEALS, DEST_KINDS, FIND_PAGE, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, pickCandidates, tasteTopIds, tasteCityRows, destSearch, moreSummary, tripErrors, tripAction, localToday, dateLabel } from "./tripmodel.js";
+import { MAX_DAYS, BUDGET, MEALS, DEST_KINDS, FIND_PAGE, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, pickCandidates, tasteTopIds, tasteCityRows, destSearch, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
 import { cityIntro } from "./placesmodel.js";
-import { localName } from "./model.js";
+import { localName, tripLabel, TRIP_NAME_MAX } from "./model.js";
+import { driftState } from "./staymodel.js";
 import { destinationList, tasteRanking, isPopular } from "../util/destinations.js";
 import { airportLabel, airportSub, searchAirports } from "../util/airports.js";
 import { destName, isIsland } from "../data/dest.js";
@@ -79,12 +80,13 @@ export function useTripView({ t, cities = [], active = false }) {
 }
 
 /**
- * 시트 맨 아래 단추(문서 03 4.3): 일정이 있으면 "일정 다시 만들기"(바뀐 내용이 있으면 점), 없으면 "일정 만들기". onMake는 app2가 준다(입력 확인 → 일정 모드 개요로)
+ * 시트 맨 아래 단추(문서 03 4.3): 일정이 있으면 "일정 다시 만들기"(바뀐 내용이 있으면 점), 없으면 "일정 만들기",
+ * 고른 장소도 없으면 "장소 고르러 가기"(D-078 E8). onMake는 app2가 준다(입력 확인 → 일정 모드 개요, 또는 장소 모드로)
  */
 export function TripFooter({ t, onMake }) {
   const act = tripAction({ hasItinerary: !!t.plan.itinerary, selectionCount: t.plan.selection.length });
-  const regen = act === "regen", drift = t.drift.missing.length + t.drift.removed.length > 0 || !!t.dayDrift;
-  const label = regen ? "일정 다시 만들기" : "일정 만들기";
+  const regen = act === "regen", drift = driftState(t).any; // 고른 장소·날짜별 여행지·숙박 구역(D-078 E11)이 바뀌었다
+  const label = ACTION_LABEL[act];
   return html`<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy} aria-label=${`${label}${regen && drift ? ", 일정을 만든 뒤 바뀐 내용 있음" : ""}`} onClick=${onMake}>
     ${regen && !t.genBusy && html`<${Icon} name="redo" size=${18} />`}${t.genBusy ? "만드는 중…" : label}${regen && drift && !t.genBusy && html`<span class="u2-btn-dot" aria-hidden="true"></span>`}</button>`;
 }
@@ -98,6 +100,8 @@ export function TripSheet({ t, v, airports = [], cities = [], newTrip = false, a
   const names = sel.map((id) => { const c = t.cityById(id); return c ? destName(c) : id; });
   const tastes = trip.tastes || [];
   const n = t.plan.selection.length;
+  // 여행 이름 칸(D-078 E1): 비우면 왼쪽 위 단추에 보일 자동 이름("마드리드 외 4곳 · 10일")을 칸 안 안내 글로 보인다
+  const auto = tripLabel(names, trip.start && trip.end ? t.days.length : 0);
   /**
    * 고른 장소를 모두 지운다(문서 03 2판 4.3: 전체는 여행 고치기 시트). 선택한 여행지에 속하지 않는 장소(여행지를 빼기 전에 고른 곳)만 지울 수도 있다(1판 S2·S4의 "지우기").
    * controller.clearPicks(1판 app.js에서 복사): 확인 시트와 되돌리기 알림(T-078 8단계)
@@ -123,6 +127,10 @@ export function TripSheet({ t, v, airports = [], cities = [], newTrip = false, a
     </div>
     <${Fold} open=${v.find} cls="u2-ex u2-findfold"><${DestFinder} t=${t} v=${v} cities=${cities} /></${Fold}>
     ${showErr && err.cities && html`<p class="u2-warnline u2-ferr"><${Icon} name="alert" size=${16} /><span>${err.cities}</span></p>`}
+    <div class="u2-frow u2-rname" data-row="name"><label class="u2-lb" for="u2-tname">이름</label>
+      <input id="u2-tname" class="u2-input" type="text" maxlength=${TRIP_NAME_MAX} autocomplete="off" enterkeyhint="done" value=${trip.name || ""} placeholder=${auto} readOnly=${ro}
+        aria-describedby="u2-tname-note" onInput=${(e) => v.upd({ name: e.currentTarget.value })} /></div>
+    <p class="u2-small-note u2-fnote" id="u2-tname-note">${sel.length ? `비우면 "${auto}"로 보입니다.` : "비우면 여행지와 일수로 이름을 붙입니다."}</p>
     <button type="button" class="u2-morebtn" aria-expanded=${v.more ? "true" : "false"} aria-controls="u2-more" data-row="more" onClick=${() => v.setMore(!v.more)}>
       <span><b>더 정하기<span>공항 · 여행 형태</span></b><small>${moreSummary(trip, airports)}</small></span><${Icon} name="chevDown" cls="u2-morebtn-chev" size=${18} /></button>
     <${Fold} open=${v.more} cls="u2-ex u2-morefold"><${MoreForm} t=${t} v=${v} airports=${airports} cities=${cities} /></${Fold}>

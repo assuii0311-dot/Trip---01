@@ -1,7 +1,7 @@
 // 2판 일정 모드(T-078 3단계). docs/03-screen-flow.md 2판 "일정 모드: 여행 개요"·"일정 모드: 하루"·4절, docs/04-design-rules.md 2판 5절·7절, 기준 시안 B1(#s2, #s3).
 // 여행 개요: 확인 필요 칩, 도시 줄(둘째 줄은 그 도시 날들의 대표 장소), 예상 비용 한 줄(누르면 항목별 막대), 날짜에 들지 못한 장소, 일정 만들기.
 // 하루: 머리말 "N일째 이야기", 그날 제목, 시각 범위·장소 수·도보 합계, 도시 사이 이동 카드, 시간 비례 타임라인(블록, 이동 막대, 빈 시간, 식사, 확인 필요 줄).
-// 블록 메뉴(머무는 시간, 예약 시각, 잠금, 다른 날로 옮기기, 빼기)와 날짜 머리 메뉴(이 날·전체 다시 만들기)는 controller의 1판 동작을 쓰고,
+// 블록 메뉴(머무는 시간, 예약 시각, 잠금, 다른 날로 옮기기, 날짜만 풀기(10단계), 빼기)와 날짜 머리 메뉴(이 날·전체 다시 만들기)는 controller의 1판 동작을 쓰고,
 // 역할에 따라 1판 S5처럼 막거나(공유자) 제안으로 돌린다(서브). 1판 screens/s5_itinerary.js·components/cost_panel.js에서 복사(T-078)한 곳은 그 자리에 적었다.
 // 블록·핀을 누르면 주소에 /p/장소 ID를 붙이고 블록 바로 아래에 장소 설명(placebody.js)을 0.3초 동안 펼친다(T-078 4단계).
 // 펼친 설명의 대안 장소를 누르면 같은 자리에서 그 장소 설명으로 바꾸고(돌아가기 단추), 그날 블록에 없는 장소를 주소로 열면 타임라인 위에 따로 펼친다.
@@ -17,7 +17,8 @@ import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { destName, inDest } from "../data/dest.js";
 import { PlaceBody } from "./placebody.js";
-import { moveItem, stepTarget, dropIndex, dropAction } from "./ordermodel.js";
+import { moveItem, stepTarget, dropIndex, dropAction, pinnedDate, unpinView } from "./ordermodel.js";
+import { driftState } from "./staymodel.js";
 
 const MEAL_KO = { lunch: "점심", dinner: "저녁", snack: "간식" }; // 1판 S5에서 복사(T-078)
 const DWELL_STEP = 15, DWELL_MIN = 15, DWELL_MAX = 600; // 1판 S5 체류 입력의 범위와 단위(분)
@@ -76,6 +77,21 @@ export function usePlanUi(t, deps) {
         return landed ? `${nameOf(id)}을(를) ${n}일째로 옮기고 일정을 다시 만들었습니다.` : `${nameOf(id)}을(를) ${n}일째에 넣었지만 시간이 모자라 날짜에 들지 못한 장소로 남았습니다.`;
       };
       return t0.withUndoAsync(text, async () => { T().assignPlace(id, date); await T().runGenerate(); });
+    },
+    /**
+     * 고른 곳은 두고 날짜만 풀기(D-078 E19, 1판 S4 "미배치로 ✕" = assignPlace(id, null)). 직접 배치한 날짜를 풀고 일정을 다시 만든다(다른 날로 옮기기와 같은 전체 다시 만들기).
+     * 고른 장소에는 남고 날짜는 일정 생성이 다시 정한다. 서브는 1판처럼 이동 제안(날짜 없음)
+     */
+    unpin: (id) => {
+      close(); const t0 = T();
+      if (t0.role === "sub") { t0.assignPlace(id, null); return; }
+      if (!editOnly()) return;
+      if (!pinnedDate(t0.getPlan().days, id)) return;
+      const text = () => {
+        const n = dayNo((T().getPlan().itinerary?.days || []).find((d) => d.items.some((x) => x.kind === "place" && x.id === id))?.date);
+        return n > 0 ? `${nameOf(id)}의 날짜 지정을 풀고 일정을 다시 만들었습니다. 지금은 ${n}일째입니다.` : `${nameOf(id)}의 날짜 지정을 풀고 일정을 다시 만들었습니다. 날짜에 들지 못한 장소로 남았습니다.`;
+      };
+      return t0.withUndoAsync(text, async () => { T().assignPlace(id, null); await T().runGenerate(); });
     },
     /** 일정에서 빼기: 고른 장소에서 빼고(1판 toggleSelect) 일정을 다시 만든다. 서브는 빼기 제안 */
     remove: (id) => {
@@ -170,13 +186,13 @@ function NoPlanNote({ t }) {
 /**
  * 일정을 만든 뒤 고른 장소가 달라졌다는 줄(1판 S5 driftbar). 수립자에게는 "일정 다시 만들기".
  * T-078 6단계: 박 수·여행지 순서·기간이 바뀌어 날짜별 여행지가 달라졌을 때도 보인다(controller.dayDrift. 1판 driftbar는 고른 장소만 봤다)
+ * T-078 10단계(D-078 E11): 숙박 구역(그 도시 날들의 출발점)만 바꿨을 때도 보인다(controller.zoneDrift)
  */
 function DriftLine({ t, pui }) {
-  const d = t.drift, picks = d.missing.length + d.removed.length > 0, days = !!t.dayDrift;
-  if (!picks && !days) return null;
-  const what = picks && days ? "고른 장소와 날짜별 여행지(박 수·순서)가" : picks ? "고른 장소가" : "날짜별 여행지(박 수·순서)가";
+  const d = t.drift, ds = driftState(t);
+  if (!ds.any) return null;
   return html`<div class="u2-drift" role="status"><span class="u2-drift-dot" aria-hidden="true"></span>
-    <p>일정을 만든 뒤 ${what} 바뀌었습니다${d.missing.length ? ` · 새로 고른 ${d.missing.length}곳이 일정에 없음` : ""}${d.removed.length ? ` · 뺀 ${d.removed.length}곳이 일정에 남음` : ""}.</p>
+    <p>일정을 만든 뒤 ${ds.subject} 바뀌었습니다${d.missing.length ? ` · 새로 고른 ${d.missing.length}곳이 일정에 없음` : ""}${d.removed.length ? ` · 뺀 ${d.removed.length}곳이 일정에 남음` : ""}.</p>
     ${t.canEdit ? html`<button type="button" class="u2-btn is-quiet is-sm" disabled=${t.genBusy} onClick=${pui.actions.regenDrift}>${t.genBusy ? "만드는 중…" : "일정 다시 만들기"}</button>` : html`<p class="u2-small-note">메인 수립자가 다시 만들면 반영됩니다.</p>`}</div>`;
 }
 
@@ -626,7 +642,8 @@ function DayMenu({ t, pui, m }) {
 }
 
 /**
- * 블록 메뉴(문서 03 2판): 머무는 시간, 예약 시각, 잠금, 앞으로·뒤로(T-078 9단계, 끌어 놓기의 대체 동작), 다른 날로 옮기기, 일정에서 빼기.
+ * 블록 메뉴(문서 03 2판): 머무는 시간, 예약 시각, 잠금, 앞으로·뒤로(T-078 9단계, 끌어 놓기의 대체 동작), 다른 날로 옮기기,
+ * 고른 곳은 두고 날짜만 풀기(T-078 10단계, D-078 E19: 직접 배치한 장소만 누를 수 있고 잠근 장소는 이유를 보인다), 일정에서 빼기.
  * 서브는 머무는 시간·옮기기·빼기를 제안으로(1판 S5와 같은 범위). 앞으로·뒤로는 메인만(1판 S4의 위로·아래로와 같다. 순서 제안은 1판에도 없다)
  */
 function BlockMenu({ t, pui, m }) {
@@ -640,6 +657,7 @@ function BlockMenu({ t, pui, m }) {
   if (view === "move") return html`<${MovePicker} t=${t} pui=${pui} id=${m.id} from=${m.date} onBack=${back} />`;
   const fixed = (t.plan.fixed || {})[m.id], locked = !!(t.plan.locks || {})[m.id];
   const ids = it ? dayPlaceIds(it) : [], idx = ids.indexOf(m.id); // 앞으로·뒤로(T-078 9단계)
+  const un = unpinView({ pinned: pinnedDate(t.plan.days, m.id), locked, propose: canPropose, busy }); // 날짜만 풀기(D-078 E19)
   return html`<${MenuSheet} title=${name} sub=${sub} label=${`${name} 메뉴`} onClose=${pui.close}>
     <${MenuRow} icon="clock" label=${canPropose ? "머무는 시간 바꾸기 제안" : "머무는 시간 바꾸기"} value=${item ? dur(item.dwell) : null} disabled=${busy} onClick=${() => pui.setMenu({ ...m, view: "dwell" })} />
     ${canEdit && html`<${MenuRow} icon="calendar" label="예약 시각" sub="그 시각보다 일찍 시작하지 않게 합니다" value=${fixed || "없음"} disabled=${busy} onClick=${() => pui.setMenu({ ...m, view: "fixed" })} />`}
@@ -647,6 +665,7 @@ function BlockMenu({ t, pui, m }) {
     ${canEdit && ids.length > 1 && html`<${MenuRow} icon="chevUp" label="앞으로 옮기기" sub=${idx > 0 ? `${idx}번째로. 이 날의 시각을 다시 계산합니다` : "맨 앞입니다"} disabled=${busy || idx <= 0} onClick=${() => pui.actions.step(m.date, m.id, -1)} />
       <${MenuRow} icon="chevDown" label="뒤로 옮기기" sub=${idx >= 0 && idx < ids.length - 1 ? `${idx + 2}번째로. 이 날의 시각을 다시 계산합니다` : "맨 뒤입니다"} disabled=${busy || idx < 0 || idx >= ids.length - 1} onClick=${() => pui.actions.step(m.date, m.id, 1)} />`}
     <${MenuRow} icon="calendar" label=${canPropose ? "다른 날로 옮기기 제안" : "다른 날로 옮기기"} disabled=${busy} onClick=${() => pui.setMenu({ ...m, view: "move" })} />
+    ${(canEdit || canPropose) && html`<${MenuRow} icon="undo" label=${un.label} sub=${un.sub} disabled=${un.disabled} onClick=${() => pui.actions.unpin(m.id)} />`}
     <${MenuRow} icon="trash" label=${canPropose ? "일정에서 빼기 제안" : "일정에서 빼기"} sub=${canPropose ? "고른 장소에서 빼자고 제안합니다" : "고른 장소에서 빼고 일정을 다시 만듭니다"} disabled=${busy} onClick=${() => pui.actions.remove(m.id)} />
     ${canPropose && html`<p class="u2-small-note">서브 수립자는 계획을 직접 바꿀 수 없어 제안으로 보내집니다.</p>`}
   </${MenuSheet}>`;

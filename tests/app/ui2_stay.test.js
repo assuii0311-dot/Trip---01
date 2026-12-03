@@ -1,7 +1,7 @@
 // 2판 숙박 모드의 순수 함수(T-078 6단계): 숙박 합계와 기간 일치, 박 수 띠, 숙박 구역, 도시 줄의 구역 글, 일정을 만든 뒤 날짜별 여행지 바뀜, 전체 일정 대안 표기, 대안 경로의 줄
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "../../app/src/ui2/staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "../../app/src/ui2/staymodel.js";
 import { lodgingCheck, setLodging, emptyPlan } from "../../app/src/state/plan.js";
 import { tripAlternatives, daysToNights, lodgingZones } from "../../app/src/engines/e2.js";
 import { cityRows } from "../../app/src/ui2/model.js";
@@ -139,6 +139,40 @@ test("숙박 모드: 일정을 만든 뒤 날짜별 여행지(박 수·순서·�
   // 박 수를 바꿨다가 되돌리면 점이 없다(날짜 배분이 같다)
   assert.equal(itineraryDaysDrift(it, days.map((d) => ({ ...d }))), false);
   assert.equal(itineraryDaysDrift({}, days), false);
+});
+
+test("숙박 모드: 숙박 구역만 바꿨을 때도 점을 찍는다(D-078 E11, 구역은 그 도시 날들의 출발점)", () => {
+  // 고정 입력: 마드리드 중심(cities.json.gz)과 추천 구역 Sol·Chueca(위 MADRID.districts)의 좌표. 일정 생성은 고른 구역에서 하루를 시작한다(controller.buildDays origin)
+  const center = { lat: MADRID.lat, lon: MADRID.lon, name: "마드리드" };
+  const sol = MADRID.districts[0], chueca = MADRID.districts[2];
+  const at = (z) => ({ lat: z.lat, lon: z.lon, name: z.n });
+  const days = [["2027-05-01", "Q2807", center], ["2027-05-02", "Q2807", center], ["2027-05-03", "Q5836", { lat: 39.8567, lon: -4.0244, name: "톨레도" }]].map(([date, cityId, origin]) => ({ date, cityId, origin }));
+  const it = { days: days.map((d) => ({ ...d, items: [] })), overflow: [] };
+  assert.equal(itineraryZoneDrift(it, days), false);
+  assert.equal(itineraryZoneDrift(null, days), false);
+  // 마드리드 구역을 Sol로 고름: 마드리드 날의 출발점이 바뀐다(날짜별 여행지는 그대로)
+  const solDays = days.map((d) => (d.cityId === "Q2807" ? { ...d, origin: at(sol) } : d));
+  assert.equal(itineraryDaysDrift(it, solDays), false);
+  assert.equal(itineraryZoneDrift(it, solDays), true);
+  // Sol로 만든 일정에서 Chueca로 바꿈 → 점, 다시 Sol로 되돌림 → 점 없음
+  const itSol = { days: solDays.map((d) => ({ ...d, items: [] })) };
+  assert.equal(itineraryZoneDrift(itSol, days.map((d) => (d.cityId === "Q2807" ? { ...d, origin: at(chueca) } : d))), true);
+  assert.equal(itineraryZoneDrift(itSol, solDays.map((d) => ({ ...d, origin: { ...d.origin } }))), false);
+  // 출발점이 없는 예전 일정, 좌표를 읽을 수 없는 날은 견주지 않는다. 여행지가 바뀐 날은 itineraryDaysDrift가 본다
+  assert.equal(itineraryZoneDrift({ days: days.map((d) => ({ date: d.date, cityId: d.cityId, items: [] })) }, solDays), false);
+  assert.equal(itineraryZoneDrift(it, days.map((d) => ({ ...d, origin: { lat: undefined, lon: undefined } }))), false);
+  assert.equal(itineraryZoneDrift(it, days.map((d, i) => (i === 0 ? { ...d, cityId: "Q8717", origin: at(sol) } : d))), false);
+});
+
+test("일정을 만든 뒤 바뀐 것의 묶음과 문구(문서 03 4.1의 점, DriftLine)", () => {
+  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, dayDrift: false, zoneDrift: false }), { picks: false, days: false, zone: false, any: false, subject: "" });
+  assert.equal(driftState({ drift: { missing: ["a"], removed: [] } }).subject, "고른 장소가");
+  assert.equal(driftState({ drift: { missing: [], removed: [] }, zoneDrift: true }).subject, "숙박 구역이");
+  assert.equal(driftState({ drift: { missing: [], removed: [] }, zoneDrift: true }).any, true);
+  assert.equal(driftSubject({ picks: true, days: true }), "고른 장소와 날짜별 여행지(박 수·순서)가"); // 6단계 문구와 같다
+  assert.equal(driftSubject({ days: true, zone: true }), "날짜별 여행지(박 수·순서)와 숙박 구역이");
+  assert.equal(driftSubject({ picks: true, days: true, zone: true }), "고른 장소, 날짜별 여행지(박 수·순서)와 숙박 구역이");
+  assert.equal(driftState(null).any, false);
 });
 
 // 대안: 마드리드 → 세비야 → 그라나다, 6일. 구간 분은 고정값(마드리드→세비야 250분 기차 계산, 세비야→그라나다 180분 차 추정, 그 밖은 직선 비례)
