@@ -1,13 +1,5 @@
 [
  {
-  "id": "Q5789034",
-  "reason": "현지 이름 'Corral Herrera'가 출처 어디에도 없다. 출처(위키백과 es 'Corral de la Encarnación', 위키데이터)는 트리아나의 'Corral de la Encarnación'을 설명하며 두 이름이 같은 대상이라는 문장이 없다."
- },
- {
-  "id": "Q51803089",
-  "reason": "현지 이름 'Fundación Pintor Amalio'(재단)가 출처 어디에도 없다. 출처(위키백과 es, 위키데이터)는 'Museo Pintor Amalio'(집 박물관)를 설명하며 재단과 박물관이 같은 대상이라는 문장이 없다."
- },
- {
   "id": "osm:w22742138",
   "reason": "현지 이름 'Estadio Ramón Sánchez-Pizjuán'이 출처 어디에도 없다. 출처(위키보야주 en 'Seville'의 'Sevilla FC' 항목)는 수용 인원 42,500과 여자 팀의 리그·훈련장만 적고 경기장 이름도, 같은 대상이라는 문장도 없다. 리그 소속은 바뀌는 사실이다."
  },
