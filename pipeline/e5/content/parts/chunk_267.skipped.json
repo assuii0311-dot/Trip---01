@@ -6,5 +6,25 @@
  {
   "id": "osm:n1782593899",
   "reason": "현지 이름(Hotel Quatro Puerta del Sol)이 출처에 없다. 출처(위키보야주 en 'Madrid/Sol-Letras-Lavapiés')는 'Hotel Quo Puerta del Sol'이라는 다른 이름의 호텔을 설명하고, 두 이름이 같은 호텔이라는 문장이 없다."
+ },
+ {
+  "id": "wv:en:Barcelona/Inland Suburbs:28",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름·체인에만 있음). 지침 1번에 따라 건너뜀. 범주·이름을 종류 근거로 인정할지 사용자 확인 대기(물결 20). 만든 글은 스크래치 w20/held.jsonl에 보관"
+ },
+ {
+  "id": "wv:en:Barcelona/Sant Martí:41",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름·체인에만 있음). 지침 1번에 따라 건너뜀. 범주·이름을 종류 근거로 인정할지 사용자 확인 대기(물결 20). 만든 글은 스크래치 w20/held.jsonl에 보관"
+ },
+ {
+  "id": "wv:en:Barcelona/Sant Martí:51",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름·체인에만 있음). 지침 1번에 따라 건너뜀. 범주·이름을 종류 근거로 인정할지 사용자 확인 대기(물결 20). 만든 글은 스크래치 w20/held.jsonl에 보관"
+ },
+ {
+  "id": "wv:en:Barcelona/Sants-Montjuïc:31",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름·체인에만 있음). 지침 1번에 따라 건너뜀. 범주·이름을 종류 근거로 인정할지 사용자 확인 대기(물결 20). 만든 글은 스크래치 w20/held.jsonl에 보관"
+ },
+ {
+  "id": "wv:en:Barcelona/Sants-Montjuïc:38",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름·체인에만 있음). 지침 1번에 따라 건너뜀. 범주·이름을 종류 근거로 인정할지 사용자 확인 대기(물결 20). 만든 글은 스크래치 w20/held.jsonl에 보관"
  }
 ]
