@@ -1,9 +1,9 @@
 {"id": "wv:en:Valencia:265", "summary_ko": "호텔 발네아리오 라스 아레나스 리조트는 발렌시아에서 바다를 마주한 5성급 호텔이다.", "detail_ko": "", "name_ko": "호텔 발네아리오 라스 아레나스 리조트", "src_md5": "c7e240ecce038f80649c301f664090e4", "generated": "2026-12-06"}
 {"id": "wv:en:Valencia:266", "summary_ko": "호텔 오스페스 팔라우 데 라 마르는 발렌시아에서 복원한 19세기 궁전에 든 숙소다.", "detail_ko": "", "name_ko": "호텔 오스페스 팔라우 데 라 마르", "src_md5": "e0b67942935e2aa21a489d0cf504779c", "generated": "2026-12-06"}
 {"id": "wv:en:Valencia:267", "summary_ko": "MYR 호텔 플라사 메르카도 앤드 스파는 발렌시아에 있는 작은 호텔로, 스위트룸을 갖추었다.", "detail_ko": "", "name_ko": "MYR 호텔 플라사 메르카도 앤드 스파", "src_md5": "e743f138d9734a926d5b9ecf72220c54", "generated": "2026-12-06"}
-{"id": "wv:en:Valencia:268", "summary_ko": "원 숏 팔라시오 레이나 빅토리아 04는 발렌시아에 있는 호텔로, 객실은 85개다.", "detail_ko": "", "name_ko": "원 숏 팔라시오 레이나 빅토리아 04", "src_md5": "6336ecf044dd72944ae47410713141bd", "generated": "2026-12-06"}
+{"id": "wv:en:Valencia:268", "summary_ko": "레이나 빅토리아 호텔은 발렌시아에 있는 호텔로, 객실은 85개다.", "detail_ko": "", "name_ko": "레이나 빅토리아 호텔", "src_md5": "6336ecf044dd72944ae47410713141bd", "generated": "2026-12-06"}
 {"id": "wv:en:Valencia:269", "summary_ko": "더 웨스틴 발렌시아는 발렌시아에서 모데르니스메 양식 건물을 고쳐 만든 호텔이다. 실내는 대리석 바닥과 크리스털 샹들리에, 미술 작품으로 꾸며져 있다.", "detail_ko": "", "name_ko": "더 웨스틴 발렌시아", "src_md5": "dd8991f539b9c0a9c05d0cf5f2afa9ba", "generated": "2026-12-06"}
-{"id": "osm:n1250320934", "summary_ko": "B&B 나랑호는 세비야의 버스 터미널 가까이에 있는 옛 집에 든 호텔이다.", "detail_ko": "", "name_ko": "B&B 나랑호", "src_md5": "fd5ae22b4eae404a172fd7d2a944e7b2", "generated": "2026-12-06"}
+{"id": "osm:n1250320934", "summary_ko": "B&B 나란호는 세비야의 버스 터미널 가까이에 있는 옛 집에 든 호텔이다.", "detail_ko": "", "name_ko": "B&B 나란호", "src_md5": "fd5ae22b4eae404a172fd7d2a944e7b2", "generated": "2026-12-06"}
 {"id": "osm:n1290539362", "summary_ko": "카사 로마나는 세비야 시내 중심에서 북쪽으로 1km 떨어진 곳에 있는 호텔이다.", "detail_ko": "", "name_ko": "카사 로마나", "src_md5": "755b5574ebcdda696bd75f3878e66fba", "generated": "2026-12-06"}
 {"id": "osm:n1294712234", "summary_ko": "트리아나 백패커스는 세비야에서 강으로부터 세 블록 떨어진, 좁은 골목과 옛 집들이 있는 동네의 호스텔이다. 실내는 채색한 도자기 타일과 초록 식물로 꾸며져 있다.", "detail_ko": "", "name_ko": "트리아나 백패커스", "src_md5": "728632bc320d33aa9926e12844060046", "generated": "2026-12-06"}
 {"id": "osm:n1314889453", "summary_ko": "호텔 그란 멜리아 콜론은 세비야에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 그란 멜리아 콜론", "src_md5": "c0b662f8434e55808ef12600fd06d2bd", "generated": "2026-12-06"}
@@ -31,7 +31,7 @@
 {"id": "wv:en:Seville:46", "summary_ko": "카페테아테는 세비야의 트리아나 시장(Mercado de Triana) 안에 있는 카페로, 아침 식사용 샌드위치 등도 낸다.", "detail_ko": "", "name_ko": "카페테아테", "src_md5": "500c868d6c620bb35cb5426f2ae9b9c9", "generated": "2026-12-06"}
 {"id": "wv:en:Seville:49", "summary_ko": "오아시스 백패커스 팰리스 세비야는 세비야에 있는 숙소로, 여러 크기의 도미토리(공용 객실)가 있다.", "detail_ko": "", "name_ko": "오아시스 백패커스 팰리스 세비야", "src_md5": "c516c67589da03862ffa0f69bbb337d6", "generated": "2026-12-06"}
 {"id": "wv:en:Seville:59", "summary_ko": "호텔 라스 카사스 데 로스 메르카데레스는 세비야의 히랄다(Giralda)에서 북쪽으로 300m 떨어진 보행자 전용 구역에 있는 3성급 숙소다.", "detail_ko": "", "name_ko": "호텔 라스 카사스 데 로스 메르카데레스", "src_md5": "aed4c7c3f4362dc49ef71d5c20e31d80", "generated": "2026-12-06"}
-{"id": "wv:en:Seville:60", "summary_ko": "호텔 몬테 카르멜로는 세비야의 스페인 광장(Plaza de España)에서 걸어서 10분 거리에 있는 현대식 호텔이다.", "detail_ko": "", "name_ko": "호텔 몬테 카르멜로", "src_md5": "9ccde3e128b018187e8ee7e1bf2fccaa", "generated": "2026-12-06"}
+{"id": "wv:en:Seville:60", "summary_ko": "호텔 몬테 카르멜로는 세비야의 스페인 광장(Plaza de España) 가까이에 있는 현대식 호텔이다.", "detail_ko": "", "name_ko": "호텔 몬테 카르멜로", "src_md5": "9ccde3e128b018187e8ee7e1bf2fccaa", "generated": "2026-12-06"}
 {"id": "wv:en:Seville:61", "summary_ko": "호텔 몬테 트리아나는 세비야에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 몬테 트리아나", "src_md5": "ccc89b2967c7a63c0038c5e8aac528ae", "generated": "2026-12-06"}
 {"id": "wv:en:Seville:65", "summary_ko": "호텔 산 힐은 세비야 시내 중심에서 북쪽으로 1km 떨어진 곳에 있는 4성급 숙소다.", "detail_ko": "", "name_ko": "호텔 산 힐", "src_md5": "736410678451625255c9bf56e07b82f4", "generated": "2026-12-06"}
 {"id": "osm:n1294754115", "summary_ko": "펜시온 베네시아 고메레스는 그라나다 누에바 광장(Plaza Nueva)에 있는 호스텔이다.", "detail_ko": "", "name_ko": "펜시온 베네시아 고메레스", "src_md5": "b0bcaec9c864ef7a46e6d88486eedbfb", "generated": "2026-12-06"}
