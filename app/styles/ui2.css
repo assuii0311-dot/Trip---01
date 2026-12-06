@@ -1,5 +1,14 @@
 /* 2판 화면(T-078). docs/04-design-rules.md(2판). 기준 시안 poc/ui_samples/B1·B2.
-   모든 규칙은 .ui2 아래에만 둔다(1판 app.css와 부딪치지 않게). 클래스 이름은 u2- 로 시작해 1판 클래스(.chip, .seg, .sheet 등)와 겹치지 않는다. */
+   맨 앞의 "문서 바탕" 몇 줄만 빼고 모든 규칙은 .ui2 아래에만 둔다. 클래스 이름은 u2- 로 시작한다. */
+
+/* ── 문서 바탕(T-083: 1판 app.css를 지우며 2판에도 걸리던 규칙만 값 그대로 옮겼다) ──
+   html·body·#app은 화면 전체 높이와 글꼴, .boot·.note는 main.js의 부팅·오류 문구(2판 화면이 뜨기 전)가 쓴다. 링크 색은 .ui2 안에서는 아래 .ui2 :where(a)가 덮는다 */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #fff; color: #111; font: 16px/1.5 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
+#app { height: 100%; display: flex; flex-direction: column; }
+.boot { padding: 24px 16px; color: #666; }
+.note { font-size: 13px; color: #666; }
+a { color: #1E63D6; }
 
 /* ── 디자인 변수 ── */
 .ui2 {

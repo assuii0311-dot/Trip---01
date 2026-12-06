@@ -32,9 +32,9 @@ function useRun() {
 const Msg = ({ msg }) => (msg ? (msg.ok ? html`<p class="u2-mnote" role="status">${msg.text}</p>` : html`<p class="u2-warnline u2-mwarn" role="alert"><${Icon} name="alert" size=${16} /><span>${msg.text}</span></p>`) : null);
 
 /**
- * 메뉴 시트. t: controller, data: 기준 데이터(출처 표기, 도시), open: 펼친 묶음 키(없으면 null), setOpen, ask: 확인 시트, headRef: 제목(열릴 때 초점), v1Href: 1판 화면 주소
+ * 메뉴 시트. t: controller, data: 기준 데이터(출처 표기, 도시), open: 펼친 묶음 키(없으면 null), setOpen, ask: 확인 시트, headRef: 제목(열릴 때 초점)
  */
-export function MenuPanel({ t, data, open, setOpen, ask, headRef, v1Href, onClose = null }) {
+export function MenuPanel({ t, data, open, setOpen, ask, headRef, onClose = null }) {
   const st = t.sync || {};
   const role = t.role, connected = !!st.connected;
   const acc = menuAccess({ role, connected });
@@ -92,7 +92,7 @@ export function MenuPanel({ t, data, open, setOpen, ask, headRef, v1Href, onClos
           : k === "repo" ? html`<${RepoBody} t=${t} acc=${acc} ask=${ask} />`
           : k === "subs" ? html`<${SubsBody} t=${t} />`
           : k === "data" ? html`<${DataBody} data=${data} e5Index=${t.e5Index} />`
-          : html`<${AboutBody} v1Href=${v1Href} />`}
+          : html`<${AboutBody} />`}
       </div></${Fold}>
     </section>`)}
   </section>`;
@@ -277,10 +277,8 @@ function DataBody({ data, e5Index }) {
     <a class="u2-mlink" href="data/LICENSE-DATA.md" target="_blank" rel="noopener">데이터 라이선스 전문 보기<${Icon} name="chevRight" size=${16} /></a>`;
 }
 
-// ── 앱 정보(1판 S8, 개발용 묶음 번호를 뺐다). 2판이 기본 화면이다(T-078 10단계). 1판은 주소에 ?ui=1을 붙여 연다(v1Href) ──
-function AboutBody({ v1Href }) {
+// ── 앱 정보(1판 S8, 개발용 묶음 번호를 뺐다). 1판 화면과 "예전 화면 열기" 링크는 T-083에서 지웠다 ──
+function AboutBody() {
   return html`<p class="u2-mnote"><b>${APP_NAME}</b> · 여행 계획 앱</p>
-    <p class="u2-mnote">${ROLE_HELP}</p>
-    <p class="u2-mnote">예전 화면(1판)도 당분간 그대로 쓸 수 있습니다. 같은 기기에 저장한 여행을 함께 씁니다.</p>
-    <a class="u2-btn is-quiet is-sm" href=${v1Href}>예전 화면 열기</a>`;
+    <p class="u2-mnote">${ROLE_HELP}</p>`;
 }

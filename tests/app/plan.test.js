@@ -80,3 +80,11 @@ test("applyTripPlan: 순서·숙박 일수·추천 기준을 쓰고, 날짜 배�
   assert.deepEqual(p.trip.cities, ["A", "B", "C"]);
 });
 
+// T-083: 1판 nav.test.js를 지우며 여기로 옮겼다(2판 controller·staymodel이 쓰는 함수)
+import { itineraryDrift } from "../../app/src/state/plan.js";
+test("itineraryDrift: 일정표를 만든 뒤 고르거나 뺀 장소", () => {
+  const plan = { selection: ["Q1", "Q2", "Q4", "Q5"], itinerary: { days: [{ items: [{ kind: "place", id: "Q1" }, { kind: "meal", meal: "lunch" }, { kind: "place", id: "Q3" }] }, { items: [] }], overflow: [{ id: "Q2", reason: "시간 초과" }] } };
+  assert.deepEqual(itineraryDrift(plan), { missing: ["Q4", "Q5"], removed: ["Q3"] });
+  assert.deepEqual(itineraryDrift({ selection: ["Q1"] }), { missing: [], removed: [] }); // 일정표가 없으면 차이도 없다
+  assert.deepEqual(itineraryDrift({ selection: ["Q1"], itinerary: { days: [{ items: [{ kind: "place", id: "Q1" }] }], overflow: [] } }), { missing: [], removed: [] });
+});

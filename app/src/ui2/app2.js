@@ -21,7 +21,7 @@
 // 가운데 시트, 오른쪽 장소 설명·비용(숙박 모드는 전체 일정 대안), 모드 구분 단추는 화면 위 가운데). 여행 시트는 3열에서 오른쪽 자리에 두고 지도가 왼쪽·가운데를 함께 쓴다.
 // 작은 시트(확인·메뉴)는 넓은 화면에서 가운데 카드로 뜬다(CSS). 키보드: 덮개를 닫으면 연 단추로 초점을 돌리고, 메뉴가 열린 동안 Tab은 메뉴 단추와 메뉴 판 안에서만 돈다.
 // 모드를 바꿔도 펼친 설명이 남는다(nav2.switchMode2). 하루 안 순서 바꾸기·끌어 놓기는 plan.js.
-// 10단계(D-078): 2판이 기본 화면이다(main.js, 1판은 ?ui=1). 여행 이름(trip.name, 비우면 자동 이름), 고른 장소가 없을 때 "장소 고르러 가기"(여행 시트·개요·숙박 모드 → 장소 모드),
+// 10단계(D-078): 2판이 기본 화면이다(main.js. 1판 화면 코드는 T-083에서 지웠다). 여행 이름(trip.name, 비우면 자동 이름), 고른 장소가 없을 때 "장소 고르러 가기"(여행 시트·개요·숙박 모드 → 장소 모드),
 // 숙박 구역만 바꿔도 "일정 다시 만들기" 점(controller.zoneDrift). 뒤로 가기는 여행 시트·메뉴를 닫고(덮개), 고른 날짜를 다시 누르면 개요로 간다(DateStrip, 문서 03 4.1).
 import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { useTripController } from "./controller.js";
@@ -71,8 +71,6 @@ function ConflictDialog({ t }) {
   </section>`;
 }
 
-/** 1판 화면 주소(T-078 10단계: 2판이 기본이라 ?ui=1을 붙인다. 공유 링크의 ?repo= 같은 다른 값은 남기고, 2판의 #주소는 1판이 읽지 않으므로 뺀다) */
-const v1Href = () => { try { const u = new URL(location.href); u.searchParams.set("ui", "1"); return u.pathname + u.search; } catch { return "./?ui=1"; } };
 
 export function App2({ data, loader }) {
   const goRef = useRef(null);
@@ -398,7 +396,7 @@ export function App2({ data, loader }) {
     </div>
 
     ${overlay === "menu" && html`<div class="u2-scrim" onClick=${closeOverlay}></div>
-      <${MenuPanel} t=${t} data=${data} open=${menuGroup} setOpen=${setMenuGroup} ask=${ask} headRef=${menuHead} v1Href=${v1Href()} onClose=${closeOverlay} />`}
+      <${MenuPanel} t=${t} data=${data} open=${menuGroup} setOpen=${setMenuGroup} ask=${ask} headRef=${menuHead} onClose=${closeOverlay} />`}
 
     ${t.conflict && html`<${ConflictDialog} t=${t} />`}
 
