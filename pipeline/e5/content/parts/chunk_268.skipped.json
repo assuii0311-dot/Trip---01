@@ -1,0 +1,14 @@
+[
+ {
+  "id": "osm:n2569444821",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킨다. 현지 이름은 마드리드 예술서클(Círculo de Bellas Artes) 건물의 옥상(Azotea)이고, 출처(위키보이지)와 names.en(La Pecera)은 같은 건물 1층의 홀을 설명한다."
+ },
+ {
+  "id": "osm:n2579527534",
+  "reason": "출처가 '같은 콘셉트의 두 번째 지점'(A second branch of the same concept)이라는 한 문장뿐이고 무엇인지 알 수 있는 내용이 없다."
+ },
+ {
+  "id": "osm:n4157221702",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킨다. 현지 이름은 카바 바하 거리 5번지(Cava Baja 5)의 가게(분류 cafe)이고, 출처(위키보이지 2건)는 라 라티나의 카바 바하 거리(Calle Cava Baja) 전체를 설명한다."
+ }
+]
