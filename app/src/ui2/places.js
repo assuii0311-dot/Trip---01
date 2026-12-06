@@ -14,7 +14,7 @@ import { placesScene } from "./mapmodel.js";
 import { placeTitle } from "./daymodel.js";
 import { PlaceBody } from "./placebody.js";
 import { ALL_LIMIT, BALANCE_LABEL, placesEyebrow, cityIntro, matchesCat, categoryChips, recGroups, allWhy, rowView, extraIds, pinsOf, pickedCount, parseCustom, allCountText } from "./placesmodel.js";
-import { tripAction, ACTION_LABEL } from "./tripmodel.js";
+import { tripAction, ACTION_LABEL, pickHint } from "./tripmodel.js";
 import { driftState } from "./staymodel.js";
 import { recommendForDestination } from "../engines/e2.js";
 import { filterPlaces, sortByProminence } from "../data/places.js";
@@ -352,7 +352,8 @@ function CustomAdd({ t, city }) {
 /**
  * 장소 모드 시트 맨 아래 단추(문서 03 4.3, 문서 04 4절): 일정이 없으면 "일정 만들기", 있으면 "일정 다시 만들기"(고른 장소가 바뀌었으면 점, 문서 03 4.1).
  * 만들면 일정 모드로 간다(app2의 onGenerated). 다시 만들기는 되돌리기 알림을 띄운다(3단계 regenDrift). 메인 수립자(와 연결 전 기기)만 부른다.
- * onPick(숙박 모드, D-078 E8): 일정도 고른 장소도 없으면 "장소 고르러 가기"로 바꾸고 누르면 장소 모드로 간다. 장소 모드는 onPick 없이 "일정 만들기"를 누를 수 없게 둔다
+ * onPick(숙박 모드, D-078 E8): 일정도 고른 장소도 없으면 "장소 고르러 가기"로 바꾸고 누르면 장소 모드로 간다. 장소 모드는 onPick 없이 "일정 만들기"를 누를 수 없게 두고,
+ * 고른 곳이 0곳이면 단추 위에 그 이유 한 줄을 보인다(D-083 2)
  */
 export function PlacesFooter({ t, pui, onPick = null }) {
   // 점: 일정을 만든 뒤 고른 장소, 날짜별 여행지(박 수·순서, T-078 6단계 controller.dayDrift), 숙박 구역(D-078 E11 controller.zoneDrift)이 바뀌었다(문서 03 4.1).
@@ -361,6 +362,7 @@ export function PlacesFooter({ t, pui, onPick = null }) {
   const act = tripAction({ hasItinerary: has, selectionCount: n });
   if (act === "pick" && onPick) return html`<button type="button" class="u2-btn is-primary u2-btn-wide" onClick=${onPick}><${Icon} name="pin" size=${18} />${ACTION_LABEL.pick}</button>`;
   const label = has ? ACTION_LABEL.regen : ACTION_LABEL.generate;
-  return html`<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy || n === 0} aria-label=${`${label}, 고른 곳 ${n}곳${has && drift ? ", 일정을 만든 뒤 바뀐 내용 있음" : ""}`} onClick=${has ? pui.actions.regenDrift : pui.actions.generate}>
+  const hint = onPick ? "" : pickHint({ selectionCount: n }); // 장소 모드만(숙박 모드는 onPick이 있다)
+  return html`${hint && html`<p class="u2-sfoot-note" id="u2-pick-hint">${hint}</p>`}<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy || n === 0} aria-label=${`${label}, 고른 곳 ${n}곳${has && drift ? ", 일정을 만든 뒤 바뀐 내용 있음" : ""}`} aria-describedby=${hint ? "u2-pick-hint" : undefined} onClick=${has ? pui.actions.regenDrift : pui.actions.generate}>
     ${t.genBusy ? "만드는 중…" : label}${has && drift && !t.genBusy && html`<span class="u2-btn-dot" aria-hidden="true"></span>`}</button>`;
 }

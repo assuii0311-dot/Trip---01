@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DAYS, BUDGET, MEALS, addDays, dayDiff, weekStart, localToday, calendarWeeks, weekIndexOf, rowMonthDay, monthCaption, dateLabel, pickDay, nightsDays, periodText, josa,
-  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL } from "../../app/src/ui2/tripmodel.js";
+  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT } from "../../app/src/ui2/tripmodel.js";
 import { pickScene, PICK_FRAME_M } from "../../app/src/ui2/mapmodel.js";
 import { destinationList, filterDestinations, searchOthers, tasteRanking, destViews, tasteReasons } from "../../app/src/util/destinations.js";
 import { emptyTrip, validateTrip } from "../../app/src/state/store.js";
@@ -156,6 +156,13 @@ test("맨 아래 단추: 일정이 있으면 다시 만들기, 고른 장소가 
   assert.equal(tripAction({ hasItinerary: false, selectionCount: 0 }), "pick");
   assert.equal(tripAction(), "pick");
   assert.deepEqual(["regen", "generate", "pick"].map((k) => ACTION_LABEL[k]), ["일정 다시 만들기", "일정 만들기", "장소 고르러 가기"]);
+});
+
+test("장소 모드 맨 아래 안내 줄: 고른 곳이 0곳이면 누를 수 없는 이유를 보이고, 1곳 이상이면 보이지 않는다(D-083 2)", () => {
+  assert.equal(pickHint({ selectionCount: 0 }), PICK_HINT);
+  assert.equal(pickHint(), PICK_HINT);
+  assert.equal(pickHint({ selectionCount: 1 }), "");
+  assert.equal(PICK_HINT, "장소를 1곳 이상 고르면 일정을 만들 수 있습니다.");
 });
 
 test("여행지 고르기 지도 장면: 고른 순서 번호, 취향 원, 먼 섬은 틀에서 빼고, 고르거나 취향을 바꾸면 열쇠가 바뀐다", () => {

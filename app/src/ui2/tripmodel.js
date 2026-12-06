@@ -206,3 +206,9 @@ export function tripAction({ hasItinerary = false, selectionCount = 0 } = {}) {
 }
 /** 맨 아래 단추의 이름(tripAction의 값마다) */
 export const ACTION_LABEL = { regen: "일정 다시 만들기", generate: "일정 만들기", pick: "장소 고르러 가기" };
+/** 장소 모드에서 고른 곳이 없어 맨 아래 단추를 누를 수 없을 때 단추 위에 보이는 이유(D-083 2. 막을 때는 이유를 보인다) */
+export const PICK_HINT = "장소를 1곳 이상 고르면 일정을 만들 수 있습니다.";
+/** 장소 모드 맨 아래 단추 위의 안내 줄: 고른 곳이 0곳이면 PICK_HINT, 아니면 빈 문자열(D-083 2) */
+export function pickHint({ selectionCount = 0 } = {}) {
+  return selectionCount > 0 ? "" : PICK_HINT;
+}

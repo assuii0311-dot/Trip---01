@@ -213,6 +213,7 @@
 .ui2 .u2-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--gut) calc(16px + env(safe-area-inset-bottom, 0px)); scrollbar-width: none; }
 .ui2 .u2-scroll::-webkit-scrollbar { display: none; }
 .ui2 .u2-sfoot { flex: none; padding: 8px var(--gut) calc(14px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--cream); }
+.ui2 .u2-sfoot-note { margin: 0 0 6px; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); text-align: center; } /* 맨 아래 단추를 누를 수 없는 이유(D-083 2) */
 
 /* ── 모드 구분 단추(문서 04 5절): 세 칸, 둥근 알약 22px, 고른 칸 파랑 ── */
 .ui2 .u2-seg { position: relative; flex: none; display: grid; grid-template-columns: repeat(3, 1fr); height: var(--tap); margin: 0 var(--gut) 12px; border-radius: var(--r-pill); background: var(--cream-2); }
