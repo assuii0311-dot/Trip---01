@@ -56,10 +56,6 @@
   "reason": "종류 근거가 없음(D-080 G1): 출처 본문과 이름 칸 어디에도 종류 낱말(Hotel, Hostal, Hostel, rooms 등)이 없고 본문은 'Comfy enough, but 8 km south of town.'(평가와 위치)뿐이다. 'town'은 문서 제목 폴렌사항을 가리키는데 묶음 city는 Alcudia여서 그 상대 위치를 city로 옮겨 쓸 수도 없다."
  },
  {
-  "id": "wv:en:Valldemossa:3",
-  "reason": "종류 말고 남는 사실이 없음(D-080 G1): 종류는 이름 칸의 'Hotel'뿐이다. 본문 'Comfy small place south side of village.'에서 평가(comfy)를 빼면 규모 꾸밈말 'small'과 'south side of village'가 남는데, village는 문서 제목 마을(Valldemossa)을 가리켜 그 상대 위치를 묶음 city로 옮겨 쓰지 않는다(G7). 'small'만으로는 위치·건물·역사·요리 같은 사실로 보지 않았다."
- },
- {
   "id": "osm:n1198816419",
   "reason": "종류 근거가 없음(D-080 G1): 출처 본문과 이름 칸 어디에도 종류 낱말(Hotel, Hostal, Hostel, rooms 등)이 없고 'HOVIMA'는 체인 이름이다. 본문은 'Adults-only, all-inclusive.'(운영 방침 G2와 가격 방식)뿐이다."
  },

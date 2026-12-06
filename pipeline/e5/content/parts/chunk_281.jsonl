@@ -4,7 +4,6 @@
 {"id": "wv:en:San Sebastián:56", "summary_ko": "오가르 둘세 오가르는 산세바스티안에서 아침 식사로 토스타돈(tostadon)이라는 큰 토스트와 커피, 오렌지 주스를 내는 곳이다. 2012년에 문을 열었고, 점심과 저녁에는 햄버거를 낸다.", "detail_ko": "", "name_ko": "오가르 둘세 오가르", "src_md5": "557d498cc6ea469b4b99f353d059ff9e", "generated": "2026-12-06"}
 {"id": "osm:n12641053415", "summary_ko": "카레야는 말라가에서 이름처럼 여러 가지 카레 요리를 내는 곳이다. 일본풍의 매운 요리와 단 요리가 있다.", "detail_ko": "", "name_ko": "카레야", "src_md5": "73521bd0dcf39b7a64444590b5d8d0c0", "generated": "2026-12-06"}
 {"id": "osm:n1487934950", "summary_ko": "오아시스 백패커스 호스텔은 말라가 산 텔모 거리(Calle San Telmo) 14번지에 있는 숙소로, 도미토리와 2인실이 있다.", "detail_ko": "", "name_ko": "오아시스 백패커스 호스텔", "src_md5": "0f77fb23830ab408daaa7ad96d74952b", "generated": "2026-12-06"}
-{"id": "osm:n2022285337", "summary_ko": "이비스 버짓 말라가 센트로는 말라가에 있는 호텔이다.", "detail_ko": "", "name_ko": "이비스 버짓 말라가 센트로", "src_md5": "af13ab8a9c3af789d2560d588214bafc", "generated": "2026-12-06"}
 {"id": "osm:n2507305338", "summary_ko": "메손 로 궤노는 말라가에서 여러 가지 타파스와 와인을 내는 곳이다.", "detail_ko": "", "name_ko": "메손 로 궤노", "src_md5": "5faf59e854b6dc617f456eb262c68322", "generated": "2026-12-06"}
 {"id": "osm:n2766723102", "summary_ko": "비라스 디럭스는 말라가에서 벨기에식과 미국식 맥주를 생맥주로 내는 곳으로, 음식도 있다.", "detail_ko": "", "name_ko": "비라스 디럭스", "src_md5": "e1927e9bd2ad8cb7959a78ea376f0f23", "generated": "2026-12-06"}
 {"id": "osm:n4839132722", "summary_ko": "보데기타 엘 가요는 말라가에서 말라가 스위트 와인과 전통 타파스를 내는 곳으로, 안달루시아의 전형적인 선술집 분위기다.", "detail_ko": "", "name_ko": "보데기타 엘 가요", "src_md5": "0086af1138025ff970be8913cbf6d8fc", "generated": "2026-12-06"}
@@ -20,7 +19,6 @@
 {"id": "wv:en:Málaga:49", "summary_ko": "하신토 식당은 말라가에 있는 해산물 식당이다.", "detail_ko": "", "name_ko": "하신토 식당", "src_md5": "00b47a720e81d25d5ee29fdf1935df89", "generated": "2026-12-06"}
 {"id": "wv:en:Málaga:52", "summary_ko": "타코 바는 말라가에서 벨기에 맥주를 주로 내는 곳으로, 여러 가지 텍스멕스(Tex-Mex) 음식도 있다.", "detail_ko": "", "name_ko": "타코 바", "src_md5": "03c4fa944199fc9166a295693f274c8b", "generated": "2026-12-06"}
 {"id": "wv:en:Málaga:58", "summary_ko": "아파르타멘토스 데밤부는 말라가 중심부에 있는 숙소다.", "detail_ko": "", "name_ko": "아파르타멘토스 데밤부", "src_md5": "f213686d61d36e4b9d6eb15f147db203", "generated": "2026-12-06"}
-{"id": "osm:n13032338175", "summary_ko": "호텔 산 레모는 알리칸테에 있는 숙소다.", "detail_ko": "", "name_ko": "호텔 산 레모", "src_md5": "b7c9178e125649dc17c564b3727b2f5f", "generated": "2026-12-06"}
 {"id": "osm:n14245332255", "summary_ko": "오스페스 아메리고는 알리칸테에 있는 호텔로, 16세기 도미니코회 수도원이었던 건물에 들어 있다.", "detail_ko": "", "name_ko": "오스페스 아메리고", "src_md5": "4666c916c3a102e7bf69a545f8af6aec", "generated": "2026-12-06"}
 {"id": "osm:n2852351097", "summary_ko": "라 타베르나 델 구르메는 알리칸테에 있는 타파스 바이자 델리카트슨(delicatessen)으로, 와인도 갖추고 있다.", "detail_ko": "", "name_ko": "라 타베르나 델 구르메", "src_md5": "99529a68d4a9cce98937f1be1a62e992", "generated": "2026-12-06"}
 {"id": "osm:n452158548", "summary_ko": "피리피는 알리칸테에 있는 식당으로, 타파스와 쌀 요리로 가장 잘 알려져 있다.", "detail_ko": "", "name_ko": "피리피", "src_md5": "1490ac36b671acb9322ecf3f1cda17bb", "generated": "2026-12-06"}
@@ -29,6 +27,5 @@
 {"id": "osm:n518498625", "summary_ko": "노우 마놀린은 알리칸테에 있는, 지역 특산 요리를 중심으로 하는 식당이다. 아래층은 타파스 바이고 위층에서는 정식 식사를 하며, 와인 저장고도 갖추고 있다.", "detail_ko": "", "name_ko": "노우 마놀린", "src_md5": "9fe89487a1b2abd5efb4b1215d859f72", "generated": "2026-12-06"}
 {"id": "osm:n674048526", "summary_ko": "콘비스타스는 알리칸테에서 손꼽히게 높은 호텔 건물에 있는 식당으로, 바다와 시내가 내려다보인다.", "detail_ko": "", "name_ko": "콘비스타스", "src_md5": "e25b62c3a74a1ce87f40fdeffd3f80ca", "generated": "2026-12-06"}
 {"id": "osm:n7005942786", "summary_ko": "라 타스카 델 바리오는 알리칸테에서 음식을 내는 곳으로, 대표 음식은 라 타스카 샐러드다.", "detail_ko": "", "name_ko": "라 타스카 델 바리오", "src_md5": "34da02eca13461604b4446d695f34bfc", "generated": "2026-12-06"}
-{"id": "osm:w53271502", "summary_ko": "호텔 알리칸테 그란 솔은 알리칸테에 있는 숙소다.", "detail_ko": "", "name_ko": "호텔 알리칸테 그란 솔", "src_md5": "2939862f29c06a24c7c3c32c2f6878da", "generated": "2026-12-06"}
 {"id": "wv:en:Alicante:51", "summary_ko": "라 마탄사 카스테야나 식당은 알리칸테에서 고기 요리를 내는 곳으로, 등심 구이도 있다.", "detail_ko": "", "name_ko": "라 마탄사 카스테야나 식당", "src_md5": "2c092599dbed7529da3885759afb5ebf", "generated": "2026-12-06"}
 {"id": "wv:en:Alicante:52", "summary_ko": "카프리 식당은 알리칸테에서 타파스를 내는 곳이다.", "detail_ko": "", "name_ko": "카프리 식당", "src_md5": "cbb167f075cc5ec60bf4e950d899a196", "generated": "2026-12-06"}

@@ -8,7 +8,6 @@
 {"id": "wv:en:Manacor:8", "summary_ko": "란트호텔 카스 카보 노우는 마요르카섬 산 로렌소 델 카르데사르(San Lorenzo del Cardezar) 남쪽의 시골에 있는 스파다.", "detail_ko": "", "name_ko": "란트호텔 카스 카보 노우", "src_md5": "476f3f6295a959d037dcdf4542cf3847", "generated": "2026-12-06"}
 {"id": "wv:en:Palma de Mallorca:19", "summary_ko": "에스 바둘라케는 팔마데마요르카의 보른 산책로(Passeig del Born) 옆에 있는, 포장 판매만 하는 샌드위치 가게다. 랩과 타코도 팔며, 비건으로 고를 수 있는 메뉴가 많다.", "detail_ko": "", "name_ko": "에스 바둘라케", "src_md5": "82c1f5d86aa96a8f931d8a8a0d689260", "generated": "2026-12-06"}
 {"id": "wv:en:Palma de Mallorca:20", "summary_ko": "카 넬라 비건 식당은 팔마데마요르카에 있는, 모든 음식을 비건으로 내는 식당이다. 글루텐을 넣지 않은 요리도 일부 있다.", "detail_ko": "", "name_ko": "카 넬라 비건 식당", "src_md5": "785d0606bffbd783f9d439a67b66bd81", "generated": "2026-12-06"}
-{"id": "wv:en:Palma de Mallorca:21", "summary_ko": "아 에스트리보르는 팔마데마요르카에 있는 작은 카페 바다.", "detail_ko": "", "name_ko": "아 에스트리보르", "src_md5": "a1d24a12eb7b0a1965c773944f84fa25", "generated": "2026-12-06"}
 {"id": "wv:en:Palma de Mallorca:24", "summary_ko": "칼릭스토는 팔마데마요르카에 있는, 파에야만 내는 음식점이다.", "detail_ko": "", "name_ko": "칼릭스토", "src_md5": "7fd173a01fdc0582d9341bdcd01b4594", "generated": "2026-12-06"}
 {"id": "wv:en:Palma de Mallorca:26", "summary_ko": "오 마요르크 타파스 바는 팔마데마요르카에 있는 타파스 식당이다.", "detail_ko": "", "name_ko": "오 마요르크 타파스 바", "src_md5": "7429ea1d1385c1c22f47ec9a1f111508", "generated": "2026-12-06"}
 {"id": "wv:en:Palma de Mallorca:29", "summary_ko": "보이라 식당은 팔마데마요르카에 있는, 지중해 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "보이라 식당", "src_md5": "3de1a009c8cae66084282758818e60ef", "generated": "2026-12-06"}
@@ -20,8 +19,6 @@
 {"id": "wv:en:Palma de Mallorca:45", "summary_ko": "퓨어 솔트 가론다는 팔마데마요르카의 해변 앞에 있는 호텔 겸 스파다.", "detail_ko": "", "name_ko": "퓨어 솔트 가론다", "src_md5": "dccaeccd3d896b23664148443ba19d1f", "generated": "2026-12-06"}
 {"id": "wv:en:Pollença:17", "summary_ko": "칸 아울리는 마요르카섬 폴렌사(Pollensa) 시내 중심 가까이에 있는 작은 호텔이다.", "detail_ko": "", "name_ko": "칸 아울리", "src_md5": "130424a454db52da0846b61907b04214", "generated": "2026-12-06"}
 {"id": "wv:en:Porreres:7", "summary_ko": "칸 펠리우는 마요르카섬 포레라스(Porreras)에 있는, 포도밭이 딸린 핀카(시골 농장 저택)다.", "detail_ko": "", "name_ko": "칸 펠리우", "src_md5": "d60688ce1fee29e1cc8a4c952a8dd758", "generated": "2026-12-06"}
-{"id": "wv:en:Port de Pollença:16", "summary_ko": "아파트호텔 두바는 마요르카섬 폴렌사(Pollensa)에 있는 아파트형 숙소다.", "detail_ko": "", "name_ko": "아파트호텔 두바", "src_md5": "27835610a8f558a0b4a09a58cf06cf2f", "generated": "2026-12-06"}
-{"id": "wv:en:Port de Pollença:17", "summary_ko": "호포사 비야콘차는 마요르카섬 폴렌사(Pollensa)에 있는 호텔이다.", "detail_ko": "", "name_ko": "호포사 비야콘차", "src_md5": "35841b53c7625940ca1a4f9c7705e768", "generated": "2026-12-06"}
 {"id": "wv:en:Sa Pobla:8", "summary_ko": "더 로지는 마요르카섬 라 푸에블라(La Puebla)에 있는, 스위트룸 24개를 갖춘 휴양 숙소다.", "detail_ko": "", "name_ko": "더 로지", "src_md5": "32b848cee8ecfb9892a0df8c5cf1c820", "generated": "2026-12-06"}
 {"id": "wv:en:Sóller:19", "summary_ko": "호텔 에덴은 마요르카섬 소예르(Sóller)의 항구에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 에덴", "src_md5": "fae7fc9a829f7d6a7fede397dd3a7419", "generated": "2026-12-06"}
 {"id": "wv:en:Sóller:20", "summary_ko": "주메이라 마요르카는 마요르카섬 소예르(Sóller)에서 항구 북쪽의 곶에 있는 호텔 겸 스파다.", "detail_ko": "", "name_ko": "주메이라 마요르카", "src_md5": "e2c34ea3fe0697414107c638f8f665ff", "generated": "2026-12-06"}

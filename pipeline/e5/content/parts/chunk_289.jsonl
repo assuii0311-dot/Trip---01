@@ -15,16 +15,11 @@
 {"id": "osm:n8867963522", "summary_ko": "호텔 카탈루냐 익스프레스는 타라고나 기차역 가까이에 있는 객실 30개의 호텔이다. 객실은 대부분 2인실이고, 상급 객실에는 3~4명이 묵을 수 있다.", "detail_ko": "", "name_ko": "호텔 카탈루냐 익스프레스", "src_md5": "68e5e5bb80c7f0508f8f8b7426bd4613", "generated": "2026-12-06"}
 {"id": "osm:w1151188355", "summary_ko": "호텔 캐나다는 타라고나에 있는 객실 60개의 호텔로, 1인실, 2인실, 3인실, 4인실이 있다.", "detail_ko": "", "name_ko": "호텔 캐나다", "src_md5": "ba427104d78d2c7f23dc6620f352cff9", "generated": "2026-12-06"}
 {"id": "osm:w474061572", "summary_ko": "호텔 아스타리는 타라고나의 해변 쪽에 있는 현대식 호텔이다.", "detail_ko": "", "name_ko": "호텔 아스타리", "src_md5": "24500415eed364f14c8820c71fb421a8", "generated": "2026-12-06"}
-{"id": "wv:en:Tarragona:29", "summary_ko": "아 토카 페로는 타라고나에 있는 커피 바다.", "detail_ko": "", "name_ko": "아 토카 페로", "src_md5": "47b4ab1dc6b06b1a5ade66d6ae78b731", "generated": "2026-12-06"}
 {"id": "wv:en:Tarragona:33", "summary_ko": "스낵 스피드 바는 타라고나에 있는 오래된 전통 바로, 타파스를 낸다.", "detail_ko": "", "name_ko": "스낵 스피드 바", "src_md5": "8f9255aa62a0c7004c040b5cc467c399", "generated": "2026-12-06"}
 {"id": "wv:en:Tarragona:37", "summary_ko": "아르크스 식당은 타라고나에서 지중해 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "아르크스 식당", "src_md5": "d551764f6e2ff803d236583fefcd36b9", "generated": "2026-12-06"}
 {"id": "wv:en:Tarragona:40", "summary_ko": "호텔 SB 익스프레스 타라고나는 타라고나 람블라(Rambla)의 위쪽 끝에 있는 현대식 호텔이다.", "detail_ko": "", "name_ko": "호텔 SB 익스프레스 타라고나", "src_md5": "e196c9e239449be264c108bb1123a092", "generated": "2026-12-06"}
 {"id": "osm:n1375001515", "summary_ko": "메손 엘 그라나이노는 엘체에서 여러 가지 안달루시아식 타파스를 내는 곳이다. 식사로는 안달루시아와 발렌시아 특선 요리를 내며, 창작 요리에 중점을 둔다.", "detail_ko": "", "name_ko": "메손 엘 그라나이노", "src_md5": "f00910821cf16c411086f3fdcfdfee75", "generated": "2026-12-06"}
-{"id": "osm:n3401694293", "summary_ko": "호텔 이비스는 엘체에 있는 숙소다.", "detail_ko": "", "name_ko": "호텔 이비스", "src_md5": "4a975cee6402cda643111499bf09a4ec", "generated": "2026-12-06"}
 {"id": "osm:w557409337", "summary_ko": "마시아 데 첸초는 엘체에서 1700년에 지어진 농가에 든 곳으로, 스페인 요리와 세계 각국 요리를 낸다. 건물은 1985년에 보수했다.", "detail_ko": "", "name_ko": "마시아 데 첸초", "src_md5": "2d920fe05f1cd0e5f6c49347f8821e9f", "generated": "2026-12-06"}
-{"id": "osm:w61389675", "summary_ko": "호텔 하르딘 밀레니오는 엘체에 있는 숙소다.", "detail_ko": "", "name_ko": "호텔 하르딘 밀레니오", "src_md5": "6dacabf9db3151831f3593bdf8093aff", "generated": "2026-12-06"}
-{"id": "osm:w75377734", "summary_ko": "호텔 우에르토 델 쿠라는 엘체에 있는 숙소다.", "detail_ko": "", "name_ko": "호텔 우에르토 델 쿠라", "src_md5": "9a722afa13a52b7f694de2163d4c56af", "generated": "2026-12-06"}
-{"id": "osm:w78335652", "summary_ko": "호텔 캄파닐레는 엘체에 있는 숙소다.", "detail_ko": "", "name_ko": "호텔 캄파닐레", "src_md5": "b426255461ec71931ac1295e38cfccd3", "generated": "2026-12-06"}
 {"id": "wv:en:Elche:34", "summary_ko": "아사도르 일리시타노는 엘체에서 고기와 생선 구이 요리를 전문으로 내는 곳이다.", "detail_ko": "", "name_ko": "아사도르 일리시타노", "src_md5": "c876a515c5e7f5346e42cd4de34cd5e7", "generated": "2026-12-06"}
 {"id": "wv:en:Elche:35", "summary_ko": "다틸 데 오로 식당은 엘체에 있는 아주 큰 식당으로, 대추야자를 넣은 요리를 비롯해 몇 가지 지역 특선 요리를 낸다.", "detail_ko": "", "name_ko": "다틸 데 오로 식당", "src_md5": "2600879d15f46d57320aebe64d7bdea9", "generated": "2026-12-06"}
 {"id": "wv:en:Elche:36", "summary_ko": "페르닐 식당은 엘체에서 파에야를 비롯한 쌀 요리를 전문으로 내는 곳이다. 채식주의자와 비건을 위한 음식도 낼 수 있다.", "detail_ko": "", "name_ko": "페르닐 식당", "src_md5": "9f043e8a55ca5009440fc053f3b8950a", "generated": "2026-12-06"}

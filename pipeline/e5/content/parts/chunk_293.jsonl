@@ -1,4 +1,3 @@
-{"id": "wv:en:Ronda:40", "summary_ko": "허스키스 스포츠 바는 론다에 있는 스포츠 바다.", "detail_ko": "", "name_ko": "허스키스 스포츠 바", "src_md5": "849c056fe56fc17b44c5f7e025de33e2", "generated": "2026-12-06"}
 {"id": "wv:en:Ronda:46", "summary_ko": "호텔 카탈로니아 레이나 빅토리아는 론다의 절벽 가장자리에 있는 큰 호텔이다.", "detail_ko": "", "name_ko": "호텔 카탈로니아 레이나 빅토리아", "src_md5": "6b2db2d1da71039e064eeb740964d5d1", "generated": "2026-12-06"}
 {"id": "wv:en:Ronda:49", "summary_ko": "호텔 론다는 론다의 누에보 다리(Puente Nuevo)에서 조금만 걸으면 닿는 곳에 있는 객실 5개짜리 호텔이다. 가정집이었던 건물을 고쳐 호텔로 만들었다.", "detail_ko": "", "name_ko": "호텔 론다", "src_md5": "1fb66f022c132f4a530b5ed3bdd8b0af", "generated": "2026-12-06"}
 {"id": "wv:en:Ronda:52", "summary_ko": "호텔 몬텔리리오는 론다 구시가지에 있는 호텔로, 객실 대부분에서 누에보 다리(Puente Nuevo)가 보인다.", "detail_ko": "", "name_ko": "호텔 몬텔리리오", "src_md5": "ff1059eaeb239b94d2b4a3a9c0557934", "generated": "2026-12-06"}
@@ -8,10 +7,8 @@
 {"id": "wv:en:La Gomera:25", "summary_ko": "엘 실보는 라고메라섬 에르미과(Hermigua)에 있는 식당으로, 카나리아 전통 요리를 낸다. 바도 있다.", "detail_ko": "", "name_ko": "엘 실보", "src_md5": "6e25668b6f77dbcf663c30c4bcdb2ecb", "generated": "2026-12-06"}
 {"id": "wv:en:La Gomera:26", "summary_ko": "라 비스타는 라고메라섬 에르미과(Hermigua)의 산속에 있는 식당으로, 라우리실바 숲(Laurisilva)에 둘러싸여 있다.", "detail_ko": "", "name_ko": "라 비스타", "src_md5": "ea67e252172351e21d6249564e206914", "generated": "2026-12-06"}
 {"id": "osm:n5128949025", "summary_ko": "호텔 카레뇨는 오비에도의 기차역 뒤에 있는 비즈니스 호텔이다.", "detail_ko": "", "name_ko": "호텔 카레뇨", "src_md5": "18ae3bf93873b416574da483e00b4e85", "generated": "2026-12-06"}
-{"id": "wv:en:Oviedo:23", "summary_ko": "에우로스타르스 호텔 데 라 레콘키스타는 오비에도에 있는 오래된 호텔이다.", "detail_ko": "", "name_ko": "에우로스타르스 호텔 데 라 레콘키스타", "src_md5": "29c2f5e6e1ec39a4a8a2fccbe7c5750f", "generated": "2026-12-06"}
-{"id": "wv:en:Oviedo:24", "summary_ko": "NH 프린시파도는 오비에도에 있는 비즈니스 호텔이다.", "detail_ko": "", "name_ko": "NH 프린시파도", "src_md5": "6ce1a8510eecfa7ea36c54b181cbef06", "generated": "2026-12-06"}
+{"id": "wv:en:Oviedo:23", "summary_ko": "에우로스타르스 호텔 데 라 레콩키스타는 오비에도에 있는 오래된 호텔이다.", "detail_ko": "", "name_ko": "에우로스타르스 호텔 데 라 레콩키스타", "src_md5": "29c2f5e6e1ec39a4a8a2fccbe7c5750f", "generated": "2026-12-06"}
 {"id": "osm:n12365170483", "summary_ko": "라 카사 델 코시도 식당은 레온에 있는 식당으로, 레온식 코시도(cocido)를 여러 가지 낸다.", "detail_ko": "", "name_ko": "라 카사 델 코시도 식당", "src_md5": "875f7dcf5052c66fd37a25c15ad5a8f0", "generated": "2026-12-06"}
-{"id": "osm:n4436578689", "summary_ko": "파블로 식당은 레온에 있는 파인 다이닝 식당이다.", "detail_ko": "", "name_ko": "파블로 식당", "src_md5": "6583f0ac1004ddec15b6a21e6b0c9b91", "generated": "2026-12-06"}
 {"id": "osm:n5630784417", "summary_ko": "메손 하부고는 레온의 광장에 있는 곳으로, 타파스를 낸다.", "detail_ko": "", "name_ko": "메손 하부고", "src_md5": "a6421026bb9b537ae4e79e76979e1ad0", "generated": "2026-12-06"}
 {"id": "osm:n6897936875", "summary_ko": "오스탈 트란체스는 레온 중심부에 있는 작은 숙소다.", "detail_ko": "", "name_ko": "오스탈 트란체스", "src_md5": "0ecea053e3e33ef73406881250e242be", "generated": "2026-12-06"}
 {"id": "osm:n8289130500", "summary_ko": "레온 파라도르는 레온의 옛 산 마르코스 수도원(Convento de San Marcos)에 든 호텔이다. 수도원은 1530년대부터 1715년까지 지어졌다. 스페인 내전 중인 1936년부터 1940년까지 이곳 전체가 고문 수용소로 쓰였다.", "detail_ko": "", "name_ko": "레온 파라도르", "src_md5": "1d3c4d061e716eb7f9daf07eda634d29", "generated": "2026-12-06"}

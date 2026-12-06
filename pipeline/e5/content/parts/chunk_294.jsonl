@@ -11,7 +11,6 @@
 {"id": "osm:w765631702", "summary_ko": "세고비아 파라도르는 세고비아 중심부에서 북쪽으로 4km 떨어진 언덕 비탈의 현대식 건물에 든 파라도르다.", "detail_ko": "", "name_ko": "세고비아 파라도르", "src_md5": "b4e27ed325bb3ae08fe3333c99d5758e", "generated": "2026-12-06"}
 {"id": "osm:w980712158", "summary_ko": "호텔 AR 로스 아르코스는 세고비아 구시가지 가까이에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 AR 로스 아르코스", "src_md5": "e00f33f138ffbad31c316cdedf42265a", "generated": "2026-12-06"}
 {"id": "wv:en:Segovia:21", "summary_ko": "라 포스탈은 세고비아에서 북쪽으로 2km 떨어진 언덕에서 전통 요리를 내는 곳으로, 세고비아가 바라보인다. 옛 철도 식당차 안에도 자리가 있다.", "detail_ko": "", "name_ko": "라 포스탈", "src_md5": "358d49314b059bdcc39915a4f217ceb4", "generated": "2026-12-06"}
-{"id": "osm:n13586401463", "summary_ko": "부르게르 칩은 비고에 있는 패스트푸드점이다.", "detail_ko": "", "name_ko": "부르게르 칩", "src_md5": "bc0a47e84ccc6244b370dd47c31575cf", "generated": "2026-12-06"}
 {"id": "osm:n3528153939", "summary_ko": "파파루아는 비고에서 전통 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "파파루아", "src_md5": "0aa0ec6fc387d59244a4fa1a75b48873", "generated": "2026-12-06"}
 {"id": "osm:n4854197911", "summary_ko": "마루하 리몬은 비고에서 창작 요리를 내는 파인 다이닝 식당이다.", "detail_ko": "", "name_ko": "마루하 리몬", "src_md5": "d35b447eba78ba23f235c94bcd08e082", "generated": "2026-12-06"}
 {"id": "osm:n7824067946", "summary_ko": "핀탄 타파스는 비고에서 타파스를 내는 곳이다.", "detail_ko": "", "name_ko": "핀탄 타파스", "src_md5": "6c52b8c50d007d79fe4665d90ed19752", "generated": "2026-12-06"}
@@ -25,10 +24,8 @@
 {"id": "wv:en:Vigo:38", "summary_ko": "그란 호텔 니가리는 비고 중심부에 있는 호텔이다.", "detail_ko": "", "name_ko": "그란 호텔 니가리", "src_md5": "84b5811cb662632ecec0ef38a551b74e", "generated": "2026-12-06"}
 {"id": "osm:n1011494746", "summary_ko": "카사 후안은 엘 피나르 데 엘 이에로(El Pinar de El Hierro)에 있는 식당으로, 생선과 해산물, 카나리아 전통 요리를 낸다.", "detail_ko": "", "name_ko": "카사 후안", "src_md5": "564a7bdecd459d286989af62abedd178", "generated": "2026-12-06"}
 {"id": "osm:n357889292", "summary_ko": "보에미아 식당은 엘이에로섬 발베르데(Valverde)에 있는 바비큐 식당이다.", "detail_ko": "", "name_ko": "보에미아 식당", "src_md5": "1c5220b7a1455913bcdf0653e1194e7b", "generated": "2026-12-06"}
-{"id": "osm:n4286168560", "summary_ko": "라 페눌티마는 엘이에로섬 발베르데(Valverde)에 있는 바다.", "detail_ko": "", "name_ko": "라 페눌티마", "src_md5": "f7b2d92a806964f1a49a197b2d1f2586", "generated": "2026-12-06"}
 {"id": "osm:n5149926526", "summary_ko": "메손 하레라는 엘이에로섬 발베르데(Valverde)에 있는 바비큐 식당이다.", "detail_ko": "", "name_ko": "메손 하레라", "src_md5": "1c5220b7a1455913bcdf0653e1194e7b", "generated": "2026-12-06"}
 {"id": "osm:n6960826753", "summary_ko": "나니스 버거는 엘이에로섬 라 프론테라(La Frontera)에서 버거와 타파스, 아침 식사, 샐러드를 내는 곳이다.", "detail_ko": "", "name_ko": "나니스 버거", "src_md5": "461df1f9fe53c26d34504e48709261b6", "generated": "2026-12-06"}
-{"id": "osm:n7191984696", "summary_ko": "커피플러스는 엘이에로섬 발베르데(Valverde)에 있는 에스프레소 바다.", "detail_ko": "", "name_ko": "커피플러스", "src_md5": "dde1344bca0af658cf8487e7093b35e2", "generated": "2026-12-06"}
 {"id": "osm:n7297305936", "summary_ko": "솔 데 에스파냐는 엘이에로섬 라 프론테라(La Frontera)에 있는 식당으로, 주로 샐러드와 고기, 해산물 같은 스페인 요리를 낸다.", "detail_ko": "", "name_ko": "솔 데 에스파냐", "src_md5": "4f66dee63e98a2a7498191a2e7b412fa", "generated": "2026-12-06"}
 {"id": "osm:n9556700517", "summary_ko": "콘 푸시온은 엘이에로섬 라 프론테라(La Frontera)에서 타파스와 몇 가지 고기 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "콘 푸시온", "src_md5": "ae3aae60471525975d4ab12bde62eba1", "generated": "2026-12-06"}
 {"id": "osm:w52323643", "summary_ko": "오야 델 모르시요는 엘이에로섬 엘 피나르(El Pinar) 조금 위쪽의 소나무 숲에 있는 캠핑장이다.", "detail_ko": "", "name_ko": "오야 델 모르시요", "src_md5": "48b87d8f7e40e511d9a272a50d804d5a", "generated": "2026-12-06"}
