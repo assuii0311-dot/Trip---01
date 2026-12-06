@@ -1,0 +1,38 @@
+[
+ {
+  "id": "wv:en:Ronda:42",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '오스탈(Hostal)'은 이름 칸에만 있고, 출처(위키보이지 en 'Ronda')는 '가족이 운영하는 곳이며 어머니가 스페인어와 프랑스어를 한다'는 운영자·응대 정보뿐이라 위치·건물·역사가 없다(D-075 B2, D-079, D-080 G1)."
+ },
+ {
+  "id": "wv:en:Ronda:44",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '호텔(Hotel)'은 이름 칸에만 있고, 출처(위키보이지 en 'Ronda')는 'Free Wi-Fi, bicycles available for rent.'로 편의 시설(와이파이, 자전거 대여)뿐이다(D-079, D-080 G1)."
+ },
+ {
+  "id": "wv:en:Ronda:51",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '호텔(Hotel)'은 이름 칸에만 있고, 출처(위키보이지 en 'Ronda')는 'Has onsite restaurant/bar, swimming pool, rents bicycles.'로 편의 시설(식당·바, 수영장, 자전거 대여)뿐이다(D-079, D-080 G1)."
+ },
+ {
+  "id": "osm:n1575989237",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킨다. 항목은 OSM의 카페(범주 cafe)이고, 출처(위키보이지 en 'La Gomera')는 같은 이름의 마을 에르미과(Hermigua)를 설명한다(산세바스티안에서 북쪽 길의 첫 정류지, 바나나 농장, 천연 수영장 등)."
+ },
+ {
+  "id": "osm:n3065745185",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킨다. 항목은 OSM의 식당(범주 restaurant, cuisine=regional)이고, 출처(위키보이지 en 'Valle Gran Rey')는 같은 이름의 항구 지구 부엘타스(Vueltas)를 설명한다(항구 안 해변, 옛 어촌, 바·식당이 많은 곳, 건설 중인 마리나)."
+ },
+ {
+  "id": "wv:en:Oviedo:21",
+  "reason": "종류 근거가 없다. 이름 칸은 체인 이름 'Ibis'뿐이고, 출처(위키보이지 en 'Oviedo')는 'Reliable budget chain 2 km northeast of centre.'로 '저가 체인'이라는 평가·체인 정보와 위치뿐이며 호텔·객실 같은 종류 낱말이 없다. 종류는 범주(lodging)에만 있다(D-079, D-080 G1)."
+ },
+ {
+  "id": "wv:en:Oviedo:22",
+  "reason": "종류 근거가 없다. 이름 칸(Sercotel Ciudad de Oviedo)의 Sercotel은 체인 이름이고 종류 낱말이 없으며, 출처(위키보이지 en 'Oviedo')는 'Central and efficient.'로 위치와 평가뿐이다. 종류는 범주(lodging)에만 있다(D-079, D-080 G1)."
+ },
+ {
+  "id": "osm:w708041497",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '오스탈(Hostal)'은 이름 칸에만 있고, 출처(위키보이지 en 'León (Spain)')는 'Small and basic but clean.'으로 작고 간소하며 깨끗하다는 평가뿐이라 위치·건물·역사가 없다(D-079, D-080 G1). 경계 사례: '작다'를 건물 사실로 보면 한 문장을 만들 수 있다."
+ },
+ {
+  "id": "wv:en:León (Spain):31",
+  "reason": "종류 근거가 없다. 이름 칸(Barceló León Conde Luna)의 Barceló는 체인 이름이고 종류 낱말이 없으며, 출처(위키보이지 en 'León (Spain)')는 'Central spot but fittings are tired and basic.'으로 위치와 설비 평가뿐이고 호텔·객실 같은 낱말이 없다. 종류는 범주(lodging)에만 있다(D-079, D-080 G1)."
+ }
+]
