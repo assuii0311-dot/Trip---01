@@ -1,0 +1,151 @@
+// 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, costRows, costSummary } from "../../app/src/ui2/daymodel.js";
+
+// 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
+const P = {
+  Q1140249: { id: "Q1140249", n: { local: "Templo de Debod", es: "Templo de Debod", en: "Temple of Debod" }, cat: ["museum"], ver: true, pop: { sl: 30 } },
+  Q1367970: { id: "Q1367970", n: { local: "Palacio de la Moncloa", es: "Palacio de la Moncloa", en: "Palace of Moncloa" }, cat: ["heritage"], ver: true, pop: { sl: 31 } },
+  Q164027: { id: "Q164027", n: { local: "Bernabéu", es: "Estadio Santiago Bernabéu", en: "Bernabéu", ko: "에스타디오 산티아고 베르나베우" }, cat: ["activity"], ver: true, pop: { sl: 81 } },
+  Q460889: { id: "Q460889", n: { local: "Museo Nacional Centro de Arte Reina Sofía", ko: "국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)" }, cat: ["museum", "heritage"], ver: true, pop: { sl: 46 } },
+  Q171517: { id: "Q171517", n: { local: "Palacio Real de Madrid", ko: "마드리드 왕궁" }, cat: ["museum", "heritage"], ver: false, pop: { sl: 45 } },
+};
+const get = (id) => P[id] || null;
+const taxi = (min, m) => ({ mode: "taxi", min, m, confidence: "estimate", alternatives: [{ mode: "transit", min: min + 13, confidence: "estimate" }, { mode: "walk", min: min * 3, m, confidence: "estimate" }] });
+const DAY2 = {
+  date: "2027-05-02", cityId: "Q2807", origin: { lat: 40.416944, lon: -3.703333, name: "마드리드" },
+  items: [
+    { kind: "place", id: "Q1140249", start: 600, end: 780, dwell: 180, travel: taxi(7, 1834), flag: null, fixed: false },
+    { kind: "meal", meal: "lunch", start: 780, end: 855 },
+    { kind: "place", id: "Q1367970", start: 866, end: 1001, dwell: 135, travel: taxi(11, 3454), flag: "no_hours", fixed: false },
+    { kind: "place", id: "Q164027", start: 1018, end: 1198, dwell: 180, travel: { mode: "walk", min: 17, m: 1300, confidence: "computed" }, flag: "no_hours", fixed: false },
+  ],
+  overflow: [], summary: { places: 3, travelMin: 35, walkM: 1300, start: 540, end: 1198, travelShare: 0.04, warn: false },
+};
+
+test("ui2 day: 표기(문서 04 9절)", () => {
+  assert.equal(hhmm(600), "10:00"); assert.equal(hhmm(1478), "00:38"); // 24시를 넘으면 엔진과 같이 0시부터
+  assert.equal(dur(11), "11분"); assert.equal(dur(80), "1시간 20분"); assert.equal(dur(120), "2시간");
+  assert.equal(dist(900), "900m"); assert.equal(dist(1834), "1.8km");
+  assert.equal(eur(1700), "€1,700"); assert.equal(eurRange(1700, 2520), "€1,700~2,520"); assert.equal(eurRange(15, 15), "€15"); assert.equal(eurRange(12, 18), "€12~18");
+});
+
+test("ui2 day: 확인 필요 이유와 일정 전체의 확인 필요", () => {
+  assert.deepEqual(checkReasons(DAY2.items[0], P.Q1140249), []);
+  assert.deepEqual(checkReasons(DAY2.items[2], P.Q1367970), [FLAG_REASON.no_hours]);
+  assert.deepEqual(checkReasons({ kind: "place", flag: "closed_or_short" }, P.Q171517), [FLAG_REASON.closed_or_short, "검증되지 않은 장소"]);
+  assert.deepEqual(checkReasons({ kind: "place", flag: null }, P.Q171517), ["검증되지 않은 장소"]);
+  const it = { days: [{ date: "2027-05-01", items: [{ kind: "place", id: "Q171517", flag: null }] }, DAY2] };
+  assert.deepEqual(itineraryChecks(it, get).map((c) => [c.date, c.id]), [["2027-05-01", "Q171517"], ["2027-05-02", "Q1367970"], ["2027-05-02", "Q164027"]]);
+  assert.deepEqual(itineraryChecks(null, get), []);
+});
+
+test("ui2 day: 장소 이름(병기, 대표 장소, 그날 제목, 도시 줄)", () => {
+  assert.equal(placeLocal(P.Q171517), "Palacio Real de Madrid");
+  assert.equal(placeLocal(P.Q1140249), ""); // 한국어 이름이 없어 현지어가 이름이 되면 원어 줄은 비운다
+  assert.equal(placeLocal({ n: { ko: "사그라다 파밀리아", local: "Sagrada Família", ca: "Sagrada Família", es: "Sagrada Familia" } }), "Sagrada Família · Sagrada Familia");
+  assert.equal(placeTitle(P.Q460889), "국립 소피아 왕비 예술센터"); // 괄호 속 다른 이름은 뺀다
+  assert.deepEqual(dayPlaceIds(DAY2), ["Q1140249", "Q1367970", "Q164027"]);
+  // 알려진 정도(사이트링크)가 높은 둘을 일정 순서대로
+  assert.deepEqual(pickNames(dayPlaceIds(DAY2), get, 2), ["Palacio de la Moncloa", "에스타디오 산티아고 베르나베우"]);
+  assert.deepEqual(pickNames(["Q1140249", "X", "Q1140249"], get, 3), ["Templo de Debod"]); // 모르는 장소와 겹침은 건너뛴다
+  assert.equal(dayTitle(DAY2, get), "에스타디오 산티아고 베르나베우"); // 둘을 이으면 너무 길어 하나만
+  assert.equal(dayTitle(DAY2, get, { maxLen: 60 }), "Palacio de la Moncloa · 에스타디오 산티아고 베르나베우");
+  assert.equal(dayTitle({ items: [] }, get), "");
+  const d3 = { cityId: "Q2807", items: [{ kind: "place", id: "Q460889" }, { kind: "place", id: "Q171517" }] };
+  assert.equal(cityLine("Q2807", [DAY2, d3, { cityId: "Q5836", items: [{ kind: "place", id: "Q1140249" }] }], get), "에스타디오 산티아고 베르나베우 · 국립 소피아 왕비 예술센터 · 마드리드 왕궁");
+  assert.equal(cityLine("Q5836", [], get, { fallbackIds: ["Q1140249"] }), "Templo de Debod"); // 일정이 없으면 고른 장소에서
+  assert.equal(cityLine("Q8717", [DAY2], get), "");
+});
+
+test("ui2 day: 하루 요약과 하루 끝", () => {
+  const s = dayStats(DAY2);
+  assert.deepEqual([s.start, s.end, s.places, s.walkM, s.walkMin, s.travelMin, s.warn], [540, 1198, 3, 1300, 17, 35, false]);
+  assert.equal(dayEndMin({}, {}), 22 * 60);
+  assert.equal(dayEndMin({}, { dayEnd: "20:30" }), 20 * 60 + 30);
+  assert.equal(dayEndMin({ edge: "depart", departAt: "18:00", departMode: "flight" }, {}), 15 * 60); // 비행기 3시간 여유(E4)
+  assert.equal(dayEndMin({ edge: "depart", departAt: "10:00", departMode: "flight" }, { dayStart: "09:00" }), 9 * 60); // 하루 시작보다 앞서지 않는다
+});
+
+test("ui2 day: 타임라인 구간(이동 → 기다림 → 머묾, 식사, 끝의 빈 시간)", () => {
+  const segs = daySegments(DAY2, { end: 22 * 60 });
+  assert.deepEqual(segs.map((g) => [g.type, g.t0, g.t1]), [
+    ["leg", 540, 547], ["wait", 547, 600], ["place", 600, 780], ["meal", 780, 855],
+    ["leg", 855, 866], ["place", 866, 1001], ["leg", 1001, 1018], ["place", 1018, 1198], ["free", 1198, 1320],
+  ]);
+  assert.deepEqual(segs.filter((g) => g.type === "place").map((g) => g.no), [1, 2, 3]); // 지도 핀과 같은 번호(식사는 세지 않는다)
+  assert.equal(segs[0].first, true); assert.equal(segs[4].first, false); assert.equal(segs[4].to, "Q1367970");
+  assert.equal(daySegments(DAY2).at(-1).type, "place"); // 끝을 주지 않으면 빈 시간 없음
+  assert.deepEqual(daySegments({ items: [] }), []);
+  // 마지막 항목이 하루 끝을 넘으면 빈 시간 없음
+  assert.equal(daySegments(DAY2, { end: 1100 }).at(-1).type, "place");
+});
+
+test("ui2 day: 타임라인 높이(최소 높이, 최대 높이, 비례)와 눈금", () => {
+  const segs = daySegments(DAY2, { end: 22 * 60 });
+  const size = (g) => (g.type === "place" ? { min: 48 } : g.type === "leg" ? { min: 28 } : g.type === "free" ? { min: 34, max: 96 } : g.type === "meal" ? { min: 36 } : { min: 0 });
+  const L = layoutTimeline(segs, { k: 0.6, size });
+  assert.deepEqual(L.segs.map((g) => g.h), [28, 31.8, 108, 45, 28, 81, 28, 108, 73.2]);
+  // 위치는 앞 구간 높이의 합이다
+  L.segs.forEach((g, i) => assert.equal(g.y, Math.round(L.segs.slice(0, i).reduce((a, x) => a + x.h, 0) * 10) / 10));
+  assert.equal(L.height, Math.round(L.segs.reduce((a, g) => a + g.h, 0) * 10) / 10);
+  // 블록 높이는 머무는 시간에 비례(0.6px/분), 짧은 이동은 최소 높이, 긴 빈 시간은 최대 높이
+  assert.equal(L.segs[2].h, 180 * 0.6); assert.equal(L.segs[0].h, 28);
+  assert.equal(layoutTimeline([{ type: "free", t0: 0, t1: 600 }], { k: 0.6, size }).segs[0].h, 96);
+  // 눈금: 9시는 첫 구간의 맨 위, 10시는 기다림의 끝(= 블록 1의 맨 위), 11시는 블록 1 안의 1/3 자리
+  const at = Object.fromEntries(L.ticks.map((x) => [x.t / 60, x.y]));
+  assert.equal(at[9], 0); assert.equal(at[10], L.segs[2].y); assert.equal(at[11], Math.round((L.segs[2].y + 36) * 10) / 10);
+  assert.deepEqual(L.segs[2].ticks, [{ t: 600, y: 0 }, { t: 660, y: 36 }, { t: 720, y: 72 }]);
+  // 눈금은 시각 순이고 tickGap보다 가깝지 않다
+  for (let i = 1; i < L.ticks.length; i++) { assert.ok(L.ticks[i].t > L.ticks[i - 1].t); assert.ok(L.ticks[i].y - L.ticks[i - 1].y >= 16); }
+  // 6시간을 96px에 줄인 빈 시간에서는 가까운 눈금을 뺀다(16px 간격 → 한 시간 건너 하나)
+  const F = layoutTimeline([{ type: "free", t0: 0, t1: 360 }], { k: 0.6, size, tickGap: 20 });
+  assert.deepEqual(F.ticks.map((x) => x.t / 60), [0, 2, 4, 6]);
+  assert.deepEqual(layoutTimeline([], { k: 1 }), { segs: [], ticks: [], height: 0 });
+});
+
+test("ui2 day: 타임라인 비율(1분의 높이)", () => {
+  assert.equal(timelineScale(780, 300), 0.6); // 시트에 다 들지 않으면 최소 비율
+  assert.equal(timelineScale(300, 300), 1);
+  assert.equal(timelineScale(100, 900), 1.1);
+  assert.equal(timelineScale(0, 300), 0.6);
+});
+
+test("ui2 day: 이동 막대 글자", () => {
+  assert.equal(confTag({ confidence: "computed" }), "계산"); assert.equal(confTag({ confidence: "estimate" }), "추정"); assert.equal(confTag(null), "추정");
+  const v = legView(DAY2.items[0].travel);
+  assert.deepEqual(v, { mode: "taxi", main: "택시 7분 · 1.8km", tag: "추정", route: "", alts: "대중교통 20분 · 도보 21분", link: null });
+  const w = legView({ mode: "transit", min: 20, legs: [{ route: "74" }, { route: "L1" }], confidence: "estimate", link: "https://www.google.com/maps/dir/?api=1&origin=1,2&destination=3,4&travelmode=transit" });
+  assert.equal(w.main, "대중교통 20분"); assert.equal(w.route, "74 → L1"); assert.ok(w.link.startsWith("https://www.google.com/maps/dir/"));
+  assert.equal(legView(null), null);
+});
+
+test("ui2 day: 도시 사이 이동 카드(1판과 같은 링크)", () => {
+  const cities = { Q5818: { id: "Q5818", n: { es: "Córdoba" }, lat: 37.88, lon: -4.78 }, Q8717: { id: "Q8717", n: { es: "Sevilla" }, lat: 37.39, lon: -5.99 } };
+  const train = { mode: "train", min: 52, perDay: 45, confidence: "computed" }, car = { mode: "car", min: 106, km: 148.2, confidence: "computed" };
+  const v = intercityView({ from: "Q5818", to: "Q8717", leg: { best: train, alternatives: [car], options: [car, train] } }, (id) => cities[id]);
+  assert.deepEqual([v.best.label, v.best.time, v.best.perDay, v.best.tag], ["기차", "52분", "하루 약 45회", "계산"]);
+  assert.deepEqual(v.alts.map((a) => [a.label, a.time, a.dist, a.tag]), [["차량", "1시간 46분", "148.2km", "계산"]]);
+  assert.equal(v.hasTrain, true); assert.equal(v.hasEstimate, false);
+  assert.equal(v.link, "https://www.google.com/maps/dir/?api=1&origin=C%C3%B3rdoba%2C%20Espa%C3%B1a&destination=Sevilla%2C%20Espa%C3%B1a&travelmode=transit");
+  // 도시를 찾지 못하면 저장된 링크
+  const est = { mode: "car", min: 64, km: 85, confidence: "estimate" };
+  const u = intercityView({ from: "A", to: "B", leg: { best: est, alternatives: [], link: "https://example.invalid/x" } }, () => null);
+  assert.equal(u.link, "https://example.invalid/x"); assert.equal(u.hasEstimate, true); assert.equal(u.best.tag, "추정"); assert.deepEqual(u.alts, []);
+  assert.equal(intercityView(null), null);
+});
+
+test("ui2 day: 비용 막대와 한 줄", () => {
+  const cost = {
+    days: [{ entry: { min: 10, max: 10 }, meals: { min: 40, max: 80 }, transit: { min: null, max: null, confidence: "none" }, taxi: null }],
+    total: { entry: { min: 10, max: 10 }, meals: { min: 40, max: 80 }, lodging: null, transit: null, taxi: null },
+    grand: { min: 50, max: 90 }, people: 2, tier: "mid", notes: [],
+  };
+  const rows = costRows(cost);
+  assert.deepEqual(rows.map((r) => [r.key, r.missing ? r.reason : r.text]), [["lodging", "박 수를 정하면 더함"], ["transit", "요금표 입력 전"], ["taxi", "이용 없음"], ["entry", "€10"], ["meals", "€40~80"]]);
+  const meals = rows.find((r) => r.key === "meals");
+  assert.equal(meals.from, 0.5); assert.equal(meals.width, 0.5); // 가장 큰 값(80)을 폭 1로
+  assert.deepEqual(costSummary(cost), { min: 50, max: 90, text: "€50~90", parts: ["입장", "식비"] });
+  assert.equal(costSummary(null), null); assert.deepEqual(costRows(null), []);
+});

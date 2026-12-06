@@ -27,6 +27,16 @@ LICENSE = "CC BY-SA 4.0"
 # 평가어와 데이터 필드로 따로 보이는 항목(E5 4절 3항, 6절 금지 항목). 부분 문자열로 찾는다
 BANNED = ("아름다", "멋진", "멋있", "환상적", "매력", "훌륭", "최고의", "꼭 가", "놓치", "추천", "볼 만", "가볼 만", "완벽", "낭만", "숨은 보석",
           "영업", "입장료", "예약", "유로", "€", "시간표", "요금")
+# 금지어를 품은 바른 용어(D-075 B12). 이 구절 안의 금지어는 세지 않는다
+BANNED_OK = ("낭만주의", "유로파리그")
+
+
+def banned_in(text):
+    """글에 든 금지어 목록. 예외 구절(BANNED_OK)은 가린 뒤 부분 문자열로 찾는다."""
+    for ok in BANNED_OK:
+        text = text.replace(ok, " ")
+    return [b for b in BANNED if b in text]
+
 FOOD_MAX = 60
 FOOD_ITEMS = (1, 4)
 # 대표 음식의 출처 종류(E5 4절 12항, D-062): 언어와 문서 주소 머리. 내용 파일에 src가 없으면 영문 가이드(wv_en)다
@@ -54,7 +64,7 @@ def validate(rec):
         out.append(f"요약 {len(s)}자({SUMMARY_MAX}자 초과)")
     if s and not s.endswith("다."):
         out.append("평서문으로 끝나지 않음")
-    out += [f"금지어 '{b}'" for b in BANNED if b in s]
+    out += [f"금지어 '{b}'" for b in banned_in(s)]
     if not rec.get("page"):
         out.append("출처 문서 제목 없음")
     return out
@@ -102,7 +112,7 @@ def validate_food(rec, page=None):
         out.append(f"음식 {n}개({FOOD_ITEMS[0]}~{FOOD_ITEMS[1]}개가 아님)")
     if s.endswith((".", "다")):
         out.append("문장으로 끝남(이름을 나열한 한 줄이어야 함)")
-    out += [f"금지어 '{b}'" for b in BANNED if b in s]
+    out += [f"금지어 '{b}'" for b in banned_in(s)]
     terms = rec.get("terms") or []
     if not terms:
         out.append("출처 표기(terms) 없음")

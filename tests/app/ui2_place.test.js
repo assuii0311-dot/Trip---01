@@ -1,0 +1,175 @@
+// 2판 장소 설명 펼침의 순수 함수(T-078 4단계): 명칭 병기, 분류, 검증, 영업시간·가격, 예약 제안, 원문 대체, 출처 표기(1판과 같은 문구), 구글맵 링크, 대안 장소
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows } from "../../app/src/ui2/placemodel.js";
+import { reservationHint } from "../../app/src/engines/e2.js";
+
+// 고정 입력: data/places_tier1.json.gz·places_tier2/Q2807.json.gz(2026-11-25 기준)와 data/e5/places(2026-11-15 생성)에서 옮겼다. 필요한 칸만 남겼다
+const PRADO = {
+  id: "Q160112", src: { wd: "Q160112", osm: [], wv: [{ lang: "en", page: "Madrid", idx: 13 }] }, cv: "match", ver: true,
+  n: { local: "Museo del Prado", es: "Museo del Prado", en: "Museo del Prado", ko: "프라도 미술관", ko_src: "wikidata" },
+  lat: 40.413889, lon: -3.692222, cat: ["museum"], her: ["Q23712"],
+  hrs: "Mon-Sat 10:00-20:00, Sun 10:00-19:00; closed/shortened hrs on some holidays; extended hrs for special exhibits; last admission 30 min before closing", hrs_src: "wikivoyage",
+  price: { eur: 15.0, raw: "€15 (adults), €7.50 (seniors 65+), free (children/students under 25); free admission within 2 hours of closure; additional obligatory fee for special exhibits", free: false, tier: null, src: "wikivoyage" },
+  desc: [{ src: "wikidata", lang: "es", text: "museo de arte de Madrid, España" }, { src: "wikidata", lang: "en", text: "Spanish national art museum in Madrid, Spain" }, { src: "wikidata", lang: "ko", text: "스페인 마드리드의 국립미술관" }],
+  pop: { sl: 120, pv: { en: 30000, es: 20000 }, en_share: 0.6 }, links: { enwiki: "Museo del Prado", eswiki: "Museo del Prado", kowiki: "프라도 미술관", web: "https://www.museodelprado.es/" }, tier: 1, osm_tags: {}, city: "Q2807",
+};
+// 생성 한글 이름(E5 색인)이 붙은 장소: 데보드 신전
+const DEBOD = {
+  id: "Q1140249", src: { wd: "Q1140249", osm: ["w549109296"], wv: [{ lang: "en", page: "Madrid", idx: 23 }] }, cv: "match", ver: true,
+  n: { local: "Templo de Debod", es: "Templo de Debod", en: "Temple of Debod", ko: "데보드 신전", ko_src: "generated" }, lat: 40.424087, lon: -3.717582, cat: ["museum"], her: ["Q23712"],
+  hrs: "Oct-Mar: Tue-Fri 10:00-14:00 16:00-18:00", hrs_src: "wikivoyage", price: { eur: 0.0, raw: "Free", free: true, tier: null, src: "wikivoyage" }, desc: [], pop: { sl: 30 }, links: {}, tier: 1, osm_tags: {}, city: "Q2807",
+};
+// 한국어 생성 설명이 없는 1등급 장소(Wikidata 설명만): 톨레도 산 세르반도 성
+const SERVANDO = {
+  id: "Q2993456", src: { wd: "Q2993456", osm: ["w106051059"], wv: [] }, cv: "match", ver: true, n: { local: "Castillo de San Servando", es: "Castillo de San Servando", en: "Castillo de San Servando", ko_src: null },
+  lat: 39.860424, lon: -4.015611, cat: ["lodging", "heritage"], her: ["Q23712"], hrs: null, price: null,
+  desc: [{ src: "wikidata", lang: "es", text: "bien de interés cultural" }, { src: "wikidata", lang: "en", text: "cultural property in Toledo, Spain" }], pop: { sl: 15 }, links: { enwiki: "Castle of San Servando", web: "https://reaj.com/albergues/juvenil-castillo-de-san-servando/" }, tier: 1, osm_tags: { phone: "+34 925 224 554" }, city: "Q5836",
+};
+// 2등급, 설명 재료 없음, 검증되지 않음
+const TXAKO = { id: "Q140645274", src: { wd: "Q140645274", osm: [], wv: [] }, cv: "single", ver: false, n: { local: "Txakolina Cava Baja", es: "Txakolina Cava Baja", en: "Txakolina Cava Baja", ko_src: null }, lat: 40.412454, lon: -3.70928, cat: ["restaurant"], her: [], hrs: null, price: null, desc: [], pop: { sl: 0, pv: null }, links: {}, tier: 2, osm_tags: {}, city: "Q2807" };
+// 직접 추가한 장소(state/plan.js addCustomPlace와 같은 모양)
+const CUSTOM = { id: "user:abc:1", n: { local: "우리 숙소" }, lat: 40.41, lon: -3.7, city: "Q2807", cat: ["lodging"], cv: "user", ver: true, tier: 1, her: [], desc: [], pop: { sl: 0, pv: null, en_share: null }, links: {}, src: { wd: null, osm: [], wv: [] }, hrs: null, price: null };
+const CATS = [{ id: "museum", ko: "박물관·미술관" }, { id: "heritage", ko: "유적·기념물" }, { id: "lodging", ko: "숙박" }, { id: "restaurant", ko: "식당" }];
+const KO_PRADO = {
+  attribution: "출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다.", confidence: "높음", generated: "2026-11-15", source_count: 2,
+  summary: "프라도 미술관은 마드리드 중심부에 있는 스페인의 주요 국립 미술관이다.", detail: ["첫 단락.", "둘째 단락.", "셋째 단락."],
+  sources: [
+    { kind: "wikivoyage", lang: "en", title: "Madrid/Retiro-Paseo del Arte", url: "https://en.wikivoyage.org/wiki/Madrid/Retiro-Paseo_del_Arte" },
+    { kind: "wikidata", lang: "es", title: null, url: null },
+    { kind: "wikipedia", lang: "ko", title: "프라도 미술관", url: "https://ko.wikipedia.org/wiki/프라도_미술관" },
+  ],
+};
+
+test("ui2 place: 명칭 병기(한국어, 괄호 속 이름, 원어 / 영어, 지역 언어, 생성 표기)", () => {
+  assert.deepEqual(nameView(PRADO), { title: "프라도 미술관", full: "", local: "Museo del Prado", alt: "Museo del Prado", extra: "", generated: false });
+  const dv = nameView(DEBOD);
+  assert.equal(dv.title, "데보드 신전"); assert.equal(dv.local, "Templo de Debod"); assert.equal(dv.alt, "Templo de Debod / Temple of Debod");
+  assert.equal(dv.extra, "Templo de Debod / Temple of Debod"); assert.equal(dv.generated, true); // 블록의 원어 줄에 없는 영어가 있다
+  const rs = nameView({ id: "Q460889", n: { local: "Museo Nacional Centro de Arte Reina Sofía", ko: "국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)" } });
+  assert.equal(rs.title, "국립 소피아 왕비 예술센터"); assert.equal(rs.full, "국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)");
+  // 카탈루냐어 지역(D-021 ⑥): 현지 명칭 · 스페인어
+  const sf = nameView({ id: "Q48435", n: { ko: "사그라다 파밀리아", local: "Sagrada Família", ca: "Sagrada Família", es: "Sagrada Familia", en: "Sagrada Família" } });
+  assert.equal(sf.local, "Sagrada Família · Sagrada Familia"); assert.equal(sf.extra, "");
+  const sv = nameView(SERVANDO); // 한국어 이름이 없으면 현지어가 이름, 원어 줄은 비운다
+  assert.equal(sv.title, "Castillo de San Servando"); assert.equal(sv.local, ""); assert.equal(sv.alt, "");
+  assert.equal(nameView(null).title, "");
+});
+
+test("ui2 place: 분류 줄과 검증(데이터 통계는 보이지 않는다)", () => {
+  assert.deepEqual(categoryView(PRADO, CATS), { icon: "museum", items: ["해외 대표 명소", "박물관·미술관", "유산 지정"] });
+  assert.deepEqual(categoryView(SERVANDO, CATS), { icon: "lodging", items: ["숙박", "유적·기념물", "유산 지정"] });
+  assert.deepEqual(categoryView({ cat: ["x"] }, CATS).items, ["x"]); // 모르는 범주는 ID 그대로
+  assert.deepEqual(verifyView(PRADO), { cv: "출처 대조 일치", warn: false, unverified: false });
+  assert.deepEqual(verifyView({ cv: "mismatch", ver: true }), { cv: "출처 대조 불일치", warn: true, unverified: false });
+  assert.deepEqual(verifyView(TXAKO), { cv: "단일 출처", warn: false, unverified: true });
+  assert.equal(verifyView(CUSTOM).cv, "직접 추가한 장소");
+  assert.equal(verifyView({}).cv, "단일 출처"); // 1판과 같이 모르면 단일 출처
+  assert.deepEqual(topChecks(TXAKO), ["검증되지 않은 장소"]);
+  assert.deepEqual(topChecks(PRADO), []);
+});
+
+test("ui2 place: 영업시간(원문, 참고, 확인 필요)", () => {
+  const h = hoursView(PRADO);
+  assert.equal(h.none, false); assert.equal(h.src, "Wikivoyage"); assert.equal(h.long, PRADO.hrs.length > ORIG_LONG); assert.equal(h.long, true); assert.equal(h.check, "");
+  assert.equal(hoursView(PRADO, "closed_or_short").check, "마감을 넘길 수 있음");
+  assert.equal(hoursView({ hrs: "24/7", hrs_src: "osm" }, "no_hours").check, "일정 시각에 반영하지 못함"); // 원문은 있지만 시각을 읽지 못했다
+  assert.deepEqual(hoursView(SERVANDO), { none: true, text: "", src: "", long: false, check: "정보 없음" }); // 1판: 정보 없음 · 확인 필요
+  assert.equal(hoursView(DEBOD).long, false);
+});
+
+test("ui2 place: 가격(무료, €값, 원문, OSM 태그는 보이지 않음)", () => {
+  assert.equal(eurValue(15), "€15"); assert.equal(eurValue(7.5), "€7.50"); assert.equal(eurValue(9.3), "€9.30"); assert.equal(eurValue("x"), "");
+  const p = priceView(PRADO);
+  assert.equal(p.value, "€15"); assert.equal(p.orig, PRADO.price.raw); assert.equal(p.src, "Wikivoyage"); assert.equal(p.long, true);
+  assert.deepEqual(priceView(DEBOD), { none: false, value: "무료", tier: "", orig: "", src: "Wikivoyage", long: false }); // 원문 "Free"는 값과 같은 뜻이라 다시 보이지 않는다
+  assert.equal(priceView({ price: { eur: null, raw: "fee=yes", free: false, src: "osm" } }).value, "유료(금액 정보 없음)");
+  assert.equal(priceView({ price: { eur: null, raw: "fee=yes", free: false, src: "osm" } }).orig, "");
+  assert.equal(priceView({ price: { eur: 0, raw: "fee=no", free: true, src: "osm" } }).orig, "");
+  const raw = priceView({ price: { eur: null, raw: "donation", free: false, tier: "저가", src: "wikivoyage" } });
+  assert.equal(raw.value, ""); assert.equal(raw.orig, "donation"); assert.equal(raw.tier, "저가"); // 금액을 못 읽은 원문은 원문만
+  assert.equal(priceView(SERVANDO).none, true);
+});
+
+test("ui2 place: 예약 제안과 확정(엔진 규칙 문구를 사람이 읽는 말로)", () => {
+  const r = reserveView(reservationHint(PRADO));
+  assert.equal(r.level, "recommended"); assert.equal(r.label, "예약 권장"); assert.match(r.reason, /문화유산/); assert.doesNotMatch(r.reason, /조회수/);
+  assert.equal(r.confirmed, ""); assert.equal(r.confirmedLabel, "미확정");
+  const none = reserveView(reservationHint(SERVANDO), "required");
+  assert.equal(none.label, "예약 불필요"); assert.equal(none.reason, "예약이 필요하다는 자료가 없습니다."); assert.equal(none.confirmed, "required"); assert.equal(none.confirmedLabel, "예약 필요");
+  const osm = reserveView(reservationHint({ ...TXAKO, osm_tags: { reservation: "required" } }));
+  assert.equal(osm.label, "예약 필요"); assert.doesNotMatch(osm.reason, /reservation=/);
+  assert.equal(reserveView({ level: "recommended", reason: "고가 식당" }).reason, "고가 식당입니다.");
+  assert.equal(reserveView(null, "bogus").confirmed, ""); // 모르는 확정 값은 미확정
+  assert.deepEqual(RESERVE_CHOICES.map(([k]) => k), ["", "required", "recommended", "none"]); // 1판 select와 같은 값
+});
+
+test("ui2 place: 설명(요약, 상세 첫 단락 + 나머지, 듣기 글)과 원문 대체", () => {
+  assert.deepEqual(descView(KO_PRADO), { summary: KO_PRADO.summary, first: "첫 단락.", rest: ["둘째 단락.", "셋째 단락."], confidence: "높음" });
+  assert.equal(descView(null), null);
+  assert.deepEqual(descView({ summary: "요약", detail: [] }), { summary: "요약", first: "", rest: [], confidence: "" });
+  assert.deepEqual(speechParts(PRADO, KO_PRADO), ["프라도 미술관.", KO_PRADO.summary, "첫 단락.", "둘째 단락.", "셋째 단락."]);
+  // Wikivoyage 원문이 있으면 앞 두 문장(1판과 같다). 안내에 개발용 이름(E5)은 쓰지 않는다
+  const wv = fallbackView(PRADO, { en: { text: "One. Two. Three.", page: "Madrid" }, es: null });
+  assert.deepEqual(wv, { text: "One. Two.", lang: "en", note: "한국어 설명이 아직 없습니다. 위는 영문 Wikivoyage 원문 앞부분입니다." });
+  assert.equal(fallbackView(PRADO, { en: null, es: { text: "Uno. Dos. Tres.", page: "Madrid" } }).lang, "es");
+  // 원문이 없으면 Wikidata 설명(한국어 → 영어)
+  assert.deepEqual(fallbackView(SERVANDO, { none: true }), { text: "cultural property in Toledo, Spain", lang: "en", note: "한국어 설명이 아직 없습니다. 위는 Wikidata 설명 원문입니다." });
+  assert.equal(fallbackView(PRADO, { none: true }).text, "스페인 마드리드의 국립미술관");
+  // 설명 재료가 없는 장소(2등급, 직접 추가): 없다고만 한다
+  assert.equal(fallbackView(TXAKO, { none: true }), null);
+  assert.equal(fallbackView(CUSTOM, { none: true }), null);
+});
+
+test("ui2 place: 출처 표기(1판 상세와 같은 문구와 링크)", () => {
+  const g = genNoteView(KO_PRADO);
+  assert.equal(g.lead, "생성 설명(2026-11-15) · 글 출처 2종 · ");
+  assert.deepEqual(g.links, [{ label: "en.wikivoyage · Madrid/Retiro-Paseo del Arte", url: "https://en.wikivoyage.org/wiki/Madrid/Retiro-Paseo_del_Arte" }, { label: "ko.wikipedia · 프라도 미술관", url: "https://ko.wikipedia.org/wiki/프라도_미술관" }]);
+  assert.equal(g.wikidata, true);
+  assert.equal(g.tail, ". 출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다.");
+  assert.equal(genNoteView({ ...KO_PRADO, generated: null }).lead, "생성 설명(날짜 없음) · 글 출처 2종 · ");
+  assert.equal(genNoteView(null), null);
+  const b = baseSourceView(PRADO, "Madrid/Retiro-Paseo del Arte");
+  assert.equal(b.text, "출처: Wikidata(CC0) · Wikivoyage(CC BY-SA 4.0) · Madrid/Retiro-Paseo del Arte");
+  assert.deepEqual(b.links, [
+    { label: "en.wikipedia", url: "https://en.wikipedia.org/wiki/Museo%20del%20Prado" },
+    { label: "ko.wikipedia", url: "https://ko.wikipedia.org/wiki/%ED%94%84%EB%9D%BC%EB%8F%84%20%EB%AF%B8%EC%88%A0%EA%B4%80" },
+    { label: "웹사이트", url: "https://www.museodelprado.es/" },
+  ]);
+  assert.equal(baseSourceView(PRADO).text, "출처: Wikidata(CC0) · Wikivoyage(CC BY-SA 4.0)"); // 원문 샤드에서 문서를 못 찾으면 문서 이름 없이
+  assert.equal(baseSourceView(SERVANDO).text, "출처: Wikidata(CC0) · © OpenStreetMap contributors(ODbL)");
+  assert.deepEqual(baseSourceView(CUSTOM), { text: "", links: [] }); // 직접 추가한 장소에는 출처가 없다
+});
+
+test("ui2 place: 라이선스 링크(D-078 E5, data/LICENSE-DATA.md와 같은 주소, 그 장소가 쓰는 데이터만)", () => {
+  const keys = (a) => a.map((x) => x.label);
+  assert.deepEqual(keys(licenseLinks(PRADO, { ko: KO_PRADO })), ["CC0 1.0", "CC BY-SA 4.0"]); // Wikidata + Wikivoyage·생성 설명
+  assert.deepEqual(keys(licenseLinks(DEBOD)), ["CC0 1.0", "ODbL 1.0", "CC BY-SA 4.0"]);
+  assert.deepEqual(keys(licenseLinks(SERVANDO)), ["CC0 1.0", "ODbL 1.0"]); // 한국어 설명도 Wikivoyage도 없다
+  assert.deepEqual(keys(licenseLinks(SERVANDO, { ko: KO_PRADO })), ["CC0 1.0", "ODbL 1.0", "CC BY-SA 4.0"]); // 생성 설명은 CC BY-SA 4.0
+  assert.deepEqual(keys(licenseLinks(TXAKO)), ["CC0 1.0"]);
+  assert.deepEqual(keys(licenseLinks(TXAKO, { fallbackWv: true })), ["CC0 1.0", "CC BY-SA 4.0"]); // Wikivoyage 원문 앞부분을 보일 때
+  assert.deepEqual(licenseLinks(CUSTOM), []); // 직접 추가한 장소
+  assert.deepEqual(licenseLinks(null), []);
+  // 주소는 data/LICENSE-DATA.md의 링크와 같다
+  assert.deepEqual(Object.values(LICENSES).map((x) => x.url), ["https://creativecommons.org/publicdomain/zero/1.0/", "https://opendatacommons.org/licenses/odbl/1-0/", "https://creativecommons.org/licenses/by-sa/4.0/"]);
+});
+
+test("ui2 place: 원문에 소수가 있는 가격은 원문대로(D-078 E4, 반올림하지 않는다)", () => {
+  assert.equal(priceView({ price: { eur: 8.5, raw: "€8.5", free: false, src: "wikivoyage" } }).value, "€8.50");
+  assert.equal(priceView({ price: { eur: 4.2, raw: "4,2€", free: false, src: "wikivoyage" } }).value, "€4.20");
+  assert.equal(priceView({ price: { eur: 12, raw: "€12", free: false, src: "wikivoyage" } }).value, "€12"); // 정수에는 소수점을 붙이지 않는다
+  assert.equal(priceView({ price: { eur: 12, raw: "€12", free: false, src: "wikivoyage" } }).orig, ""); // 값과 같은 원문은 다시 보이지 않는다
+});
+
+test("ui2 place: 구글맵 링크 2개(1판과 같은 형식)와 대안 장소(점수 없이)", () => {
+  const madrid = { n: { es: "Madrid", local: "Madrid", en: "Madrid" } };
+  assert.equal(cityQueryName(madrid), "Madrid"); assert.equal(cityQueryName(null), "");
+  assert.deepEqual(mapLinks(PRADO, "Madrid"), { place: "https://www.google.com/maps/search/?api=1&query=Museo%20del%20Prado%2C%20Madrid", coord: "https://www.google.com/maps/search/?api=1&query=40.413889,-3.692222" });
+  assert.equal(mapLinks(CUSTOM, "Madrid").place, "https://www.google.com/maps/search/?api=1&query=%EC%9A%B0%EB%A6%AC%20%EC%88%99%EC%86%8C%2C%20Madrid");
+  assert.equal(mapLinks({ n: {}, lat: NaN, lon: 1 }).coord, null);
+  assert.deepEqual(altRows([{ p: DEBOD, dist: 1834.4, score: 0.8 }, { p: TXAKO, dist: 640 }, null]), [
+    { id: "Q1140249", title: "데보드 신전", local: "Templo de Debod", icon: "museum", dist: "1.8km" },
+    { id: "Q140645274", title: "Txakolina Cava Baja", local: "", icon: "restaurant", dist: "640m" },
+  ]);
+});

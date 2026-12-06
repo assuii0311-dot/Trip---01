@@ -1,0 +1,110 @@
+// 2판 하루 안 순서 바꾸기·끌어 놓기의 순수 함수(T-078 9단계). 1판 S4의 위로·아래로(state/plan.js moveInDay)와 결과 계획을 견준다
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { moveItem, stepTarget, dropIndex, dropAction, reorderPinned, mergeDay, pinnedDate, unpinView } from "../../app/src/ui2/ordermodel.js";
+import { moveInDay, assignDay } from "../../app/src/state/plan.js";
+
+// 고정 입력: 1판으로 만든 마드리드 여행(T-078 2단계 plan.json)의 2일차 장소 ID
+const A = "Q1140249", B = "Q1367970", C = "Q164027", D = "Q460889";
+const DATE = "2027-05-02";
+
+test("ui2 order: 목록 안에서 옮기기", () => {
+  assert.deepEqual(moveItem([A, B, C], 1, 0), [B, A, C]);
+  assert.deepEqual(moveItem([A, B, C], 0, 2), [B, C, A]);
+  assert.deepEqual(moveItem([A, B, C], 2, 0), [C, A, B]);
+  const same = [A, B, C];
+  assert.equal(moveItem(same, 1, 1), same); assert.equal(moveItem(same, -1, 0), same); assert.equal(moveItem(same, 0, 3), same); assert.equal(moveItem(same, 0.5, 1), same);
+  assert.deepEqual(moveItem(null, 0, 1), []);
+});
+
+test("ui2 order: 블록 메뉴의 앞으로·뒤로가 갈 자리", () => {
+  assert.equal(stepTarget(3, 1, -1), 0); assert.equal(stepTarget(3, 1, 1), 2);
+  assert.equal(stepTarget(3, 0, -1), null); assert.equal(stepTarget(3, 2, 1), null); // 맨 앞·맨 뒤
+  assert.equal(stepTarget(1, 0, 1), null); assert.equal(stepTarget(3, 5, -1), null);
+});
+
+test("ui2 order: 끌어 놓을 자리(블록 가운데와 손가락 자리)", () => {
+  const centers = [100, 220, 300, 420]; // 블록 네 개의 가운데
+  assert.equal(dropIndex(centers, 1, 90), 0); // 맨 위로
+  assert.equal(dropIndex(centers, 1, 150), 1); // 제자리(첫 블록 아래, 셋째 블록 위)
+  assert.equal(dropIndex(centers, 1, 350), 2); // 셋째와 넷째 사이
+  assert.equal(dropIndex(centers, 1, 500), 3); // 맨 아래
+  assert.equal(dropIndex(centers, 3, 50), 0); assert.equal(dropIndex(centers, 0, 1000), 3);
+  assert.equal(dropIndex([], 0, 10), 0);
+});
+
+test("ui2 order: 놓았을 때 할 일(역할과 날짜 칩)", () => {
+  // 메인: 타임라인 안은 순서 바꾸기, 날짜 칩은 다른 날로
+  assert.deepEqual(dropAction({ from: 1, to: 0, canReorder: true, canMove: true }), { kind: "reorder", from: 1, to: 0 });
+  assert.deepEqual(dropAction({ from: 1, to: 0, overDay: 4, curDay: 2, canReorder: true, canMove: true }), { kind: "move", day: 4 });
+  assert.equal(dropAction({ from: 1, to: 1, canReorder: true, canMove: true }), null); // 제자리
+  assert.equal(dropAction({ from: 1, to: 0, overDay: 2, curDay: 2, canReorder: true, canMove: true }), null); // 지금 날의 칩
+  // 서브(1판 S4: 위로·아래로가 없고 날짜로 끌면 제안): 타임라인 안은 아무것도 하지 않고, 날짜 칩은 옮기기(제안은 controller가 만든다)
+  assert.equal(dropAction({ from: 1, to: 0, canReorder: false, canMove: true }), null);
+  assert.deepEqual(dropAction({ from: 1, overDay: 3, curDay: 2, canReorder: false, canMove: true }), { kind: "move", day: 3 });
+  // 공유자: 아무것도 없다
+  assert.equal(dropAction({ from: 1, to: 0, overDay: 3, curDay: 2 }), null);
+});
+
+test("ui2 order: 그날 배치의 차례 = 1판 위로·아래로(moveInDay)와 같은 결과 계획", () => {
+  // 그날 장소를 모두 직접 배치해 두었고 일정 순서가 배치와 같을 때: 2판에서 일정 순서를 바꾼 결과와 1판 S4의 위로·아래로 결과가 같다
+  const plan = { selection: [A, B, C], days: { [DATE]: [A, B, C], "2027-05-03": [D] } };
+  for (const [from, to] of [[1, 0], [0, 1], [2, 1], [1, 2]]) {
+    const v1 = moveInDay(plan, DATE, from, to);
+    const v2 = { ...plan, days: reorderPinned(plan.days, DATE, moveItem(plan.days[DATE], from, to)) };
+    assert.deepEqual(v2, v1, `${from}→${to}`);
+  }
+  // 끌어서 두 칸 옮기기는 1판에서 위로를 두 번 누른 것과 같다
+  const twice = moveInDay(moveInDay(plan, DATE, 2, 1), DATE, 1, 0);
+  assert.deepEqual(reorderPinned(plan.days, DATE, moveItem([A, B, C], 2, 0)), twice.days);
+});
+
+test("ui2 order: 그날 배치에 없는 장소는 새로 배치하지 않고, 배치에만 있는 장소는 제자리", () => {
+  // 일정 [B, A, C]에서 C를 맨 앞으로. 직접 배치한 것은 A·C와 시간이 모자라 빠진 D
+  const days = { [DATE]: [A, D, C] };
+  const next = reorderPinned(days, DATE, [C, B, A]);
+  assert.deepEqual(next, { [DATE]: [C, D, A] }); // A·C가 차지하던 자리(0, 2)에 새 차례(C, A), D는 제자리. B는 넣지 않는다
+  assert.equal(reorderPinned(days, DATE, [A, B, C]), days); // 배치의 차례가 그대로면 원래 객체
+  const none = {}; assert.equal(reorderPinned(none, DATE, [A, B]), none);
+});
+
+test("ui2 order: 하루만 다시 계산한 결과를 일정에 넣기", () => {
+  const it = {
+    days: [{ date: "2027-05-01", items: [] }, { date: DATE, items: [{ kind: "place", id: A }, { kind: "place", id: B }], intercity: { from: "X", to: "Y" } }],
+    overflow: [{ id: D, reason: "시간 부족" }], generated: "2026-11-29T00:00:00Z",
+  };
+  const newDay = { date: DATE, cityId: "Q2807", items: [{ kind: "place", id: B }], overflow: [A], summary: { places: 1 } };
+  const out = mergeDay(it, DATE, newDay);
+  assert.deepEqual(out.days[0], it.days[0]); // 다른 날은 그대로
+  assert.deepEqual(out.days[1], { ...newDay, intercity: { from: "X", to: "Y" } }); // 도시 사이 이동은 남긴다
+  assert.deepEqual(out.overflow, [{ id: D, reason: "시간 부족" }, { id: A, reason: "시간 부족" }]); // 새로 빠진 곳은 날짜에 들지 못한 장소로
+  assert.equal(out.generated, it.generated);
+  // 이미 overflow에 있던 곳이 그날에 들어가면 overflow에서 뺀다
+  const back = mergeDay(out, DATE, { date: DATE, items: [{ kind: "place", id: A }, { kind: "place", id: B }], overflow: [] });
+  assert.deepEqual(back.overflow, [{ id: D, reason: "시간 부족" }]);
+  assert.equal(mergeDay(null, DATE, newDay), null);
+});
+
+test("ui2 order: 고른 곳은 두고 날짜만 풀기(D-078 E19) = 1판 S4 \"미배치로\"(assignDay(id, null))", () => {
+  const days = { [DATE]: [A, B], "2027-05-03": [C] };
+  assert.equal(pinnedDate(days, A), DATE);
+  assert.equal(pinnedDate(days, C), "2027-05-03");
+  assert.equal(pinnedDate(days, D), null); // 일정 생성이 날짜를 정한 장소
+  assert.equal(pinnedDate(null, A), null);
+  // 직접 배치한 장소만 누를 수 있다. 잠근 장소는 이유를 보이고 누를 수 없다(잠금은 다시 만들어도 그 날에 둔다)
+  assert.deepEqual(unpinView({ pinned: DATE }), { label: "고른 곳은 두고 날짜만 풀기", sub: "고른 장소에 두고 날짜 지정만 풀어 일정을 다시 만듭니다", disabled: false });
+  assert.equal(unpinView({ pinned: DATE, busy: true }).disabled, true);
+  assert.equal(unpinView({ pinned: null }).disabled, true);
+  assert.match(unpinView({ pinned: null }).sub, /직접 정하지 않은/);
+  assert.equal(unpinView({ pinned: DATE, locked: true }).disabled, true);
+  assert.match(unpinView({ pinned: DATE, locked: true }).sub, /잠금을 풀어야/);
+  // 서브 수립자는 제안(1판 S4에서도 서브의 미배치로는 이동 제안이었다)
+  assert.equal(unpinView({ pinned: DATE, propose: true }).label, "날짜만 풀기 제안");
+  assert.equal(unpinView({ pinned: DATE, propose: true }).disabled, false);
+  // 풀고 난 계획은 1판 미배치로와 같다: 고른 장소(selection)는 그대로, 그 날 배치에서만 빠진다
+  const plan = { selection: [A, B, C], days };
+  const after = assignDay(plan, A, null);
+  assert.deepEqual(after.selection, [A, B, C]);
+  assert.deepEqual(after.days, { [DATE]: [B], "2027-05-03": [C] });
+  assert.equal(pinnedDate(after.days, A), null);
+});

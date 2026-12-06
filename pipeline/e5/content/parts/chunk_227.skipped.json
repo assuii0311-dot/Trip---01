@@ -1,0 +1,14 @@
+[
+ {
+  "id": "Q5794452",
+  "reason": "출처 글이 장소(건물)가 아니라 행정 기관을 설명한다. 위키백과(es) 'Patronato de la Alhambra y el Generalife'는 알람브라와 헤네랄리페의 관리를 맡은 안달루시아 자치정부 소속 행정 기관(법인격, 소속 부처, 업무, 교육 프로그램, 2025년 출판)만 다루고, 건물이나 방문할 수 있는 장소에 관한 내용이 없다. 위키데이터 설명('conjunto de Granada', 'museum in Spain')도 무엇을 가리키는지 확정할 수 없다."
+ },
+ {
+  "id": "Q98501067",
+  "reason": "출처 글이 건물이 아니라 다른 대상을 설명한다. 위키백과(es) 'Escuelas del Ave María' 본문은 안드레스 만혼(Andrés Manjón)이 1889년부터 세운 아베 마리아 재단의 교육 기관 전체(전국 300곳이 넘는 학교, 명칭, 교육 과정)를 설명하고, 이 건물이 그 가운데 어느 곳인지는 적지 않는다. 건물에 관한 내용은 위키데이터 한 줄('edificio público, patrimonio histórico de Andalucía')뿐이다."
+ },
+ {
+  "id": "osm:w130534482",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킨다. 현지 이름은 분수('Fuente del Triunfo')인데, 출처(위키보야주 en 'Granada')는 큰 분수와 성모 기념 기둥이 있는 정원 전체(영어 이름 칸의 'Triunfo Gardens')를 설명하고 'Fuente del Triunfo'라는 이름은 출처에 없다. 정원은 앱에 트리운포 정원(Q25393232)으로 따로 있다(약 80m 거리)."
+ }
+]

@@ -124,6 +124,11 @@ def test_place_validate_rules():
     assert "상세 단락이 평서문으로 끝나지 않음" in pl.validate({**REC, "detail_ko": "첫 단락이다.\n둘째 단락"})
     assert "상세에 빈 단락" in pl.validate({**REC, "detail_ko": "첫 단락이다.\n\n셋째 단락이다."})
     assert "금지어 '입장료'" in pl.validate({**REC, "detail_ko": "입장료는 비싸다.\n둘째 단락이다."})
+    # 금지어를 품은 바른 용어는 세지 않는다(D-075 B12). 예외 구절 밖의 금지어는 그대로 잡는다
+    assert pl.validate({**REC, "summary_ko": "낭만주의 양식의 정원이다."}) == []
+    assert pl.validate({**REC, "detail_ko": "UEFA 유로파리그 결승이 열렸다.\n둘째 단락이다."}) == []
+    assert "금지어 '낭만'" in pl.validate({**REC, "summary_ko": "낭만주의 양식의 낭만적인 정원이다."})
+    assert "금지어 '유로'" in pl.validate({**REC, "summary_ko": "유로파리그 결승의 표는 50유로였다."})
     assert "요약 없음" in pl.validate({**REC, "summary_ko": ""}) and any("200자 초과" in p for p in pl.validate({**REC, "summary_ko": "가" * 200 + "다."}))
 
 
@@ -303,6 +308,8 @@ def test_terms_conditions_by_city_and_community():
     assert tm.normalize("로사스에 있는 모더니즘 건물", TERMS, {"city": "Q11822", "community": "Q5705"}) == "로제스에 있는 모데르니스메 건물"
     assert tm.normalize("글로사스와 로사스, 모데르니스메", TERMS, {"city": "Q2807", "community": "Q5756"}) == "글로사스와 로사스, 모데르니스모"  # 다른 도시의 로사스는 그대로, 카탈루냐 밖은 모데르니스모
     assert tm.normalize("모데르니스메", TERMS, {"city": "Q1", "community": None}) == "모데르니스메"  # 자치주를 모르는 장소는 건드리지 않는다
+    kept = tm.compile_terms({"keep": ["카탈루냐 모데르니스메"], "terms": [{"to": "모데르니스모", "from": ["모데르니스메"], "not_community": ["Q5705"]}]})
+    assert tm.normalize("카탈루냐 모데르니스메 작가와 이 건물의 모데르니스메", kept, {"city": "Q10400", "community": "Q5783"}) == "카탈루냐 모데르니스메 작가와 이 건물의 모데르니스모"  # D-072: 다른 지방의 장소라도 카탈루냐의 것을 말할 때는 보호 구절로 지킨다
     assert tm.applies({}, None) and not tm.applies({"city": {"Q1"}}, None)
 
 

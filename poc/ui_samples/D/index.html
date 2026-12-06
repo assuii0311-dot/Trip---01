@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한눈 보드</title>
+<style>
+:root{
+  --bg:#fff; --ink:#1e1e1e; --ink2:#5e5e5e; --line:#e4e4e4; --line2:#efefef;
+  /* 주 색: 세이지 그린 한 가지(농도만 달리 씀) */
+  --s50:#f4f7f3; --s100:#e9f0e8; --s200:#d6e2d5; --s300:#b9cdb9; --s500:#8aa68c; --s700:#5b7b60; --s800:#4a6a50; --s900:#3e5a44;
+  /* 보조 색: 아주 옅은 흙빛(확인 필요 표시에만) */
+  --c-ink:#8c5a2e; --c-bg:#f8f0e6;
+  --r:14px;
+  font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid var(--s800);outline-offset:2px}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.muted{color:var(--ink2)}
+em.b{font-style:normal;font-size:10.5px;color:var(--ink2);letter-spacing:.02em}
+
+/* ── 보드 ── */
+.board{padding:8px 16px 28px;display:flex;flex-direction:column;gap:10px;max-width:560px;margin:0 auto}
+.col{display:flex;flex-direction:column;gap:10px;min-width:0}
+
+/* ① 머리 */
+.top{position:relative;padding:4px 2px 2px;animation:rise .5s cubic-bezier(.2,.7,.2,1) both}
+.top h1{position:relative;font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.25}
+.top .meta{position:relative;display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--ink2);font-size:13px;margin-top:3px}
+.top .meta span{display:inline-flex;align-items:center;gap:5px}
+.top .meta svg{color:var(--s800);width:15px;height:15px}
+.pat{position:absolute;right:-16px;top:-8px;width:150px;height:44px;color:var(--s300);
+  -webkit-mask-image:linear-gradient(to left,#000 10%,transparent 95%);mask-image:linear-gradient(to left,#000 10%,transparent 95%)}
+
+/* 위젯 공통 */
+.w{position:relative;background:#fff;border:1px solid var(--line);border-radius:var(--r);
+  animation:rise .55s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i,0)*90ms)}
+.wh{display:flex;align-items:center;gap:7px;min-height:34px;padding:8px 14px 4px;width:100%}
+button.wh{min-height:44px;padding:4px 10px 0 14px}
+.wh h2{font-size:13px;font-weight:700}
+.wh>svg{color:var(--s800)}
+.aside{margin-left:auto;color:var(--ink2);font-size:12px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.chev{transition:transform .25s}
+.open .chev,.i.rot{transform:rotate(180deg)}
+/* 처음 등장 뒤 다시 그릴 때는 등장 애니메이션을 생략 */
+.ready .leg,.ready .cell,.ready .rail{animation:none}
+.wb{padding:2px 14px 12px}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@keyframes pop{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleX(0)}}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+@keyframes swap{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ② 경로 띠 */
+.strip{--cw:68px;position:relative}
+.legs{display:grid;grid-template-columns:calc(var(--cw)/2) repeat(3,minmax(0,1fr)) calc(var(--cw)/2);height:32px;align-items:end;padding-bottom:4px}
+.leg{grid-row:1;display:flex;flex-direction:column;align-items:center;line-height:1.2;position:relative;animation:fade .4s both;animation-delay:calc(.75s + var(--k)*.12s)}
+.leg .l1{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:600;white-space:nowrap}
+.leg .l1 svg{width:14px;height:14px;color:var(--s800)}
+.leg.on .l1{color:var(--s900);box-shadow:inset 0 -2px 0 var(--s500)}
+.chips{position:relative;display:flex;justify-content:space-between;height:28px}
+.rail{position:absolute;left:calc(var(--cw)/2);right:calc(var(--cw)/2);top:13px;height:2px;background:var(--s500);transform-origin:left;animation:draw .8s .3s cubic-bezier(.4,0,.2,1) both}
+.chip{position:relative;width:var(--cw);height:28px;border-radius:14px;background:var(--s100);color:var(--s900);font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;white-space:nowrap;transition:background .25s,color .25s}
+.chip.on{background:var(--s800);color:#fff}
+.nights{display:flex;justify-content:space-between;margin-top:3px}
+.nights span{width:var(--cw);text-align:center;font-size:12px;color:var(--ink2)}
+.branch{position:relative;display:flex;align-items:center;gap:7px;margin-top:5px;padding-left:28px;height:26px;font-size:12px;white-space:nowrap}
+.hook{position:absolute;left:12px;top:-27px;width:16px;height:41px;fill:none;stroke:var(--s500);stroke-width:1.6;stroke-dasharray:3 3}
+.chip.sm{width:auto;height:24px;padding:0 10px;font-size:12px;background:#fff;border:1.5px dashed var(--s500)}
+.chip.sm.on{background:var(--s800);border-color:var(--s800)}
+.branch .bx{display:inline-flex;align-items:center;gap:4px}
+.branch .bx svg{width:14px;height:14px;color:var(--s800)}
+.mapwrap{display:none;margin-top:10px;border-top:1px solid var(--line2);padding-top:8px}
+.open .mapwrap{display:block}
+.map{display:block;width:100%;height:300px}
+.map .rt{animation:dash 1s .2s cubic-bezier(.4,0,.2,1) both}
+@keyframes dash{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+.cap{font-size:11px;color:var(--ink2);margin-top:4px}
+
+/* ③ 날짜 격자 */
+.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.cell{position:relative;min-height:48px;border-radius:10px;padding:6px 6px 5px 7px;display:flex;flex-direction:column;justify-content:space-between;border:1px solid transparent;
+  animation:pop .35s both;animation-delay:calc(.3s + var(--k)*40ms);transition:box-shadow .2s}
+.cell .dn{display:flex;align-items:baseline;gap:3px}
+.cell .dn b{font-size:17px;font-weight:700;line-height:1}
+.cell .dn small{font-size:11px}
+.cell .ct{font-size:11px;font-weight:500;white-space:nowrap;overflow:hidden;letter-spacing:-.02em}
+.cell .mo{position:absolute;right:5px;top:6px;width:13px;height:13px}
+.cell.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--ink)}
+.d0{background:#fff;border-color:var(--line)}
+.d1{background:var(--s100)} .d2{background:var(--s200)} .d3{background:var(--s300)} .d4{background:var(--s500)}
+.lg{display:inline-flex;gap:2px;margin:0 2px}
+.lg i{width:10px;height:10px;border-radius:3px;display:block}
+
+/* ④ 선택한 날 */
+.dayhead{padding:8px 14px 5px}
+.dayhead .dt{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.dayhead h2{font-size:16px;font-weight:700}
+.dayhead .dc{font-size:12.5px;color:var(--s900);font-weight:600}
+.dayhead .ds{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;font-size:12px;color:var(--ink2);margin-top:2px}
+.dayhead .ds span{display:inline-flex;align-items:center;gap:4px}
+.dayhead .ds svg{width:14px;height:14px;color:var(--s800)}
+.swap{animation:swap .3s cubic-bezier(.2,.7,.2,1) both}
+.tl{list-style:none;position:relative;padding:0 6px 6px}
+.tl::before{content:"";position:absolute;left:73px;top:14px;bottom:26px;width:2px;background:var(--s200)}
+.tl.np::before{left:19px}
+.stop>button{display:grid;grid-template-columns:46px 14px minmax(0,1fr) auto;align-items:start;gap:0 8px;width:100%;min-height:44px;padding:4px 8px;border-radius:10px;transition:background .15s}
+.stop>button:hover{background:var(--s50)}
+.tl.np .stop>button{grid-template-columns:14px minmax(0,1fr) auto}
+.t{font-size:13px;font-weight:700;padding-top:1px}
+.node{width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid var(--s700);margin-top:4px;position:relative;z-index:1}
+.nm{min-width:0}
+.nm b{display:block;font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+.nm small{display:block;font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nm .ln{display:none}
+.dur{font-size:12px;color:var(--ink2);padding-top:2px;white-space:nowrap}
+.flag{display:inline-flex;align-items:center;gap:4px;margin-top:3px;padding:1px 7px 1px 5px;border-radius:6px;background:var(--c-bg);color:var(--c-ink);font-size:11.5px;font-weight:500;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.flag svg{width:13px;height:13px}
+.legrow{display:grid;grid-template-columns:46px 14px minmax(0,1fr);gap:0 8px;padding:0 8px;height:16px;align-items:center;font-size:11.5px;color:var(--ink2)}
+.legrow span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.legrow svg{width:13px;height:13px;color:var(--s800)}
+.xfer{margin:0 14px 8px;padding:8px 10px;border-radius:10px;background:var(--s50);font-size:12.5px}
+.xfer p{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.xfer p+p{margin-top:4px}
+.xfer svg{color:var(--s800)}
+.xfer small{display:block;font-size:11.5px;color:var(--ink2);margin:1px 0 0 22px}
+.empty{padding:6px 14px 14px;font-size:13px;color:var(--ink2)}
+.note{padding:0 14px 6px;font-size:11.5px;color:var(--ink2)}
+.tt{display:none}
+
+/* ⑤ 비용 */
+.cost{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:9px 10px;align-items:center}
+.cl{font-size:12.5px}
+.track{position:relative;height:12px;border-radius:6px;background:var(--line2)}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;transform-origin:left;animation:grow .7s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(.6s + var(--k)*.08s)}
+.track .hi{background:var(--s200);box-shadow:inset -2px 0 0 var(--s500)}
+.track .lo{background:var(--s700)}
+.cv{font-size:12.5px;font-weight:600;text-align:right;white-space:nowrap}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:8px;border-top:1px solid var(--line2);margin-top:10px;padding-top:8px}
+.total b{font-size:17px;font-weight:700}
+.total .k{font-size:12.5px;color:var(--ink2)}
+.key{display:flex;gap:12px;font-size:11px;color:var(--ink2);margin-top:4px}
+.key span{display:inline-flex;align-items:center;gap:4px}
+.key i{width:14px;height:8px;border-radius:3px;display:block}
+
+/* 장소 설명(패널·시트 공용) */
+.w-place{display:none}
+.pc .cat{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--s900);font-weight:600}
+.pc .cat svg{width:14px;height:14px}
+.pc h3{font-size:19px;font-weight:700;line-height:1.3;margin-top:3px}
+.pc .loc{font-size:13px;color:var(--ink2)}
+.pc .visit{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--ink2);margin-top:4px}
+.pc .visit svg{width:14px;height:14px;color:var(--s800)}
+.pc .flag{margin-top:8px;font-size:12px;padding:3px 8px 3px 6px}
+.pc .sum{font-size:14px;line-height:1.6;margin-top:10px}
+.pc .more p{font-size:13.5px;line-height:1.6;margin-top:8px;color:#2b2b2b}
+.facts{margin-top:10px;border-top:1px solid var(--line2)}
+.fact{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;padding:8px 0;border-bottom:1px solid var(--line2);font-size:12.5px;width:100%;align-items:start}
+button.fact{min-height:44px}
+.fk{color:var(--ink2);display:flex;flex-direction:column;line-height:1.3}
+.fv{min-width:0}
+.raw{font-size:12px;line-height:1.5;color:#3a3a3a}
+.raw .ttl{display:block;font-size:11px;color:var(--ink2)}
+.clamp .rtxt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dots{display:inline-flex;gap:3px;margin-right:6px;vertical-align:1px}
+.dots i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--s700);display:block}
+.dots i.f{background:var(--s700)}
+.src{font-size:11px;color:var(--ink2);line-height:1.5;margin-top:8px}
+.tgl{display:inline-flex;align-items:center;gap:4px;min-height:44px;min-width:44px;padding:0 4px;color:var(--s900);font-size:12.5px;font-weight:600}
+
+/* 폰 시트 */
+.scrim{position:fixed;inset:0;background:rgba(20,20,20,.32);display:none;z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,.14);display:none;z-index:21;padding:4px 16px 22px}
+.scrim.open{display:block;animation:fade .25s both}
+.sheet.open{display:block;animation:up .32s cubic-bezier(.2,.7,.2,1) both}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:6px auto 2px}
+.shead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.x{width:44px;height:44px;display:grid;place-items:center;margin:-4px -10px 0 0;color:var(--ink2);border-radius:22px}
+
+/* ── 데스크톱 보드: 3열 ── */
+@media (min-width:1000px){
+  html,body{height:100%}
+  .board{max-width:none;height:100vh;display:grid;grid-template-columns:340px minmax(0,1fr) 404px;grid-template-rows:auto minmax(0,1fr);gap:12px 18px;padding:14px 24px 18px}
+  .top{grid-column:1/-1;display:flex;align-items:baseline;gap:16px;padding:0 2px}
+  .top h1{font-size:21px}
+  .top .meta{margin-top:0}
+  .pat{right:-24px;top:-14px;width:420px;height:50px}
+  .col{min-height:0}
+  .w-route{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+  .w-route .wb{flex:1;display:flex;flex-direction:column;min-height:0}
+  .open .mapwrap{display:flex;flex-direction:column;flex:1;min-height:0}
+  .map{flex:1;height:auto;min-height:0}
+  .w-day{flex:1;display:flex;flex-direction:column;min-height:0}
+  .w-day.has-tt .tl{display:none}
+  .w-day.has-tt .tt{display:grid}
+  .nm .ln{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px;color:var(--ink2);white-space:normal;margin-top:2px}
+  .w-place{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+  .w-place .wb{overflow:auto;min-height:0;flex:1}
+  .scrim,.sheet{display:none!important}
+  /* 타임라인 */
+  .tt{flex:1;min-height:0;grid-template-columns:40px minmax(0,1fr) 112px;gap:0 10px;padding:12px 14px 14px}
+  .ax,.tb,.tg{position:relative}
+  .ax span{position:absolute;right:0;transform:translateY(-50%);font-size:11px;color:var(--ink2)}
+  .tb .hl{position:absolute;left:0;right:-122px;height:1px;background:var(--line2)}
+  .blk{position:absolute;left:0;right:0;min-height:44px;overflow:hidden;border-radius:10px;background:var(--s50);border:1px solid var(--s200);border-left:4px solid var(--s300);padding:5px 10px 5px 10px;display:flex;flex-direction:column;gap:1px;
+    animation:rise .45s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(.35s + var(--k)*.08s);transition:background .2s,border-color .2s}
+  .blk:hover{background:var(--s100)}
+  .blk.sel{background:var(--s100);border-color:var(--s300);border-left-color:var(--s800)}
+  .blk .bt{font-size:11.5px;color:var(--ink2);font-weight:600}
+  .blk b{font-size:14px;font-weight:700;line-height:1.3}
+  .blk small{font-size:11.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .blk .flag{margin-top:2px;align-self:flex-start}
+  .blk .bl{font-size:12px;color:var(--ink2);line-height:1.5;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .blk.cp{flex-direction:row;align-items:center;gap:8px;padding-top:0;padding-bottom:0}
+  .blk.cp b{white-space:nowrap}
+  .blk.cp small{flex:1;min-width:0}
+  .tg .lgl{position:absolute;left:0;transform:translateY(-50%);font-size:11.5px;color:var(--ink2);line-height:1.3;display:flex;gap:5px;align-items:flex-start}
+  .tg .lgl svg{width:14px;height:14px;color:var(--s800);margin-top:1px}
+  .tg .lgl::before{content:"";position:absolute;right:calc(100% + 2px);top:9px;width:10px;border-top:1.5px dotted var(--s500)}
+  .tb .walk{position:absolute;left:18px;width:0;border-left:2px dotted var(--s500)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-train" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="13" rx="3"/><path d="M6 10h12"/><path d="M9.5 13.2h.01M14.5 13.2h.01"/><path d="M8.5 16l-2 4M15.5 16l2 4M7.5 18.5h9"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="M4 16.5v-4l2-5.5h12l2 5.5v4z"/><path d="M4 12.5h16"/><path d="M6.5 16.5v2M17.5 16.5v2"/></symbol>
+    <symbol id="i-walk" viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="M10 21l2.2-6.2L10 12l1-4.2 3.2 2 2.3 3.2"/><path d="M12.2 14.8L15 17l.6 4"/><path d="M11 7.8L8.2 9.6 7 13"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.8L21.2 19.5H2.8z"/><path d="M12 10v4.3"/><path d="M12 17h.01"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.8-3.4 3-5 5.5-5s4.7 1.6 5.5 5"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.5 14.2c2.3-.3 4.3 1.1 5 4.3"/></symbol>
+    <symbol id="i-route" viewBox="0 0 24 24"><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 18H15a3 3 0 000-6H9a3 3 0 010-6h6.8"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 12.5h17M9.2 5v15M14.8 5v15"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10.5h18"/><path d="M15.5 15h2.5"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0113 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5.5c2.8-1 5.6-1 8 .8v13c-2.4-1.8-5.2-1.8-8-.8z"/><path d="M20 5.5c-2.8-1-5.6-1-8 .8v13c2.4-1.8 5.2-1.8 8-.8z"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="M3.5 6.5l5.5-2 6 2 5.5-2v13l-5.5 2-6-2-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/></symbol>
+  </defs>
+</svg>
+
+<div class="board" id="board">
+  <header class="top">
+    <svg class="pat" aria-hidden="true"><defs><pattern id="az" width="26" height="26" patternUnits="userSpaceOnUse"><g fill="none" stroke="currentColor" stroke-width="1"><path d="M13 3l10 10-10 10L3 13z"/><circle cx="13" cy="13" r="4"/><path d="M0 6.5A6.5 6.5 0 006.5 0M19.5 0A6.5 6.5 0 0026 6.5M26 19.5a6.5 6.5 0 00-6.5 6.5M6.5 26A6.5 6.5 0 000 19.5"/></g></pattern></defs><rect width="100%" height="100%" fill="url(#az)"/></svg>
+    <h1 id="ttl"></h1>
+    <p class="meta" id="meta"></p>
+  </header>
+
+  <div class="col c1">
+    <section class="w w-route" id="wRoute" style="--i:1" aria-label="경로">
+      <button class="wh" data-act="route" aria-expanded="false">
+        <svg class="i"><use href="#i-route"/></svg><h2>경로</h2>
+        <span class="aside"><span id="routeAside">지도</span><svg class="i chev"><use href="#i-chev"/></svg></span>
+      </button>
+      <div class="wb">
+        <div class="strip" id="strip"></div>
+        <div class="mapwrap"><svg class="map" id="map" role="img" aria-label="도시 위치 도식"></svg><p class="cap">지도: 시안용 도식(실제 지도 타일 아님). 선은 도시 순서를 잇는 직선이며 실제 노선이 아님.</p></div>
+      </div>
+    </section>
+
+    <section class="w w-days" id="wDays" style="--i:2" aria-label="날짜">
+      <div class="wh"><svg class="i"><use href="#i-grid"/></svg><h2>5월</h2>
+        <span class="aside">일정 적음<span class="lg"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i></span>많음</span>
+      </div>
+      <div class="wb"><div class="grid" id="grid"></div></div>
+    </section>
+  </div>
+
+  <div class="col c2">
+    <section class="w w-day" id="wDay" style="--i:3" aria-live="polite"></section>
+  </div>
+
+  <div class="col c3">
+    <section class="w w-place" id="wPlace" style="--i:4" aria-label="장소 설명"></section>
+    <section class="w w-cost" id="wCost" style="--i:5" aria-label="비용"></section>
+  </div>
+</div>
+
+<div class="scrim" id="scrim" data-act="close"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="장소 설명"></div>
+
+<script>
+const D = {"title":"스페인 남부 10일","dates":"2027-05-01 ~ 2027-05-10","travelers":2,"cities":[{"ko":"마드리드","local":"Madrid","lat":40.416944,"lon":-3.703333,"nights":3,"days":[1,2,3],"stay_zone":"Barrio de las Letras"},{"ko":"톨레도","local":"Toledo","lat":39.866667,"lon":-4.033333,"nights":0,"days":[3],"daytrip_from":"마드리드"},{"ko":"코르도바","local":"Córdoba","lat":37.89,"lon":-4.78,"nights":1,"days":[4]},{"ko":"세비야","local":"Sevilla","lat":37.388611,"lon":-5.995,"nights":3,"days":[5,6,7]},{"ko":"그라나다","local":"Granada","lat":37.175,"lon":-3.6,"nights":2,"days":[8,9,10]}],"transfers":[{"from":"마드리드","to":"톨레도","day":3,"mode":"car","min":70,"km":72,"basis":"추정","note":"도시 간 행렬 밖이라 직선거리 추정"},{"from":"톨레도","to":"마드리드","day":3,"mode":"car","min":70,"km":72,"basis":"추정"},{"from":"마드리드","to":"코르도바","day":4,"mode":"train","min":104,"km":394,"basis":"계산","trains_per_day":36,"alt":"차량 4시간 28분"},{"from":"코르도바","to":"세비야","day":5,"mode":"train","min":52,"km":148,"basis":"계산","trains_per_day":45,"alt":"차량 1시간 46분"},{"from":"세비야","to":"그라나다","day":8,"mode":"train","min":157,"km":257,"basis":"계산","trains_per_day":4,"alt":"차량 3시간 8분"}],"days":[{"n":1,"date":"05-01","dow":"토","city":"마드리드","title":"도착 · 솔 주변 산책","places":["Q427163","Q1123493"]},{"n":2,"date":"05-02","dow":"일","city":"마드리드","title":"미술관과 왕궁","items":[{"place":"Q160112","start":"09:30","stay":150},{"leg":{"mode":"walk","km":0.9,"min":11,"basis":"추정"}},{"place":"Q460889","start":"12:16","stay":90},{"leg":{"mode":"walk","km":1.6,"min":22,"basis":"추정"}},{"place":"Q427163","start":"14:13","stay":30},{"leg":{"mode":"walk","km":0.5,"min":6,"basis":"추정"}},{"place":"Q1123493","start":"14:54","stay":40},{"leg":{"mode":"walk","km":0.7,"min":10,"basis":"추정"}},{"place":"Q171517","start":"15:49","stay":90}]},{"n":3,"date":"05-03","dow":"월","city":"톨레도","title":"톨레도 당일","places":["Q1123180","Q1326589","Q1568115","Q3848124"]},{"n":4,"date":"05-04","dow":"화","city":"코르도바","title":"기차로 코르도바","places":["Q33200","Q97625652","Q212625"]},{"n":5,"date":"05-05","dow":"수","city":"세비야","title":"기차로 세비야","places":["Q1046529","Q2274061"]},{"n":6,"date":"05-06","dow":"목","city":"세비야","title":"대성당과 알카사르","items":[{"place":"Q231606","start":"09:30","stay":120},{"leg":{"mode":"walk","km":0.3,"min":4,"basis":"추정"}},{"place":"Q498261","start":"11:39","stay":120},{"leg":{"mode":"walk","km":0.2,"min":3,"basis":"추정"}},{"place":"Q477051","start":"13:47","stay":45},{"leg":{"mode":"walk","km":1.4,"min":19,"basis":"추정"}},{"place":"Q956018","start":"14:56","stay":60},{"leg":{"mode":"walk","km":1.4,"min":19,"basis":"추정"}},{"place":"Q943873","start":"16:20","stay":40}]},{"n":7,"date":"05-07","dow":"금","city":"세비야","title":"강변과 공원","places":["Q1353494","Q956018"]},{"n":8,"date":"05-08","dow":"토","city":"그라나다","title":"기차로 그라나다","places":["Q5419362","Q429192"]},{"n":9,"date":"05-09","dow":"일","city":"그라나다","title":"알람브라","places":["Q47476","Q525811","Q576339"]},{"n":10,"date":"05-10","dow":"월","city":"그라나다","title":"귀국","places":[]}],"costs_estimate":{"basis":"추정(표본)","lodging":[900,1300],"transport":[180,260],"entrance":[120,160],"food":[500,800]},"flags":{"Q460889":"확인 필요: 일요일 영업시간","Q171517":"확인 필요: 계절별 마감 시각"},"attribution":"장소 설명: 위키백과·위키보야지(CC BY-SA 4.0), Wikidata(CC0)를 바탕으로 만든 생성 설명. 지도: 시안용 도식(실제 지도 타일 아님).","places":{"Q160112":{"ko":"프라도 미술관","local":"Museo del Prado","cat":"museum","lat":40.413889,"lon":-3.692222,"line":"프라도 미술관은 마드리드 중심부에 있는 스페인의 주요 국립 미술관으로, 정식 이름은 국립 프라도 미술관(Museo Nacional del Prado)이다.","hrs":"Mon-Sat 10:00-20:00, Sun 10:00-19:00; closed/shortened hrs on some holidays; extended hrs for special exhibits; last admission 30 min before closing","price":"€15 (adults), €7.50 (seniors 65+), free (children/students under 25); free admission within 2 hours of closure; additional obligatory fee for special exhibits"},"Q460889":{"ko":"국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)","local":"Museo Nacional Centro de Arte Reina Sofía","cat":"museum","lat":40.408189,"lon":-3.694494,"line":"국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)는 마드리드에 있는 20세기 미술과 현대 미술의 국립 미술관이다.","hrs":"Mon Wed-Sat 10:00-21:00, Sun 10:00-19:00","price":"€12 (adults), free admission M W-Sa 19:00-21:00, Su 13:30-19:00"},"Q171517":{"ko":"마드리드 왕궁","local":"Palacio Real de Madrid","cat":"museum","lat":40.41674,"lon":-3.713622,"line":"마드리드 왕궁은 스페인 국왕의 공식 관저로, 왕실 가족은 이곳에 살지 않고 국가 의식과 공식 행사에 쓴다.","hrs":"Oct-Mar daily 10:00-18:00, Apr-Sep daily 10:00-20:00; last admission 1 hr before closing; closed occasionally for official ceremonies","price":"Entry €11; guided tour additional €4; students and children €6; free (disabled/teachers/children under 5); free M-Th 16:00-18:00 (Oct-Mar) and 18:00-20:00 (Apr-Sep) for EU citizens, legal residents, and citizens of Latin American countries (valid ID/passport required)"},"Q1123493":{"ko":"마요르 광장","local":"Plaza Mayor","cat":"heritage","lat":40.415444,"lon":-3.707355,"line":"마요르 광장은 마드리드 중심부에 있는 가로 129m, 세로 94m의 직사각형 광장으로, 발코니 237개가 있는 주거 건물들에 둘러싸여 있다.","hrs":null,"price":null},"Q427163":{"ko":"푸에르타 델 솔","local":"Puerta del Sol","cat":"square","lat":40.41694,"lon":-3.70361,"line":"푸에르타 델 솔은 마드리드에서 사람이 많이 오가는 중심 광장으로, 이름은 '태양의 문'이라는 뜻이다.","hrs":null,"price":null},"Q231606":{"ko":"세비야 대성당","local":"Catedral de Santa María de la Sede de Sevilla","cat":"heritage","lat":37.385742,"lon":-5.993096,"line":"세비야 대성당은 세비야 대교구의 주교좌 성당으로, 옛 대모스크 자리에 고딕 양식으로 지어졌다.","hrs":"Jul-Aug: Mon 09:30-14:30, Tue-Sat 09:30-14:00, Sun 14:30-18:00; Sep-Jun: Mon 11:00-15:30, Tue-Sat 11:00-17:00, Sun 14:30-18:00","price":"Adult €10, concessions €5"},"Q498261":{"ko":"세비야 알카사르","local":"Real Alcázar de Sevilla","cat":"heritage","lat":37.384026,"lon":-5.991118,"line":"세비야 알카사르는 세비야에 있는 왕궁으로, 스페인 왕실이 세비야를 찾을 때 머무는 공식 거처 가운데 하나다.","hrs":"Apr-Sep: daily 09:30-19:00; Oct-Mar: daily 09:30-17:00","price":"Adult €13.50, concessions €6, plus Royal Apartments €4.50"},"Q477051":{"ko":"인디아스 고문서관","local":"Archivo de Indias","cat":"museum","lat":37.384722,"lon":-5.993086,"line":"인디아스 고문서관은 스페인의 해외 영토 통치에 관한 문서를 한곳에 모으려고 1785년 카를로스 3세(Carlos III)의 뜻으로 세비야에 세워진 문서관이다.","hrs":"Tue-Sat 09:30-17:00 (last entry: 16:30); Sun and public holidays 10:00-14:00 (last entry: 13:30); Mon closed","price":"Free"},"Q943873":{"ko":"황금의 탑","local":"Torre del Oro","cat":"museum","lat":37.382397,"lon":-5.996317,"line":"황금의 탑은 세비야의 과달키비르강(Guadalquivir) 동쪽 강가에 있는 십이각형 탑으로, 알모하드 왕조가 강을 통해 세비야로 들어오는 길을 통제하려고 13세기에 세웠다.","hrs":"Mon-Fri 09:30-18:45, Sat Sun 10:30-18:45; holidays closed","price":"€3 adults, €1.50 seniors/students/children 6-14, free children under 6; €2 for audioguide"},"Q956018":{"ko":"스페인 광장","local":"Plaza de España","cat":"heritage","lat":37.376555,"lon":-5.986175,"line":"스페인 광장은 세비야의 마리아 루이사 공원(Parque de María Luisa) 안에 있는 반원형 광장으로, 1929년 이베로아메리카 박람회를 위해 지어졌다.","hrs":null,"price":null},"Q1353494":{"ko":"알라미요 다리","local":"puente del Alamillo","cat":"heritage","lat":37.413422,"lon":-5.990162,"line":"알라미요 다리는 세비야에 있는 사장교로, 주탑이 균형추 구실을 하는 구조다.","hrs":null,"price":null},"Q2274061":{"ko":"세비야 왕립 마에스트란사 투우장","local":"Plaza de Toros de la Real Maestranza de Caballería de Sevilla","cat":"activity","lat":37.385919,"lon":-5.998364,"line":"세비야 왕립 마에스트란사 투우장은 세비야 아레날(Arenal) 지구에 있는 12,000석 규모의 투우장으로 18세기와 19세기에 걸쳐 지어졌다.","hrs":"Nov-Apr 09:30-19:00, May and Oct 09:30-20:00, Jun-Sep 09:30-23:00; on bull fighting days 09:30-15:00","price":"€7 adult, €4 senior or student, €3 child 7-11, free for child under 6; free on M 15:00-19:00"},"Q1046529":{"ko":"카사 데 필라토스","local":"Casa de Pilatos","cat":"heritage","lat":37.390269,"lon":-5.986989,"line":"카사 데 필라토스(빌라도의 집)는 세비야에 있는 궁전으로 메디나셀리 공작가(Casa de Medinaceli)의 거처다.","hrs":"Nov-Mar: daily 09:00-18:00, Apr-Oct: daily 09:00-19:00","price":"€8; free on Mondays after 15:00"},"Q47476":{"ko":"알람브라","local":"Alhambra","cat":"heritage","lat":37.176393,"lon":-3.588832,"line":"알람브라는 그라나다에 있는 궁전과 요새의 복합 단지로, 나스르 왕조의 에미르와 궁정이 머물던 곳이다.","hrs":null,"price":null},"Q525811":{"ko":"헤네랄리페","local":"Generalife","cat":"heritage","lat":37.177793,"lon":-3.585339,"line":"헤네랄리페는 그라나다의 나스르 왕조 통치자들이 쉬는 곳으로 쓴 여름 궁전이자 정원이 딸린 별장이다.","hrs":null,"price":null},"Q576339":{"ko":"알바이신","local":"Albaicín","cat":"heritage","lat":37.1817,"lon":-3.5983,"line":"알바이신은 그라나다 동쪽, 다로강(Darro) 북쪽의 언덕을 중심으로 자리한 역사 지구다.","hrs":null,"price":null},"Q5419362":{"ko":"그라나다 대성당","local":"Catedral de Granada","cat":"heritage","lat":37.176601,"lon":-3.599114,"line":"그라나다 대성당은 그라나다 대교구의 주교좌 성당으로, 그라나다 정복 뒤 도시의 주 모스크가 있던 자리에 16세기에 지어졌다.","hrs":"March–August: Mon-Sat 10:45-13:30 and 16:00-20:00, Sun and holidays 16:00-20:00; September–February: Mon-Sat 10:45-13:30 and 16:00-19:00, Sun 16:00-19:00","price":"€5"},"Q429192":{"ko":"그라나다 왕실 예배당","local":"Capilla Real de Granada","cat":"museum","lat":37.175986,"lon":-3.599036,"line":"그라나다 왕실 예배당은 그라나다 중심부에 있는 이사벨 양식 건물로, 가톨릭 군주인 이사벨 1세와 페르난도 2세의 무덤이 있다.","hrs":"Autumn-Winter: Mon-Sat 10:15-13.30 and 15:30-18:30, Sun and holidays 11:00-13:30 and 15:30-18:30h; Spring-Summer: Mon-Sat 10:15-13:30 and 16:00-19:30, Sun and holidays 11:00-13:30 and 16:00-19:30","price":"Adults €5, under 12 free, students €3.50"},"Q33200":{"ko":"메스키타","local":"Mezquita-catedral de Córdoba","cat":"heritage","lat":37.879194,"lon":-4.779722,"line":"메스키타는 코르도바에 있는 코르도바 교구의 주교좌 성당으로, 옛 모스크였기 때문에 스페인어로 모스크를 뜻하는 이 이름으로 불린다.","hrs":null,"price":null},"Q97625652":{"ko":"코르도바 로마 다리","local":"Puente Romano","cat":"heritage","lat":37.876585,"lon":-4.77786,"line":"코르도바 로마 다리는 코르도바에서 과달키비르강을 건너는 다리로, 1세기 초에 처음 지어져 여러 차례 다시 지어졌다.","hrs":null,"price":null},"Q212625":{"ko":"코르도바 알카사르","local":"Alcázar de los Reyes Cristianos","cat":"heritage","lat":37.875593,"lon":-4.782744,"line":"코르도바 알카사르는 코르도바 역사 지구의 과달키비르강 가에 있는 중세의 요새 궁전으로, 스페인어 이름은 '그리스도교 군주의 알카사르'라는 뜻이다.","hrs":"Tue-Fri 08:30-19:30, Sat 09:30-16:30, Sun 09:30-14:30","price":"€5.00, students €2.25"},"Q1123180":{"ko":"톨레도 대성당","local":"catedral de Toledo","cat":"heritage","lat":39.857083,"lon":-4.023889,"line":"톨레도 대성당은 톨레도에 있는 고딕 양식의 가톨릭 대성당으로, 톨레도 대교구의 주교좌 성당이다.","hrs":null,"price":"€10-12.5"},"Q1326589":{"ko":"알카사르","local":"Alcázar de Toledo","cat":"heritage","lat":39.858029,"lon":-4.020371,"line":"알카사르는 톨레도의 높은 곳에 자리한 석조 요새다.","hrs":null,"price":"€5, free on Wednesdays"},"Q1568115":{"ko":"산타 마리아 라 블랑카 시너고그","local":"Sinagoga de Santa María la Blanca","cat":"heritage","lat":39.856917,"lon":-4.030324,"line":"산타 마리아 라 블랑카 시너고그는 톨레도의 옛 유대인 지구에 있는 옛 유대교 회당이다.","hrs":"Oct 16-Feb 28 10:00-17:45; Mar 01-Oct 15 10:00-18:45","price":"fee=yes"},"Q3848124":{"ko":"엘 그레코 박물관","local":"Museo del Greco","cat":"museum","lat":39.855859,"lon":-4.029061,"line":"엘 그레코 박물관은 톨레도에 있는 박물관으로, 엘 그레코로 알려진 화가 도메니코스 테오토코풀로스(Doménikos Theotokópoulos)의 작품과 삶을 다룬다.","hrs":"Tu-Sa 09:30-18:30; Su 10:00-15:00","price":"fee=yes"}},"descriptions":{"Q47476":{"summary":"알람브라는 그라나다에 있는 궁전과 요새의 복합 단지로, 나스르 왕조의 에미르와 궁정이 머물던 곳이다. 1238년 나스르 왕조의 첫 에미르 무함마드 1세 이븐 알아마르(Muhammad I Ibn al-Ahmar)가 짓기 시작했고, 1984년 헤네랄리페와 함께 유네스코 세계유산에 올랐다.","detail":["이름은 아랍어로 '붉은 것'을 뜻하는 알함라(al-ḥamrāʼ)에서 왔다. 시에라네바다산맥의 돌출부인 사비카(Sabika) 언덕에 있으며, 이 언덕에는 그 전에도 요새들과 11세기 사무엘 이븐 나그릴라(Samuel ibn Naghrillah)의 궁전이 있었다. 뒤를 이은 나스르 통치자들이 계속 고쳐 지었고, 왕궁의 성격을 정한 큰 공사는 14세기 유수프 1세(Yusuf I)와 무함마드 5세(Muhammad V) 때 이루어졌다. 나스르 시대의 알람브라는 아래쪽 그라나다와 떨어진 독립된 도시로, 금요 모스크, 공중목욕탕(함맘), 길, 집, 장인의 공방, 무두질 공장을 갖추고 있었다.","1492년 레콩키스타가 끝난 뒤에는 페르난도와 이사벨의 왕궁이 되었고 궁전 일부가 고쳐졌다. 크리스토퍼 콜럼버스는 여기서 항해에 대한 왕실의 승인을 받았다. 1526년 카를로스 5세(Charles V)는 나스르 궁전 바로 곁에 르네상스 양식의 새 궁전을 짓게 했다. 그 뒤 수 세기 동안 황폐해졌고 1812년에는 나폴레옹의 군대가 일부를 파괴했다. 워싱턴 어빙(Washington Irving)의 《알람브라 이야기》(1832)가 이곳에 국제적 관심을 불러왔고, 19세기부터 여러 차례 복원되었다.","나스르 궁전의 내부 장식은 알안달루스 미술의 정점 가운데 하나로 꼽힌다. 단지 안에는 알안달루스 미술 박물관과 그라나다의 주 회화관, 국영 호텔 파라도르(parador)가 된 옛 수도원이 있다. 알람브라·헤네랄리페 재단(Patronato de la Alhambra y el Generalife)이 관리하며, 세계유산 지정은 1994년에 알바이신 지구로 넓어졌다."],"confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q33200":{"summary":"메스키타는 코르도바에 있는 코르도바 교구의 주교좌 성당으로, 옛 모스크였기 때문에 스페인어로 모스크를 뜻하는 이 이름으로 불린다. 8세기 후반 아브드 알라흐만 1세의 명으로 지어져 10세기 후반까지 여러 차례 넓혀졌고, 1236년 그리스도교 성당이 되었다. 1984년 유네스코 세계유산에 올랐다.","detail":["교회에서 쓰는 정식 이름은 성모 승천 대성당(Catedral de Nuestra Señora de la Asunción)이고, 역사적으로는 코르도바 대모스크라고도 한다. 이슬람 쪽 기록에 따르면 무슬림이 이베리아반도를 정복하기 전 이 자리에는 산 비센테 대성전(Basílica de San Vicente)이 있었다. 발굴 결과는 5세기에 세워진 주교관 단지가 있었음을 보여 준다.","코르도바 아미르국을 세운 아브드 알라흐만 1세가 대모스크를 지은 뒤 후계자들이 증축을 거듭했다. 첫 칼리프 아브드 알라흐만 3세는 958년에 새 미나렛을 더했고, 그의 아들 알하캄 2세(al-Hakam II)는 971년에 화려하게 꾸민 새 미흐라브와 막수라를 완성했다. 모스크의 넓이는 23,400㎡에 이르렀다. 키블라 벽은 메카 쪽이 아니라 남쪽으로 51도 방향을 향하는데, 알안달루스의 모스크에서는 흔한 방식이었다.","1236년 카스티야의 페르난도 3세가 코르도바를 정복한 뒤 그리스도교 건물로 축성되었다. 그 뒤에도 건물에는 큰 변화가 없다가 16세기에 건물 한가운데에 르네상스 양식의 신랑과 익랑이 들어섰다. 십자형 주 예배당(Capilla Mayor)은 1523년부터 1607년까지 건축가 에르난 루이스 1세(Hernán Ruiz I), 에르난 루이스 2세(Hernán Ruiz II), 후안 데 오초아(Juan de Ochoa)의 지휘로 지어졌다. 종탑으로 바뀌어 있던 옛 미나렛도 이 무렵 크게 고쳐졌다.","19세기부터 이루어진 복원으로 이슬람 시대의 요소 일부가 되살아나고 연구되었다. 이 모스크 건물은 이슬람 건축사의 중요한 기념물로, 이슬람 세계 서부 지중해 지역의 뒷날 '무어' 건축에 큰 영향을 주었다. 스페인 문화재(Bien de Interés Cultural)이며 지금도 도시의 대성당으로 쓰인다."],"confidence":"보통","attribution":"출처: 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q1123180":{"summary":"톨레도 대성당은 톨레도에 있는 고딕 양식의 가톨릭 대성당으로, 톨레도 대교구의 주교좌 성당이다. 13세기 페르난도 3세(Fernando III) 때 짓기 시작했고, 스페인 고딕 양식의 대표작(opus magnum)으로 꼽히기도 한다.","detail":["이름은 산타 마리아 대성당(Catedral de Santa María)이며, 스페인 수석 대성당(Catedral Primada de España)이라고도 불린다. 1088년 우르바노 2세(Urban II)가 수석 성당이라는 명예 칭호를 주어 이베리아반도의 다른 성당보다 높은 지위를 인정했다. '부유한 톨레도 성당'이라는 뜻의 라틴어 이름 디베스 톨레타나(Dives Toletana)로도 널리 불린다.","마지막 고딕 공사는 15세기에 이루어졌으며, 가톨릭 군주 시대인 1493년에 중앙 신랑의 볼트가 마무리되었다. 13세기 프랑스 고딕의 영향을 많이 받았고 부르주(Bourges) 대성당을 본보기로 삼았다. 신랑을 다섯 개 둔 평면은 옛 모스크의 성역 전체를 대성당으로, 모스크의 안뜰을 회랑으로 덮으려 한 데서 나왔다. 주로 회랑에서 무데하르(Mudéjar) 양식의 특징도 보이며, 트리포리움에는 여러 잎 모양 아치가 있다. 건물은 톨레도 근처 올리우엘라스(Olihuelas)에서 캔 흰 석회암으로 지었다.","안에는 금빛 부조와 큰 유화, 적어도 500년 전까지 거슬러 올라가는 역대 톨레도 추기경의 초상이 있고 여러 경당이 들어서 있다. 주 제단 뒤에는 바로크 양식의 트란스파렌테(Transparente)가 있다. 대성당의 미술 전시실에는 라파엘로, 루벤스, 고야, 티치아노의 작품과 엘 그레코의 주요 작품 가운데 하나인 「그리스도의 옷을 벗김」(The Disrobing of Christ)이 있다. 모사라베 경당(Mozarabic Chapel)에서는 히스파노-모사라베 전례와 음악이 이어지고 있다."],"confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q498261":{"summary":"세비야 알카사르는 세비야에 있는 왕궁으로, 스페인 왕실이 세비야를 찾을 때 머무는 공식 거처 가운데 하나다. 이베리아반도의 무데하르 양식을 대표하는 건물이며 고딕과 르네상스 요소도 있다. 1987년 세비야 대성당, 인디아스 고문서관과 함께 유네스코 세계유산에 올랐다.","detail":["도시의 이슬람 시대 성채가 있던 자리에 있다. 1248년 카스티야가 세비야를 정복한 뒤 이곳은 새 궁전과 정원으로 차례로 다시 지어졌다. 그 가운데 중요한 것으로 꼽히는 것이 페드로 1세(Pedro I)가 1360년대에 지은 무데하르 양식 궁전이다.","성벽을 두른 궁전 단지로 여러 시대에 걸쳐 지어졌다. 이슬람 미술의 흔적이 일부 남아 있고, 카스티야의 정복 뒤에 지어진 무데하르 양식 궁전 공간과 고딕 양식 공간이 있다. 이후의 개축에서 르네상스, 매너리즘, 바로크 요소가 더해졌다. 정원에는 미로가 있고 안뜰과 연못이 많다.","위층은 지금도 왕실이 세비야를 찾을 때 쓰며 파트리모니오 나시오날(Patrimonio Nacional)이 관리한다. 콜럼버스의 대서양 항해를 계획한 방에는 그의 문장이 왕실 문장과 함께 벽에 수놓여 있다. 2019년에는 2,067,016명이 찾았다."],"confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q160112":{"summary":"프라도 미술관은 마드리드 중심부에 있는 스페인의 주요 국립 미술관으로, 정식 이름은 국립 프라도 미술관(Museo Nacional del Prado)이다. 옛 스페인 왕실 소장품을 바탕으로 12세기부터 20세기 초까지의 유럽 미술을 소장하며, 1819년 회화와 조각의 미술관으로 설립되었다.","detail":["15세기부터 18세기까지의 스페인 거장과 유럽 여러 화파의 그림, 19세기 스페인 그림이 특히 많다. 가장 많은 작품이 소장된 작가는 프란시스코 고야(Francisco Goya)다. 디에고 벨라스케스(Diego Velázquez), 엘 그레코(El Greco), 티치아노(Tiziano), 루벤스(Rubens), 히에로니무스 보스(Hieronymus Bosch)의 작품도 소장품의 중심을 이룬다. 이탈리아 거장들의 그림 가운데 상당수는 벨라스케스가 스페인으로 들여온 것이다.","주요 소장품으로 보스의 '쾌락의 정원', 벨라스케스의 '시녀들', 고야의 '검은 그림'들과 '1808년 5월 3일', '옷을 입은 마하'와 '옷을 벗은 마하'가 있다. 엘 그레코의 '목자들의 경배'와 카라바조(Caravaggio)의 '골리앗의 머리를 든 다윗'도 이곳에 있다. 플랑드르·네덜란드 회화로는 반 다이크(van Dyck)와 브뤼헐(Brueghel), 이탈리아 회화로는 보티첼리(Botticelli)와 틴토레토(Tintoretto), 독일 회화로는 알브레히트 뒤러(Albrecht Dürer)와 루카스 크라나흐(Lucas Cranach)의 작품이 있다.","2007년에는 라파엘 모네오(Rafael Moneo)의 증축부가 문을 열었다. 가까이 있는 티센보르네미차 미술관, 레이나 소피아 미술관(Museo Reina Sofía)과 함께 파세오 델 프라도(Paseo del Prado)를 따라 마드리드의 '예술의 황금 삼각형'을 이룬다. 파세오 델 프라도는 2021년 유네스코 세계유산에 올랐다."],"confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."},"Q231606":{"summary":"세비야 대성당은 세비야 대교구의 주교좌 성당으로, 옛 대모스크 자리에 고딕 양식으로 지어졌다. 가장 큰 고딕 대성당이며 1987년 알카사르, 인디아스 고문서관과 함께 유네스코 세계유산에 올랐다.","detail":["전승에 따르면 공사는 1401년에 시작되었으나 기록으로 확인되는 것은 1433년부터다. 옛 대모스크는 150년 넘게 그리스도교 대성당으로 쓰인 뒤 낡아서 헐렸고 그 터에 지금의 건물이 들어섰다. 모스크의 미나렛(히랄다, Giralda)과 안뜰(오렌지 나무 안뜰, Patio de los Naranjos)은 남아 있다. 1506년 10월 10일 교차부 탑(cimborrio) 꼭대기에 마지막 돌을 놓았고, 그 뒤로도 내부 장식과 증축, 보수 공사가 수 세기 동안 이어졌다. 1755년 리스본 지진 때에는 작은 피해만 입었다.","건물은 고딕 양식에 르네상스 양식이 더해져 있다. 고딕 부분만 길이 126m, 너비 76m다. 히랄다 탑은 지면에서 풍향계까지 높이가 104.5m이며 맨 윗부분은 에르난 루이스(Hernán Ruiz)가 지었다. 탑 안에서는 경사로 34개를 오른 뒤 짧은 계단을 지나 전망 테라스에 이른다.","왕실 예배당에는 세비야를 정복한 카스티야의 페르난도 3세와 그 아들 알폰소 10세, 후손인 페드로 왕의 유해가 있다. 크리스토퍼 콜럼버스와 아들 디에고도 이 대성당에 묻혀 있다. 1478년에는 가톨릭 군주 페르난도 2세와 이사벨 1세의 외아들 후안 왕자가 여기서 세례를 받았다."],"confidence":"높음","attribution":"출처: Wikivoyage(CC BY-SA 4.0), 위키백과(CC BY-SA 4.0), Wikidata(CC0). 이 설명은 위 출처를 바탕으로 만든 생성본입니다."}}};
+const P = D.places, DS = D.descriptions;
+const mq = matchMedia('(min-width: 1000px)');
+const S = { day: 2, place: null, sheet: false, routeOpen: mq.matches, more: false, raw: {}, mapAnim: true };
+
+const $ = s => document.querySelector(s);
+const ic = (n, c = '') => `<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h}시간 ${r}분` : `${h}시간`) : `${r}분`; };
+const dist = km => km < 1 ? `${Math.round(km * 1000)}m` : `${+km.toFixed(1)}km`;
+const num = n => n.toLocaleString('en-US');
+const rng = ([a, b]) => `€${num(a)}~${num(b)}`;
+const toMin = t => +t.slice(0, 2) * 60 + +t.slice(3);
+const hhmm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+const mdd = s => { const [m, d] = s.split('-').map(Number); return { m, d }; };
+const CAT = { museum: '미술관·박물관', heritage: '유적·건축', square: '광장', activity: '즐길 거리', religious: '종교 시설' };
+const MODE = { train: '기차', car: '차', walk: '도보' };
+const dayOf = n => D.days[n - 1];
+const placesOf = d => d.items ? d.items.filter(i => i.place).map(i => i.place) : d.places;
+const level = c => c === 0 ? 0 : c <= 2 ? 1 : c === 3 ? 2 : c === 4 ? 3 : 4;
+
+/* 일정 항목 정리: 시각이 있는 날은 머묾·도보 이동, 없는 날은 장소 목록 */
+function stopsOf(d) {
+  if (!d.items) return null;
+  const out = [];
+  d.items.forEach(it => {
+    if (it.place) { const s = toMin(it.start); out.push({ type: 'stop', id: it.place, s, e: s + it.stay, stay: it.stay }); }
+    else out.push({ type: 'leg', ...it.leg });
+  });
+  return out;
+}
+
+/* ① 머리 */
+function renderTop() {
+  const a = dayOf(1), b = dayOf(D.days.length), A = mdd(a.date), B = mdd(b.date);
+  const nights = D.cities.reduce((s, c) => s + c.nights, 0);
+  $('#ttl').textContent = D.title;
+  $('#meta').innerHTML =
+    `<span>${ic('cal')}${D.dates.slice(0, 4)}년 ${A.m}월 ${A.d}일(${a.dow}) ~ ${B.d}일(${b.dow}) · ${nights}박 ${D.days.length}일</span>` +
+    `<span>${ic('user')}${D.travelers}명</span>`;
+}
+
+/* ② 경로 띠 */
+function renderStrip() {
+  const d = dayOf(S.day);
+  const main = D.cities.filter(c => !c.daytrip_from);
+  const side = D.cities.find(c => c.daytrip_from);
+  const legs = main.slice(1).map((c, k) => D.transfers.find(t => t.to === c.ko && t.from !== side.ko));
+  const go = D.transfers.find(t => t.to === side.ko), back = D.transfers.find(t => t.from === side.ko);
+  let h = '<div class="legs">';
+  legs.forEach((t, k) => {
+    h += `<div class="leg${t.day === S.day ? ' on' : ''}" style="grid-column:${k + 2};--k:${k}" title="${esc(t.from)} → ${esc(t.to)}">
+      <span class="l1">${ic(t.mode)}<span class="sr">${MODE[t.mode]}</span> ${dur(t.min)}</span><em class="b">${t.basis}</em></div>`;
+  });
+  h += '</div><div class="chips"><div class="rail"></div>';
+  main.forEach(c => { h += `<span class="chip${c.ko === d.city ? ' on' : ''}">${c.ko}</span>`; });
+  h += '</div><div class="nights">';
+  main.forEach(c => { h += `<span>${c.nights}박</span>`; });
+  h += `</div><div class="branch"><svg class="hook" viewBox="0 0 16 41" aria-hidden="true"><path d="M2 0V31q0 9 9 9h5"/></svg>
+    <span class="chip sm${side.ko === d.city ? ' on' : ''}">${side.ko}</span>
+    <span class="muted">${back ? '당일 왕복' : '당일'}</span>
+    <span class="bx">${ic(go.mode)}${MODE[go.mode]} ${dur(go.min)} <em class="b">${go.basis}</em></span></div>`;
+  $('#strip').innerHTML = h;
+  document.querySelectorAll('.leg .sr').forEach(e => e.remove());
+}
+
+/* 도식 지도: 위도·경도 직접 투영(등장방형, 기준 위도 보정) */
+function renderMap() {
+  const d = dayOf(S.day);
+  const lat0 = 38.8, kx = Math.cos(lat0 * Math.PI / 180), s = 100;
+  const lonMin = -6.4, lonMax = -3.2, latMax = 40.75, latMin = 36.85;
+  const W = (lonMax - lonMin) * kx * s + 150, H = (latMax - latMin) * s;
+  const ox = 75;
+  const X = lon => ox + (lon - lonMin) * kx * s, Y = lat => (latMax - lat) * s;
+  let g = '';
+  for (let la = 37; la <= 40; la++) g += `<line x1="0" x2="${W}" y1="${Y(la)}" y2="${Y(la)}"/><text x="2" y="${Y(la) - 4}">북위 ${la}°</text>`;
+  for (let lo = -6; lo <= -4; lo++) g += `<line y1="0" y2="${H}" x1="${X(lo)}" x2="${X(lo)}"/><text x="${X(lo) + 3}" y="${H - 4}">서경 ${-lo}°</text>`;
+  const main = D.cities.filter(c => !c.daytrip_from), side = D.cities.find(c => c.daytrip_from);
+  const pts = main.map(c => `${X(c.lon).toFixed(1)},${Y(c.lat).toFixed(1)}`).join(' L');
+  const madrid = main[0];
+  const lab = { '마드리드': 'r', '톨레도': 'l', '코르도바': 'r', '세비야': 'l', '그라나다': 'r' };
+  let cities = '';
+  D.cities.forEach(c => {
+    const x = X(c.lon), y = Y(c.lat), on = c.ko === d.city, r = lab[c.ko] === 'r';
+    const tx = r ? x + 10 : x - 10, an = r ? 'start' : 'end';
+    cities += `<circle cx="${x}" cy="${y}" r="${on ? 6.5 : 5}" class="${on ? 'cd on' : 'cd'}"/>
+      <text x="${tx}" y="${y + 1}" text-anchor="${an}" class="cn">${c.ko}</text>
+      <text x="${tx}" y="${y + 15}" text-anchor="${an}" class="cs">${c.nights ? c.nights + '박' : '당일'}</text>`;
+  });
+  const km100 = 100 / 111.32 * s;
+  $('#map').setAttribute('viewBox', `0 0 ${W.toFixed(0)} ${H.toFixed(0)}`);
+  $('#map').innerHTML = `<style>
+      .gr line{stroke:#ececec;stroke-width:1}.gr text{font-size:10px;fill:#6b6b6b}
+      .cd{fill:#fff;stroke:#4a6a50;stroke-width:2}.cd.on{fill:#4a6a50}
+      .cn{font-size:12.5px;font-weight:700;fill:#1e1e1e}.cs{font-size:10.5px;fill:#5e5e5e}
+    </style>
+    <g class="gr">${g}</g>
+    <path d="M${X(madrid.lon)},${Y(madrid.lat)} L${X(side.lon)},${Y(side.lat)}" fill="none" stroke="#8aa68c" stroke-width="2" stroke-dasharray="4 4"/>
+    <path class="${S.mapAnim ? 'rt' : ''}" d="M${pts}" pathLength="1" stroke-dasharray="1" fill="none" stroke="#5b7b60" stroke-width="2.4" stroke-linejoin="round"/>
+    ${cities}
+    <g transform="translate(${W - 22},22)" fill="none" stroke="#4a6a50" stroke-width="1.6"><circle r="13" stroke="#d6e2d5"/><path d="M0 -9L4 4 0 1.5-4 4z" fill="#4a6a50" stroke="none"/></g>
+    <text x="${W - 22}" y="50" text-anchor="middle" font-size="10.5" fill="#3e5a44" font-weight="700">북</text>
+    <g transform="translate(14,${Y(40) - 30})"><path d="M0 -4V0H${km100}V-4" fill="none" stroke="#5e5e5e" stroke-width="1.3"/><text x="${km100 / 2}" y="-8" text-anchor="middle" font-size="10.5" fill="#5e5e5e">100km</text></g>`;
+}
+
+/* ③ 날짜 격자 */
+function renderGrid() {
+  let h = '';
+  D.days.forEach((d, k) => {
+    const c = placesOf(d).length, x = D.transfers.find(t => t.day === d.n);
+    const { d: dd } = mdd(d.date);
+    h += `<button class="cell d${level(c)}${d.n === S.day ? ' on' : ''}" style="--k:${k}" data-day="${d.n}" aria-pressed="${d.n === S.day}" aria-label="${d.n}일차 5월 ${dd}일 ${d.dow}요일 ${d.city}, 장소 ${c}곳${x ? ', 이동 있음' : ''}">
+      <span class="dn"><b>${dd}</b><small>${d.dow}</small></span>
+      ${x ? `<svg class="i mo" aria-hidden="true"><use href="#i-${x.mode}"/></svg>` : ''}
+      <span class="ct">${d.city}</span></button>`;
+  });
+  $('#grid').innerHTML = h;
+}
+
+/* ④ 선택한 날 */
+function renderDay() {
+  const d = dayOf(S.day), { m, d: dd } = mdd(d.date);
+  const st = stopsOf(d), ids = placesOf(d), xs = D.transfers.filter(t => t.day === d.n);
+  const sel = selectedPlace();
+  let h = `<div class="dayhead"><div class="dt"><h2>${m}월 ${dd}일(${d.dow}) · ${d.n}일차</h2><span class="dc">${d.city}</span></div>
+    <div class="ds"><span>${esc(d.title)}</span>`;
+  if (ids.length) h += `<span>장소 ${ids.length}곳</span>`;
+  if (st) {
+    const legs = st.filter(x => x.type === 'leg');
+    const km = legs.reduce((a, b) => a + b.km, 0), mn = legs.reduce((a, b) => a + b.min, 0);
+    h += `<span>${ic('walk')}도보 ${dist(km)} · ${dur(mn)} <em class="b">추정</em></span>`;
+  }
+  h += '</div></div>';
+  if (xs.length) {
+    h += '<div class="xfer swap">';
+    xs.forEach(t => {
+      h += `<p>${ic(t.mode)}<b>${t.from} → ${t.to}</b> ${MODE[t.mode]} ${dur(t.min)} <em class="b">${t.basis}</em></p>`;
+      const ex = [`${num(t.km)}km`]; if (t.trains_per_day) ex.push(`하루 ${t.trains_per_day}편`); if (t.alt) ex.push(`대안: ${t.alt}`);
+      h += `<small>${ex.join(' · ')}</small>`;
+    });
+    h += '</div>';
+  }
+  if (st) {
+    h += '<ol class="tl swap">';
+    st.forEach(x => {
+      if (x.type === 'leg') { h += `<li class="legrow" aria-label="${MODE[x.mode]} ${x.min}분"><span></span><span></span><span>${ic(x.mode)}${MODE[x.mode]} ${dur(x.min)} · ${dist(x.km)} <em class="b">${x.basis}</em></span></li>`; return; }
+      const p = P[x.id], f = D.flags[x.id];
+      h += `<li class="stop"><button data-place="${x.id}"><span class="t">${hhmm(x.s)}</span><span class="node"></span>
+        <span class="nm"><b>${esc(p.ko)}</b><small lang="es">${esc(p.local)}</small>${f ? `<span class="flag">${ic('alert')}${esc(f)}</span>` : ''}</span>
+        <span class="dur">${dur(x.stay)}</span></button></li>`;
+    });
+    h += '</ol>';
+    h += renderTimeline(st, sel);
+  } else if (ids.length) {
+    h += '<p class="note">이 날은 장소만 정해져 있고 시각은 아직 없습니다.</p><ol class="tl np swap">';
+    ids.forEach(id => {
+      const p = P[id], f = D.flags[id];
+      h += `<li class="stop"><button data-place="${id}"><span class="node"></span>
+        <span class="nm"><b>${esc(p.ko)}</b><small lang="es">${esc(p.local)}</small><span class="ln">${esc(p.line)}</span>${f ? `<span class="flag">${ic('alert')}${esc(f)}</span>` : ''}</span>
+        <span class="dur">${CAT[p.cat] || ''}</span></button></li>`;
+    });
+    h += '</ol>';
+  } else {
+    h += '<p class="empty">이 날은 정해진 장소가 없습니다.</p>';
+  }
+  const w = $('#wDay');
+  w.classList.toggle('has-tt', !!st);
+  w.innerHTML = h;
+}
+
+/* 데스크톱 타임라인: 시각 축에 머문 시간만큼의 블록 */
+function renderTimeline(st, sel) {
+  const stops = st.filter(x => x.type === 'stop');
+  const t0 = Math.floor(stops[0].s / 60) * 60, t1 = Math.ceil((stops[stops.length - 1].e + 10) / 30) * 30, T = t1 - t0;
+  const pc = m => ((m - t0) / T * 100).toFixed(3) + '%';
+  let ax = '', tb = '', tg = '';
+  for (let m = t0; m <= t1; m += 60) { ax += `<span style="top:${pc(m)}">${hhmm(m)}</span>`; tb += `<i class="hl" style="top:${pc(m)}"></i>`; }
+  let k = 0;
+  st.forEach((x, i) => {
+    if (x.type === 'stop') {
+      const p = P[x.id], f = D.flags[x.id], cp = x.stay < 50;
+      tb += `<button class="blk${cp ? ' cp' : ''}${x.id === sel ? ' sel' : ''}" style="top:${pc(x.s)};height:${(x.stay / T * 100).toFixed(3)}%;--k:${k++}" data-place="${x.id}">
+        ${cp ? `<span class="bt">${hhmm(x.s)}</span><b>${esc(p.ko)}</b><small lang="es">${esc(p.local)}</small>`
+             : `<span class="bt">${hhmm(x.s)}~${hhmm(x.e)} · ${dur(x.stay)}</span><b>${esc(p.ko)}</b><small lang="es">${esc(p.local)}</small>${f ? `<span class="flag">${ic('alert')}${esc(f)}</span>` : ''}${x.stay >= 120 ? `<span class="bl">${esc(p.line)}</span>` : ''}`}
+      </button>`;
+    } else {
+      const a = st[i - 1], b = st[i + 1], mid = (a.e + b.s) / 2;
+      tb += `<i class="walk" style="top:${pc(a.e)};height:${((b.s - a.e) / T * 100).toFixed(3)}%"></i>`;
+      tg += `<span class="lgl" style="top:${pc(mid)}">${ic(x.mode)}<span>${MODE[x.mode]} ${dur(x.min)}<br>${dist(x.km)} <em class="b">${x.basis}</em></span></span>`;
+    }
+  });
+  return `<div class="tt swap"><div class="ax">${ax}</div><div class="tb">${tb}</div><div class="tg">${tg}</div></div>`;
+}
+
+/* 장소 설명 */
+function selectedPlace() { return S.place || placesOf(dayOf(S.day))[0] || null; }
+function visitOf(id) {
+  for (const d of D.days) {
+    const st = stopsOf(d);
+    if (st) { const x = st.find(y => y.id === id); if (x) return `${d.n}일차 ${hhmm(x.s)}부터 ${dur(x.stay)}`; }
+    else if (d.places.includes(id) && d.n === S.day) return `${d.n}일차 · 시각 미정`;
+  }
+  return '';
+}
+function placeHTML(id, inSheet) {
+  const p = P[id], ds = DS[id], f = D.flags[id], city = dayOf(S.day).city;
+  const conf = ds ? ({ '높음': 3, '보통': 2, '낮음': 1 }[ds.confidence] || 0) : 0;
+  const v = visitOf(id);
+  let h = `<div class="pc">${inSheet ? '<div class="shead"><div>' : ''}
+    <p class="cat">${ic('pin')}${CAT[p.cat] || ''} · ${city}</p>
+    <h3>${esc(p.ko)}</h3><p class="loc" lang="es">${esc(p.local)}</p>
+    ${inSheet ? `</div><button class="x" data-act="close" aria-label="닫기">${ic('x')}</button></div>` : ''}
+    ${v ? `<p class="visit">${ic('list')}${v}</p>` : ''}
+    ${f ? `<span class="flag">${ic('alert')}${esc(f)}</span>` : ''}
+    <p class="sum">${esc(ds ? ds.summary : p.line)}</p>`;
+  if (ds && S.more) h += `<div class="more swap">${ds.detail.map(t => `<p>${esc(t)}</p>`).join('')}</div>`;
+  if (ds && inSheet) h += `<button class="tgl" data-act="more" aria-expanded="${S.more}">${S.more ? '접기' : '자세히 보기'}${ic('chev', S.more ? 'rot' : '')}</button>`;
+  h += '<div class="facts">';
+  if (ds) h += `<div class="fact"><span class="fk">신뢰도</span><span class="fv"><span class="dots">${[1, 2, 3].map(n => `<i class="${n <= conf ? 'f' : ''}"></i>`).join('')}</span>${ds.confidence}</span></div>`;
+  [['hrs', '영업시간'], ['price', '가격']].forEach(([k, lb]) => {
+    if (p[k]) {
+      const open = S.raw[k];
+      h += `<button class="fact${open ? '' : ' clamp'}" data-raw="${k}" aria-expanded="${!!open}"><span class="fk">${lb}<em class="b">참고</em></span>
+        <span class="fv raw"><span class="ttl">원문 · ${open ? '눌러서 줄이기' : '눌러서 전체 보기'}</span><span class="rtxt" lang="en">${esc(p[k])}</span></span></button>`;
+    } else h += `<div class="fact"><span class="fk">${lb}</span><span class="fv muted">자료 없음</span></div>`;
+  });
+  h += `</div><p class="src">${esc(ds ? ds.attribution : '출처: ' + D.attribution.split(' 지도:')[0])}</p></div>`;
+  return h;
+}
+function renderPlace() {
+  const id = selectedPlace(), w = $('#wPlace');
+  if (!id) { w.innerHTML = `<div class="wh">${ic('book')}<h2>장소 설명</h2></div><p class="empty">이 날은 정해진 장소가 없습니다.</p>`; return; }
+  const ds = DS[id];
+  w.innerHTML = `<div class="wh">${ic('book')}<h2>장소 설명</h2>${ds ? `<button class="tgl aside" data-act="more" aria-expanded="${S.more}">${S.more ? '접기' : '자세히'}${ic('chev', 'chev' + (S.more ? ' rot' : ''))}</button>` : ''}</div>
+    <div class="wb swap">${placeHTML(id, false)}</div>`;
+}
+function renderSheet() {
+  const on = S.sheet && S.place && !mq.matches;
+  $('#scrim').classList.toggle('open', !!on);
+  const sh = $('#sheet');
+  if (on) { sh.innerHTML = `<div class="grab"></div>${placeHTML(S.place, true)}`; sh.classList.add('open'); }
+  else { sh.classList.remove('open'); sh.innerHTML = ''; }
+}
+
+/* ⑤ 비용 */
+function renderCost() {
+  const c = D.costs_estimate, rows = [['lodging', '숙박'], ['transport', '이동'], ['entrance', '입장'], ['food', '식비']];
+  const max = Math.max(...rows.map(([k]) => c[k][1]));
+  const lo = rows.reduce((s, [k]) => s + c[k][0], 0), hi = rows.reduce((s, [k]) => s + c[k][1], 0);
+  let h = `<div class="wh">${ic('coin')}<h2>비용</h2><span class="aside"><em class="b" style="font-size:12px">${c.basis}</em></span></div><div class="wb"><div class="cost">`;
+  rows.forEach(([k, lb], i) => {
+    const [a, b] = c[k];
+    h += `<span class="cl">${lb}</span><span class="track" aria-hidden="true"><i class="hi" style="width:${b / max * 100}%;--k:${i}"></i><i class="lo" style="width:${a / max * 100}%;--k:${i}"></i></span><span class="cv">${rng(c[k])}</span>`;
+  });
+  h += `</div><div class="key"><span><i style="background:var(--s700)"></i>낮은 값</span><span><i style="background:var(--s200);box-shadow:inset -2px 0 0 var(--s500)"></i>높은 값까지</span></div>
+    <div class="total"><span class="k">합계 <em class="b">${c.basis}</em></span><b>${rng([lo, hi])}</b></div></div>`;
+  $('#wCost').innerHTML = h;
+}
+
+function renderRouteState() {
+  const w = $('#wRoute');
+  w.classList.toggle('open', S.routeOpen);
+  w.querySelector('.wh').setAttribute('aria-expanded', S.routeOpen);
+  $('#routeAside').textContent = S.routeOpen ? '지도 접기' : '지도 펼치기';
+}
+
+function renderAll() {
+  renderStrip(); renderMap(); renderGrid(); renderDay(); renderPlace(); renderSheet(); renderRouteState();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-day],[data-place],[data-act],[data-raw]');
+  if (!t) return;
+  document.body.classList.add('ready'); S.mapAnim = false;
+  if (t.dataset.day) { S.day = +t.dataset.day; S.place = null; S.sheet = false; S.more = false; S.raw = {}; renderStrip(); renderMap(); renderGrid(); renderDay(); renderPlace(); renderSheet(); return; }
+  if (t.dataset.place) { S.place = t.dataset.place; S.more = false; S.raw = {}; S.sheet = !mq.matches; renderDay(); renderPlace(); renderSheet(); return; }
+  if (t.dataset.raw) { S.raw[t.dataset.raw] = !S.raw[t.dataset.raw]; renderPlace(); if (S.sheet) renderSheet(); return; }
+  const a = t.dataset.act;
+  if (a === 'close') { S.sheet = false; renderSheet(); }
+  else if (a === 'route') { S.routeOpen = !S.routeOpen; if (S.routeOpen) { S.mapAnim = true; renderMap(); S.mapAnim = false; } renderRouteState(); }
+  else if (a === 'more') { S.more = !S.more; renderPlace(); if (S.sheet) renderSheet(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && S.sheet) { S.sheet = false; renderSheet(); } });
+mq.addEventListener('change', () => { S.routeOpen = mq.matches; renderAll(); });
+
+function applyHash() {
+  const h = location.hash.slice(1);
+  S.day = 2; S.more = false; S.raw = {};
+  if (h === 's2') { S.place = 'Q160112'; S.sheet = !mq.matches; }
+  else { S.place = null; S.sheet = false; }
+  renderAll();
+}
+window.addEventListener('hashchange', applyHash);
+renderTop(); renderCost(); applyHash();
+</script>
+</body>
+</html>

@@ -1,0 +1,489 @@
+// 2판 앱의 상태와 동작(화면 그리기 없음). 1판 app.js에서 복사(T-078): 계획 상태, 여행, 설정, 역할, 알림, 고르기·배치·박 수·순서·대안 적용,
+// 일정 생성·다시 만들기, 이동 계산, 저장과 충돌 처리, 제안. 1판을 건드리지 않고 복사해 두며, 마지막 단계에서 1판을 지우면 이 파일이 유일한 코드가 된다.
+// 1판과 다른 점(2판 화면에 맞춤): 화면 이동(1판 nav)은 앱 틀(app2.js, nav2)이 맡고, 여기서는 opts의 콜백으로 알린다.
+//   opts.onGenerated(): 일정을 만든 뒤(1판은 일정표 탭으로 갔다), opts.onNeedKey(): 공유 링크로 열었는데 Key가 없을 때(1판은 설정 탭으로 갔다),
+//   opts.onAltApplied(alt): 전체 일정 대안을 적용한 뒤(1판은 화면에서 따로 고른 추천 기준을 지웠다),
+//   opts.onAlert(text): 일정 생성 실패 알림(1판은 브라우저 알림창. 2판은 확인 시트로 보인다, T-078 3단계. 없으면 아래 알림 줄),
+//   opts.confirm: 물음 {title, text, ok, cancel, warn}을 받아 Promise<boolean>을 돌려주는 확인(1판은 브라우저 확인 창. 2판은 확인 시트). 여행지 빼기(T-078 7단계),
+//   고른 장소 한꺼번에 지우기·저장 충돌의 덮어쓰기(T-078 8단계). 주지 않으면 묻지 않고 그만둔다(되돌릴 수 없는 동작을 확인 없이 하지 않는다).
+// 알림은 문자열 대신 {text, undo, id}를 쓴다(문서 04 5절: 되돌릴 수 있는 동작에는 "되돌리기" 단추). 1판의 문자열 알림은 notify로 바꿨다.
+import { useEffect, useMemo, useRef, useState } from "../lib.js";
+import { generate, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
+import { makeIntraIndex, makeTransitIndex, cityLeg, intercityLeg, makeIslandIndex } from "../engines/e3.js";
+import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections } from "../state/plan.js";
+import { estimateCost } from "../engines/e6.js";
+import { profile, placeAlternatives, knownCount, defaultDays, daysToNights, tripAlternatives } from "../engines/e2.js";
+import { tripDays } from "../state/store.js";
+import { makeGitHub } from "../engines/e7/github.js";
+import { makeSync, parseRepo } from "../engines/e7/sync.js";
+import { validateKey } from "../engines/e7/crypto.js";
+import { resolveRole, can, cleanSubs, ROLE_LABEL } from "../engines/e7/roles.js";
+import { makeProposal, applyProposal, describeProposal } from "../engines/e7/proposals.js";
+import { placeName } from "../data/places.js";
+import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
+import { destViews } from "../util/destinations.js";
+import { itineraryDaysDrift, itineraryZoneDrift } from "./staymodel.js";
+import { reorderPinned, mergeDay } from "./ordermodel.js";
+import { josa } from "./tripmodel.js";
+
+// 1판 app.js에서 복사(T-078): 기기 저장 키와 상수. 1판과 같은 키를 써서 두 판이 같은 여행·설정을 본다
+const CFG_KEY = "trip01.sync.v1";
+const SYNCMETA_KEY = "trip01.syncmeta.v1"; // 마지막으로 읽은 버전, 저장 안 된 변경 여부, meta.json(암호화 매개값)
+const MINE_KEY = "trip01.plan.mine.v1"; // 충돌 때 보존한 내 변경
+export const DAY_CAPACITY = 4; // E4 (e) 하루 수용 3~4곳
+const AUTOSAVE_MS = 120000; // E7 (g) 유휴 2분
+const NOTICE_MS = 6000; // 1판과 같은 알림 표시 시간
+const NOTICE_UNDO_MS = 8000; // 되돌리기 단추가 있는 알림은 조금 더 둔다(추정: 누를 시간)
+
+/**
+ * 여행 계획 상태와 동작. data는 main.js가 읽은 기준 데이터, loader는 데이터 로더(makeLoader).
+ * @param {object} data
+ * @param {object} loader
+ * @param {{onGenerated?: Function, onNeedKey?: Function, onAltApplied?: Function, onAlert?: Function, confirm?: Function}} [opts]
+ */
+export function useTripController(data, loader, opts = {}) {
+  const optsRef = useRef(opts); optsRef.current = opts;
+  const emit = (name, ...args) => { const fn = optsRef.current && optsRef.current[name]; if (typeof fn === "function") fn(...args); };
+  /** 확인 시트로 묻는다(T-078 8단계: 브라우저 확인 창을 쓰지 않는다). 답(참·거짓)을 돌려준다. 물을 곳이 없으면 거짓 */
+  const askUser = (o) => { const fn = optsRef.current && optsRef.current.confirm; return typeof fn === "function" ? Promise.resolve(fn(o)) : Promise.resolve(false); };
+
+  // --- 1판 app.js에서 복사(T-078): 계획·설정·동기화 상태 ---
+  const [plan, setPlanState] = useState(() => loadPlan(localStorage));
+  const [genBusy, setGenBusy] = useState(false);
+  const travelCache = useRef(new Map()).current;
+  const muniCache = useRef(new Map()).current; // 지자체별 이동·대중교통 파일(섬 여행지는 여러 지자체 파일을 합쳐 쓴다)
+  const [cfg, setCfgState] = useState(() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || "{}"); } catch { return {}; } });
+  const [sync, setSyncState] = useState({ connected: false, dirty: false });
+  const [conflict, setConflict] = useState(null);
+  const [proposals, setProposals] = useState({ list: [], loaded: false, unreadable: 0 }); // 제안 목록(메인·서브)
+  const [proposalDraft, setProposalDraft] = useState(null); // 서브가 보내려는 제안 {kind, target, value}
+  const [notice, setNoticeState] = useState(null); // 화면 아래 알림 {text, undo, id}
+  const [hasMine, setHasMine] = useState(() => { try { return !!localStorage.getItem(MINE_KEY); } catch { return false; } });
+  const syncRef = useRef(sync); syncRef.current = sync;
+  const planRef = useRef(plan); planRef.current = plan;
+  const cfgRef = useRef(cfg); cfgRef.current = cfg;
+  const propCache = useRef(null); const accountCache = useRef({});
+  const gh = useRef(makeGitHub()).current; const syncer = useRef(makeSync(gh)).current;
+
+  /** 알림. undo를 주면 "되돌리기" 단추가 붙는다. 같은 글을 다시 알려도 새 알림으로 본다(id) */
+  const noticeSeq = useRef(0);
+  const notify = (text, undo = null) => { if (!text) { setNoticeState(null); return; } noticeSeq.current += 1; setNoticeState({ text: String(text), undo: typeof undo === "function" ? undo : null, id: noticeSeq.current }); };
+  const setNotice = (text) => notify(text); // 1판의 setNotice(문자열)와 같은 쓰임
+  const clearNotice = () => setNoticeState(null);
+
+  // 역할(E7 4절 2항): 토큰의 계정을 본문의 역할 목록과 대조한다. 연결 전에는 기기 안에서 자유롭게 편집한다
+  const role = resolveRole({ connected: sync.connected, hasToken: !!cfg.token, account: sync.account, roles: sync.roles });
+  const roleRef = useRef(role); roleRef.current = role;
+  const canEdit = can(role, "edit");
+  const deny = () => setNotice(roleRef.current === "sub" ? "서브 수립자는 계획을 직접 바꿀 수 없습니다. 장소의 선택·날짜·체류 시간·메모는 제안으로 보낼 수 있습니다." : "공유자는 열람만 할 수 있습니다.");
+
+  const setCfg = (c) => { cfgRef.current = c; setCfgState(c); try { localStorage.setItem(CFG_KEY, JSON.stringify(c)); } catch {} };
+  const setPlan = (next) => {
+    if (!can(roleRef.current, "edit")) { deny(); return; } // 역할에 없는 편집은 반영하지 않는다(R-22)
+    const p = typeof next === "function" ? next(planRef.current) : next; planRef.current = p; setPlanState(p); savePlan(localStorage, p); if (syncRef.current.connected) setSyncState((s) => ({ ...s, dirty: true }));
+  };
+  const setTrip = (t) => setPlan((p) => ({ ...p, trip: t }));
+  /**
+   * 되돌릴 수 있는 편집(2판 추가: 문서 04 5절 알림). fn을 실행하고, 실행 전 계획으로 돌아가는 "되돌리기" 단추를 단 알림을 띄운다.
+   * 편집 권한이 없으면 아무것도 하지 않는다(fn 안의 setPlan이 거절 알림을 띄운다)
+   */
+  const withUndo = (text, fn) => {
+    const before = planRef.current;
+    fn();
+    if (can(roleRef.current, "edit") && planRef.current !== before) notify(text, () => { setPlan(before); clearNotice(); });
+  };
+  /**
+   * 되돌릴 수 있는 비동기 편집(2판 추가, T-078 3단계: 일정 다시 만들기·다른 날로 옮기기·빼기). fn(일정 생성처럼 기다리는 동작)이 끝난 뒤
+   * 계획이 바뀌었으면 실행 전 계획(그때의 일정 포함)으로 돌아가는 "되돌리기" 알림을 띄운다. text는 글 또는 끝난 뒤의 글을 만드는 함수
+   */
+  const withUndoAsync = async (text, fn) => {
+    const before = planRef.current;
+    await fn();
+    if (can(roleRef.current, "edit") && planRef.current !== before) notify(typeof text === "function" ? text() : text, () => { setPlan(before); clearNotice(); });
+  };
+  // 서브 수립자의 편집 동작은 제안으로 바뀐다(와이어프레임 S4, E7 4절 6항)
+  const byId = useMemo(() => new Map(data.tier1.map((p) => [p.id, p])), [data.tier1]); // 1판은 그릴 때마다 만들었다. 같은 값이라 한 번만 만든다
+  const getPlace = (id) => byId.get(id) || data.tier2cache.get(id) || planRef.current.custom[id];
+  const placeTarget = (id) => { const pl = getPlace(id); return { placeId: id, name: pl ? placeName(pl) : id, ...(String(id).startsWith("user:") && pl ? { place: pl } : {}) }; };
+  const dayOfPlace = (id) => Object.keys(planRef.current.days).find((d) => (planRef.current.days[d] || []).includes(id)) || null;
+  const propose = (kind, target = {}, value = {}) => { clearNotice(); setProposalDraft({ kind, target, value }); };
+  const toggleSelect = (id) => { if (roleRef.current === "sub") return propose(planRef.current.selection.includes(id) ? "remove" : "add", placeTarget(id)); setPlan((p) => planToggle(p, id)); };
+  const assignPlace = (id, d) => { if (roleRef.current === "sub") return propose("move", placeTarget(id), { date: d || null, from: dayOfPlace(id) }); setPlan((p) => assignDay(p, id, d)); };
+  const setDwell = (id, v) => { if (roleRef.current === "sub") return propose("dwell", placeTarget(id), { minutes: Number(v) }); setPlan((pl) => ({ ...pl, dwell: { ...(pl.dwell || {}), [id]: v } })); };
+  const cityById = (id) => data.cities.find((c) => c.id === id);
+
+  // --- 1판 app.js에서 복사(T-078): 취향, 여행지별 일수·박 수, 추천 수, 전체 일정 대안 ---
+  const prof = profile(plan.trip, data.categories, DAY_CAPACITY);
+  // 여행지별 기본 일수(E2 4절 6항, D-051): 고른 장소를 먼저 반영하고, 남는 날은 알려진 곳 수에 비례해 나눈다. 숙박 모드에서 정한 일수는 그대로 쓴다
+  const tripOrder = plan.trip.cities, totalDays = tripDays(plan.trip);
+  const tripDests = tripOrder.map((id) => data.cities.find((c) => c.id === id)).filter(Boolean);
+  const destStats = useMemo(() => Object.fromEntries(tripDests.map((c) => { const ps = data.tier1.filter((p) => inDest(p, c)); return [c.id, { known: knownCount(ps), tasteKnown: prof.tastes.length ? knownCount(ps, prof.tastes) : 0 }]; })), [tripOrder.join(","), prof.tastes.join(","), data.tier1]);
+  const pickedBy = {}; for (const sid of plan.selection) { const p = getPlace(sid); const d = p && tripDests.find((c) => inDest(p, c)); if (d) pickedBy[d.id] = (pickedBy[d.id] || 0) + 1; }
+  const fixedDays = {}; tripOrder.forEach((id, i) => { const n = plan.lodging[id]?.nights; if (n != null && n !== "") fixedDays[id] = Number(n) + (i === tripOrder.length - 1 ? 1 : 0); });
+  const knownBy = Object.fromEntries(tripOrder.map((id) => [id, destStats[id]?.known || 0])), tasteKnownBy = Object.fromEntries(tripOrder.map((id) => [id, destStats[id]?.tasteKnown || 0]));
+  const dayPlan = defaultDays({ order: tripOrder, totalDays, picked: pickedBy, known: knownBy, fixed: fixedDays, dayCapacity: DAY_CAPACITY });
+  const nights = daysToNights(tripOrder, dayPlan.days);
+  /** 여행지의 박 수: 숙박 모드에서 정한 값, 없으면 제안 박 수(일정 생성의 날짜 배분과 같은 값) */
+  const nightsOf = (cid) => Number(plan.lodging[cid]?.nights ?? nights[cid] ?? 1);
+  const dViews = useMemo(() => destViews(data.cities, data.tier1), [data.cities, data.tier1]); // 여행지의 취향 추천에 쓰는 조회수 표
+  // 전체 일정 대안(E2 4절 5항, D-051). 도시 간 자료는 여행지가 둘 이상일 때 한 번 읽는다
+  const [inter, setInter] = useState(null);
+  useEffect(() => { if (tripOrder.length >= 2 && !inter) loader.load("travel/intercity.json.gz").then(setInter).catch(() => setInter({ cities: [], car_min: [], car_km: [], train_min: [], trains_per_day: [] })); }, [tripOrder.length >= 2]);
+  const tripAlts = useMemo(() => {
+    if (!inter || tripOrder.length < 2 || totalDays < 1) return null;
+    const cityOf = (id) => data.cities.find((c) => c.id === id);
+    const leg = (a, b) => { const A = cityOf(a), B = cityOf(b); if (!A || !B) return null; const l = intercityLeg(A, B, inter).best; return { mode: l.mode, min: l.min, estimate: l.confidence === "estimate" }; };
+    return tripAlternatives({ order: tripOrder, totalDays, picked: pickedBy, known: knownBy, tasteKnown: tasteKnownBy, fixed: fixedDays, tastes: prof.tastes, leg, dayCapacity: DAY_CAPACITY, destinations: data.cities, cityOf });
+  }, [inter, tripOrder.join(","), totalDays, JSON.stringify(pickedBy), JSON.stringify(fixedDays), destStats, prof.tastes.join(",")]);
+  /**
+   * 두 여행지 사이의 이동(2판 추가: 개요 지도의 이동 시간 이름표, 문서 04 6절). 위 tripAlts의 leg와 같은 계산(E3 intercityLeg의 가장 빠른 수단)이다.
+   * 돌려주는 값 {mode, min, km, perDay, confidence("computed" 계산 | "estimate" 추정)}. 도시 간 자료를 읽는 중이면 undefined, 계산할 수 없으면 null
+   */
+  const interLeg = (a, b) => {
+    if (!inter) return undefined;
+    const A = cityById(a), B = cityById(b); if (!A || !B) return null;
+    try { const l = intercityLeg(A, B, inter).best; return l ? { mode: l.mode, min: l.min, km: l.km ?? null, perDay: l.perDay ?? null, confidence: l.confidence } : null; } catch { return null; }
+  };
+  /** 장소 수준 대안(같은 범주, 2km 안). 1판은 열어 둔 상세 하나에 대해 계산했다 */
+  const placeAltsOf = (id) => { const p = id ? getPlace(id) : null; return p ? placeAlternatives(p, data.tier1.filter((q) => q.city === p.city)) : []; };
+
+  // --- 1판 app.js에서 복사(T-078): 여행지 빼기, 고른 장소 모두 지우기, 자동 배정(묶음 13) ---
+  /** 여행지에 속한 고른 장소(섬은 소속 지자체 포함). destId가 null이면 선택한 여행지 어디에도 속하지 않는 장소. 정보를 읽지 못한 장소는 어느 쪽에도 넣지 않는다 */
+  const picksOf = (destId) => { const pl = planRef.current; const dests = pl.trip.cities.map(cityById).filter(Boolean); const one = destId ? cityById(destId) : null;
+    return pl.selection.filter((id) => { const p = byId.get(id) || data.tier2cache.get(id) || pl.custom[id]; if (!p) return false; return destId ? !!one && inDest(p, one) : !dests.some((c) => inDest(p, c)); }); };
+  const loaderWithCache = { ...loader, tier2: async (c) => { const ids = memberIds(cityById(c)).filter((m) => (cityById(m)?.places?.tier2 ?? 1) > 0); /* 2등급이 없는 지자체는 파일도 없다 */ const rows = (await Promise.all(ids.map((m) => loader.tier2(m)))).flat(); rows.forEach((p) => data.tier2cache.set(p.id, p)); return rows; } };
+  const cityPlacesOf = (cityId) => data.tier1.filter((p) => p.city === cityId);
+  /**
+   * 여행지 빼기. 2판에서 바뀐 것(T-078 7단계, 문서 03 2판 4.3): 브라우저 confirm 대신 확인 시트(opts.confirm)로 묻고, 고른 장소가 없어도 숙박 설정(박 수·숙박 구역)이 있으면 묻는다.
+   * 뺀 뒤 "되돌리기" 알림(문서 04 5절)을 띄운다. 돌려주는 값: 뺐으면 참(그만두었거나 권한이 없으면 거짓)
+   */
+  const removeDest = async (destId) => {
+    if (!can(roleRef.current, "edit")) { deny(); return false; }
+    const c = cityById(destId); const name = c ? destName(c) : destId;
+    try { await loaderWithCache.tier2(destId); } catch {} // 식당·카페처럼 도시 파일에 있는 장소도 가려내려면 먼저 읽어야 한다
+    const ids = picksOf(destId);
+    const lodged = Object.keys((planRef.current.lodging || {})[destId] || {}).length > 0;
+    if (ids.length || lodged) {
+      const what = [ids.length ? `고른 장소 ${ids.length}곳과 그 날짜 배치` : "", lodged ? "숙박 설정(박 수·숙박 구역)" : ""].filter(Boolean).join(", ");
+      const text = `${josa(name, ["을", "를"])} 여행지에서 빼면 그곳의 ${what}도 함께 빠집니다.`;
+      const ok = await askUser({ title: "여행지 빼기", text, ok: "빼기", cancel: "그만두기" });
+      if (!ok) return false;
+    }
+    const before = planRef.current;
+    setPlan((p) => removeDestination(p, destId, ids));
+    notify(ids.length ? `여행지에서 뺌 · ${name}(고른 장소 ${ids.length}곳 함께)` : `여행지에서 뺌 · ${name}`, () => { setPlan(before); clearNotice(); });
+    return true;
+  };
+  /**
+   * 고른 장소 한꺼번에 지우기. which: "all" 전부, "orphan" 선택한 여행지에 속하지 않는 장소, 그 밖에는 여행지 ID.
+   * 지울 장소와 결과 계획은 1판과 같다(removeSelections). 2판에서 바뀐 것(T-078 8단계, 문서 03 2판 4.3): 브라우저 확인 창 대신 확인 시트(opts.confirm)로 묻고,
+   * 지운 뒤 "되돌리기" 알림(문서 04 5절)을 띄운다. 돌려주는 값: 지웠으면 참(지울 것이 없거나 그만두었거나 권한이 없으면 거짓)
+   */
+  const clearPicks = async (which = "all") => {
+    if (!can(roleRef.current, "edit")) { deny(); return false; }
+    const pl = planRef.current; const ids = which === "all" ? [...pl.selection] : picksOf(which === "orphan" ? null : which);
+    if (!ids.length) return false;
+    const label = which === "all" ? "고른 장소" : which === "orphan" ? "선택한 여행지에 속하지 않는 장소" : `${destName(cityById(which))}에서 고른 장소`;
+    const ok = await askUser({ title: "고른 장소 지우기", text: `${label} ${ids.length}곳을 모두 지웁니다. 날짜 배치도 함께 지워집니다.`, ok: "모두 지우기", cancel: "그만두기" });
+    if (!ok) return false;
+    const before = planRef.current;
+    setPlan((p) => removeSelections(p, ids));
+    notify(`${label} ${ids.length}곳을 지웠습니다.`, () => { setPlan(before); clearNotice(); });
+    return true;
+  };
+  /** 여행지의 장소 전부를 그 여행지의 날짜에 나눠 배정한다(E4 spreadOverDays). 하루 용량을 넘는 장소는 미배치로 남긴다 */
+  const autoAssign = (destId) => {
+    if (!can(roleRef.current, "edit")) { deny(); return; }
+    const pl = planRef.current; const ids = picksOf(destId); const places = ids.map((id) => byId.get(id) || data.tier2cache.get(id) || pl.custom[id]);
+    const dates = buildDays(pl).filter((d) => d.cityId === destId).map((d) => d.date);
+    if (!places.length) return;
+    if (!dates.length) { setNotice("이 여행지에 배정된 날짜가 없습니다. 숙박 모드에서 박 수를 확인하세요."); return; } // 1판 문구의 "숙박 탭"을 2판 이름으로
+    const r = spreadOverDays(places, dates, prof.dayCapacity);
+    setPlan((p) => assignMany(p, r.byDate, r.rest));
+    setNotice(`${places.length - r.rest.length}곳을 ${dates.length}일에 나눠 배정했습니다.${r.rest.length ? ` 하루 ${prof.dayCapacity}곳을 넘는 ${r.rest.length}곳은 미배치로 남겼습니다.` : ""}`);
+  };
+  // --- 1판 app.js에서 복사(T-078): 전체 일정 대안과 여행지 순서(D-051) ---
+  const moveDest = (cid, dir) => { if (!can(roleRef.current, "edit")) { deny(); return; } setPlan((p) => moveCity(p, cid, dir)); };
+  /** 안을 적용한다: 순서, 숙박 일수, 추천 기준. keepAssign이 false면 날짜 배치를 푼다 */
+  const applyAlt = (alt, keepAssign) => {
+    if (!can(roleRef.current, "edit")) { deny(); return; }
+    setPlan((p) => applyTripPlan(p, alt, { keepAssign }));
+    emit("onAltApplied", alt); // 1판: 화면에서 따로 고른 추천 기준을 지워 안의 기준이 쓰이게 한다
+    setNotice(`${alt.title}을 적용했습니다.${keepAssign ? "" : " 날짜 배치를 풀었습니다. 일정을 다시 만드세요."}`); // 1판 문구의 "일정 탭에서 다시 배정"을 2판 흐름으로
+  };
+  const addDest = (id) => { if (!can(roleRef.current, "edit")) { deny(); return; } const c = cityById(id); if (!c || planRef.current.trip.cities.includes(id)) return; setPlan((p) => ({ ...p, trip: { ...p.trip, cities: [...p.trip.cities, id] } })); setNotice(`${destName(c)}을(를) 여행지에 추가했습니다.`); };
+  /** 여러 장소를 한 날짜에 넣거나(date) 미배치로 돌린다(date가 null) */
+  const assignPlaces = (ids, date) => { if (!ids.length) return; if (roleRef.current === "sub") return ids.length === 1 ? assignPlace(ids[0], date) : deny(); if (!can(roleRef.current, "edit")) { deny(); return; } setPlan((p) => assignMany(p, date ? { [date]: ids } : {}, date ? [] : ids)); };
+  const addMany = (ids) => { if (!ids.length) return; setPlan((p) => addSelections(p, ids)); if (can(roleRef.current, "edit")) setNotice(`추천 ${ids.length}곳을 담았습니다.`); };
+  // 1판 화면(JSX)에 있던 편집 동작(T-078: 화면에서 동작으로 옮김)
+  const moveInDayAt = (date, from, to) => setPlan((p) => moveInDay(p, date, from, to));
+  const setLodgingOf = (cid, patch) => setPlan((p) => setLodging(p, cid, patch));
+  const addCustom = (c) => setPlan((p) => addCustomPlace(p, c));
+  const setFixed = (id, v) => setPlan((pl) => ({ ...pl, fixed: { ...(pl.fixed || {}), [id]: v } }));
+  const toggleLock = (id) => setPlan((pl) => ({ ...pl, locks: { ...(pl.locks || {}), [id]: !(pl.locks || {})[id] } }));
+  const setReservation = (id, v) => setPlan((p) => ({ ...p, reservations: { ...p.reservations, [id]: v } }));
+  const importPlan = (p) => setPlan({ ...p });
+  /** 장소를 다른 날로 옮기고 일정을 다시 만든다(1판 S5의 onMoveToDay) */
+  const moveToDay = (id, d) => { assignPlace(id, d); if (can(roleRef.current, "edit")) setTimeout(() => runGenerate(), 0); };
+
+  // --- 1판 app.js에서 복사(T-078): E3·E4 일정 생성 ---
+  async function muniTravel(mid, withTransit) {
+    if (!muniCache.has(mid)) {
+      const [tr, tz] = await Promise.all([loader.load(`travel/${mid}.json.gz`).catch(() => null), withTransit ? loader.load(`transit/${mid}.json.gz`).catch(() => null) : null]);
+      muniCache.set(mid, { intra: tr ? makeIntraIndex(tr) : null, tidx: tz ? makeTransitIndex(tz) : null });
+    }
+    return muniCache.get(mid);
+  }
+  // 여행지(도시 또는 섬)의 이동 시간 함수. muniIds: 그 여행지에서 장소가 있는 지자체(섬이면 여러 곳)
+  async function travelFor(destId, muniIds = null) {
+    const dest = cityById(destId); const island = dest?.kind === "island";
+    const ids = island ? (muniIds || []).filter((m) => dest.members.includes(m)) : [destId];
+    // 대중교통 파일은 피드가 있는 지자체만 시도한다(섬은 소속 지자체의 피드 목록 기준)
+    const parts = await Promise.all(ids.map((m) => muniTravel(m, !island || (cityById(m)?.transit_feeds || []).length > 0)));
+    const inter = await loader.load("travel/intercity.json.gz").catch(() => null);
+    const intra = parts.some((x) => x.intra) ? { lookup: (a, b) => { for (const x of parts) { const r = x.intra && x.intra.lookup(a, b); if (r) return r; } return null; } } : null;
+    const islFile = island && (dest.members || []).length > 1 ? await loader.load(`travel/island_${destId}.json.gz`).catch(() => null) : null; // 섬 안 지자체 간 차량 행렬(T-048). 없으면 직선 추정
+    const t = { intra, tidx: (parts.find((x) => x.tidx) || {}).tidx || null, taxi: dest?.taxi_fare || null, inter, island: islFile ? makeIslandIndex(islFile) : null };
+    travelCache.set(destId, t);
+    return (a, b) => { const leg = cityLeg(a, b, t); return { ...leg.best, alternatives: leg.alternatives }; };
+  }
+  /** 날짜별 여행지 배분(일정 생성과 화면의 날짜 띠가 같이 쓴다) */
+  function buildDays(plan0) {
+    const dates = dateList(plan0.trip); const out = []; const cityOrder = plan0.trip.cities; if (!dates.length || !cityOrder.length) return out;
+    const nightsOf0 = (cid) => Number(plan0.lodging[cid]?.nights ?? nights[cid] ?? 1);
+    let ci = 0, left = nightsOf0(cityOrder[0]);
+    for (let i = 0; i < dates.length; i++) {
+      const cid = cityOrder[Math.min(ci, cityOrder.length - 1)]; const c = data.cities.find((x) => x.id === cid); const l = plan0.lodging[cid] || {};
+      const origin = l.zoneLat ? { lat: l.zoneLat, lon: l.zoneLon, name: l.zoneName } : { lat: c?.lat, lon: c?.lon, name: c ? destName(c) : cid };
+      const d = { date: dates[i], cityId: cid, origin };
+      if (i === 0 && plan0.trip.timeIn) { d.edge = "arrive"; d.arriveAt = toHHMM(toMin(plan0.trip.timeIn) + 60); }  // 입국 절차 60분(추정)
+      if (i === dates.length - 1 && plan0.trip.timeOut) { d.edge = "depart"; d.departAt = plan0.trip.timeOut; d.departMode = "flight"; }
+      if (i > 0 && out[i - 1].cityId !== cid) d.intercityFrom = out[i - 1].cityId;
+      out.push(d); left--; if (left <= 0 && ci < cityOrder.length - 1) { ci++; left = nightsOf0(cityOrder[ci]); }
+    }
+    return out;
+  }
+  const days = buildDays(plan);
+  // 추천 수는 하루 수용 × 그 여행지의 일수다(E2 4절 4항, D-049). 일수는 일정이 쓰는 날짜 배분에서 센다
+  const recDays = {}; for (const d of days) recDays[d.cityId] = (recDays[d.cityId] || 0) + 1;
+  /** 일정 생성. onlyDate를 주면 그날만 다시 만들고 다른 날의 순서는 그대로 둔다 */
+  async function runGenerate(onlyDate = null) {
+    if (!can(roleRef.current, "edit")) { deny(); return; }
+    setGenBusy(true);
+    try {
+      const plan0 = planRef.current; const days0 = buildDays(plan0);
+      const all = new Map(); const byCity = { __all: all };
+      const destOf = makeDestOf(data.cities, plan0.trip.cities); // 장소의 지자체 → 여행지(섬 포함)
+      for (const id of plan0.selection) { const p = getPlace(id); if (!p) continue; all.set(id, p); (byCity[destOf(p) || p.city || days0[0]?.cityId] ||= []).push(p); }
+      const travelFns = {}; for (const cid of new Set(days0.map((d) => d.cityId))) travelFns[cid] = await travelFor(cid, [...new Set((byCity[cid] || []).map((p) => p.city).filter(Boolean))]);
+      const prev = plan0.itinerary;
+      const assigned = { ...plan0.days };
+      for (const [id, locked] of Object.entries(plan0.locks || {})) if (locked && prev) { const d = prev.days.find((dd) => dd.items.some((it) => it.id === id)); if (d) assigned[d.date] = [...(assigned[d.date] || []).filter((x) => x !== id), id]; }
+      days0.forEach((d) => { if (prev && onlyDate && d.date !== onlyDate) { const pd = prev.days.find((x) => x.date === d.date); if (pd) { d.lockedOrder = pd.items.filter((it) => it.kind === "place").map((it) => it.id); assigned[d.date] = d.lockedOrder; } } });
+      const r = generate({ days: days0, placesByCity: byCity, assigned, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00" });
+      const inter0 = travelCache.get(days0[0]?.cityId)?.inter;
+      r.days.forEach((d, i) => { const src = days0[i].intercityFrom; if (src && inter0) { const a = data.cities.find((c) => c.id === src), b = data.cities.find((c) => c.id === d.cityId); if (a && b) d.intercity = { from: src, to: d.cityId, leg: intercityLeg(a, b, inter0) }; } });
+      setPlan((pl) => ({ ...pl, itinerary: { ...r, generated: new Date().toISOString() } }));
+      emit("onGenerated", { onlyDate }); // 1판: 일정표 탭으로 갔다
+    } catch (e) {
+      // 2판: 브라우저 알림창 대신 화면의 확인 시트(opts.onAlert)로 알린다. 없으면 알림 줄(T-078 8단계: 브라우저 창을 쓰지 않는다)
+      const msg = "일정 생성 실패: " + (e.message || e);
+      if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else setNotice(msg);
+    } finally { setGenBusy(false); }
+  }
+  /**
+   * 하루 안 순서 바꾸기(2판 추가, T-078 9단계: 블록 메뉴의 "앞으로/뒤로"와 타임라인 안 끌어 놓기. 문서 03 2판 4.3, 문서 04 2판 10절). 메인 수립자(와 연결 전 기기)만.
+   * order: 그날 일정 장소의 새 차례. 1판 S4의 위로·아래로(moveInDay)처럼 그날 직접 배치한 장소(plan.days)의 차례를 새 차례에 맞추고(ordermodel.reorderPinned),
+   * 그날 일정만 새 차례로 다시 계산한다: 그날 하루를 E4 generate에 넘기며 차례를 고정한다(1판 runGenerate의 "이 날 재생성"이 다른 날에 쓰는 lockedOrder와 같다).
+   * 그래서 시각·이동·식사 칸이 새 차례로 바뀌고, 다른 날과 날짜에 들지 못한 장소는 그대로다. 새 차례로 시간이 모자라 빠진 장소는 날짜에 들지 못한 장소로 간다(ordermodel.mergeDay).
+   * 1판과 다른 점: 1판의 위로·아래로는 배치 목록의 차례만 바꿨고, 일정 생성은 경로 순서를 다시 정해(E4 orderRoute) 그 차례를 쓰지 않았다(일정표 순서는 바뀌지 않았다).
+   * 전체 다시 만들기·다른 날로 옮기기·빼기는 지금처럼 모든 날의 경로 순서를 다시 정하므로 바꾼 차례가 다시 정해진다(그날만 다시 만들 때 다른 날의 차례는 남는다)
+   */
+  async function reorderDay(date, order) {
+    if (!can(roleRef.current, "edit")) { deny(); return; }
+    const plan0 = planRef.current, it0 = plan0.itinerary;
+    const d0 = buildDays(plan0).find((d) => d.date === date);
+    if (!it0 || !d0 || !Array.isArray(order) || !order.length) return;
+    setGenBusy(true);
+    try {
+      let places = order.map(getPlace);
+      if (places.some((p) => !p)) { try { await loaderWithCache.tier2(d0.cityId); } catch {} places = order.map(getPlace); } // 식당·카페처럼 도시 파일에 있는 장소
+      if (places.some((p) => !p)) throw new Error("장소 정보를 읽지 못했습니다");
+      const all = new Map(places.map((p) => [p.id, p]));
+      const tf = await travelFor(d0.cityId, [...new Set(places.map((p) => p.city).filter(Boolean))]);
+      const ids = places.map((p) => p.id);
+      const r = generate({ days: [{ ...d0, lockedOrder: ids }], placesByCity: { __all: all, [d0.cityId]: places }, assigned: { [date]: ids }, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: () => tf, meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00" });
+      const day = r.days[0];
+      setPlan((pl) => ({ ...pl, days: reorderPinned(pl.days || {}, date, ids), itinerary: mergeDay(pl.itinerary, date, { ...day, overflow: [...(day.overflow || []), ...r.overflow.map((o) => o.id)].filter((x, i, a) => a.indexOf(x) === i) }) }));
+    } catch (e) {
+      const msg = "순서를 바꾸지 못했습니다: " + (e.message || e);
+      if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else setNotice(msg);
+    } finally { setGenBusy(false); }
+  }
+  /** 예상 비용(E6). 1판은 비용 패널을 열 때 계산했다. 일정이 없으면 null */
+  const estimate = () => (planRef.current.itinerary ? estimateCost({ itinerary: planRef.current.itinerary, getPlace, cityOf: cityById, trip: planRef.current.trip, lodging: planRef.current.lodging, faresByCity: Object.fromEntries([...travelCache.entries()].map(([k, v]) => [k, v.tidx?.fares || []])) }) : null);
+
+  // --- 1판 app.js에서 복사(T-078): E7 여행 저장소 연결, 읽기·쓰기, 역할, 제안(E7 설계 4절) ---
+  const repoOf = () => { const r = parseRepo(cfgRef.current.repo); if (!r) throw new Error("저장소 주소를 확인하세요."); return r; };
+  const readMeta = () => { try { return JSON.parse(localStorage.getItem(SYNCMETA_KEY) || "null"); } catch { return null; } };
+  /** 토큰의 GitHub 계정(호출 1회, 토큰이 같으면 다시 묻지 않는다). 확인하지 못하면 null */
+  const whoAmI = async () => {
+    const token = cfgRef.current.token; if (!token) return null;
+    if (accountCache.current.token === token) return accountCache.current.login;
+    try { const login = (await gh.user(token)).data.login; accountCache.current = { token, login }; return login; } catch { return null; }
+  };
+  const onCheck = async () => { const { owner, repo } = repoOf(); const r = await gh.repo(owner, repo, cfgRef.current.token || undefined); setSyncState((s) => ({ ...s, rate: r.rate })); return `연결됨: ${owner}/${repo} (기본 브랜치 ${r.data.default_branch}, ${r.data.private ? "비공개" : "공개"})`; };
+  const onInit = async () => {
+    const { owner, repo } = repoOf(); const c = cfgRef.current;
+    const account = await whoAmI();
+    if (!account) throw new Error("토큰으로 GitHub 계정을 확인하지 못했습니다. 토큰을 확인하세요.");
+    const r = await syncer.init({ owner, repo, token: c.token, passphrase: c.key, account });
+    const body = { ...r.body, plan: planRef.current, applied: [] };
+    const s = await syncer.save({ owner, repo, token: c.token, key: r.key, body, baseCommit: r.commit, fileSha: r.sha, message: "저장: 초기 계획" });
+    propCache.current = null; setProposals({ list: [], loaded: true, unreadable: 0 });
+    setSyncState({ connected: true, dirty: false, key: r.key, meta: r.meta, commit: s.commit, sha: s.sha, date: new Date().toISOString(), account, roles: body.roles, applied: [], stale: false });
+    return "초기화와 첫 저장 완료";
+  };
+  /** 제안 목록 새로 읽기(메인·서브). 디렉터리 1회 + 바뀐 파일만큼 호출한다 */
+  const refreshProposals = async (st = syncRef.current, r0 = roleRef.current) => {
+    if (!st.connected || !can(r0, "viewProposals")) { setProposals({ list: [], loaded: false, unreadable: 0 }); return "제안은 메인·서브 수립자만 볼 수 있습니다."; }
+    const { owner, repo } = repoOf();
+    const r = await syncer.listProposals({ owner, repo, token: cfgRef.current.token, key: st.key, known: propCache.current });
+    propCache.current = r.cache; setProposals({ list: r.proposals, loaded: true, unreadable: r.unreadable });
+    return `제안 ${r.proposals.length}건`;
+  };
+  /** 읽기(4절 3항). keepDraft: 저장 안 된 내 변경이 기기에 있으면 본문을 덮어쓰지 않고 기준 버전만 맞춘다 */
+  const onLoad = async ({ keepDraft = null } = {}) => {
+    const { owner, repo } = repoOf(); const c = cfgRef.current; const s0 = syncRef.current;
+    const args = { owner, repo, token: c.token || undefined, passphrase: c.key, cachedKey: s0.key, cachedMeta: s0.meta || readMeta()?.meta };
+    let r;
+    try { r = await syncer.load(args); }
+    catch (e) { if (!args.cachedMeta || !/복호화 실패/.test(e.message || "")) throw e; r = await syncer.load({ ...args, cachedKey: undefined, cachedMeta: undefined }); } // 저장소를 다시 초기화했으면 meta가 바뀐다
+    const account = await whoAmI();
+    const roles = r.body.roles || { main: null, sub: [] };
+    const next = { connected: true, dirty: false, key: r.key, meta: r.meta, commit: r.commit, sha: r.sha, date: r.date, etag: r.etag, account, roles, applied: r.body.applied || [], stale: false };
+    const nextRole = resolveRole({ connected: true, hasToken: !!c.token, account, roles });
+    if (keepDraft && can(nextRole, "edit")) { next.dirty = true; if (keepDraft.commit !== r.commit) { next.commit = keepDraft.commit; next.stale = true; } }
+    else if (r.body.plan) { planRef.current = r.body.plan; setPlanState(r.body.plan); savePlan(localStorage, r.body.plan); }
+    setSyncState(next);
+    propCache.current = null;
+    if (can(nextRole, "viewProposals")) refreshProposals(next, nextRole).catch(() => {});
+    else setProposals({ list: [], loaded: false, unreadable: 0 });
+    return `불러옴: ${r.commit.slice(0, 7)} · ${ROLE_LABEL[nextRole]}${c.token && !account ? " (토큰으로 계정을 확인하지 못했습니다)" : ""}${next.dirty ? " · 저장 안 된 내 변경 유지" : ""}`;
+  };
+  /** 쓰기(4절 4~5항, 메인만). opts.plan을 주면 저장에 성공한 뒤에만 기기의 계획을 바꾼다(승인 반영) */
+  const doSave = async (force = false, o = {}) => {
+    if (!can(roleRef.current, "save")) throw new Error("저장은 메인 수립자만 할 수 있습니다.");
+    const { owner, repo } = repoOf(); const c = cfgRef.current; const s0 = syncRef.current;
+    const roles = o.roles || { main: s0.roles?.main || s0.account || null, sub: s0.roles?.sub || [] };
+    const applied = o.applied || s0.applied || [];
+    const body = { roles, plan: o.plan || planRef.current, applied };
+    const r = await syncer.save({ owner, repo, token: c.token, key: s0.key, body, baseCommit: force ? null : s0.commit, fileSha: force ? (await gh.getFile(owner, repo, "trip.json.enc", { token: c.token })).sha : s0.sha, message: o.message || "저장" });
+    if (r.conflict) { setConflict({ latest: r.latest, date: r.date }); throw new Error("다른 기기에서 먼저 저장했습니다. 처리 방법을 고르세요."); }
+    if (o.plan) { planRef.current = o.plan; setPlanState(o.plan); savePlan(localStorage, o.plan); }
+    setSyncState((s) => ({ ...s, dirty: false, commit: r.commit, sha: r.sha, date: new Date().toISOString(), stale: false, roles, applied }));
+    return `저장됨: ${r.commit.slice(0, 7)}`;
+  };
+  const onSave = () => doSave(false);
+  const onDisconnect = () => { setSyncState({ connected: false, dirty: false }); setProposals({ list: [], loaded: false, unreadable: 0 }); propCache.current = null; try { localStorage.removeItem(SYNCMETA_KEY); } catch {} };
+  /** 서브 계정 목록 바꾸기(메인). 본문에 암호화되어 저장된다 */
+  const onSetSubs = async (logins) => { const s0 = syncRef.current; const main = s0.roles?.main || s0.account; return doSave(false, { roles: { main, sub: cleanSubs(main, logins) }, message: "저장: 역할 변경" }); };
+  /** 제안 보내기(서브). 본문 파일은 건드리지 않는다 */
+  const submitProposal = async (draft, memo) => {
+    if (!can(roleRef.current, "propose")) throw new Error("제안은 서브 수립자만 보낼 수 있습니다.");
+    const { owner, repo } = repoOf(); const s0 = syncRef.current;
+    const proposal = makeProposal({ author: s0.account, kind: draft.kind, target: draft.target, value: draft.value, memo, base: s0.commit, now: new Date().toISOString() });
+    await syncer.createProposal({ owner, repo, token: cfgRef.current.token, key: s0.key, proposal });
+    setProposalDraft(null); setNotice("제안을 보냈습니다. 메인 수립자가 승인하면 계획에 반영됩니다.");
+    refreshProposals().catch(() => {});
+  };
+  /** 승인·거절(메인). 승인은 본문에 반영한 커밋 → 제안 상태 커밋 순서다. 이미 반영된 제안은 상태만 바꾼다 */
+  const onDecide = async (p, status, note = "") => {
+    if (!can(roleRef.current, "decide")) throw new Error("승인·거절은 메인 수립자만 할 수 있습니다.");
+    const { owner, repo } = repoOf(); const s0 = syncRef.current;
+    if (status === "approved" && !(s0.applied || []).includes(p.id)) {
+      const r = applyProposal(planRef.current, p);
+      if (!r.ok) throw new Error(`계획에 반영할 수 없습니다: ${r.reason}`);
+      await doSave(false, { plan: r.plan, applied: [...(s0.applied || []), p.id], message: `승인 반영: ${p.id}` });
+    }
+    const d = await syncer.decide({ owner, repo, token: cfgRef.current.token, key: s0.key, proposal: p, status, by: s0.account, note });
+    await refreshProposals().catch(() => {});
+    if (d.conflict) throw new Error("다른 기기에서 이미 처리한 제안입니다. 목록을 새로 읽었습니다.");
+    return status === "approved" ? "승인해 계획에 반영했습니다. 일정은 다시 만들면 바뀝니다." : "거절했습니다.";
+  };
+  /** 제안 글(사람이 읽는 한 줄) */
+  const describe = (d) => describeProposal({ ...d, memo: d.memo || "" }, (id) => { const pl = getPlace(id); return pl ? placeName(pl) : null; }, dayOfPlace);
+  const onRestoreMine = () => { try { const mine = JSON.parse(localStorage.getItem(MINE_KEY) || "null"); if (!mine) return; setPlan(mine); if (can(roleRef.current, "edit")) { localStorage.removeItem(MINE_KEY); setHasMine(false); setNotice("보존한 내 변경을 다시 적용했습니다. 저장하면 저장소에 반영됩니다."); } } catch {} };
+  const onDropMine = () => { try { localStorage.removeItem(MINE_KEY); } catch {} setHasMine(false); };
+  // 저장 충돌의 두 선택지(1판 app.js의 충돌 창 단추에서 복사)
+  /** 최신 불러오기: 내 변경은 기기에 보존해 두고 저장소의 최신 계획을 읽는다 */
+  const conflictLoadLatest = async () => { const mine = planRef.current; try { await onLoad(); localStorage.setItem(MINE_KEY, JSON.stringify(mine)); setHasMine(true); setNotice("최신 계획을 불러왔습니다. 내 변경은 메뉴의 여행 저장소에서 다시 적용할 수 있습니다."); } catch {} setConflict(null); };
+  /** 덮어쓰기: 확인을 거쳐 내 변경으로 저장소를 덮는다. 2판(T-078 8단계): 브라우저 확인 창 대신 확인 시트. 그만두면 충돌 창이 남는다(1판과 같다) */
+  const conflictOverwrite = async () => {
+    const ok = await askUser({ title: "덮어쓰기", text: "정말 내 변경으로 덮어쓸까요? 상대의 변경이 사라집니다.", ok: "덮어쓰기", cancel: "그만두기", warn: true });
+    if (!ok) return;
+    try { await doSave(true); } catch {}
+    setConflict(null);
+  };
+  const conflictDismiss = () => setConflict(null);
+
+  // 마지막으로 읽은 버전과 저장 안 된 변경 여부를 기기에 적어 둔다(다음에 열 때 내 변경을 덮어쓰지 않기 위해)
+  useEffect(() => { if (!sync.connected) return; try { localStorage.setItem(SYNCMETA_KEY, JSON.stringify({ commit: sync.commit, dirty: !!sync.dirty, meta: sync.meta })); } catch {} }, [sync.connected, sync.commit, sync.dirty]);
+  // 앱을 열 때(4절 3항, R-21): 공유 링크의 ?repo=를 읽고, 저장소와 Key가 있으면 최신 계획을 읽는다
+  useEffect(() => {
+    let c = cfgRef.current;
+    try {
+      const q = new URLSearchParams(location.search).get("repo");
+      if (q && parseRepo(q) && q !== c.repo) { c = { repo: q }; setCfg(c); try { localStorage.removeItem(SYNCMETA_KEY); } catch {} } // 다른 여행의 Key·토큰은 쓰지 않는다
+    } catch {}
+    if (!parseRepo(c.repo)) return;
+    if (!c.key || validateKey(c.key)) { emit("onNeedKey"); setNotice("공유받은 여행입니다. 메뉴의 여행 저장소에서 Key를 입력하고 불러오기를 누르세요."); return; } // 1판: 설정 탭으로 갔다. 2판: 메뉴의 여행 저장소 묶음
+    const m = readMeta();
+    onLoad({ keepDraft: m && m.dirty ? m : null }).then((msg) => setNotice(msg)).catch((e) => setNotice(`여행 저장소를 읽지 못했습니다: ${e.message || e}`));
+  }, []);
+  // 자동 저장(유휴 2분, 메인)과 화면 복귀 시 최신 확인
+  useEffect(() => {
+    if (!sync.connected || !sync.dirty || role !== "main") return;
+    const t = setTimeout(() => { doSave(false).catch(() => {}); }, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [sync.dirty, sync.connected, plan, role]);
+  useEffect(() => {
+    const onVis = async () => {
+      if (document.visibilityState !== "visible" || !syncRef.current.connected) return;
+      try {
+        const { owner, repo } = repoOf(); const l = await gh.latestCommit(owner, repo, "trip.json.enc", cfgRef.current.token || undefined);
+        if (l.sha && l.sha !== syncRef.current.commit) { if (syncRef.current.dirty) setSyncState((s) => ({ ...s, stale: true })); else await onLoad(); } // 내 변경이 없으면 바로 최신으로 바꾼다
+        else if (can(roleRef.current, "viewProposals")) await refreshProposals();
+      } catch {}
+    };
+    document.addEventListener("visibilitychange", onVis); return () => document.removeEventListener("visibilitychange", onVis);
+  }, [cfg.repo, cfg.token]);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNoticeState((n) => (n && n.id === notice.id ? null : n)), notice.undo ? NOTICE_UNDO_MS : NOTICE_MS); return () => clearTimeout(t); }, [notice]);
+  const pendingCount = proposals.list.filter((x) => x.status === "pending").length;
+  const drift = itineraryDrift(plan);
+  // 2판 추가(T-078 6단계, 문서 03 4.1): 일정을 만든 뒤 박 수·여행지 순서·기간이 바뀌어 날짜별 여행지가 달라졌는가. 1판 itineraryDrift는 고른 장소만 본다(1판 함수는 고치지 않는다)
+  const dayDrift = itineraryDaysDrift(plan.itinerary, days);
+  // 2판 추가(T-078 10단계, D-078 E11): 일정을 만든 뒤 숙박 구역(그 도시 날들의 출발점 origin)만 바뀌었는가
+  const zoneDrift = itineraryZoneDrift(plan.itinerary, days);
+
+  return {
+    // 상태
+    plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift, zoneDrift,
+    // 계산값
+    prof, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, dViews, tripAlts, pickedBy, interLeg,
+    getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
+    getPlan: () => planRef.current, // 2판 추가(T-078 3단계): 기다리는 동작이 끝난 뒤 다시 그리기 전의 최신 계획을 읽는다(알림 글)
+    // 2판 추가(T-078 4단계): 장소 설명 펼침이 쓰는 기준 데이터(범주 이름, E5 색인)와 제안 대상(1판 app.js의 placeTarget, 메모 제안)
+    categories: data.categories, e5Index: data.e5Index, placeTarget,
+    // 계획 편집
+    setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest,
+    moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,
+    // 일정 생성
+    runGenerate, reorderDay, // reorderDay: 2판 추가(T-078 9단계)
+    // 설정·저장소·역할·제안
+    setCfg, onCheck, onInit, onLoad, onSave, doSave, onDisconnect, onSetSubs, refreshProposals, propose, setProposalDraft, submitProposal, onDecide, onRestoreMine, onDropMine,
+    conflictLoadLatest, conflictOverwrite, conflictDismiss,
+    // 알림
+    notify, setNotice, clearNotice, deny,
+  };
+}

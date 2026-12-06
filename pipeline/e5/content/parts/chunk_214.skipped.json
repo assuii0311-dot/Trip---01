@@ -1,0 +1,10 @@
+[
+ {
+  "id": "osm:w611189685",
+  "reason": "이름과 출처가 서로 다른 대상을 가리킬 수 있다. 현지 이름은 'Club Náutico Puertito de Güímar'(해양 클럽)인데 영어 이름은 'Templo Radikal'로 서로 다르고, 출처(위키보야주 en 'Güímar')는 'Diving club.'(다이빙 클럽) 두 낱말뿐이며 두 이름 모두 출처에 없고 같은 대상이라는 문장도 없다."
+ },
+ {
+  "id": "wv:en:Masca:5",
+  "reason": "출처가 'Appears to be closed to visitors permanently.'(방문객에게 영구히 닫힌 것으로 보인다) 한 문장뿐이다. 이름(Chapel, 소성당)을 되풀이할 뿐 어떤 곳인지 알 수 있는 내용이 없고, 남는 내용은 확실하지 않은 지금 상태뿐이다."
+ }
+]

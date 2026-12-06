@@ -22,7 +22,7 @@ import pathlib
 import re
 import sys
 
-from .destinations import BANNED
+from .destinations import banned_in
 from . import terms as T
 
 SUMMARY_MAX = 200
@@ -84,7 +84,7 @@ def validate(rec):
             out.append("상세에 빈 단락")
         if any(p.strip() and not p.strip().endswith("다.") for p in paras):
             out.append("상세 단락이 평서문으로 끝나지 않음")
-    out += [f"금지어 '{b}'" for b in BANNED if b in s or b in d]
+    out += [f"금지어 '{b}'" for b in dict.fromkeys(banned_in(s) + banned_in(d))]
     return out
 
 

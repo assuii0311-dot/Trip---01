@@ -1,0 +1,18 @@
+[
+ {
+  "id": "wv:en:Cadaqués:31",
+  "reason": "종류 말고 남는 사실이 없음(D-081 H1, D-080 G1). 종류 낱말 'restaurant'는 본문에 있으나, 출처(위키보이지 en 'Cadaqués')는 'The restaurant serves reasonably priced special food. Be patient for the service.'로 가격('reasonably priced')과 막연한 '특별한 음식', 서비스 평가뿐이며 요리 종류·위치·건물·역사가 없다."
+ },
+ {
+  "id": "osm:w188225535",
+  "reason": "종류 말고 남는 사실이 없음(D-081 H1, D-080 G1). 종류 낱말 '호텔(Hotel)'은 이름 칸(names.en 'Hotel El Raset')에만 있고, 출처(위키보이지 en 'Dénia')는 'Has an onsite restaurant and bar, and free Wi-Fi. Parking €15/day.'로 편의 시설(식당·바, 와이파이)과 주차 요금뿐이며 위치·건물·역사·등급·객실 수가 없다."
+ },
+ {
+  "id": "wv:en:Dénia:37",
+  "reason": "종류 말고 남는 사실이 없음(D-081 H1). 종류 낱말 'hotel'은 본문에 있으나, 출처(위키보이지 en 'Dénia')는 'modern and comfortable'(인상·평가)과 수영장·테니스장·호텔 안 식당·금연 객실·와이파이·주차(편의 시설·운영 방침)뿐이며 위치·건물·역사·등급·객실 수가 없다. 경계 사례: '현대식(modern)'을 건물 사실로 보면 한 문장을 만들 수 있다."
+ },
+ {
+  "id": "wv:en:Dénia:40",
+  "reason": "종류 말고 남는 사실이 없음(D-081 H1, D-080 G1). 종류 낱말 '호텔(Hotel)'은 이름 칸에만 있고, 출처(위키보이지 en 'Dénia')는 'Has an onsite bar and free Wi-Fi. Also has holiday apartments.'로 편의 시설(바, 와이파이)과 휴가용 아파트도 있다는 숙소 종류 정보뿐이며 위치·건물·역사·등급·객실 수가 없다."
+ }
+]

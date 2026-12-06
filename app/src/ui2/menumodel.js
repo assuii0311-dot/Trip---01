@@ -1,0 +1,217 @@
+// 2판 메뉴 시트에 보일 값을 만드는 순수 함수(T-078 8단계). DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_menu.test.js
+// docs/03-screen-flow.md 2판 2절 "메뉴 시트"(공유, 설정, 데이터 기준일, 출처 표기 전체, 앱 정보)·3절(역할), docs/04-design-rules.md 2판 1절(개발용 문구 없음)·9절(표기, 출처 표기).
+// 1판에서 복사(T-078): screens/s7_share.js(공유 링크, 제안 목록, 승인된 메모, 구글맵 KML·CSV, 하루 경유지 링크, 계획 파일)와 screens/s8_settings.js(여행 저장소의 단추 조건,
+// 상태·역할·수립자·버전·호출 한도, 서브 수립자 계정 검사, 출처 표기, 앱 정보)의 계산과 역할 조건. 화면 문구는 2판에 맞춰 개발용 표시(설계 문서 번호, 묶음 번호, 데이터 통계 수치)를 뺐다.
+import { ROLE_LABEL, isLogin, normLogin } from "../engines/e7/roles.js";
+import { parseRepo } from "../engines/e7/sync.js";
+import { validateKey } from "../engines/e7/crypto.js";
+import { describeProposal, sortProposals, visibleProposals, STATUS_LABEL, KIND_LABEL } from "../engines/e7/proposals.js";
+import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_KML_MAX_BYTES } from "../engines/export.js";
+import { longDate } from "./model.js";
+
+/** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
+export const GROUP_INFO = {
+  share: { title: "공유", icon: "share" },
+  repo: { title: "여행 저장소", icon: "settings" },
+  subs: { title: "서브 수립자", icon: "person" },
+  data: { title: "데이터와 출처", icon: "book" },
+  about: { title: "앱 정보", icon: "info" },
+};
+/** 보이는 묶음의 차례. role: E7 역할(main·sub·viewer·local), connected: 여행 저장소에 연결했는가 */
+export function menuGroups({ role = "local", connected = false } = {}) {
+  return ["share", "repo", ...(connected && role === "main" ? ["subs"] : []), "data", "about"];
+}
+
+/** 역할 이름. 1판의 "로컬(미연결)"은 사용자 말로 바꾼다 */
+export function roleText(role) {
+  if (role === "local" || !ROLE_LABEL[role]) return "연결 전 · 이 기기에서 편집";
+  return ROLE_LABEL[role];
+}
+
+/**
+ * 역할별로 보이거나 쓸 수 있는 것(1판 S7·S8의 조건을 그대로 옮김).
+ * proposals: 제안 목록(메인·서브), decide: 승인·거절(메인), memo: 메모 제안 쓰기(서브), importPlan: 계획 파일 가져오기(메인·연결 전),
+ * save: 저장 단추(연결한 메인. 1판은 모두에게 보이고 메인 말고는 잠갔다), subs: 서브 수립자 묶음(연결한 메인),
+ * restoreMine: 보존된 내 변경 다시 적용(연결 전이거나 메인. 1판은 그 밖에는 잠갔다), token: 토큰 칸(모든 역할에 보인다. 입력은 수립자만 한다는 안내를 붙인다)
+ */
+export function menuAccess({ role = "local", connected = false } = {}) {
+  return {
+    proposals: role === "main" || role === "sub",
+    decide: role === "main",
+    memo: role === "sub",
+    importPlan: role === "main" || role === "local",
+    save: !!connected && role === "main",
+    subs: !!connected && role === "main",
+    restoreMine: !connected || role === "main",
+    token: true,
+  };
+}
+
+/** 제안 목록을 볼 수 없는 역할의 안내(1판 S7) */
+export function proposalNote(role) {
+  if (role === "viewer") return "공유자는 계획을 열람만 합니다. 제안은 서브 수립자가 보내고 메인 수립자가 승인합니다.";
+  if (role === "local") return "여행 저장소에 연결하면 서브 수립자의 제안을 여기서 받고 승인할 수 있습니다.";
+  return null;
+}
+
+/**
+ * 저장 상태(메뉴 단추의 점과 메뉴 머리의 한 줄, 1판 머리의 버전 칩을 2판으로).
+ * 돌려주는 값: {badge: null | "dot"(파랑: 저장 안 된 변경, 메인이 받은 대기 제안) | "warn"(흙빛: 저장 충돌, 오래됨), line, state, fab(메뉴 단추의 읽는 이름에 붙일 말)}.
+ * state: "off"(연결 안 됨) | "conflict" | "stale" | "dirty" | "latest"
+ */
+export function syncStatus({ connected = false, dirty = false, stale = false, conflict = false, role = "local", pending = 0 } = {}) {
+  if (!connected) return { badge: null, state: "off", line: "여행 저장소에 연결하지 않았습니다. 계획은 이 기기에만 저장됩니다.", fab: "" };
+  const who = roleText(role);
+  const wait = role === "main" && pending > 0 ? `제안 ${pending}건 대기` : "";
+  let state = "latest", text = "최신";
+  if (conflict) { state = "conflict"; text = "저장 충돌"; }
+  else if (stale) { state = "stale"; text = "오래됨: 다른 기기에서 저장한 새 버전이 있습니다"; }
+  else if (dirty) { state = "dirty"; text = "저장 안 된 변경"; }
+  const badge = state === "conflict" || state === "stale" ? "warn" : state === "dirty" || wait ? "dot" : null;
+  const line = ["연결됨", who, text, wait].filter(Boolean).join(" · ");
+  const fab = [state === "conflict" ? "저장 충돌" : state === "stale" ? "새 버전 있음" : state === "dirty" ? "저장 안 된 변경" : "", wait].filter(Boolean).join(", ");
+  return { badge, state, line, fab };
+}
+
+/**
+ * 공유 링크(1판 S7과 같은 형식): 앱 주소(경로까지) + ?repo=저장소. 화면 판 매개변수(?ui=)와 Key는 넣지 않는다(받는 사람은 기본 화면인 2판으로 연다, T-078 10단계).
+ * loc: {origin, pathname}. 저장소가 없으면 null
+ */
+export function shareUrl(cfg, loc) {
+  const repo = cfg && cfg.repo;
+  if (!repo || !loc) return null;
+  return `${loc.origin}${loc.pathname}?repo=${encodeURIComponent(repo)}`;
+}
+
+/** 데이터 기준일 "2026년 11월 25일". 읽을 수 없으면 받은 값 그대로 */
+export function dataDate(iso) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ""));
+  return m ? `${+m[1]}년 ${+m[2]}월 ${+m[3]}일` : String(iso || "");
+}
+
+/** 시각 표기(문서 04 9절: 24시간제). 올해가 아니면 앞에 해를 붙인다. now: 견줄 지금(테스트용). 읽을 수 없으면 빈 글 */
+export function stampText(iso, now = new Date()) {
+  const d = new Date(iso);
+  if (!iso || Number.isNaN(d.getTime())) return "";
+  const p2 = (n) => String(n).padStart(2, "0");
+  const y = d.getFullYear() !== now.getFullYear() ? `${d.getFullYear()}년 ` : "";
+  return `${y}${d.getMonth() + 1}월 ${d.getDate()}일 ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+}
+
+/** 출처 표기 전체(data/attribution.json의 sources): [{name, license, text, url}]. 1판 S8과 같은 항목 */
+export function sourceRows(attribution) {
+  return ((attribution && attribution.sources) || []).filter((s) => s && s.source).map((s) => ({ name: s.source, license: s.license || "", text: s.text || "", url: s.url || null }));
+}
+
+/** 1판 S7의 도시 이름(내보내기 파일의 설명 칸에 쓴다. 1판과 같은 파일이 나오게 1판 함수를 그대로 쓴다) */
+export const v1CityName = (cities = []) => (id) => { const c = cities.find((x) => x.id === id); return c ? c.n.ko || c.n.en || c.n.es : id; };
+
+/**
+ * 구글맵에 장소 한꺼번에 저장(1판 S7 "구글맵 일괄 저장"에서 복사): Google My Maps가 읽는 KML·CSV.
+ * scope "itinerary"(일정에 든 장소, 일정이 없으면 고른 장소 전체) | "selection"(고른 장소 전체).
+ * 돌려주는 값: {dayCount, selCount, places, kml, csv(), lim: {rows, rowsOk, kmlBytes, kmlOk}}
+ */
+export function exportView({ plan, getPlace, cityName = (id) => id, scope = "itinerary" }) {
+  const dayPlaces = ((plan.itinerary && plan.itinerary.days) || []).flatMap((d) => d.items.filter((i) => i.kind === "place").map((i) => ({ p: getPlace(i.id), date: d.date }))).filter((x) => x.p);
+  const selPlaces = (plan.selection || []).map((id) => getPlace(id)).filter(Boolean);
+  const places = scope === "itinerary" && dayPlaces.length ? dayPlaces.map((x) => x.p) : selPlaces;
+  const dateOf = new Map(dayPlaces.map((x) => [x.p.id, x.date]));
+  const descOf = (p) => [p.cat && p.cat[0], cityName(p.city), dateOf.get(p.id)].filter(Boolean).join(" / ");
+  const kml = toKML(places, { name: `Trip01 ${(plan.trip && plan.trip.start) || ""}`, descOf });
+  return { dayCount: dayPlaces.length, selCount: selPlaces.length, places, kml, csv: () => toCSV(places, { descOf }), lim: checkLimits(places, kml) };
+}
+/** 구글맵 파일 한도 안내(1판 S7 문구를 2판 말로). ok가 거짓이면 흙빛으로 보인다 */
+export function limitText(lim) {
+  const ok = !!(lim && lim.rowsOk && lim.kmlOk);
+  const kb = lim ? Math.round(lim.kmlBytes / 1000) : 0;
+  return { ok, text: `지금 ${lim ? lim.rows : 0}곳 · KML ${kb.toLocaleString("en-US")}KB · ${ok ? "한도 안" : "한도 넘음"}` };
+}
+export const MYMAPS_NOTE = `Google My Maps의 "가져오기"로 KML이나 CSV 파일을 올리면 장소가 한 번에 표시됩니다. 한도는 CSV ${MYMAPS_CSV_MAX_ROWS.toLocaleString("en-US")}줄, KML ${MYMAPS_KML_MAX_BYTES / 1e6}MB입니다.`;
+
+/**
+ * 하루 경유지 링크(1판 S7에서 복사): 날짜마다 숙소(일정의 출발점)에서 그날 장소를 차례로 잇는 구글맵 경로. 모바일 구글맵의 경유지 한도로 3곳씩 나눈다.
+ * 돌려주는 값: [{n, date, dateText, city, links: [{label, route, url}]}]. 일정이 없으면 빈 목록
+ */
+export function dayLinkRows({ plan, getPlace, cityName = (id) => id }) {
+  return ((plan.itinerary && plan.itinerary.days) || []).map((d, i) => ({
+    n: i + 1, date: d.date, dateText: longDate(d.date), city: cityName(d.cityId),
+    links: dayRouteLinks(d.items, getPlace, d.origin || null).map((l, k) => ({ label: `구간 ${k + 1}`, route: [l.from.name, ...l.via.map((v) => v.name), l.to.name].join(" → "), url: l.url })),
+  }));
+}
+
+/**
+ * 제안 목록(1판 S7에서 복사): 메인은 전부, 서브는 자기 것만, 대기 먼저·최근 것이 위. nameOf(id): 장소 이름, dayOf(id): 지금 배치된 날짜.
+ * 돌려주는 값: {rows: [{id, text, kind, status, statusText, by, memo, decided, pending, p}], pending: 대기 수}
+ */
+export function proposalRows({ list = [], role, account, nameOf = () => null, dayOf = () => null, now = new Date() }) {
+  const rows = sortProposals(visibleProposals(list, role, account)).map((p) => ({
+    id: p.id, p, text: describeProposal(p, nameOf, dayOf), kind: KIND_LABEL[p.kind] || p.kind, status: p.status, statusText: STATUS_LABEL[p.status] || p.status,
+    by: [p.author, stampText(p.created, now)].filter(Boolean).join(" · "),
+    memo: p.memo && p.kind !== "memo" ? p.memo : null,
+    decided: p.decided ? `${STATUS_LABEL[p.status] || ""}: ${[p.decided.by, stampText(p.decided.at, now), p.decided.note].filter(Boolean).join(" · ")}` : null,
+    pending: p.status === "pending",
+  }));
+  return { rows, pending: rows.filter((r) => r.pending).length };
+}
+
+/** 승인된 메모 제안(1판 S7 "메모"): [{head: 장소 이름 또는 날짜 또는 null, text, by}] */
+export function noteRows(notes = [], nameOf = () => null) {
+  return (notes || []).filter((n) => n && n.text).map((n) => ({ head: (n.placeId && nameOf(n.placeId)) || (n.date ? longDate(n.date) : null), text: n.text, by: n.by || "" }));
+}
+
+/** 서브 수립자 계정 입력 검사(1판 S8과 같은 문구와 순서). 빈 입력은 null */
+export function subError(input, subs = [], main = null) {
+  const v = String(input || "").trim();
+  if (!v) return null;
+  if (!isLogin(v)) return "GitHub 계정 이름 형식이 아닙니다.";
+  if (normLogin(v) === normLogin(main)) return "메인 수립자 계정입니다.";
+  if ((subs || []).some((s) => normLogin(s) === normLogin(v))) return "이미 있는 계정입니다.";
+  return null;
+}
+
+/**
+ * 여행 저장소 단추(1판 S8과 같은 조건). cfg: {repo, key, token}, busy: 다른 동작을 하는 중.
+ * 돌려주는 값: {repoErr, keyErr, check, load, init, save, disconnect} — 단추마다 {show, disabled}
+ */
+export function repoButtons({ cfg = {}, connected = false, role = "local", busy = false } = {}) {
+  const repo = parseRepo(cfg.repo);
+  const keyErr = cfg.key ? validateKey(cfg.key) : null;
+  const b = !!busy;
+  return {
+    repoErr: cfg.repo && !repo ? "형식이 맞지 않습니다. 예: 계정/저장소" : null,
+    keyErr,
+    check: { show: true, disabled: !repo || b },
+    load: { show: true, disabled: !repo || !cfg.key || !!keyErr || b },
+    init: { show: true, disabled: !repo || !cfg.key || !!keyErr || !cfg.token || b },
+    save: { show: !!connected && role === "main", disabled: !connected || role !== "main" || b },
+    disconnect: { show: !!connected, disabled: b },
+  };
+}
+
+/** 버전(마지막으로 읽거나 저장한 커밋): "abc1234 · 11월 29일 14:03", 최신 여부. 커밋이 없으면 null */
+export function versionView(sync = {}, now = new Date()) {
+  if (!sync.commit) return null;
+  return { text: [String(sync.commit).slice(0, 7), stampText(sync.date, now)].filter(Boolean).join(" · "), latest: !sync.stale };
+}
+/** GitHub 호출 한도(1판 S8 "API 한도"를 사용자 말로). 모르면 null */
+export function rateText(rate) {
+  return rate && rate.remaining != null ? `남은 호출 ${rate.remaining}/${rate.limit}` : null;
+}
+
+/**
+ * 동작 결과 한 줄(1판 S8의 "○○ 완료"·"○○ 실패: 이유"). GitHub 응답의 영문 이유는 상태 번호로 사용자 말을 앞에 붙인다(원문은 괄호에 남긴다).
+ * err가 없으면 성공: message가 있으면 그 글, 없으면 "label 완료"
+ */
+export function resultText(label, { message = null, err = null } = {}) {
+  if (!err) return { ok: true, text: message || `${label} 완료` };
+  const raw = (err && err.message) || String(err);
+  const st = err && err.status;
+  const hint = st === 401 ? "토큰이 맞지 않거나 만료되었습니다." : st === 403 ? "권한이 없거나 GitHub 호출 한도를 넘었습니다." : st === 404 ? "저장소나 파일을 찾지 못했습니다. 주소와 공개 여부, 토큰 권한을 확인하세요." : st === 409 ? "다른 기기에서 먼저 저장했습니다." : st === 422 ? "GitHub가 요청을 받지 않았습니다." : null;
+  return { ok: false, text: `${label} 실패: ${hint ? `${hint} (${raw})` : raw}` };
+}
+
+/** 앱 정보(1판 S8에서 개발용 묶음 번호를 뺐다). 판 번호(1판의 "v0.1")는 근거가 확인되지 않아 이름만 둔다(D-078 E12) */
+export const APP_NAME = "Trip01";
+export const ROLE_HELP = "메인 수립자는 편집·저장·승인, 서브 수립자는 열람과 제안을 하고, 공유자는 열람만 합니다.";
+/** 화면에 보이면 안 되는 개발용 표시(테스트와 점검용): 설계 문서 번호 (E7)·(R-27)·(R-09)·(D-011), 묶음 번호, 엔진 이름 */
+export const DEV_TEXT = /\((?:E\d|R-\d+|D-\d+|F-\d+|P-\d+)\)|묶음\s*\d|\bE[1-7]\b|\bR-\d+\b|\bD-\d{3}\b/;
