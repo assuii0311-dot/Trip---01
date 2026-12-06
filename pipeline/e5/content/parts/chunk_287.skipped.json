@@ -1,0 +1,26 @@
+[
+ {
+  "id": "osm:n5223426285",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Santiago de Compostela')는 'Good food and service.'로 음식과 서비스 평가뿐이고 요리 종류가 없다. '식당'은 범주(restaurant)와 이름에만 있다(D-079)."
+ },
+ {
+  "id": "wv:en:Santiago de Compostela:37",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Santiago de Compostela')는 'High standard of food and service.'로 음식과 서비스 평가뿐이고 요리 종류가 없다. '식당'은 범주(restaurant)와 이름에만 있다(D-079)."
+ },
+ {
+  "id": "osm:n11345113426",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름에만 있음). 출처(위키보이지 en 'Ciutadella')는 'Friendly clean place 500 m from centre, free parking available.'로 평가와 무료 주차(편의 시설), 중심부에서 500m라는 거리뿐이고 객실·묵기처럼 숙소임을 알 수 있는 말이 없다(D-079, 물결 20 기준, 사용자 확인 대기)."
+ },
+ {
+  "id": "osm:n4128127723",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름에만 있음). 출처(위키보이지 en 'Maó')는 'Basic but clean and central.'로 평가와 중심부라는 위치뿐이다(D-079, 물결 20 기준, 사용자 확인 대기)."
+ },
+ {
+  "id": "wv:en:Maó:21",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름에만 있음). 출처(위키보이지 en 'Maó')는 후기 평가(대체로 좋은 평, 시설이 낡았다는 평)와 이름의 'mirador'가 지저분한 산업 부두 쪽 전망이니 수영장 쪽을 고르라는 권유뿐이다(D-079, 물결 20 기준, 사용자 확인 대기)."
+ },
+ {
+  "id": "wv:en:Maó:26",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름에만 있음). 출처(위키보이지 en 'Maó')는 'Simple place east edge of city.'뿐이다(D-079, 물결 20 기준, 사용자 확인 대기). 출처는 마온 문서에서 '도시 동쪽 끝'이라 하고 묶음의 city는 Villacarlos다."
+ }
+]

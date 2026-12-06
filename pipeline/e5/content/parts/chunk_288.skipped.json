@@ -1,0 +1,18 @@
+[
+ {
+  "id": "wv:en:Girona:35",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '카페테리아(Cafeteria)'는 이름 칸에만 있고, 출처(위키보이지 en 'Girona')는 'Generous portions of decent food and good wine.'으로 양이 넉넉하고 음식·와인이 괜찮다는 평가뿐이며 위치·건물·역사·요리 종류가 없다(D-079, D-080 G1). 경계 사례: '음식과 와인을 낸다'를 남는 사실로 보면 한 문장을 만들 수 있다."
+ },
+ {
+  "id": "osm:n2611678141",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Toledo')는 '뒷골목의 작은 곳, 메뉴가 많고 맛이 뛰어나며 응대가 친절하다'는 위치와 평가뿐이고, 식당·바 같은 종류 낱말이 출처 본문과 이름 칸(Casa de Damasco, La Casa de Damasco)에 없으며 요리 종류도 없다. 종류는 범주(restaurant)에만 있다(D-079, D-080 G1)."
+ },
+ {
+  "id": "wv:en:Toledo:21",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '식당(Restaurante)'은 이름 칸에만 있고, 출처(위키보이지 en 'Toledo')는 '모든 것이 맛있고 종업원이 세심하며 메뉴가 많다'는 평가뿐이며 위치·건물·역사·요리 종류가 없다(D-079, D-080 G1)."
+ },
+ {
+  "id": "wv:en:Toledo:22",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Toledo')는 'A charming place. Great treatment, great food and a good atmosphere. Curiously appetizing.'으로 응대·음식·분위기 평가뿐이고, 식당·바 같은 종류 낱말이 출처 본문과 이름 칸(Malpica Retro)에 없으며 요리 종류도 없다. 종류는 범주(restaurant)에만 있다(D-079, D-080 G1)."
+ }
+]
