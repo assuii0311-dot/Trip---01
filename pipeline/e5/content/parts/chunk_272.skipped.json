@@ -1,0 +1,18 @@
+[
+ {
+  "id": "osm:w936312945",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름에만 있음). 출처(위키보이지 en 'Calvià')는 'Bright clean place near Santa Ponsa beachfront.'뿐이다. 평가(bright clean)를 빼면 '산타 폰사 해변 가까운 곳(place)'만 남고 숙소의 종류(호텔·호스텔·아파트 등)가 없다(D-079)."
+ },
+ {
+  "id": "wv:en:Cala Millor:10",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름에만 있음). 출처(위키보이지 en 'Cala Millor')는 'Clean efficient place, part of Senator chain.'뿐이다. 평가(clean efficient)와 체인 정보(Senator)를 빼면 남는 사실이 없다. '호텔'은 이름 칸(Tayalot Hotel)에만 있다(D-079)."
+ },
+ {
+  "id": "wv:en:Cala d'Or:13",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Cala d'Or')는 'Occasional lapses, but overall good value.'뿐으로 평가와 가격 대비 평가만 있고 숙소의 종류가 없다(D-079)."
+ },
+ {
+  "id": "wv:en:Can Picafort:14",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Can Picafort')는 'Good reviews all round for comfort and service.'뿐으로 평가만 있고 숙소의 종류가 없다(D-079)."
+ }
+]
