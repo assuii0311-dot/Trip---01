@@ -1,0 +1,22 @@
+[
+ {
+  "id": "wv:en:Elche:48",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '오스탈(Hostal)'은 이름 칸에만 있고, 출처(위키보이지 en 'Elche')는 'Nonsmoking, free Wi-Fi.'(금연, 무료 와이파이)로 운영 방침과 편의 시설뿐이며 위치·건물·역사가 없다(D-079, D-080 G1)."
+ },
+ {
+  "id": "osm:n311806536",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Valladolid (Spain)', es 'Valladolid')는 '깨끗하지만 멋없는 곳(place), 중심에서 서쪽으로 1km'와 '박람회장(Recinto Ferial) 옆, 마요르 광장에서 5분'이라는 평가와 위치뿐이고, 호텔·객실 같은 종류 낱말이 출처 본문과 이름 칸(NH Bálago, NH Balago)에 없다. 숙소라는 것은 범주(lodging)와 체인 이름(NH)에만 있다(D-080 G1)."
+ },
+ {
+  "id": "osm:w86000387",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '호텔(Hotel)'은 이름 칸(names.en)에만 있고, 출처(위키보이지 en 'Valladolid (Spain)')는 'Comfy, mixed reviews for service and catering.'(편하고, 서비스와 식음료 평가는 엇갈린다)로 평가뿐이며 위치·건물·역사가 없다(D-079, D-080 G1)."
+ },
+ {
+  "id": "wv:en:Mataró:53",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '타번(Taverns)'은 이름 칸에만 있고, 출처(위키보이지 en 'Mataró')는 'sport, live music,' 두 낱말뿐이다. 라이브 음악은 공연이라 쓰지 않고(D-079), 'sport'는 무엇을 뜻하는지 불분명하다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Parc del Montnegre i el Corredor:35",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Parc del Montnegre i el Corredor')는 시내와 바다가 보이는 전망(평가어 포함), 포장되지 않은 테라스, 차로 가는 편이 좋고 대중교통이 없다는 교통편뿐이고, 식당·바 같은 종류 낱말이 출처 본문과 이름 칸(Tarannà Parc Forestal)에 없으며 요리 종류도 없다. 종류는 범주(restaurant)에만 있다(D-079, D-080 G1)."
+ }
+]
