@@ -1,0 +1,10 @@
+[
+ {
+  "id": "wv:en:Barcelona/Inland Suburbs:24",
+  "reason": "출처가 객실 편의 시설(전용 욕실, TV, 위성 방송, 에어컨, 와이파이) 목록뿐이다. 편의 시설을 빼면 무엇인지 알 수 있는 내용이 없다."
+ },
+ {
+  "id": "osm:n1782593899",
+  "reason": "현지 이름(Hotel Quatro Puerta del Sol)이 출처에 없다. 출처(위키보야주 en 'Madrid/Sol-Letras-Lavapiés')는 'Hotel Quo Puerta del Sol'이라는 다른 이름의 호텔을 설명하고, 두 이름이 같은 호텔이라는 문장이 없다."
+ }
+]
