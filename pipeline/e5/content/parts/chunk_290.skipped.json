@@ -18,5 +18,25 @@
  {
   "id": "wv:en:Parc del Montnegre i el Corredor:35",
   "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Parc del Montnegre i el Corredor')는 시내와 바다가 보이는 전망(평가어 포함), 포장되지 않은 테라스, 차로 가는 편이 좋고 대중교통이 없다는 교통편뿐이고, 식당·바 같은 종류 낱말이 출처 본문과 이름 칸(Tarannà Parc Forestal)에 없으며 요리 종류도 없다. 종류는 범주(restaurant)에만 있다(D-079, D-080 G1)."
+ },
+ {
+  "id": "wv:en:Elche:51",
+  "reason": "종류 말고 남는 사실이 없음. 숙소임은 이름 칸의 Hotel과 본문의 'rooms'로 알 수 있으나, 출처(위키보이지 en 'Elche')는 'Has an onsite restaurant, nonsmoking rooms, and free Wi-Fi. Parking €12/day.'로 호텔 안 식당·와이파이·주차(편의 시설), 금연 객실(운영 방침), 주차 요금(가격)뿐이며 위치·건물·역사가 없다(D-079, D-080 G1·G2). 'Tryp'은 체인 이름이다. 2026-12-06 독립 검증에서 뺌."
+ },
+ {
+  "id": "wv:en:Elche:52",
+  "reason": "종류 말고 남는 사실이 없음. 숙소임은 본문의 'rooms'로 알 수 있으나(D-080 G8), 출처(위키보이지 en 'Elche')는 금연 객실(운영 방침), 피트니스 센터·호텔 안 식당·자전거 대여·와이파이·주차(편의 시설), 주차 요금(가격)뿐이며 위치·건물·역사가 없다(D-079, D-080 G1·G2). 'Holiday Inn'은 체인 이름이다. 2026-12-06 독립 검증에서 뺌."
+ },
+ {
+  "id": "osm:w193383577",
+  "reason": "종류 말고 남는 사실이 없음. 출처(위키보이지 en 'Mataró')는 'Hotel with spa and wellness centre.'로 호텔이라는 종류와 스파·웰니스 센터(편의 시설)뿐이며 위치·건물·역사가 없다(D-079, D-080 G1). 'URH'는 체인 이름이다. 2026-12-06 독립 검증에서 뺌."
+ },
+ {
+  "id": "wv:en:Mataró:73",
+  "reason": "종류 말고 남는 사실이 없음. 출처(위키보이지 en 'Mataró')는 'Hotel with bar, restaurant, wellness center, air conditioning and parking.'으로 호텔이라는 종류와 바·식당·웰니스 센터·냉방·주차(편의 시설)뿐이며 위치·건물·역사가 없다. 이름의 'Port'는 이름 칸에만 있어 위치로 쓰지 않는다(D-079, D-080 G1). 2026-12-06 독립 검증에서 뺌."
+ },
+ {
+  "id": "osm:w152822813",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 'Hotel'은 이름 칸에 있고 본문은 'Room rates €72.'(객실 요금) 한 문장뿐이다. 요금(가격)을 빼면 위치·건물·역사가 남지 않으며, 이름의 'Castell'(성)도 이름 칸에만 있어 건물 사실로 쓰지 않는다(D-079, D-080 G1). 2026-12-06 독립 검증에서 뺌."
  }
 ]

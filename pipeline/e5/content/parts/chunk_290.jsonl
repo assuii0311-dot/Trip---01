@@ -1,5 +1,3 @@
-{"id": "wv:en:Elche:51", "summary_ko": "트립 시우다드 데 엘체 호텔은 엘체에 있는 호텔이다.", "detail_ko": "", "name_ko": "트립 시우다드 데 엘체 호텔", "src_md5": "5a8368e1c59f66bfd29f5ad91d69fa0d", "generated": "2026-12-06"}
-{"id": "wv:en:Elche:52", "summary_ko": "홀리데이 인 엘체는 엘체에 있는 숙소다.", "detail_ko": "", "name_ko": "홀리데이 인 엘체", "src_md5": "c5ee8d0dcde106835955a336a8c866da", "generated": "2026-12-06"}
 {"id": "osm:n2565472479", "summary_ko": "호텔 이비스 바야돌리드는 바야돌리드 중심부에서 북쪽으로 2km 떨어진 산업 지역에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 이비스 바야돌리드", "src_md5": "8461e59c03b277f693046a5e4774f5c9", "generated": "2026-12-06"}
 {"id": "osm:n3242253255", "summary_ko": "호텔 센트랄 파르케는 바야돌리드에서 기차역과 바야돌리드 마요르 광장(Plaza Mayor)의 중간쯤에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 센트랄 파르케", "src_md5": "5596f8d2d2c738e154ee19dea36fb11a", "generated": "2026-12-06"}
 {"id": "osm:w61598555", "summary_ko": "호텔 모차르트는 바야돌리드 시내 중심에 있는 작은 호텔이다.", "detail_ko": "", "name_ko": "호텔 모차르트", "src_md5": "c1a973c5e814ba14f64db749be67d286", "generated": "2026-12-06"}
@@ -11,8 +9,6 @@
 {"id": "osm:n3005490280", "summary_ko": "라 모레라는 마타로에서 이 지역 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "라 모레라", "src_md5": "9d27ff5e20b88df97315d04c1097cfe4", "generated": "2026-12-06"}
 {"id": "osm:n6634324586", "summary_ko": "카페 델 마르는 마타로에 있는 식당이다.", "detail_ko": "", "name_ko": "카페 델 마르", "src_md5": "4bdfb4362147517fe55a7c3f9062974d", "generated": "2026-12-06"}
 {"id": "osm:n8529660441", "summary_ko": "칸 브루게라 식당은 마타로의 자연 한가운데에 있는 식당이다. 그릴에 구운 고기와 카탈루냐 특산 식재료를 바탕으로 한 요리를 내며, 자전거 타는 사람을 위한 아침 식사도 낸다.", "detail_ko": "", "name_ko": "칸 브루게라 식당", "src_md5": "9ddd7282e973c7f80195c90133ab2728", "generated": "2026-12-06"}
-{"id": "osm:w152822813", "summary_ko": "호텔 카스텔 데 마타는 마타로에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 카스텔 데 마타", "src_md5": "2f26d15e8411c22b93fa849e4b2a2d76", "generated": "2026-12-06"}
-{"id": "osm:w193383577", "summary_ko": "URH 호텔 시우타트 데 마타로는 마타로에 있는 호텔이다.", "detail_ko": "", "name_ko": "URH 호텔 시우타트 데 마타로", "src_md5": "2c238cd53add473955323af721a74f17", "generated": "2026-12-06"}
 {"id": "wv:en:Mataró:39", "summary_ko": "참파니요 마타로는 마타로에 있는 타파스 바다.", "detail_ko": "", "name_ko": "참파니요 마타로", "src_md5": "9fb94e821ba38ebc43a0d2118855c7d5", "generated": "2026-12-06"}
 {"id": "wv:en:Mataró:42", "summary_ko": "베네치아 식당은 마타로에서 피자와 햄버거를 내는 식당이다.", "detail_ko": "", "name_ko": "베네치아 식당", "src_md5": "8c3793a791666de31276052b447f5102", "generated": "2026-12-06"}
 {"id": "wv:en:Mataró:43", "summary_ko": "라 마리나 식당은 마타로에서 생선과 조개·갑각류 요리, 파에야를 내는 식당이다.", "detail_ko": "", "name_ko": "라 마리나 식당", "src_md5": "830bab9660f9bed101e234f4490216af", "generated": "2026-12-06"}
@@ -29,7 +25,6 @@
 {"id": "wv:en:Mataró:67", "summary_ko": "살라 프리바트는 마타로에 있는 디스코텍이다.", "detail_ko": "", "name_ko": "살라 프리바트", "src_md5": "38ea8c03595d6e7ada933f8c69234d7c", "generated": "2026-12-06"}
 {"id": "wv:en:Mataró:68", "summary_ko": "미라클 마타로는 마타로에 있는 디스코 클럽이다.", "detail_ko": "", "name_ko": "미라클 마타로", "src_md5": "458b46e6a0b4fbf5fc80376137e5e911", "generated": "2026-12-06"}
 {"id": "wv:en:Mataró:72", "summary_ko": "알베르그 칸 솔레레트는 마타로 시내 중심에서 조금 떨어진 유스호스텔로, 솔레레트(Soleret)와 마타로 파르크(Mataró Parc) 쇼핑센터 가까이에 있다. 60명을 받을 수 있다.", "detail_ko": "", "name_ko": "알베르그 칸 솔레레트", "src_md5": "542081e270c03a7805ab35d13aeb1276", "generated": "2026-12-06"}
-{"id": "wv:en:Mataró:73", "summary_ko": "호텔 아테네아 포르트는 마타로에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 아테네아 포르트", "src_md5": "c48fe65cb9e0dd48347ef2ca5de4f6a1", "generated": "2026-12-06"}
 {"id": "wv:en:Tossa de Mar:26", "summary_ko": "호텔 토사 비치는 토사데마르에 있는 4성급 호텔로, 해변에서 150m, 시내 중심에서 200m 떨어져 있다.", "detail_ko": "", "name_ko": "호텔 토사 비치", "src_md5": "2cb3dc510f741472674bf20e8fd73cff", "generated": "2026-12-06"}
 {"id": "wv:en:Tossa de Mar:27", "summary_ko": "호텔 토사 센터는 토사데마르에 있는 4성급 호텔로, 해변에서 150m, 시내 중심에서 200m 떨어져 있다. 객실은 76개다.", "detail_ko": "", "name_ko": "호텔 토사 센터", "src_md5": "97cff908c2474e2201fb62783dc6f0d8", "generated": "2026-12-06"}
 {"id": "wv:en:Tossa de Mar:28", "summary_ko": "호텔 마르 베야는 토사데마르 그란 해변(Playa Gran de Tossa)에서 100m 떨어진 호텔이다. 객실은 33개다.", "detail_ko": "", "name_ko": "호텔 마르 베야", "src_md5": "1dcca9dfa6c05ed604b2b011af2d87e8", "generated": "2026-12-06"}
