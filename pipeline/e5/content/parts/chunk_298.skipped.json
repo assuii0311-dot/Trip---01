@@ -62,5 +62,13 @@
  {
   "id": "osm:n5040415231",
   "reason": "출처가 다른 대상을 설명할 가능성이 커 믿기 어려움(지침 '가장 중요한 규칙' 6). 묶음의 이름 칸이 local 'El Petit Bahia'와 en 'Restaurant Bahia'·ca 'Bahia'로 서로 맞지 않고, 출처(위키보이지 en 'Tossa de Mar')의 'Long-running seaside restaurant'는 이름이 없다. 묶음 밖 사실: 위키보이지 목록 이름은 'Restaurant Bahia'(전화 +34 972 34 03 22)이고 이 OSM 점의 전화는 +34 620 85 12 76이며, 앱 데이터에 'Bahia'(osm:n5040415234, 23m)와 'el Petit Bahia'(osm:n14278137590, 25m) 식당 점이 따로 있다. 추정: El Petit Bahia는 Restaurant Bahia와 다른 가게이고 위키보이지 글은 Restaurant Bahia를 설명한다."
+ },
+ {
+  "id": "wv:en:Xàbia:34",
+  "reason": "종류 말고 남는 사실이 없음(D-081 H1, D-082 3). 요약과 출처에 시 이름 밖의 위치·건물·역사·요리 종류·등급이 없고 테라스에서 골짜기가 내려다보인다는 전망과 평가뿐이다. 2026-12-06 독립 검증에서 출처와 대조함."
+ },
+ {
+  "id": "wv:en:Tarifa:20",
+  "reason": "종류 말고 남는 사실이 없음(D-081 H1, D-082 3). 요약과 출처에 시 이름 밖의 위치·건물·역사·요리 종류·등급이 없고 해협과 해 지는 모습이 보인다는 전망과 평가뿐이다. 2026-12-06 독립 검증에서 출처와 대조함."
  }
 ]

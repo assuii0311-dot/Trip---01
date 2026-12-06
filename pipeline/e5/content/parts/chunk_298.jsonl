@@ -10,13 +10,11 @@
 {"id": "wv:en:Xàbia:30", "summary_ko": "아우스트리아코 카페 빈은 샤비아에 있는 카페로, 빵과 페이스트리, 크루아상을 낸다.", "detail_ko": "", "name_ko": "아우스트리아코 카페 빈", "src_md5": "4d6a1f749659bd33f365d2a6ed698b2a", "generated": "2026-12-06"}
 {"id": "wv:en:Xàbia:31", "summary_ko": "아소린 식당은 샤비아에 있는 식당으로, 피시 앤드 칩스와 닭고기 요리, 생선 모둠 요리를 낸다.", "detail_ko": "", "name_ko": "아소린 식당", "src_md5": "194fe720e05e4b0a020de4f49358bd36", "generated": "2026-12-06"}
 {"id": "wv:en:Xàbia:32", "summary_ko": "라 보엠 식당은 샤비아에서 타파스를 내는 식당이다.", "detail_ko": "", "name_ko": "라 보엠 식당", "src_md5": "3f1bd5dfe6d9a1690443cdc6153ee07e", "generated": "2026-12-06"}
-{"id": "wv:en:Xàbia:34", "summary_ko": "고타 데 마르 식당은 샤비아에 있는 식당으로, 골짜기가 내려다보이는 테라스가 있다.", "detail_ko": "", "name_ko": "고타 데 마르 식당", "src_md5": "b13335008635730718e5861e4415ca73", "generated": "2026-12-06"}
-{"id": "wv:en:Xàbia:39", "summary_ko": "본암브 식당은 샤비아에 있는 식당으로, 주로 이 지역에서 난 재료로 만든 창작 요리로 알려져 있다. 문을 연 지 2년 만인 2014년 미쉐린 가이드 별 1개를 받았다.", "detail_ko": "", "name_ko": "본암브 식당", "src_md5": "80d964d2dfc8ac36a7df31f2c40b9018", "generated": "2026-12-06"}
+{"id": "wv:en:Xàbia:39", "summary_ko": "보남 식당은 샤비아에 있는 식당으로, 주로 이 지역에서 난 재료로 만든 창작 요리로 알려져 있다. 문을 연 지 2년 만인 2014년 미쉐린 가이드 별 1개를 받았다.", "detail_ko": "", "name_ko": "보남 식당", "src_md5": "80d964d2dfc8ac36a7df31f2c40b9018", "generated": "2026-12-06"}
 {"id": "wv:en:Xàbia:41", "summary_ko": "마세나 식당은 샤비아에 있는 식당으로, 대표 음식은 소금으로 감싼 농어 요리다.", "detail_ko": "", "name_ko": "마세나 식당", "src_md5": "84c5ec674297132c694a97cebc1ec532", "generated": "2026-12-06"}
 {"id": "wv:en:Xàbia:47", "summary_ko": "엘 로다트 호텔 앤드 스파는 샤비아에 있는 4성급 호텔이다.", "detail_ko": "", "name_ko": "엘 로다트 호텔 앤드 스파", "src_md5": "1b70293c4f9e403a434b93073d9ec89c", "generated": "2026-12-06"}
 {"id": "osm:n5425032723", "summary_ko": "만드라고라는 타리파 구시가지에 있는 식당이다.", "detail_ko": "", "name_ko": "만드라고라", "src_md5": "f36bcd7c0d8d5e208436aa667caf0b7e", "generated": "2026-12-06"}
 {"id": "osm:w185990045", "summary_ko": "아르테 비다는 타리파에 있는 호텔로, 지브롤터 해협이 내다보인다. 호텔 식당은 생선 요리로 알려져 있다.", "detail_ko": "", "name_ko": "아르테 비다", "src_md5": "51b270eeb1064339e184e8dc6ddf04f9", "generated": "2026-12-06"}
-{"id": "wv:en:Tarifa:20", "summary_ko": "발네아리오 비치 클럽 타리파는 타리파에 있는 비치 클럽으로, 해협과 해 지는 모습이 내다보인다.", "detail_ko": "", "name_ko": "발네아리오 비치 클럽 타리파", "src_md5": "33271b7be602ea41f9bc1a801d27dc8b", "generated": "2026-12-06"}
 {"id": "osm:n11298112523", "summary_ko": "치링기토 엘 크랑크는 알테아의 해변에 바로 붙어 있는 해변 식당(chiringuito)으로, 발렌시아 전통 요리와 음료를 낸다. 대표 음식은 파에야다.", "detail_ko": "", "name_ko": "치링기토 엘 크랑크", "src_md5": "79a7a95bcb22be84f70fc8b7f4abbfb9", "generated": "2026-12-06"}
 {"id": "osm:n2921651780", "summary_ko": "엘 페로 네그로는 알테아에서 창작 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "엘 페로 네그로", "src_md5": "057ce9744bd7c9995ece56fb305cf03f", "generated": "2026-12-06"}
 {"id": "osm:n6149972802", "summary_ko": "크라운 오브 인디아는 알테아에서 인도 요리를 내는 곳으로, 옥상 자리에서 구시가지와 항구가 내다보인다.", "detail_ko": "", "name_ko": "크라운 오브 인디아", "src_md5": "55750f473a93e1ebe2aa40db5266d174", "generated": "2026-12-06"}
