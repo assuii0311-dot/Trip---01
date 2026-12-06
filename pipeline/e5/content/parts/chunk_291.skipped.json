@@ -1,0 +1,10 @@
+[
+ {
+  "id": "wv:en:Marbella:27",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말 '바 앤드 그릴(Bar and Grill)'은 이름 칸에만 있고, 출처(위키보이지 en 'Marbella')는 'Friendly international personnel. Excellent place for casual mornings and evenings with your company.'로 직원 응대와 분위기 평가뿐이며 위치·건물·역사·요리 종류가 없다(D-079, D-080 G1)."
+ },
+ {
+  "id": "osm:n1833410761",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Santander')는 'Upscale wining and dining, better seating is upstairs.'로 고급(가격대)과 자리 평가·건물 안 층뿐이고, '와인과 식사'를 한다는 것 말고 요리 종류·위치·건물·역사가 없다. 식당·바 같은 종류 낱말이 출처 본문과 이름 칸(La Bombi)에 없고 종류는 범주(restaurant)에만 있다(D-079, D-080 G1). 경계 사례: 'dining'을 식당이라는 종류 근거로 보면 한 문장을 만들 수 있다."
+ }
+]
