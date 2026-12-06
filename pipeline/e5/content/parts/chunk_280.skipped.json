@@ -1,0 +1,18 @@
+[
+ {
+  "id": "osm:n8711908515",
+  "reason": "출처가 이름만 되풀이하고 무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 es 'Granada (España)') 두 개는 'Nest Style Granada.'와 'Hotel Granada Nest Style.'로 이름만 적었다. '호텔'은 이름(names.es·en)에만 있다(D-079)."
+ },
+ {
+  "id": "osm:n1627089359",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름에만 있음). 출처(위키보이지 en 'Sant Antoni de Portmany')는 산트 안토니 중심부의 상점·노점이 늘어선 보행자 거리에 있고 웨스트 엔드(West End)에서 두어 블록, 선셋 스트립(Sunset strip)에서 걸어서 가깝다는 위치만 적었다. 오스탈·호스텔(Hostal·Hostel)은 이름 칸에만 있다(D-079, 물결 20 기준, 사용자 확인 대기)."
+ },
+ {
+  "id": "osm:n6870926828",
+  "reason": "숙소 종류가 출처 본문에 없음(범주·이름에만 있음). 출처(위키보이지 en 'Sant Antoni de Portmany')는 휴양지의 조용한 구석에 있고 시내 중심과 선셋 스트립에서 걸어서 가깝다는 위치만 적었다. '호텔'은 names.en(Hotel Gran Sol)에만 있다(D-079, 물결 20 기준, 사용자 확인 대기)."
+ },
+ {
+  "id": "wv:en:Santa Eulària des Riu:8",
+  "reason": "무엇인지 알 수 있는 내용이 없다. 출처(위키보이지 en 'Santa Eulària des Riu')는 'Reportedly is reasonably priced, with good food and a nice atmosphere.'로 가격·맛·분위기 평가뿐이고 요리 종류가 없다. 셀레르(Celler, 포도주 저장고)라는 말은 이름에만 있다(D-079)."
+ }
+]
