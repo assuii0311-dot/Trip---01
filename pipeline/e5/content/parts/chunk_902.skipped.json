@@ -1,0 +1,102 @@
+[
+ {
+  "id": "osm:n2316880546",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hostal, Hotel)은 이름 칸에만 있고, 출처(위키보이지 en 'Alicante')는 스낵바·무료 와이파이(편의 시설), 건물 전체 금연(운영 방침), 공공 주차 요금(가격)뿐이며 위치·건물·역사가 없다(D-080 G1)."
+ },
+ {
+  "id": "osm:n6343614199",
+  "reason": "종류 낱말이 출처 본문과 이름 칸에 없음. 이름 'Meliá Alicante'의 Meliá는 체인 이름이라 범주(lodging)·체인만으로는 종류를 쓸 수 없고, 출처(위키보이지 en 'Alicante')도 수영장·피트니스 센터·식당·와이파이(편의 시설)와 주차 요금(가격)뿐이라 남는 사실이 없다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Alicante:80",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hotel)은 이름 칸에만 있고, 출처(위키보이지 en 'Alicante')는 피트니스 센터·무료 와이파이(편의 시설)와 공공 주차 요금(가격)뿐이다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Alicante:83",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hotel)은 이름 칸에만 있고, 출처(위키보이지 en 'Alicante')는 야외 수영장·피트니스 센터·사우나·식당·무료 와이파이(편의 시설)와 전용 주차 요금(가격)뿐이다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Alicante:84",
+  "reason": "종류 낱말이 출처 본문과 이름 칸에 없음. 이름 'Sercotel Spa Porta Maris'의 Sercotel은 체인 이름이고 Spa는 숙소 종류가 아니다. 출처(위키보이지 en 'Alicante')도 야외 수영장·피트니스 센터·스파·식당·무료 와이파이(편의 시설)와 공공 주차 요금(가격)뿐이라 남는 사실이 없다(D-080 G1)."
+ },
+ {
+  "id": "osm:n12811388355",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hostel)은 이름 칸에만 있고, 출처(위키보이지 en 'Córdoba (city, Spain)')는 'Kitchen, wi-fi.'로 편의 시설(주방, 와이파이)뿐이다(D-080 G1)."
+ },
+ {
+  "id": "osm:n11413281069",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Restaurante)은 이름 칸에만 있고, 출처(위키보이지 en 'Playa Blanca')는 인기·좋은 서비스·든든한 음식이라는 평가뿐이며 요리 종류·위치·건물·역사가 없다(D-080 G1)."
+ },
+ {
+  "id": "osm:w167977988",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Resort)은 이름 칸에만 있고, 출처(위키보이지 en 'Playa Blanca')는 편안함·서비스·특히 어린이를 위한 오락에 대한 평가뿐이다. 어린이 대상이라는 말은 운영 방침이라 쓰지 않는다(D-080 G1, G2)."
+ },
+ {
+  "id": "wv:en:Arrecife:33",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Restaurante)은 이름 칸에만 있고, 출처(위키보이지 en 'Arrecife')는 '잘될 때는 란사로테에서 저녁 식사로 거의 가장 좋은 곳'이라는 한 출처뿐인 최상급('꼽힌다'가 아님)과 가격·실망한 손님이라는 평가뿐이며 요리 종류·위치·건물·역사가 없다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Arrecife:41",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hotel)은 이름(Gran Hotel)에만 있다. 출처(위키보이지 en 'Arrecife')의 '란사로테에서 단연 가장 높은 건물'은 한 출처뿐인 최상급이고 '꼽힌다'가 아니라 쓰지 않으며, '17층의 바에서 시내가 내려다보인다'는 건물 안 위치를 말하는 층(D-080 G3)이자 바라는 편의 시설이고, 나머지는 편안함·서비스 평점이다(D-080 G1). 경계 사례: 시내가 내려다보이는 바를 남는 사실로 보면 한 문장을 만들 수 있다."
+ },
+ {
+  "id": "wv:en:Costa Teguise:31",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hotel)은 이름 칸에만 있다. 출처(위키보이지 en 'Costa Teguise')의 위치 '시가지(town) 북쪽 가장자리 비탈'의 시가지는 문서 제목 마을(Costa Teguise)을 가리키므로 묶음 city(Teguise)의 위치로 옮겨 쓸 수 없고 문서 제목에만 있는 그 지명도 붙일 수 없다(D-080 G7). 나머지는 중간 가격대(가격)와 시설이 낡아 보인다는 평가다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Playa Blanca:29",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Resort)은 이름 칸에만 있고, 출처(위키보이지 en 'Playa Blanca')는 'Great reviews for comfort and service.'로 편안함·서비스 평가뿐이다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Playa Blanca:34",
+  "reason": "종류 낱말이 출처 본문과 이름 칸에 없음. 이름 'Gran Castillo Tagoro'의 castillo(성)는 숙소 종류가 아니어서 범주(lodging)만으로는 종류를 쓸 수 없다. 출처(위키보이지 en 'Playa Blanca')도 편안함·서비스 평가와 어린이에게 알맞다는 운영 방침뿐이라 남는 사실이 없다(D-080 G1, G2)."
+ },
+ {
+  "id": "osm:n5223426285",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Restaurante)은 이름 칸에만 있고, 출처(위키보이지 en 'Santiago de Compostela')는 'Good food and service.'로 음식·서비스 평가뿐이며 요리 종류·위치·건물·역사가 없다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Santiago de Compostela:37",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Restaurante)은 이름 칸에만 있고, 출처(위키보이지 en 'Santiago de Compostela')는 'High standard of food and service.'로 음식·서비스 평가뿐이며 요리 종류·위치·건물·역사가 없다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Maó:21",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hotel)은 이름 칸에만 있고, 출처(위키보이지 en 'Maó')는 대체로 좋은 평·시설이 낡았다는 평(평가), 이름의 'mirador'(전망)가 지저분한 산업 부두 쪽 전망이라는 평가와 수영장 쪽 전망을 고르라는 권유뿐이다(D-080 G1). 경계 사례: '산업 부두 쪽이 내려다보인다'를 위치로 보면 한 문장을 만들 수 있다."
+ },
+ {
+  "id": "wv:en:Maó:26",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hotel)은 이름 칸에만 있다. 출처(위키보이지 en 'Maó')의 위치 '도시(city) 동쪽 끝'은 문서 제목 도시 마온을 가리키는데 묶음 city는 Villacarlos(Es Castell)라 그 위치로 옮겨 쓸 수 없고, 'Simple'은 평가다(D-080 G1, G7). 출처 문서(마온)와 묶음 city(비야카를로스)가 다르다."
+ },
+ {
+  "id": "wv:en:Girona:35",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Cafeteria)은 이름 칸에만 있고, 출처(위키보이지 en 'Girona')는 'Generous portions of decent food and good wine.'으로 양·음식·와인에 대한 평가뿐이며 요리 종류·위치·건물·역사가 없다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Toledo:21",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Restaurante)은 이름 칸에만 있고, 출처(위키보이지 en 'Toledo')는 모든 것이 맛있고 종업원이 세심하며 메뉴가 많다는 평가뿐이며 요리 종류·위치·건물·역사가 없다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:A Coruña:44",
+  "reason": "종류 낱말이 출처 본문과 이름 칸에 없음. 이름 'Ibis Styles'는 체인 이름이라 범주(lodging)·체인만으로는 종류를 쓸 수 없고, 출처(위키보이지 en 'A Coruña')도 'Efficient budget chain.'으로 평가·가격대·체인뿐이라 남는 사실이 없다(D-080 G1)."
+ },
+ {
+  "id": "osm:w82301143",
+  "reason": "종류 낱말이 출처 본문과 이름 칸에 없음. 이름 'H10 Imperial Tarraco'의 H10은 체인 이름이고 본문은 'place'(곳)라고만 해서, 범주(lodging)만으로는 숙소라고 쓸 수 없다. 남는 '원형 경기장이 내려다보이는 현대식 곳'만으로는 무엇인지 알 수 없다(D-080 G1)."
+ },
+ {
+  "id": "wv:en:Elche:43",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Restaurante)은 이름 칸에만 있고, 출처(위키보이지 en 'Elche')는 'Headed by chef Manuel Álvarez Giménez.'로 지금 누가 이끄는지(지금의 운영자 정보, D-075 B2)뿐이며 요리 종류·위치·건물·역사가 없다(D-080 G1)."
+ },
+ {
+  "id": "osm:w265482595",
+  "reason": "종류 낱말이 출처 본문과 이름 칸에 없음. 이름 'Bordoy Alcudia Bay'에 숙소 종류 낱말이 없고 본문은 'place'(곳)라고만 해서, 범주(lodging)만으로는 숙소라고 쓸 수 없다. 남는 '해변에서 500m 떨어진 곳'만으로는 무엇인지 알 수 없다(D-080 G1)."
+ },
+ {
+  "id": "osm:w408792671",
+  "reason": "종류 말고 남는 사실이 없음. 종류 낱말(Hotel)은 names.en(Hotel Bella Playa)에만 있다. 출처(위키보이지 en 'Cala Ratjada')의 위치 '북쪽 해변 가까이'는 문서 제목 마을(Cala Ratjada)의 북쪽 해변을 가리키므로 묶음 city(Capdepera)의 위치로 옮겨 쓸 수 없고 문서 제목에만 있는 그 지명도 붙일 수 없다(D-080 G7). 'Smart clean'은 평가다(D-080 G1)."
+ },
+ {
+  "id": "osm:w450139080",
+  "reason": "종류 낱말이 출처 본문과 이름 칸에 없음. 이름 'Hipotels Hipocampo Palace'의 Hipotels는 체인 이름이고 Palace는 숙소 종류가 아니어서, 범주(lodging)·체인만으로는 종류를 쓸 수 없다. 출처(위키보이지 en 'Cala Millor')도 '시내 Hipotels 무리 가운데 가장 낫다'는 평가·체인 정보뿐이라 남는 사실이 없다(D-080 G1)."
+ }
+]
