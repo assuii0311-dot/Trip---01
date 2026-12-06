@@ -9,7 +9,7 @@
 {"id": "osm:n6540182458", "summary_ko": "엑세 카사 데 로스 리나헤스는 세고비아 구시가지에 있는 호텔로, 많은 객실에서 대성당이 보인다.", "detail_ko": "", "name_ko": "엑세 카사 데 로스 리나헤스", "src_md5": "6bae1453562c2ebd63a7b65716f1c77a", "generated": "2026-12-06"}
 {"id": "osm:w366976694", "summary_ko": "호텔 산 안토니오 엘 레알은 세고비아의 옛 수도원에 든 호텔이다.", "detail_ko": "", "name_ko": "호텔 산 안토니오 엘 레알", "src_md5": "da17f9533bfe2b50a4f6f8e8c53041bc", "generated": "2026-12-06"}
 {"id": "osm:w765631702", "summary_ko": "세고비아 파라도르는 세고비아 중심부에서 북쪽으로 4km 떨어진 언덕 비탈의 현대식 건물에 든 파라도르다.", "detail_ko": "", "name_ko": "세고비아 파라도르", "src_md5": "b4e27ed325bb3ae08fe3333c99d5758e", "generated": "2026-12-06"}
-{"id": "osm:w980712158", "summary_ko": "호텔 AR 로스 아르코스는 세고비아 구시가지에서 걸어서 10분 거리에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 AR 로스 아르코스", "src_md5": "e00f33f138ffbad31c316cdedf42265a", "generated": "2026-12-06"}
+{"id": "osm:w980712158", "summary_ko": "호텔 AR 로스 아르코스는 세고비아 구시가지 가까이에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 AR 로스 아르코스", "src_md5": "e00f33f138ffbad31c316cdedf42265a", "generated": "2026-12-06"}
 {"id": "wv:en:Segovia:21", "summary_ko": "라 포스탈은 세고비아에서 북쪽으로 2km 떨어진 언덕에서 전통 요리를 내는 곳으로, 세고비아가 바라보인다. 옛 철도 식당차 안에도 자리가 있다.", "detail_ko": "", "name_ko": "라 포스탈", "src_md5": "358d49314b059bdcc39915a4f217ceb4", "generated": "2026-12-06"}
 {"id": "osm:n13586401463", "summary_ko": "부르게르 칩은 비고에 있는 패스트푸드점이다.", "detail_ko": "", "name_ko": "부르게르 칩", "src_md5": "bc0a47e84ccc6244b370dd47c31575cf", "generated": "2026-12-06"}
 {"id": "osm:n3528153939", "summary_ko": "파파루아는 비고에서 전통 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "파파루아", "src_md5": "0aa0ec6fc387d59244a4fa1a75b48873", "generated": "2026-12-06"}
@@ -23,7 +23,7 @@
 {"id": "wv:en:Vigo:35", "summary_ko": "NH 팔라시오 데 비고는 비고 중심부에 있는 호텔로, 1904년의 대저택에 자리한다.", "detail_ko": "", "name_ko": "NH 팔라시오 데 비고", "src_md5": "424f40372ca6158e63572e66c59148aa", "generated": "2026-12-06"}
 {"id": "wv:en:Vigo:37", "summary_ko": "호텔 마로아 비고는 비고의 항구 근처에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 마로아 비고", "src_md5": "f86c8e99edb2b842202f93a6896b3eb4", "generated": "2026-12-06"}
 {"id": "wv:en:Vigo:38", "summary_ko": "그란 호텔 니가리는 비고 중심부에 있는 호텔이다.", "detail_ko": "", "name_ko": "그란 호텔 니가리", "src_md5": "84b5811cb662632ecec0ef38a551b74e", "generated": "2026-12-06"}
-{"id": "osm:n1011494746", "summary_ko": "카사 후안은 엘이에로섬 엘 피나르 데 엘 이에로(El Pinar de El Hierro)에 있는 식당으로, 생선과 해산물, 카나리아 전통 요리를 낸다.", "detail_ko": "", "name_ko": "카사 후안", "src_md5": "564a7bdecd459d286989af62abedd178", "generated": "2026-12-06"}
+{"id": "osm:n1011494746", "summary_ko": "카사 후안은 엘 피나르 데 엘 이에로(El Pinar de El Hierro)에 있는 식당으로, 생선과 해산물, 카나리아 전통 요리를 낸다.", "detail_ko": "", "name_ko": "카사 후안", "src_md5": "564a7bdecd459d286989af62abedd178", "generated": "2026-12-06"}
 {"id": "osm:n357889292", "summary_ko": "보에미아 식당은 엘이에로섬 발베르데(Valverde)에 있는 바비큐 식당이다.", "detail_ko": "", "name_ko": "보에미아 식당", "src_md5": "1c5220b7a1455913bcdf0653e1194e7b", "generated": "2026-12-06"}
 {"id": "osm:n4286168560", "summary_ko": "라 페눌티마는 엘이에로섬 발베르데(Valverde)에 있는 바다.", "detail_ko": "", "name_ko": "라 페눌티마", "src_md5": "f7b2d92a806964f1a49a197b2d1f2586", "generated": "2026-12-06"}
 {"id": "osm:n5149926526", "summary_ko": "메손 하레라는 엘이에로섬 발베르데(Valverde)에 있는 바비큐 식당이다.", "detail_ko": "", "name_ko": "메손 하레라", "src_md5": "1c5220b7a1455913bcdf0653e1194e7b", "generated": "2026-12-06"}
@@ -32,7 +32,7 @@
 {"id": "osm:n7297305936", "summary_ko": "솔 데 에스파냐는 엘이에로섬 라 프론테라(La Frontera)에 있는 식당으로, 주로 샐러드와 고기, 해산물 같은 스페인 요리를 낸다.", "detail_ko": "", "name_ko": "솔 데 에스파냐", "src_md5": "4f66dee63e98a2a7498191a2e7b412fa", "generated": "2026-12-06"}
 {"id": "osm:n9556700517", "summary_ko": "콘 푸시온은 엘이에로섬 라 프론테라(La Frontera)에서 타파스와 몇 가지 고기 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "콘 푸시온", "src_md5": "ae3aae60471525975d4ab12bde62eba1", "generated": "2026-12-06"}
 {"id": "osm:w52323643", "summary_ko": "오야 델 모르시요는 엘이에로섬 엘 피나르(El Pinar) 조금 위쪽의 소나무 숲에 있는 캠핑장이다.", "detail_ko": "", "name_ko": "오야 델 모르시요", "src_md5": "48b87d8f7e40e511d9a272a50d804d5a", "generated": "2026-12-06"}
-{"id": "osm:w625366247", "summary_ko": "호텔 푼타 그란데는 엘이에로섬 라 프론테라(La Frontera)의 엘 골포(El Golfo) 계곡 북동쪽, 푼타 그란데(Punta Grande) 가까이에 있는 호텔이다. 호텔 누리집에는 1984년 기네스북에 세계에서 가장 작은 호텔로 올랐다고 적혀 있다. 안에 해양 장비를 모은 작은 박물관이 있다.", "detail_ko": "", "name_ko": "호텔 푼타 그란데", "src_md5": "df6a32b220fc32eae3538c460c8e07a2", "generated": "2026-12-06"}
+{"id": "osm:w625366247", "summary_ko": "호텔 푼타 그란데는 엘이에로섬 라 프론테라(La Frontera)의 엘 골포(El Golfo) 계곡 북동부, 푼타 그란데(Punta Grande) 가까이에 있는 호텔이다. 안에 해양 장비를 모은 작은 박물관이 있다.", "detail_ko": "", "name_ko": "호텔 푼타 그란데", "src_md5": "df6a32b220fc32eae3538c460c8e07a2", "generated": "2026-12-06"}
 {"id": "osm:w993259630", "summary_ko": "가라뇨네스는 엘이에로섬 라 프론테라(La Frontera)에 있는 스페인 요리 식당으로, 생선과 해산물, 고기 요리를 낸다.", "detail_ko": "", "name_ko": "가라뇨네스", "src_md5": "854968b3c081499f7fe8550b71175d48", "generated": "2026-12-06"}
 {"id": "wv:en:El Hierro:43", "summary_ko": "파브리카 데 케사디야스 아드리안 구티에레스 이 이하스는 엘이에로섬 발베르데(Valverde)에 있는 케사디야(quesadilla) 빵집이다.", "detail_ko": "", "name_ko": "파브리카 데 케사디야스 아드리안 구티에레스 이 이하스", "src_md5": "b8ce63de960152f7db2255e06937c61d", "generated": "2026-12-06"}
 {"id": "wv:en:El Hierro:44", "summary_ko": "바 트라토리아 피체리아 클란데스티노는 엘이에로섬 라 프론테라(La Frontera)에 있는 피자 가게이자 바로, 파스타도 낸다.", "detail_ko": "", "name_ko": "바 트라토리아 피체리아 클란데스티노", "src_md5": "c7671d4885b9e84f143790290758e80d", "generated": "2026-12-06"}

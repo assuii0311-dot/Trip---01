@@ -34,5 +34,13 @@
  {
   "id": "wv:en:León (Spain):31",
   "reason": "종류 근거가 없다. 이름 칸(Barceló León Conde Luna)의 Barceló는 체인 이름이고 종류 낱말이 없으며, 출처(위키보이지 en 'León (Spain)')는 'Central spot but fittings are tired and basic.'으로 위치와 설비 평가뿐이고 호텔·객실 같은 낱말이 없다. 종류는 범주(lodging)에만 있다(D-079, D-080 G1)."
+ },
+ {
+  "id": "wv:en:Ronda:45",
+  "reason": "종류 말고 남는 사실이 없음. 구체 종류 낱말 '호텔(Hotel)'은 이름 칸에만 있고, 본문(위키보이지 en 'Ronda')의 'rooms'(G8)는 숙소임만 알려 준다. 나머지는 'Has an onsite restaurant and non-smoking rooms. Free Wi-Fi, luggage storage available.'로 편의 시설(구내 식당, 금연 객실, 와이파이, 짐 보관)뿐이라 위치·건물·역사가 없다(D-079, D-080 G1·G8). 검증에서 결과 파일에서 뺐다."
+ },
+ {
+  "id": "osm:n1940378074",
+  "reason": "종류 말고 남는 사실이 없음. 구체 종류 낱말 '호텔(Hotel)'은 이름 칸에만 있고, 본문(위키보이지 en 'Burgos (city)')은 'Clean but basic, tiny rooms.'로 청결·간소함 평가와 '객실이 아주 작다'는 인상뿐이라 위치·건물·역사가 없다(D-079, D-080 G1·G8). 검증에서 결과 파일에서 뺐다."
  }
 ]

@@ -1,5 +1,4 @@
 {"id": "wv:en:Ronda:40", "summary_ko": "허스키스 스포츠 바는 론다에 있는 스포츠 바다.", "detail_ko": "", "name_ko": "허스키스 스포츠 바", "src_md5": "849c056fe56fc17b44c5f7e025de33e2", "generated": "2026-12-06"}
-{"id": "wv:en:Ronda:45", "summary_ko": "호텔 아시니포는 론다에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 아시니포", "src_md5": "88069250985e2ee2be5b36b579fb8318", "generated": "2026-12-06"}
 {"id": "wv:en:Ronda:46", "summary_ko": "호텔 카탈로니아 레이나 빅토리아는 론다의 절벽 가장자리에 있는 큰 호텔이다.", "detail_ko": "", "name_ko": "호텔 카탈로니아 레이나 빅토리아", "src_md5": "6b2db2d1da71039e064eeb740964d5d1", "generated": "2026-12-06"}
 {"id": "wv:en:Ronda:49", "summary_ko": "호텔 론다는 론다의 누에보 다리(Puente Nuevo)에서 조금만 걸으면 닿는 곳에 있는 객실 5개짜리 호텔이다. 가정집이었던 건물을 고쳐 호텔로 만들었다.", "detail_ko": "", "name_ko": "호텔 론다", "src_md5": "1fb66f022c132f4a530b5ed3bdd8b0af", "generated": "2026-12-06"}
 {"id": "wv:en:Ronda:52", "summary_ko": "호텔 몬텔리리오는 론다 구시가지에 있는 호텔로, 객실 대부분에서 누에보 다리(Puente Nuevo)가 보인다.", "detail_ko": "", "name_ko": "호텔 몬텔리리오", "src_md5": "ff1059eaeb239b94d2b4a3a9c0557934", "generated": "2026-12-06"}
@@ -23,7 +22,6 @@
 {"id": "wv:en:León (Spain):29", "summary_ko": "호텔 스파 파리스는 레온 중심부에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 스파 파리스", "src_md5": "8872a307ced16b9d5c740dff6869b179", "generated": "2026-12-06"}
 {"id": "wv:en:León (Spain):30", "summary_ko": "호텔 NH 플라사 마요르는 레온 중심부에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 NH 플라사 마요르", "src_md5": "59d794bb60e5fd3dad80fab5a3e50d7b", "generated": "2026-12-06"}
 {"id": "wv:en:León (Spain):32", "summary_ko": "호텔 알폰소 5세는 레온 중심부에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 알폰소 5세", "src_md5": "07f3d92d37981db7113c956519ed7d7b", "generated": "2026-12-06"}
-{"id": "osm:n1940378074", "summary_ko": "호텔 하코베오는 부르고스에 있는 호텔로, 객실이 아주 작다.", "detail_ko": "", "name_ko": "호텔 하코베오", "src_md5": "3c1d34a9fb68df5a0d7dd0a9e2249ddc", "generated": "2026-12-06"}
 {"id": "osm:n2138691374", "summary_ko": "호텔 리세 팔라시오 데 로스 블라소네스는 부르고스 중심부의 오래된 건물에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 리세 팔라시오 데 로스 블라소네스", "src_md5": "8396963229524e3261e596505f4964ad", "generated": "2026-12-06"}
 {"id": "osm:n3228661691", "summary_ko": "마살라는 부르고스에 있는 비건 식당으로, 유기농 식료품점에 붙어 있다.", "detail_ko": "", "name_ko": "마살라", "src_md5": "a56688ea029a8d99c7b96d3bacf83628", "generated": "2026-12-06"}
 {"id": "osm:n447839854", "summary_ko": "호텔 노르테 이 론드레스는 부르고스의 오래된 건물에 있는 호텔이다.", "detail_ko": "", "name_ko": "호텔 노르테 이 론드레스", "src_md5": "02da52ad6ffbf88138045f976df3af37", "generated": "2026-12-06"}
