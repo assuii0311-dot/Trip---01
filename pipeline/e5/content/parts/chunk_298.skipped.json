@@ -58,5 +58,9 @@
  {
   "id": "osm:w26589175",
   "reason": "종류 말고 남는 사실이 없음(D-081 H1, D-080 G1). 종류 낱말 'Camping'은 이름 칸(en)에만 있고, 출처(위키보이지 en 'Altea')는 텐트·캠핑카·카라반 자리와 방갈로·목조 오두막 대여(숙박 형태), 화장실·샤워, 세탁 시설, 피트니스 센터, 테니스장(편의 시설)뿐이라 시 이름 밖의 위치·건물·역사가 없다. 경계 사례는 wv:en:Dénia:45와 같다."
+ },
+ {
+  "id": "osm:n5040415231",
+  "reason": "출처가 다른 대상을 설명할 가능성이 커 믿기 어려움(지침 '가장 중요한 규칙' 6). 묶음의 이름 칸이 local 'El Petit Bahia'와 en 'Restaurant Bahia'·ca 'Bahia'로 서로 맞지 않고, 출처(위키보이지 en 'Tossa de Mar')의 'Long-running seaside restaurant'는 이름이 없다. 묶음 밖 사실: 위키보이지 목록 이름은 'Restaurant Bahia'(전화 +34 972 34 03 22)이고 이 OSM 점의 전화는 +34 620 85 12 76이며, 앱 데이터에 'Bahia'(osm:n5040415234, 23m)와 'el Petit Bahia'(osm:n14278137590, 25m) 식당 점이 따로 있다. 추정: El Petit Bahia는 Restaurant Bahia와 다른 가게이고 위키보이지 글은 Restaurant Bahia를 설명한다."
  }
 ]
