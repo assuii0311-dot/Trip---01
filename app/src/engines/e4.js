@@ -98,7 +98,7 @@ export function parseHours(h) {
 }
 
 /**
- * 하루 일정 배치(E4 4절 2·6·7항). 마감은 항목 시작 시각 기준(D-024).
+ * 하루 일정 배치(E4 4절 2·6·7항). 마감은 장소의 끝 시각(시작 + 체류) 기준, 예약 시각을 정한 장소만 시작 시각 기준(D-084, D-024 (2) 개정).
  * @param {object} opt {date, start, end(HHMM), places:[{p, dwell, fixedAt?}], origin:{lat,lon,name}, travel(a,b)→{min, mode...}, meals:[], locked:[]}
  * 반환 {items:[...], overflow:[placeIds], summary}
  */
@@ -117,7 +117,7 @@ export function placeDay({ start, end, places, origin, travel, meals = [], hours
     if (fixedAt != null) st = Math.max(st, fixedAt);
     const hrs = hoursOf(p); let flag = null;
     if (hrs) { if (st < hrs.open) { st = hrs.open; } if (st + dwell > hrs.close) flag = "closed_or_short"; } else flag = "no_hours";
-    if (st > e0) { overflow.push(p.id); continue; } // 마감은 시작 시각 기준
+    if ((fixedAt != null ? st : st + dwell) > e0) { overflow.push(p.id); continue; } // 마감은 끝 시각 기준(고정 항목은 시작 시각 기준, D-084)
     if (p.cat.includes("restaurant")) { for (const sl of slots) if (!usedSlot.has(sl.kind) && st >= sl.from - 30 && st <= sl.to + 60) usedSlot.add(sl.kind); }
     items.push({ kind: "place", id: p.id, start: st, end: st + dwell, dwell, travel: tr, flag, fixed: fixedAt != null });
     travelTotal += tr.min; walkM += tr.mode === "walk" ? (tr.m || 0) : 0; t = st + dwell; cur = p;

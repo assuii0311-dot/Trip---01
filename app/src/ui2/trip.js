@@ -318,7 +318,7 @@ function MoreForm({ t, v, airports, cities }) {
       <span aria-hidden="true">~</span>
       <input type="time" class="u2-input u2-time" aria-label="하루 마감 시각" value=${trip.dayEnd} disabled=${ro} onInput=${(e) => upd({ dayEnd: e.currentTarget.value })} /></div></div>
     ${err.day && html`<p class="u2-warnline u2-ferr"><${Icon} name="alert" size=${16} /><span>${err.day}</span></p>`}
-    <p class="u2-hint">마감 시각은 일정 항목의 시작 시각에 적용됩니다.</p>
+    <p class="u2-hint">일정은 마감 시각 전에 끝나게 짭니다. 예약 시각을 정한 곳은 마감 전에 시작하면 넣습니다.</p>
     <div class="u2-fr3"><span class="u2-lb">식사<small>여럿 고름</small></span><div class="u2-opts" role="group" aria-label="식사 형태, 여럿 고를 수 있음">${MEALS.map(([k, label]) => opt(meals.includes(k), label, () => upd({ meals: meals.includes(k) ? meals.filter((x) => x !== k) : [...meals, k] }), k))}</div></div>
   </div>`;
 }
