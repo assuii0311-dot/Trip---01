@@ -10,8 +10,8 @@
 {"id": "wv:en:Gandía:20", "summary_ko": "엘 오가르 델 페스카도르는 간디아 항구의 물가에서 해산물 요리를 전문으로 내는 곳이다.", "detail_ko": "", "name_ko": "엘 오가르 델 페스카도르", "src_md5": "6e04b86825a9205f2121735946a1fc62", "generated": "2026-12-07"}
 {"id": "wv:en:Gandía:22", "summary_ko": "카유코 식당은 간디아에 있는 식당으로, 생선과 해산물 말고도 피데우아(fideuà)와 쌀 요리 같은 발렌시아 전통 요리를 낸다.", "detail_ko": "", "name_ko": "카유코 식당", "src_md5": "f265859d401eab4852f34e0720457cf5", "generated": "2026-12-07"}
 {"id": "wv:en:Ávila:12", "summary_ko": "호텔 엘 라스트로는 아빌라에 있는 시골풍으로 꾸민 호텔로, 16세기 공작의 궁전에 들어 있다.", "detail_ko": "", "name_ko": "호텔 엘 라스트로", "src_md5": "c9084b2cb4e5f86a99beef237b250fc2", "generated": "2026-12-07"}
-{"id": "wv:en:Ávila:14", "summary_ko": "아빌라 파라도르는 아빌라의 성벽 안에 있는 16세기 궁전에 든 파라도르다.", "detail_ko": "", "name_ko": "아빌라 파라도르", "src_md5": "92273e1c126dbcca02edf04983f0b55d", "generated": "2026-12-07"}
-{"id": "wv:en:Ávila:9", "summary_ko": "라스 레옌다스는 아빌라의 성벽 옆에 있는 호텔이다.", "detail_ko": "", "name_ko": "라스 레옌다스", "src_md5": "8616afdddeffbc90d740ea9daaca0ab7", "generated": "2026-12-07"}
+{"id": "wv:en:Ávila:14", "summary_ko": "아빌라 파라도르는 아빌라 성벽 안에 있는 16세기 궁전에 든 파라도르다.", "detail_ko": "", "name_ko": "아빌라 파라도르", "src_md5": "92273e1c126dbcca02edf04983f0b55d", "generated": "2026-12-07"}
+{"id": "wv:en:Ávila:9", "summary_ko": "라스 레옌다스는 아빌라 성벽 옆에 있는 호텔이다.", "detail_ko": "", "name_ko": "라스 레옌다스", "src_md5": "8616afdddeffbc90d740ea9daaca0ab7", "generated": "2026-12-07"}
 {"id": "osm:n14071314950", "summary_ko": "아 파예이라는 오렌세에서 갈리시아 요리를 내는 곳이다.", "detail_ko": "", "name_ko": "아 파예이라", "src_md5": "ddd8dd6ed6a3bec92c512336f2e793f4", "generated": "2026-12-07"}
 {"id": "wv:en:Alcoy:30", "summary_ko": "롤로 식당은 알코이에 있는 식당으로, 옛 농가 건물에서 알코이 전통 요리를 낸다.", "detail_ko": "", "name_ko": "롤로 식당", "src_md5": "6a52cf32e3c62001cbc574b292c8bbfb", "generated": "2026-12-07"}
 {"id": "wv:en:Alcoy:31", "summary_ko": "카사 줄리엣 식당은 알코이에 있는 식당으로, 현대적인 감각을 더한 지중해 요리와 전통 요리를 낸다. 실내에 골동품 가구가 놓여 있다.", "detail_ko": "", "name_ko": "카사 줄리엣 식당", "src_md5": "1fd20c63a4c4f5b40d8d1ce80e90cf17", "generated": "2026-12-07"}
