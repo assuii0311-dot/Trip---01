@@ -6081,6 +6081,7 @@
   "osm:n11333633433": "리사란",
   "osm:n11345113426": "알폰스 호텔",
   "osm:n11359294979": "산 안토니오곶",
+  "osm:n11413654676": "라 비에네사",
   "osm:n1141883586": "에스 몰리",
   "osm:n1141912785": "로버트 그레이브스의 집",
   "osm:n11453691277": "로스 카라콜레스",
@@ -6854,6 +6855,7 @@
   "wv:en:A Coruña:32": "칸셀로",
   "wv:en:A Coruña:36": "테레오 코시나 카수알",
   "wv:en:A Coruña:43": "호텔 알다 오르산",
+  "wv:en:Aigüestortes i Estany de Sant Maurici National Park:64": "플라넬 데 레모르디 피크닉장",
   "wv:en:Albarracín:1": "알바라신 성벽",
   "wv:en:Albarracín:2": "산타 마리아의 집",
   "wv:en:Albarracín:3": "라 타바",
@@ -6927,6 +6929,7 @@
   "wv:en:Arrecife:30": "나이아",
   "wv:en:Arrecife:31": "디비나 이탈리아 엘 차르코",
   "wv:en:Arrecife:39": "라 카시타 데 어레시페 호스텔",
+  "wv:en:Badajoz:10": "후안 마르티네스 고메스",
   "wv:en:Badajoz:11": "오스탈 니사 I & II",
   "wv:en:Badajoz:12": "세르코텔 그란 호텔",
   "wv:en:Badajoz:15": "AC 호텔 바이 메리어트",
@@ -8207,6 +8210,6 @@
   "fe",
   "ff"
  ],
- "places": 8121,
+ "places": 8124,
  "version": 1
 }
