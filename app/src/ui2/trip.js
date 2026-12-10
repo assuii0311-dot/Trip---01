@@ -1,7 +1,9 @@
 // 2판 여행 만들기·고치기 시트(T-078 7단계). docs/03-screen-flow.md 2판 "여행 만들기·고치기 시트"·3절·4.2~4.4, docs/04-design-rules.md 2판 4·5·7·10절, 기준 시안 B2(#s1 새 여행, #edit 고치기).
 // 한 시트에: 기간(달력 띠: 두 번 눌러 범위, 위아래로 다른 주, "9박 10일"), 인원(− +), 취향(범주 칩 12개를 두 줄로 접기, "N개 고름", 누른 채 있으면 뜻과 예시),
-// 여행지(고른 순서 "마드리드 › 톨레도 › …", 옆의 "목록에서 찾기"를 누르면 그 자리에서 1판 여행지 목록·검색), "더 정하기"(접힘: 입국·출국 공항과 시각, 예산·하루 시작과 마감·식사),
-// 시트 아래 "취향에 맞는 도시"(가장 잘 맞는 10곳과 이유 한 줄, D-049·D-059), 고치기에서는 고른 장소 모두 지우기. 맨 아래 단추는 app2가 둔다(TripFooter).
+// 여행지(고른 순서 "마드리드 › 톨레도 › …", 옆의 "목록에서 찾기"를 누르면 시트 맨 아래 "모든 여행지" 목록으로 내려간다), "더 정하기"(접힘: 입국·출국 공항과 시각, 예산·하루 시작과 마감·식사),
+// 시트 아래 "취향에 맞는 도시"(가장 잘 맞는 10곳과 이유 한 줄, D-049·D-059), 고치기에서는 고른 장소 모두 지우기, 맨 끝에 늘 펼친 "모든 여행지"(자치 지방별 묶음과 검색, T-086·D-087).
+// 두 목록의 여행지 줄은 이름·소개를 누르면 그 자리 아래에 여행지 설명(소개 전문·대표 명소·대표 음식·출처, T-087·D-088)이 펼쳐진다.
+// 맨 아래 단추는 app2가 둔다(TripFooter).
 // 지도: 여행지 후보 도시 점(참고 순위 1~20위는 조금 크게), 취향에 맞는 10곳은 옅은 원, 고른 곳은 번호와 고른 순서의 점선(mapmodel.pickScene, map2.js의 pick).
 // 점을 누른 채 이름과 한 줄 소개를 보고, 떼면 고르거나 뺀다. 고르면 "되돌리기" 알림, 빼면 그 여행지의 고른 장소·날짜 배치·숙박 설정도 빠진다는 확인 시트(controller.removeDest).
 // 1판에서 복사(T-078): screens/s1_input.js의 입력 항목·기본값·검증(state/store.js validateTrip), 여행지 고르기(목록에 넣기, 빼기는 app.js removeDest), 취향 추천(util/destinations.js tasteRanking·tasteReasons),
@@ -11,7 +13,7 @@ import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { Fold, Sparks, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon } from "./icons.js";
 import { pickScene } from "./mapmodel.js";
-import { MAX_DAYS, BUDGET, MEALS, DEST_KINDS, FIND_PAGE, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, pickCandidates, tasteTopIds, tasteCityRows, destSearch, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
+import { MAX_DAYS, BUDGET, MEALS, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
 import { cityIntro } from "./placesmodel.js";
 import { localName, tripLabel, TRIP_NAME_MAX } from "./model.js";
 import { driftState } from "./staymodel.js";
@@ -94,7 +96,7 @@ export function TripFooter({ t, onMake }) {
 /**
  * 여행 만들기·고치기 시트 내용. v: useTripView의 값, airports: 공항 목록(data.airports), cities: data.cities, newTrip: 새 여행을 만드는 중인가, ask: 확인 시트
  */
-export function TripSheet({ t, v, airports = [], cities = [], newTrip = false, ask }) {
+export function TripSheet({ t, v, airports = [], cities = [], regions = [], newTrip = false, ask }) {
   const trip = t.plan.trip, ro = v.ro, err = v.errors, showErr = v.showErr;
   const sel = trip.cities || [];
   const names = sel.map((id) => { const c = t.cityById(id); return c ? destName(c) : id; });
@@ -120,12 +122,11 @@ export function TripSheet({ t, v, airports = [], cities = [], newTrip = false, a
       </span></div>
     <${TasteRow} categories=${t.categories || []} tastes=${tastes} ro=${ro} onToggle=${(id) => v.upd({ tastes: tastes.includes(id) ? tastes.filter((x) => x !== id) : [...tastes, id] })} />
     <div class="u2-frow u2-rtw" data-row="cities"><span class="u2-lb">여행지${sel.length > 0 && html`<small>${sel.length}곳</small>`}</span>
-      <button type="button" class="u2-find" aria-expanded=${v.find ? "true" : "false"} aria-controls="u2-finder" onClick=${() => v.setFind(!v.find)}><span><${Icon} name="search" size=${15} />목록에서 찾기</span></button>
+      <button type="button" class="u2-find" aria-controls="u2-finder" onClick=${() => goFinder(v)}><span><${Icon} name="search" size=${15} />목록에서 찾기</span></button>
       <div class="u2-rt" aria-label=${sel.length ? `고른 여행지 ${sel.length}곳, 순서대로: ${names.join(", ")}` : "고른 여행지 없음"}>
         ${sel.length ? names.map((nm, i) => html`<span class="u2-rt-c" key=${sel[i]}>${i > 0 && html`<${Icon} name="chevRight" size=${12} />`}${nm}</span>`) : html`<span class="u2-ph">지도의 도시 점을 누른 채 이름을 보고, 떼면 고릅니다</span>`}
       </div>
     </div>
-    <${Fold} open=${v.find} cls="u2-ex u2-findfold"><${DestFinder} t=${t} v=${v} cities=${cities} /></${Fold}>
     ${showErr && err.cities && html`<p class="u2-warnline u2-ferr"><${Icon} name="alert" size=${16} /><span>${err.cities}</span></p>`}
     <div class="u2-frow u2-rname" data-row="name"><label class="u2-lb" for="u2-tname">이름</label>
       <input id="u2-tname" class="u2-input" type="text" maxlength=${TRIP_NAME_MAX} autocomplete="off" enterkeyhint="done" value=${trip.name || ""} placeholder=${auto} readOnly=${ro}
@@ -138,7 +139,22 @@ export function TripSheet({ t, v, airports = [], cities = [], newTrip = false, a
     ${!newTrip && !ro && (n > 0 || orphan > 0) && html`<div class="u2-clears">
       ${n > 0 && html`<button type="button" class="u2-btn is-quiet is-sm u2-clearall" onClick=${() => clearAll("all")}><${Icon} name="trash" size=${16} />고른 장소 ${n}곳 모두 지우기</button>`}
       ${orphan > 0 && html`<button type="button" class="u2-btn is-quiet is-sm u2-clearorphan" onClick=${() => clearAll("orphan")}><${Icon} name="trash" size=${16} />여행지 밖에서 고른 ${orphan}곳 지우기</button>`}
-    </div>`}`;
+    </div>`}
+    <${DestFinder} t=${t} v=${v} cities=${cities} regions=${regions} />`;
+}
+
+/**
+ * "목록에서 찾기" 단추(T-086): 시트를 펼침 높이로 올리고(v.find, app2가 82%로) 맨 아래 "모든 여행지"의 검색 칸으로 옮긴다.
+ * 검색 칸에 초점을 먼저 두고(누른 동작 안에서 해야 휴대폰 글자판이 뜬다) 목록 머리가 보이게 민다
+ */
+function goFinder(v) {
+  v.setFind(true);
+  const box = typeof document !== "undefined" ? document.getElementById("u2-finder") : null;
+  if (!box) return;
+  const input = box.querySelector("input[type=search]");
+  if (input) { try { input.focus({ preventScroll: true }); } catch { input.focus(); } }
+  const go = () => box.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(go); else go();
 }
 
 // ── 기간: 달력 띠 ──
@@ -225,49 +241,85 @@ function TasteRow({ categories = [], tastes = [], ro, onToggle }) {
     ${tc && html`<p class="u2-tip" role="status"><b>${tc.ko}</b> ${desc(tc)}</p>`}`;
 }
 
-// ── 여행지: 목록에서 찾기 ──
+// ── 여행지: 모든 여행지 ──
 /**
- * "목록에서 찾기"(문서 03 2판: 지도에서 고를 수 없는 섬 여행지도 고를 수 있게, 단계를 늘리지 않고 그 자리에서 펼친다).
- * 1판 S1의 여행지 목록·검색과 같은 결과(tripmodel.destSearch: filterDestinations 인기순, 검색어가 있으면 목록 밖 지자체 searchOthers). 종류(전체·도시·섬)로 거른다.
- * 줄: 이름·원어, 한 줄 소개(한국어 여행지 소개의 첫 문장), 표시(인기 · 취향에 맞는 도시 · 섬), 오른쪽 고르기(+)·뺌(✓). 고른 곳은 고른 순서 번호
+ * "모든 여행지"(T-086, D-087): 시트 맨 끝에 늘 펼쳐 둔 여행지 전체 목록. 어떤 여행지가 있는지 모르는 사람도 훑어보고 고르게 한다.
+ * 검색어가 없으면 자치 지방별로 묶는다(tripmodel.destGroups: 여행지가 많은 지방부터, 묶음 안은 인기순). 검색어가 있으면 1판 S1과 같은 결과를 인기순 한 줄로
+ * (tripmodel.destSearch: filterDestinations, 목록 밖 지자체 searchOthers). 종류(전체·도시·섬)로 거른다. "더 보기" 없이 모두 보인다.
+ * 줄: 이름·원어, 한 줄 소개(한국어 여행지 소개의 첫 문장), 표시(인기 · 취향에 맞는 도시 · 섬), 오른쪽 고르기(+)·뺌(✓). 고른 곳은 고른 순서 번호.
+ * 줄의 이름·소개를 누르면 그 자리 아래에 여행지 설명이 펼쳐진다(T-087, D-088. 한 목록에서 한 곳씩)
  */
-function DestFinder({ t, v, cities }) {
-  const [q, setQ] = useState(""), [kind, setKind] = useState("all"), [limit, setLimit] = useState(FIND_PAGE);
-  useEffect(() => { setLimit(FIND_PAGE); }, [q, kind]);
+function DestFinder({ t, v, cities, regions }) {
+  const [q, setQ] = useState(""), [kind, setKind] = useState("all"), [openId, setOpenId] = useState(null);
   const r = useMemo(() => destSearch(cities, { q, kind }), [cities, q, kind]);
+  const searching = !!q.trim();
+  const groups = useMemo(() => (searching ? [] : destGroups(r.list, regions)), [r, regions, searching]);
   const top = new Set(v.topIds);
-  const rows = r.list.slice(0, limit);
-  return html`<div class="u2-finder" id="u2-finder" role="region" aria-label="여행지 목록에서 찾기">
+  const row = (c, isTop = top.has(c.id)) => html`<${DestRow} key=${c.id} t=${t} v=${v} c=${c} top=${isTop} open=${openId === c.id} onOpen=${setOpenId} />`;
+  return html`<section class="u2-finder" id="u2-finder" aria-label="모든 여행지">
+    <h2 class="u2-pgt">모든 여행지<small>${r.list.length ? `${r.list.length.toLocaleString("ko-KR")}곳 · ${searching ? "인기순" : "지역별"}` : ""}</small></h2>
     <label class="u2-search"><${Icon} name="search" size=${18} />
       <input type="search" class="u2-search-in" placeholder="도시·섬 이름, 대표 명소" aria-label="여행지 검색(도시·섬 이름, 대표 명소)" enterkeyhint="search" value=${q} onInput=${(e) => setQ(e.currentTarget.value)} />
       ${q && html`<button type="button" class="u2-search-x" aria-label="검색어 지우기" onClick=${() => setQ("")}><${Icon} name="close" size=${16} /></button>`}</label>
     <div class="u2-lseg u2-kseg" role="group" aria-label="종류">${DEST_KINDS.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k ? "true" : "false"} onClick=${() => setKind(k)}><span>${label}</span></button>`)}</div>
-    <p class="u2-find-n">${r.list.length ? `${r.list.length.toLocaleString("ko-KR")}곳 · 인기순` : "조건에 맞는 여행지가 없습니다."}</p>
-    <ul class="u2-dl">${rows.map((c) => html`<${DestRow} key=${c.id} t=${t} v=${v} c=${c} top=${top.has(c.id)} />`)}</ul>
-    ${r.list.length > limit && html`<button type="button" class="u2-btn is-quiet is-sm u2-find-more" onClick=${() => setLimit(limit + FIND_PAGE)}>더 보기(${(r.list.length - limit).toLocaleString("ko-KR")}곳 남음)</button>`}
+    ${!r.list.length && html`<p class="u2-find-n">조건에 맞는 여행지가 없습니다.</p>`}
+    ${searching ? html`<ul class="u2-dl">${r.list.map(row)}</ul>`
+      : groups.map((g) => html`<section class="u2-rg" key=${g.id || "etc"} aria-label=${`${g.name} ${g.items.length}곳`}>
+        <h3 class="u2-rg-h">${g.name}<small>${g.items.length}곳</small></h3>
+        <ul class="u2-dl">${g.items.map(row)}</ul></section>`)}
     ${r.others.length > 0 && html`<section class="u2-find-others" aria-label="목록 밖 지자체"><h3 class="u2-pgt">목록 밖 지자체<small>${r.others.length}곳</small></h3>
       <p class="u2-small-note">여행지 목록에는 없지만 이름으로 찾은 곳입니다. 섬에 속한 곳은 섬 여행지에 포함되어 있고, 그 밖의 곳은 데이터가 적을 수 있습니다.</p>
-      <ul class="u2-dl">${r.others.map((c) => html`<${DestRow} key=${c.id} t=${t} v=${v} c=${c} top=${false} />`)}</ul></section>`}
-  </div>`;
+      <ul class="u2-dl">${r.others.map((c) => row(c, false))}</ul></section>`}
+  </section>`;
 }
 
-/** 여행지 줄 하나(목록에서 찾기) */
-function DestRow({ t, v, c, top }) {
+/** 여행지 줄 하나(모든 여행지). 이름·소개를 누르면 그 자리 아래에 여행지 설명(T-087). 보일 설명이 없으면 누를 수 없다 */
+function DestRow({ t, v, c, top, open = false, onOpen = null }) {
   const ref = useRef(null);
   const order = (t.plan.trip.cities || []).indexOf(c.id) + 1, on = order > 0;
   const name = destName(c), loc = localName(c), line = cityIntro(c);
   const inIsland = !c.dest && c.island ? t.cityById(c.island) : null;
   const tags = [isPopular(c) ? "인기" : "", top ? "취향에 맞는 도시" : "", isIsland(c) ? "섬" : "", !c.dest ? (inIsland ? `${destName(inIsland)}에 포함` : "목록 밖") : ""].filter(Boolean);
   const press = () => { const was = on; v.toggleCity(c.id); popAdd(ref.current, !was); };
-  return html`<li class=${"u2-dr" + (on ? " is-on" : "")}>
-    <span class="u2-dr-mk" aria-hidden="true">${on ? order : ""}</span>
-    <span class="u2-dr-tx">
-      <span class="u2-dr-nm"><b>${name}</b>${loc && html`<span class="u2-loc">${loc}</span>`}</span>
+  return html`<${DestLine} c=${c} t=${t} on=${on} order=${order} name=${name} open=${open} onOpen=${onOpen}
+    text=${html`<span class="u2-dr-nm"><b>${name}</b>${loc && html`<span class="u2-loc">${loc}</span>`}</span>
       ${line && html`<span class="u2-dr-ln">${line}</span>`}
-      ${tags.length > 0 && html`<span class="u2-dr-tg">${tags.join(" · ")}</span>`}
-    </span>
-    ${!v.ro && html`<button type="button" class="u2-add" ref=${ref} aria-pressed=${on ? "true" : "false"} aria-label=${`${name} ${on ? `${order}번째 여행지, 빼기` : "여행지로 고르기"}`} onClick=${press}><i><${Icon} name=${on ? "check" : "plus"} size=${18} /></i></button>`}
+      ${tags.length > 0 && html`<span class="u2-dr-tg">${tags.join(" · ")}</span>`}`}
+    add=${!v.ro && html`<button type="button" class="u2-add" ref=${ref} aria-pressed=${on ? "true" : "false"} aria-label=${`${name} ${on ? `${order}번째 여행지, 빼기` : "여행지로 고르기"}`} onClick=${press}><i><${Icon} name=${on ? "check" : "plus"} size=${18} /></i></button>`} />`;
+}
+/**
+ * 여행지 줄의 틀(모든 여행지·취향에 맞는 도시 공통, T-087): 왼쪽 표시(고른 순서), 가운데 글(누르면 펼침), 오른쪽 고르기 단추, 그 아래 펼친 설명.
+ * 설명(tripmodel.destDetail)이 비면 글은 누를 수 없는 칸으로 둔다
+ */
+function DestLine({ c, t, on, order, name, open, onOpen, text, add }) {
+  const d = onOpen && c ? destDetail(c, t.getPlace) : null;
+  const can = !!d && !d.empty;
+  const mk = html`<span class="u2-dr-mk" aria-hidden="true">${on ? order : ""}</span>`;
+  return html`<li class=${"u2-dr" + (on ? " is-on" : "") + (can && open ? " is-open" : "")}>
+    <div class="u2-drr">
+      ${can ? html`<button type="button" class="u2-drb" aria-expanded=${open ? "true" : "false"} aria-label=${`${name} 설명 ${open ? "접기" : "펼치기"}`} onClick=${() => onOpen(open ? null : c.id)}>
+          ${mk}<span class="u2-dr-tx">${text}</span><${Icon} name="chevDown" cls="u2-drb-chev" size=${16} /></button>`
+        : html`<div class="u2-drb">${mk}<span class="u2-dr-tx">${text}</span></div>`}
+      ${add}
+    </div>
+    ${can && html`<${Fold} open=${open} cls="u2-ex u2-dex"><${DestBody} name=${name} d=${d} /></${Fold}>`}
   </li>`;
+}
+/**
+ * 펼친 여행지 설명(T-087, D-088): 한국어 소개 전문, 대표 명소, 대표 음식, 아래에 생성 설명 표기·글 출처, 위키백과 링크, 라이선스 링크(장소 설명의 출처 줄과 같은 꼴, 문서 04 9절).
+ * 링크는 누를 때만 연다(D-083)
+ */
+function DestBody({ name, d }) {
+  return html`<div class="u2-ex-in" role="region" aria-label=${`${name} 설명`}><div class="u2-pb u2-db">
+    ${d.summary && html`<p class="u2-pb-sum">${d.summary}</p>`}
+    ${(d.highlights.length > 0 || d.food) && html`<dl class="u2-pb-facts">
+      ${d.highlights.length > 0 && html`<div class="u2-pb-fact"><dt>대표 명소</dt><dd>${d.highlights.join(" · ")}</dd></div>`}
+      ${d.food && html`<div class="u2-pb-fact"><dt>대표 음식</dt><dd>${d.food}</dd></div>`}
+    </dl>`}
+    ${d.gen && html`<p class="u2-pb-src">생성 설명(${d.gen.date || "날짜 없음"})${d.gen.confidence ? ` · 설명 신뢰도 ${d.gen.confidence}` : ""}${d.gen.links.length > 0 ? " · 글 출처 " : ""}${d.gen.links.map((l, i) => html`${i > 0 ? ", " : ""}<a key=${l.url} href=${l.url} target="_blank" rel="noopener">${l.label}</a>`)}</p>`}
+    ${d.wiki.length > 0 && html`<p class="u2-pb-src">위키백과 ${d.wiki.map((l, i) => html`${i > 0 ? " · " : ""}<a key=${l.url} href=${l.url} target="_blank" rel="noopener">${l.label}</a>`)}</p>`}
+    ${d.license && html`<p class="u2-pb-src u2-pb-lic">라이선스: <a href=${d.license.url} target="_blank" rel="noopener license" aria-label=${`${d.license.label} 라이선스 전문(새 창)`}>${d.license.label}</a></p>`}
+  </div></div>`;
 }
 /** + → ✓ 튐과 반짝임(시안 B2 toggleAdd. 장소 모드의 고르기와 같다). 빼기는 확인 시트를 거칠 수 있어 튀지 않는다 */
 function popAdd(btn, added) {
@@ -282,22 +334,20 @@ function popAdd(btn, added) {
 function TasteCities({ t, v }) {
   const cat = (id) => ((t.categories || []).find((c) => c.id === id) || {}).ko || id;
   const rows = tasteCityRows({ ranking: v.ranking, views: t.dViews || new Map(), tastes: t.plan.trip.tastes || [], cityById: t.cityById, catName: cat });
+  const [openId, setOpenId] = useState(null);
   return html`<section class="u2-tcs" aria-label="취향에 맞는 도시">
     <h2 class="u2-pgt">취향에 맞는 도시<small>${rows.length ? `고른 취향에 가장 잘 맞는 ${rows.length}곳 · 지도의 옅은 원` : ""}</small></h2>
-    ${rows.length ? html`<ul class="u2-dl">${rows.map((r) => html`<${TasteCityRow} key=${r.id} t=${t} v=${v} r=${r} />`)}</ul>` : html`<p class="u2-small-note">고른 취향에 드는 알려진 장소가 있는 여행지가 없습니다.</p>`}
+    ${rows.length ? html`<ul class="u2-dl">${rows.map((r) => html`<${TasteCityRow} key=${r.id} t=${t} v=${v} r=${r} open=${openId === r.id} onOpen=${setOpenId} />`)}</ul>` : html`<p class="u2-small-note">고른 취향에 드는 알려진 장소가 있는 여행지가 없습니다.</p>`}
   </section>`;
 }
-function TasteCityRow({ t, v, r }) {
+/** 취향에 맞는 도시 줄 하나. 이름·이유를 누르면 그 자리 아래에 여행지 설명(T-087) */
+function TasteCityRow({ t, v, r, open = false, onOpen = null }) {
   const ref = useRef(null);
   const order = (t.plan.trip.cities || []).indexOf(r.id) + 1, on = order > 0;
-  return html`<li class=${"u2-dr" + (on ? " is-on" : "")}>
-    <span class="u2-dr-mk" aria-hidden="true">${on ? order : ""}</span>
-    <span class="u2-dr-tx">
-      <span class="u2-dr-nm"><b>${r.name}</b>${r.local && html`<span class="u2-loc">${r.local}</span>`}</span>
-      ${r.reason && html`<span class="u2-dr-ln is-why" title=${r.reason}>${r.reason}</span>`}
-    </span>
-    ${!v.ro && html`<button type="button" class="u2-add" ref=${ref} aria-pressed=${on ? "true" : "false"} aria-label=${`${r.name} ${on ? `${order}번째 여행지, 빼기` : "여행지로 고르기"}${r.reason ? `. 이유: ${r.reason}` : ""}`} onClick=${() => { v.toggleCity(r.id); popAdd(ref.current, !on); }}><i><${Icon} name=${on ? "check" : "plus"} size=${18} /></i></button>`}
-  </li>`;
+  return html`<${DestLine} c=${t.cityById(r.id)} t=${t} on=${on} order=${order} name=${r.name} open=${open} onOpen=${onOpen}
+    text=${html`<span class="u2-dr-nm"><b>${r.name}</b>${r.local && html`<span class="u2-loc">${r.local}</span>`}</span>
+      ${r.reason && html`<span class="u2-dr-ln is-why" title=${r.reason}>${r.reason}</span>`}`}
+    add=${!v.ro && html`<button type="button" class="u2-add" ref=${ref} aria-pressed=${on ? "true" : "false"} aria-label=${`${r.name} ${on ? `${order}번째 여행지, 빼기` : "여행지로 고르기"}${r.reason ? `. 이유: ${r.reason}` : ""}`} onClick=${() => { v.toggleCity(r.id); popAdd(ref.current, !on); }}><i><${Icon} name=${on ? "check" : "plus"} size=${18} /></i></button>`} />`;
 }
 
 // ── 더 정하기: 공항과 여행 형태 ──

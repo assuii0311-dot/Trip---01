@@ -948,16 +948,29 @@ a { color: #1E63D6; }
 .ui2 .u2-fnote { margin: 0 0 6px 64px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .ui2 .u2-find { grid-column: 2; grid-row: 1; height: var(--tap); display: flex; align-items: center; }
 .ui2 .u2-find > span { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px 0 8px; border-radius: 16px; background: #fff; color: var(--blue); box-shadow: inset 0 0 0 1.5px rgba(65, 98, 124, .35); font-size: var(--fs-tag); font-weight: 700; white-space: nowrap; transition: background .25s, color .25s; }
-.ui2 .u2-find[aria-expanded="true"] > span { background: var(--blue); color: var(--on-blue); box-shadow: none; }
-.ui2 .u2-ex.u2-findfold, .ui2 .u2-ex.u2-morefold { margin: 0; }
-.ui2 .u2-finder { padding: 2px 0 12px; border-bottom: 1px solid var(--line); }
+.ui2 .u2-ex.u2-morefold { margin: 0; }
+/* 모든 여행지(T-086, D-087): 시트 맨 끝에 늘 펼친 목록. 검색어가 없으면 자치 지방별 묶음(머리: 지방 이름과 곳 수) */
+.ui2 .u2-finder { margin-top: 16px; padding-bottom: 12px; scroll-margin-top: 8px; }
+.ui2 .u2-rg { margin-top: 14px; }
+.ui2 .u2-rg-h { display: flex; align-items: baseline; gap: 6px; padding: 2px 0 4px; border-bottom: 1px solid var(--line); font-size: var(--fs-body); line-height: 22px; font-weight: 700; letter-spacing: -.01em; }
+.ui2 .u2-rg-h small { font-size: var(--fs-tag); font-weight: 500; color: var(--ink-2); }
+.ui2 .u2-rg .u2-dl { margin-top: 0; }
 .ui2 .u2-lseg.u2-kseg { grid-template-columns: auto auto auto; margin-top: 8px; }
 .ui2 .u2-find-n { margin-top: 6px; font-size: var(--fs-tag); color: var(--ink-2); }
-.ui2 .u2-find-more { margin-top: 8px; }
 .ui2 .u2-find-others { margin-top: 14px; }
-/* 여행지 줄(목록에서 찾기, 취향에 맞는 도시): 고른 순서 번호, 이름·원어, 한 줄 소개나 이유, 표시, 오른쪽 + / ✓ */
+/* 여행지 줄(모든 여행지, 취향에 맞는 도시): 고른 순서 번호, 이름·원어, 한 줄 소개나 이유, 표시, 오른쪽 + / ✓ */
 .ui2 .u2-dl { list-style: none; margin-top: 4px; }
-.ui2 .u2-dr { display: grid; grid-template-columns: 22px minmax(0, 1fr) var(--tap); column-gap: 8px; align-items: center; min-height: 56px; padding: 5px 0; border-bottom: 1px dashed var(--line); }
+/* 여행지 줄(T-087): 줄 = 위 칸(.u2-drr: 누르면 펼치는 글 + 고르기 단추) + 아래 펼친 여행지 설명(.u2-dex). 글 칸은 표시·글·꺾쇠 */
+.ui2 .u2-dr { border-bottom: 1px dashed var(--line); }
+.ui2 .u2-drr { display: grid; grid-template-columns: minmax(0, 1fr) var(--tap); column-gap: 4px; align-items: center; }
+.ui2 .u2-drb { display: grid; grid-template-columns: 22px minmax(0, 1fr) 16px; column-gap: 8px; align-items: center; width: 100%; min-width: 0; min-height: 56px; padding: 5px 0; text-align: left; }
+.ui2 div.u2-drb { grid-template-columns: 22px minmax(0, 1fr); }
+.ui2 .u2-drb-chev { color: var(--ink-2); transition: transform .35s var(--spring); }
+.ui2 .u2-drb[aria-expanded="true"] .u2-drb-chev { transform: rotate(180deg); color: var(--blue); }
+.ui2 .u2-ex.u2-dex { margin: 0 0 0 22px; }
+.ui2 .u2-ex.u2-dex.is-open { margin-bottom: 10px; }
+.ui2 .u2-dex .u2-ex-in { border-radius: 3px 10px 10px 10px; box-shadow: inset 3px 0 0 var(--blue), inset 0 0 0 1.5px rgba(65, 98, 124, .3); }
+.ui2 .u2-db .u2-pb-facts { margin-bottom: 4px; }
 .ui2 .u2-dr-mk { justify-self: center; width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--blue); display: grid; place-items: center; font-size: var(--fs-label); line-height: 1; font-weight: 700; color: var(--on-blue); font-variant-numeric: tabular-nums; }
 .ui2 .u2-dr.is-on .u2-dr-mk { width: 22px; height: 22px; background: var(--blue); box-shadow: none; }
 .ui2 .u2-dr-tx { min-width: 0; display: flex; flex-direction: column; }
@@ -1021,6 +1034,7 @@ a { color: #1E63D6; }
 .ui2.is-w2 .u2-sheet { right: var(--pad); top: var(--pad); bottom: var(--pad); width: var(--pw); }
 .ui2.is-w2 .u2-sheet .u2-seg { margin: calc(var(--fab-top) - var(--pad)) calc(var(--gut) + var(--tap) + 8px - var(--pad)) 12px var(--gut); }
 .ui2.is-w2 .u2-sheet > .u2-scroll:first-child { padding-top: calc(var(--fab-top) + var(--tap) - var(--pad)); } /* 모드 단추가 없을 때(새 여행) 메뉴 단추 아래부터 */
+.ui2.is-w2 .u2-finder { scroll-margin-top: calc(var(--fab-top) + var(--tap) - var(--pad) + 8px); } /* "목록에서 찾기"로 내려갈 때 검색칸이 판 모서리의 메뉴 단추에 가리지 않게(T-086) */
 .ui2.is-w2 .u2-fab-trip { max-width: calc(100% - var(--pw) - var(--pad) - var(--gap) - 2 * var(--gut)); }
 .ui2.is-w2 .u2-toastwrap { right: calc(var(--pw) + var(--pad) + var(--gap) + var(--gut)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); }
 @media (max-width: 760px) { .ui2.is-w2 .u2-compass { display: none; } } /* 지도 열이 좁으면 장식인 나침반을 감춰 지도 아래 줄의 단추·출처와 겹치지 않게 */

@@ -306,9 +306,9 @@ export function App2({ data, loader }) {
   // --- 시트 내용 ---
   let sheetLabel = "여행 일정", frac = SHEET_RULE.base, fit = false, body, footer = null;
   if (tripOpen) {
-    // 여행 만들기·고치기(T-078 7단계): 시트는 62%, "더 정하기"나 "목록에서 찾기"를 펼치면 82%(문서 04 4절, 펼침 최대 82%)
+    // 여행 만들기·고치기(T-078 7단계): 시트는 62%, "더 정하기"를 펼치거나 "목록에서 찾기"를 누르면 82%(문서 04 4절, 펼침 최대 82%. T-086: "목록에서 찾기"는 맨 아래 "모든 여행지"로 내려간다)
     sheetLabel = newTrip ? "새 여행 만들기" : "여행 고치기"; frac = tv.more || tv.find ? SHEET_RULE.open : SHEET_RULE.base;
-    body = html`<${TripSheet} t=${t} v=${tv} airports=${data.airports || []} cities=${data.cities} newTrip=${newTrip} ask=${ask} />`;
+    body = html`<${TripSheet} t=${t} v=${tv} airports=${data.airports || []} cities=${data.cities} regions=${data.regions || []} newTrip=${newTrip} ask=${ask} />`;
     if (t.canEdit) footer = html`<${TripFooter} t=${t} onMake=${makeTrip} />`;
   } else if (nav.mode === "plan" && day) {
     // 하루 일정은 내용에 맞추되 최대 66%, 장소를 펼치면 내용에 맞추되 최대 82%(문서 04 4절). 접으면 66%로 돌아간다

@@ -1,5 +1,5 @@
 // 2판 여행 만들기·고치기 시트에 보일 값을 만드는 순수 함수(T-078 7단계). docs/03-screen-flow.md 2판 "여행 만들기·고치기 시트"·4.2~4.4, docs/04-design-rules.md 2판 5절·10절.
-// 달력 띠(주 단위 줄, 두 번 눌러 범위), 기간 글, 여행지 후보(지도의 도시 점), 취향에 맞는 도시와 이유, "목록에서 찾기"의 검색, "더 정하기"의 요약 줄, 맨 아래 단추의 동작.
+// 달력 띠(주 단위 줄, 두 번 눌러 범위), 기간 글, 여행지 후보(지도의 도시 점), 취향에 맞는 도시와 이유, "모든 여행지" 목록의 검색과 지역 묶음, "더 정하기"의 요약 줄, 맨 아래 단추의 동작.
 // 1판에서 복사(T-078): screens/s1_input.js의 예산·식사 선택지와 기본값, 여행지 목록·검색(util/destinations.js의 함수를 그대로 쓴다), 취향 추천 이유의 글(D-059).
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_trip.test.js
 import { destinationList, filterDestinations, searchOthers, tasteReasons, isPopular } from "../util/destinations.js";
@@ -7,6 +7,7 @@ import { destName, isIsland } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { dateParts, periodTitle, localName } from "./model.js";
 import { cityIntro } from "./placesmodel.js";
+import { LICENSES } from "./placemodel.js";
 import { validateTrip } from "../state/store.js";
 
 /** 기간 한도(일). state/store.js validateTrip과 같은 값(1~30일) */
@@ -16,10 +17,18 @@ export const CAL_WEEKS = 56;
 /** 1판 S1에서 복사(T-078): 예산 수준과 식사 형태의 선택지 */
 export const BUDGET = [["low", "저가"], ["mid", "중가"], ["high", "고가"]];
 export const MEALS = [["light", "가볍게"], ["normal", "보통"], ["drink", "반주"], ["snack", "간식 포함"]];
-/** "목록에서 찾기"의 종류 거르기(1판 S1의 전체·도시·섬) */
+/** "모든 여행지" 목록의 종류 거르기(1판 S1의 전체·도시·섬) */
 export const DEST_KINDS = [["all", "전체"], ["city", "도시"], ["island", "섬"]];
-/** "목록에서 찾기"가 한 번에 보이는 줄 수. 추정: 시트 안에서 밀어 보기에 무리 없는 길이. "더 보기"로 늘린다 */
-export const FIND_PAGE = 30;
+/**
+ * 자치 지방(regions.json.gz의 community)의 한글 이름(T-086, D-087). 기준 데이터에는 현지어 이름만 있다.
+ * 장소 설명(places_ko.jsonl, 2026-12-07)에서 가장 많이 쓰인 꼴을 따랐다. 발렌시아주(4회)/발렌시아 지방(3회), 무르시아 지방(5회)/무르시아주(1회)는 쓰임이 적어 기준이 약하다(추정).
+ * 여행지가 있는 17곳만 적었다. 없는 곳은 현지어 이름으로 보인다
+ */
+export const REGION_KO = {
+  Q5705: "카탈루냐", Q5783: "안달루시아", Q5720: "발렌시아주", Q5813: "카나리아 제도", Q5739: "카스티야 이 레온", Q3908: "갈리시아",
+  Q4040: "아라곤", Q5756: "마드리드 자치주", Q3995: "바스크 지방", Q107356467: "발레아레스 제도", Q3934: "아스투리아스", Q5777: "에스트레마두라",
+  Q3946: "칸타브리아", Q5748: "카스티야라만차", Q5727: "라 리오하", Q4018: "나바라", Q5772: "무르시아 지방",
+};
 
 const DAY_MS = 86400000;
 const utc = (iso) => { const p = dateParts(iso); return p ? Date.UTC(p.y, p.m - 1, p.d) : NaN; };
@@ -159,12 +168,70 @@ export function tasteCityRows({ ranking, views = new Map(), tastes = [], cityByI
 }
 
 /**
- * "목록에서 찾기"(1판 S1 여행지 목록·검색과 같은 결과): 여행지 목록을 이름·대표 명소로 거르고(filterDestinations, 인기순 그대로),
+ * "모든 여행지" 목록(1판 S1 여행지 목록·검색과 같은 결과): 여행지 목록을 이름·대표 명소로 거르고(filterDestinations, 인기순 그대로),
  * 검색어가 있으면 목록 밖 지자체(searchOthers)도 찾는다. 돌려주는 값: {list: [도시 레코드], others: [도시 레코드]}
  */
 export function destSearch(cities = [], { q = "", kind = "all" } = {}) {
   const list = filterDestinations(destinationList(cities), { q, kind });
   return { list, others: (q || "").trim() ? searchOthers(cities, q) : [] };
+}
+
+/**
+ * "모든 여행지" 목록의 지역 묶음(T-086, D-087): 여행지를 자치 지방(region.community)별로 묶는다.
+ * 묶음은 여행지가 많은 지방부터(같으면 한글 이름 가나다순), 묶음 안은 받은 순서(destSearch의 인기순) 그대로.
+ * 지방이 없는 여행지는 맨 뒤 "그 밖" 묶음. regions: regions.json.gz의 목록(한글 이름이 REGION_KO에 없을 때 현지어 이름을 쓴다).
+ * 돌려주는 값: [{id, name, items}]
+ */
+export function destGroups(list = [], regions = []) {
+  const by = new Map();
+  for (const c of list) {
+    const id = c.region?.community || "";
+    if (!by.has(id)) by.set(id, []);
+    by.get(id).push(c);
+  }
+  const nameOf = (id) => {
+    if (!id) return "그 밖";
+    if (REGION_KO[id]) return REGION_KO[id];
+    const r = (regions || []).find((x) => x.id === id);
+    return (r && (r.n?.ko || r.n?.local || r.n?.es)) || id;
+  };
+  return [...by.entries()].map(([id, items]) => ({ id, name: nameOf(id), items }))
+    .sort((a, b) => (!a.id) - (!b.id) || b.items.length - a.items.length || a.name.localeCompare(b.name, "ko"));
+}
+
+/** 출처 주소의 위키 종류(en.wikivoyage.org → "wikivoyage"). 위키가 아니면 "웹" */
+const wikiKind = (url) => ((/^https?:\/\/[a-z-]+\.(wiki[a-z]+)\.org\//.exec(url || "") || [])[1]) || "웹";
+
+/**
+ * 여행지 설명 펼침(T-087, D-088): 여행지 줄(모든 여행지·취향에 맞는 도시)을 누르면 그 자리 아래에 보이는 내용.
+ * c: 도시 레코드(data/dest.js가 E5 여행지 소개를 c.ko로 붙인 것). getPlace(id): 1등급 장소(main.js applyPlaceKo로 한국어 이름이 붙은 것).
+ * - summary: 한국어 여행지 소개 전문(E5). 줄에는 첫 문장만 보인다(placesmodel.cityIntro)
+ * - highlights: 대표 명소 이름(c.hl, 데이터 순서). 장소 데이터의 이름(placeName: 한국어 → 원어) → c.hl의 이름(한국어 → 원어 → 영어). 같은 이름은 한 번
+ * - food: 대표 음식(E5)
+ * - gen: 생성 설명 표기 {date, confidence, links: [{label, url}]}(소개·음식의 글 출처. 장소 설명의 genNoteView와 같은 꼴). 소개가 없으면 null
+ * - wiki: 위키백과 링크(한국어 → 영어, 누를 때만 여는 링크, D-083). 장소 설명의 baseSourceView와 같은 주소 꼴
+ * - license: 한국어 생성 글(위키보야지·위키백과 바탕)이 있으면 CC BY-SA 4.0 원문 링크(D-078 E5), 없으면 null
+ * - empty: 보일 것이 없으면 참(줄을 펼칠 수 없게 한다)
+ * 인구·공항 거리 칸은 두지 않는다(D-078 E18. 인구는 소개 글 안에만 있다)
+ */
+export function destDetail(c, getPlace = () => null) {
+  if (!c) return null;
+  const ko = c.ko || {};
+  const text = (s) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim() : "");
+  const summary = text(ko.summary), food = text(ko.food);
+  const highlights = [];
+  for (const h of c.hl || []) {
+    const p = h && h.id ? getPlace(h.id) : null, n = (h && h.n) || {};
+    const pn = p ? placeName(p) : "";
+    const nm = (pn && pn !== p.id ? pn : "") || n.ko || n.local || n.en || "";
+    if (nm && !highlights.includes(nm)) highlights.push(nm);
+  }
+  const links = (ko.sources || []).filter((s) => s && s.url).map((s) => ({ label: `${s.lang || ""}.${wikiKind(s.url)} · ${s.title || s.url}`, url: s.url }));
+  const gen = summary || food ? { date: ko.generated || "", confidence: ko.confidence || "", links } : null;
+  const w = c.wiki || {};
+  const wiki = [["ko", w.ko], ["en", w.en]].filter(([, title]) => title).map(([lang, title]) => ({ label: `${lang}.wikipedia`, url: `https://${lang}.wikipedia.org/wiki/` + encodeURIComponent(title) }));
+  const license = gen ? { key: "bysa", ...LICENSES.bysa } : null;
+  return { summary, highlights, food, gen, wiki, license, empty: !summary && !highlights.length && !food };
 }
 
 /** 공항 짧은 표기: 코드(없으면 영문 도시명, 목록에 없는 값은 그 값) */
