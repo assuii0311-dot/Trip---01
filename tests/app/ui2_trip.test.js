@@ -1,9 +1,9 @@
 // 2판 여행 만들기·고치기 시트의 순수 함수(T-078 7단계): 달력 띠, 두 번 눌러 범위, 기간 글, 조사, 여행지 후보, 취향에 맞는 도시와 이유,
-// 목록에서 찾기(1판 S1과 같은 결과), 더 정하기 요약, 입력 확인, 맨 아래 단추의 동작, 여행지 고르기 지도 장면
+// 모든 여행지 목록(1판 S1과 같은 검색 결과, 자치 지방 묶음 T-086), 여행지 설명 펼침(T-087), 더 정하기 요약, 입력 확인, 맨 아래 단추의 동작, 여행지 고르기 지도 장면
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DAYS, BUDGET, MEALS, addDays, dayDiff, weekStart, localToday, calendarWeeks, weekIndexOf, rowMonthDay, monthCaption, dateLabel, pickDay, nightsDays, periodText, josa,
-  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT } from "../../app/src/ui2/tripmodel.js";
+  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT } from "../../app/src/ui2/tripmodel.js";
 import { pickScene, PICK_FRAME_M } from "../../app/src/ui2/mapmodel.js";
 import { destinationList, filterDestinations, searchOthers, tasteRanking, destViews, tasteReasons } from "../../app/src/util/destinations.js";
 import { emptyTrip, validateTrip } from "../../app/src/state/store.js";
@@ -119,7 +119,7 @@ test("취향에 맞는 도시: tasteRanking의 상위(취향 순서)와 1판과 
   assert.deepEqual(tasteTopIds(new Map()), []);
 });
 
-test("목록에서 찾기: 1판 S1의 filterDestinations·searchOthers와 같은 결과", () => {
+test("모든 여행지 검색: 1판 S1의 filterDestinations·searchOthers와 같은 결과", () => {
   for (const [q, kind] of [["", "all"], ["", "island"], ["", "city"], ["toledo", "all"], ["테네", "all"], ["alcal", "all"]]) {
     const r = destSearch(CITIES, { q, kind });
     assert.deepEqual(r.list.map((c) => c.id), filterDestinations(destinationList(CITIES), { q, kind }).map((c) => c.id));
@@ -127,6 +127,70 @@ test("목록에서 찾기: 1판 S1의 filterDestinations·searchOthers와 같은
   }
   assert.deepEqual(destSearch(CITIES, { kind: "island" }).list.map((c) => c.id), ["Q8828", "Q40846"]);
   assert.deepEqual(destSearch(CITIES, { q: "alcal" }).others.map((c) => c.id), ["Q190547"]);
+});
+
+test("모든 여행지의 지역 묶음(T-086, D-087): 여행지가 많은 지방부터, 묶음 안은 받은 순서, 이름은 한글 표 → 현지어 → 그 밖", () => {
+  // 고정 입력: data/cities.json.gz의 region.community(Q2807 마드리드·Q5836 톨레도 등)를 옮겼다. Qx는 표에 없는 지방을 흉내 낸 값
+  const R = (c, community) => ({ ...c, region: community ? { community } : undefined });
+  const list = [R(MADRID, "Q5756"), R(TENERIFE, "Q5813"), R(MALLORCA, "Q107356467"), R(TOLEDO, "Q5748"), R(SEGOVIA, "Q5739"), R(ALCALA, "Q5756"), R(LAGUNA, "Qx"), R({ id: "Qnone", n: {} }, "")];
+  const regions = [{ id: "Qx", kind: "community", n: { local: "Melilla" } }];
+  const g = destGroups(list, regions);
+  assert.deepEqual(g.map((x) => [x.name, x.items.map((c) => c.id)]), [
+    ["마드리드 자치주", ["Q2807", "Q190547"]], // 2곳이라 먼저, 받은 순서 그대로
+    ["발레아레스 제도", ["Q8828"]], ["카나리아 제도", ["Q40846"]], ["카스티야 이 레온", ["Q15681"]], ["카스티야라만차", ["Q5836"]], ["Melilla", ["Qlaguna"]], // 1곳씩은 이름순(한글 정렬에서 로마자는 한글 뒤)
+    ["그 밖", ["Qnone"]], // 지방이 없으면 맨 뒤
+  ]);
+  assert.deepEqual(destGroups([], regions), []);
+  // 표: 여행지가 있는 17개 지방(data/cities.json.gz 2026-11-25, 여행지 111곳 모두 지방 정보가 있다)
+  assert.equal(Object.keys(REGION_KO).length, 17);
+  assert.equal(REGION_KO.Q5705, "카탈루냐");
+});
+
+// 고정 입력(T-087): data/cities.json.gz의 톨레도(대표 명소 hl·위키백과 wiki)와 data/e5/destinations.json.gz의 톨레도 소개(2026-11-14 생성).
+// 대표 명소의 장소 데이터 이름은 places_tier1 + E5 이름(data/e5/index.json names)을 붙인 값(main.js applyPlaceKo)
+const TOLEDO_FULL = {
+  id: "Q5836", n: { ko: "톨레도", local: "Toledo", es: "Toledo", en: "Toledo" }, dest: { tier: 2, rank: 21 },
+  hl: [{ id: "Q1123180", n: { ko: "톨레도 대성당", en: "Toledo Cathedral", local: "catedral de Toledo" } },
+    { id: "Q1568115", n: { en: "Synagogue of Santa María la Blanca", local: "Sinagoga de Santa María la Blanca" } },
+    { id: "Q3848124", n: { ko: "엘 그레코 박물관", en: "El Greco Museum", local: "Museo del Greco" } }],
+  wiki: { es: "Toledo", en: "Toledo, Spain", ko: "톨레도" },
+  ko: { summary: "톨레도는 카스티야라만차에 있는 역사 도시로 타호강(Tagus) 위 언덕에 자리하며 1986년 유네스코 세계유산이 됐다. 기원전 192년 무렵 로마가 점령한 뒤 서고트와 이슬람 통치를 거쳐 1085년 재정복됐다. 1500년대 중반 왕실이 마드리드로 옮기기 전까지 스페인 제국의 수도였다.",
+    sources: [{ title: "Toledo", lang: "en", url: "https://en.wikivoyage.org/wiki/Toledo", license: "CC BY-SA 4.0" }], confidence: "보통", generated: "2026-11-14", food: "마사판(아몬드 과자)" },
+};
+const TOLEDO_PLACES = new Map([
+  ["Q1123180", { id: "Q1123180", n: { ko: "톨레도 대성당", local: "catedral de Toledo", en: "Toledo Cathedral" } }],
+  ["Q1568115", { id: "Q1568115", n: { ko: "산타 마리아 라 블랑카 시너고그", local: "Sinagoga de Santa María la Blanca", ko_src: "generated" } }],
+  ["Q3848124", { id: "Q3848124", n: { ko: "엘 그레코 박물관", local: "Museo del Greco" } }],
+]);
+
+test("여행지 설명 펼침(T-087, D-088): 소개 전문, 대표 명소(장소 데이터의 한국어 이름 → 대표 명소의 원어), 음식, 생성 설명 표기, 위키백과, 라이선스", () => {
+  const d = destDetail(TOLEDO_FULL, (id) => TOLEDO_PLACES.get(id) || null);
+  assert.equal(d.summary, TOLEDO_FULL.ko.summary); // 줄의 한 줄 소개(첫 문장)와 달리 전문
+  assert.deepEqual(d.highlights, ["톨레도 대성당", "산타 마리아 라 블랑카 시너고그", "엘 그레코 박물관"]);
+  assert.equal(d.food, "마사판(아몬드 과자)");
+  assert.deepEqual(d.gen, { date: "2026-11-14", confidence: "보통", links: [{ label: "en.wikivoyage · Toledo", url: "https://en.wikivoyage.org/wiki/Toledo" }] });
+  assert.deepEqual(d.wiki, [
+    { label: "ko.wikipedia", url: "https://ko.wikipedia.org/wiki/%ED%86%A8%EB%A0%88%EB%8F%84" },
+    { label: "en.wikipedia", url: "https://en.wikipedia.org/wiki/Toledo%2C%20Spain" },
+  ]);
+  assert.deepEqual(d.license, { key: "bysa", label: "CC BY-SA 4.0", url: "https://creativecommons.org/licenses/by-sa/4.0/" });
+  assert.equal(d.empty, false);
+  // 장소 데이터가 없으면 대표 명소의 이름(한국어 → 원어), 같은 이름은 한 번
+  const noPlaces = destDetail({ ...TOLEDO_FULL, hl: [...TOLEDO_FULL.hl, TOLEDO_FULL.hl[0]] });
+  assert.deepEqual(noPlaces.highlights, ["톨레도 대성당", "Sinagoga de Santa María la Blanca", "엘 그레코 박물관"]);
+  // 음식·위키백과가 없는 곳, 위키백과 글 출처가 더 있는 곳(루고: 음식 줄의 출처가 es.wikipedia)
+  const lugo = destDetail({ id: "Q11125", hl: [], ko: { summary: "루고는 갈리시아의 도시다.", generated: "2026-11-14",
+    sources: [{ title: "Lugo", lang: "en", url: "https://en.wikivoyage.org/wiki/Lugo" }, { title: "Lugo", lang: "es", url: "https://es.wikipedia.org/wiki/Lugo", for: "food" }] } });
+  assert.equal(lugo.food, "");
+  assert.deepEqual(lugo.wiki, []);
+  assert.deepEqual(lugo.gen.links.map((l) => l.label), ["en.wikivoyage · Lugo", "es.wikipedia · Lugo"]);
+  assert.equal(lugo.gen.confidence, "");
+  // 소개도 대표 명소도 음식도 없으면 펼칠 것이 없다(목록 밖 지자체 등). 라이선스·생성 표기도 없다
+  const bare = destDetail({ id: "Qx", n: { es: "X" }, wiki: { en: "X" } });
+  assert.equal(bare.empty, true);
+  assert.equal(bare.gen, null);
+  assert.equal(bare.license, null);
+  assert.equal(destDetail(null), null);
 });
 
 test("더 정하기 요약: 공항 없음과 기본 여행 형태, 공항·시각을 정한 뒤", () => {

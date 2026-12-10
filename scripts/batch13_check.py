@@ -131,7 +131,8 @@ def main():
             pg.click(".u2-find"); pg.wait_for_selector(".u2-finder input[type=search]", timeout=5000)
             pg.fill(".u2-finder input[type=search]", "마요르카"); pg.wait_for_timeout(600)
             before_sel = len(plan()["selection"])
-            pg.locator(".u2-dr.is-on .u2-add").first.click()
+            # 모든 여행지 목록 안에서 찾는다(T-086: 목록이 시트 맨 끝으로 가서, 범위가 없으면 위쪽 "취향에 맞는 도시"의 고른 줄이 먼저 잡힌다)
+            pg.locator(".u2-finder .u2-dr.is-on .u2-add").first.click()
             pg.wait_for_selector(".u2-confirm", timeout=15000); ask = pg.locator(".u2-confirm").inner_text().replace("\n", " ")
             pg.screenshot(path=str(shots / "b13_3_remove_dest.png")); pg.locator(".u2-confirm button:text-is('빼기')").click(); pg.wait_for_timeout(1200)
             pl = plan(); left = [i for i in seed["mallorca"] if i in pl["selection"]]
