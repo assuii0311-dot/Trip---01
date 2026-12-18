@@ -27,6 +27,16 @@ def test_validate_accepts_full_row_and_names_each_problem():
     assert len(norec.validate({})) == 6
 
 
+def test_kinds_are_four_and_not_single_is_exported_like_the_others():
+    """종류는 넷이다(E1 4절 18항, D-093). 한 곳이 아닌 이름(not_single)도 검사를 통과하고 그대로 내보낸다."""
+    assert norec.KINDS == ("closed", "not_sight", "not_single", "gone")
+    camino = {**ZARZUELA, "id": "Q41150", "kind": "not_single", "note": "순례길 전체"}
+    assert norec.validate(camino) == []
+    obj, rep = norec.export([camino, RAE], {"Q41150", "Q11993457"})
+    assert obj["items"]["Q41150"] == {"kind": "not_single", "note": "순례길 전체", "basis": "자료"}
+    assert obj["items"]["Q11993457"]["kind"] == "not_sight" and rep["invalid"] == []
+
+
 def test_export_sorts_by_id_and_keeps_only_app_fields():
     obj, rep = norec.export([ZARZUELA, RAE], KNOWN)
     assert list(obj["items"]) == ["Q11993457", "Q604921"]
@@ -84,6 +94,8 @@ def test_repo_table_is_valid_and_data_file_is_its_export():
     rows = table["rows"]
     assert [r["id"] for r in rows if norec.validate(r)] == []
     assert len({r["id"] for r in rows}) == len(rows)
+    # 한 곳이 아닌 이름의 사유는 화면의 머리말("한 곳을 가리키는 이름이 아닙니다")과 겹치는 말로 시작하지 않는다(D-093)
+    assert [r["id"] for r in rows if r["kind"] == "not_single" and r["note"].startswith("한 곳이 아니라")] == []
     reviewed = set(table["reviewed"]["ids"])
     assert not rows or table["reviewed"]["date"]  # 줄이 있으면 검수한 날짜가 있다
     assert len(reviewed) == len(table["reviewed"]["ids"])
@@ -135,7 +147,7 @@ def test_highlight_fixes_repick_with_the_same_rule_and_skip_cities_that_do_not_r
 
 def test_export_adds_hl_only_when_places_and_cities_are_given():
     cities = [{"id": "Q14314", "hl": HL(CAMINO, CATHEDRAL, HOSPITAL)}]
-    row = {**ZARZUELA, "id": "Q41150", "kind": "not_sight", "note": "한 곳이 아니라 순례길 전체"}
+    row = {**ZARZUELA, "id": "Q41150", "kind": "not_single", "note": "순례길 전체"}
     known = {p["id"] for p in SANTIAGO_PLACES}
     obj, rep = norec.export([row], known, places=SANTIAGO_PLACES, cities=cities)
     assert obj["hl"] == {"Q14314": HL(CATHEDRAL, HOSPITAL, GOZO)} and rep["hl"] == 1 and rep["hl_mismatch"] == []

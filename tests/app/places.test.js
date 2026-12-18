@@ -75,11 +75,21 @@ test("applyNorec: 추천 제외 표의 장소에만 norec을 붙이고 입력은
   assert.equal(applyNorec(P, { format: "trip01-norec", items: {} }).every((p, i) => p === P[i]), true);
 });
 test("norecNote/norecShort: 상세의 사유 한 줄과 목록·일정의 짧은 말, 근거가 추정이면 (추정) (D-090)", () => {
-  assert.deepEqual(Object.keys(NOREC_LEAD), ["closed", "not_sight", "gone"]); assert.deepEqual(Object.keys(NOREC_SHORT), Object.keys(NOREC_LEAD));
+  assert.deepEqual(Object.keys(NOREC_LEAD), ["closed", "not_sight", "not_single", "gone"]); assert.deepEqual(Object.keys(NOREC_SHORT), Object.keys(NOREC_LEAD));
   assert.equal(norecNote({ norec: { kind: "closed", note: "스페인 왕실의 사저", basis: "자료" } }), "일반 관람이 안 되는 곳입니다 · 스페인 왕실의 사저");
   assert.equal(norecNote({ norec: { kind: "not_sight", note: "언어 규범 기관", basis: "추정" } }), "볼거리로 운영하는 곳이 아닙니다 · 언어 규범 기관 (추정)");
   assert.equal(norecNote({ norec: { kind: "gone", note: "", basis: "자료" } }), "지금은 없는 곳입니다");
   assert.equal(norecNote(P[0]), ""); assert.equal(norecNote(null), ""); assert.equal(norecNote({ norec: { kind: "ask" } }), "");
   assert.equal(norecShort({ norec: { kind: "closed" } }), "일반 관람 불가"); assert.equal(norecShort({ norec: { kind: "not_sight" } }), "볼거리가 아님"); assert.equal(norecShort({ norec: { kind: "gone" } }), "지금은 없는 곳");
   assert.equal(norecShort(P[0]), ""); assert.equal(norecShort(undefined), "");
+});
+test("한 곳이 아닌 이름(not_single): 제외 장소로 붙고 볼거리가 아닌 곳과 말을 따로 쓴다 (D-093)", () => {
+  const camino = { id: "Q41150", n: { ko: "산티아고 순례길" } };
+  const file = { format: "trip01-norec", version: 1, items: { Q41150: { kind: "not_single", note: "순례길 전체", basis: "자료" } } };
+  const [out] = applyNorec([camino], file);
+  assert.deepEqual(out.norec, { kind: "not_single", note: "순례길 전체", basis: "자료" });
+  assert.equal(norecNote(out), "한 곳을 가리키는 이름이 아닙니다 · 순례길 전체"); assert.equal(norecShort(out), "한 곳이 아님");
+  // 볼거리가 아닌 곳의 말("볼거리가 아님")과 겹치지 않는다
+  assert.notEqual(NOREC_SHORT.not_single, NOREC_SHORT.not_sight); assert.notEqual(NOREC_LEAD.not_single, NOREC_LEAD.not_sight);
+  assert.equal(new Set(Object.values(NOREC_SHORT)).size, 4); assert.equal(new Set(Object.values(NOREC_LEAD)).size, 4);
 });

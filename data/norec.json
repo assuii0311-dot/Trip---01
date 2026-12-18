@@ -4,13 +4,13 @@
  "generated": "2026-12-18",
  "items": {
   "Q1029584": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 순례길 전체",
+   "kind": "not_single",
+   "note": "순례길 전체",
    "basis": "자료"
   },
   "Q10588848": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 여러 건물을 묶은 이름",
+   "kind": "not_single",
+   "note": "여러 건물을 묶은 이름",
    "basis": "자료"
   },
   "Q108732505": {
@@ -74,13 +74,13 @@
    "basis": "자료"
   },
   "Q1501940": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 옛 로마 도시 전체",
+   "kind": "not_single",
+   "note": "옛 로마 도시 전체",
    "basis": "자료"
   },
   "Q15233334": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 여러 유적을 묶은 이름",
+   "kind": "not_single",
+   "note": "여러 유적을 묶은 이름",
    "basis": "자료"
   },
   "Q15307574": {
@@ -89,13 +89,13 @@
    "basis": "자료"
   },
   "Q15544905": {
-   "kind": "not_sight",
+   "kind": "not_single",
    "note": "장소가 아니라 성모의 호칭",
    "basis": "자료"
   },
   "Q1583842": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 옛 로마 도시 전체",
+   "kind": "not_single",
+   "note": "옛 로마 도시 전체",
    "basis": "자료"
   },
   "Q17385214": {
@@ -139,7 +139,7 @@
    "basis": "자료"
   },
   "Q2284354": {
-   "kind": "not_sight",
+   "kind": "not_single",
    "note": "건물이 아니라 수도 공동체",
    "basis": "자료"
   },
@@ -159,8 +159,8 @@
    "basis": "자료"
   },
   "Q2684344": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 여러 곳의 바위 그림을 묶은 이름",
+   "kind": "not_single",
+   "note": "여러 곳의 바위 그림을 묶은 이름",
    "basis": "자료"
   },
   "Q2742602": {
@@ -169,13 +169,13 @@
    "basis": "자료"
   },
   "Q2836834": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 지방 전체의 해안",
+   "kind": "not_single",
+   "note": "지방 전체의 해안",
    "basis": "자료"
   },
   "Q3119914": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 여러 유적을 묶은 이름",
+   "kind": "not_single",
+   "note": "여러 유적을 묶은 이름",
    "basis": "자료"
   },
   "Q3183461": {
@@ -199,13 +199,13 @@
    "basis": "자료"
   },
   "Q39081159": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 순례길 묶음(세계유산 이름)",
+   "kind": "not_single",
+   "note": "순례길 여럿을 묶은 세계유산 이름",
    "basis": "자료"
   },
   "Q41150": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 순례길 전체",
+   "kind": "not_single",
+   "note": "순례길 전체",
    "basis": "자료"
   },
   "Q4254012": {
@@ -219,8 +219,8 @@
    "basis": "자료"
   },
   "Q4894452": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 시립 박물관들을 묶은 조직",
+   "kind": "not_single",
+   "note": "시립 박물관들을 묶은 조직",
    "basis": "자료"
   },
   "Q5028466": {
@@ -229,7 +229,7 @@
    "basis": "자료"
   },
   "Q56223838": {
-   "kind": "not_sight",
+   "kind": "not_single",
    "note": "장소가 아니라 문서 유물",
    "basis": "자료"
   },
@@ -239,8 +239,8 @@
    "basis": "자료"
   },
   "Q5664252": {
-   "kind": "not_sight",
-   "note": "대부분 없어진 옛 궁전(남은 곳은 따로 있음)",
+   "kind": "gone",
+   "note": "옛 궁전(남은 목욕탕 유적은 따로 있음)",
    "basis": "자료"
   },
   "Q5664267": {
@@ -314,7 +314,7 @@
    "basis": "자료"
   },
   "Q6135173": {
-   "kind": "not_sight",
+   "kind": "not_single",
    "note": "옛 로마 도시(가 볼 유적지 자료 없음)",
    "basis": "자료"
   },
@@ -339,18 +339,18 @@
    "basis": "자료"
   },
   "Q899302": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 동굴 18곳을 묶은 이름",
+   "kind": "not_single",
+   "note": "동굴 18곳을 묶은 이름",
    "basis": "자료"
   },
   "Q9087828": {
-   "kind": "not_sight",
+   "kind": "not_single",
    "note": "장소가 아니라 성탄절 인형극 공연",
    "basis": "자료"
   },
   "Q929491": {
-   "kind": "not_sight",
-   "note": "한 곳이 아니라 순례길 전체",
+   "kind": "not_single",
+   "note": "순례길 전체",
    "basis": "자료"
   },
   "Q939703": {

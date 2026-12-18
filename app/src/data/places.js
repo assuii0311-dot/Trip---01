@@ -64,9 +64,9 @@ export function applyPlaceKo(places, index, lines = null) {
   });
 }
 
-/** 추천 제외 사유(E2 4절 4항, D-090): 종류별 머리말(상세)과 짧은 말(목록 줄, 일정 칸의 "확인 필요") */
-export const NOREC_LEAD = { closed: "일반 관람이 안 되는 곳입니다", not_sight: "볼거리로 운영하는 곳이 아닙니다", gone: "지금은 없는 곳입니다" };
-export const NOREC_SHORT = { closed: "일반 관람 불가", not_sight: "볼거리가 아님", gone: "지금은 없는 곳" };
+/** 추천 제외 사유(E2 4절 4항, D-090): 종류별 머리말(상세)과 짧은 말(목록 줄, 일정 칸의 "확인 필요"). not_single은 한 곳이 아닌 이름(순례길 전체, 여러 곳을 묶은 이름 등. D-093) */
+export const NOREC_LEAD = { closed: "일반 관람이 안 되는 곳입니다", not_sight: "볼거리로 운영하는 곳이 아닙니다", not_single: "한 곳을 가리키는 이름이 아닙니다", gone: "지금은 없는 곳입니다" };
+export const NOREC_SHORT = { closed: "일반 관람 불가", not_sight: "볼거리가 아님", not_single: "한 곳이 아님", gone: "지금은 없는 곳" };
 
 /**
  * 추천 제외 표(E1 4절 18항, data/norec.json)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.

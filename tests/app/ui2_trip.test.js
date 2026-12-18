@@ -256,7 +256,7 @@ test("여행지 설명의 대표 명소: 추천 제외 장소는 보이지 않�
   const { applyNorecHl } = await import("../../app/src/data/dest.js");
   const hl = (id, n) => ({ id, n });
   const santiago = { id: "Q14314", n: { ko: "산티아고데콤포스텔라" }, hl: [hl("Q41150", { ko: "산티아고 순례길" }), hl("Q205136", { ko: "산티아고데콤포스텔라 대성당" }), hl("Q155443", { en: "Hospital de los Reyes Católicos" })] };
-  const file = { format: "trip01-norec", version: 1, items: { Q41150: { kind: "not_sight", note: "한 곳이 아니라 순례길 전체", basis: "자료" } },
+  const file = { format: "trip01-norec", version: 1, items: { Q41150: { kind: "not_single", note: "순례길 전체", basis: "자료" } },
     hl: { Q14314: [santiago.hl[1], santiago.hl[2], hl("Q1568704", { en: "Monte do Gozo", local: "Monte do Gozo" })] } };
   const places = new Map([["Q155443", { id: "Q155443", n: { ko: "레예스 카톨리코스 병원", ko_src: "generated" } }], ["Q1568704", { id: "Q1568704", n: { ko: "몬테 도 고소", ko_src: "generated" } }]]);
   const get = (id) => places.get(id) || null;
