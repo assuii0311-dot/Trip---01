@@ -1,0 +1,237 @@
+{
+ "note": "바르셀로나 5일 여행의 추천 20곳(2026-12-18 데이터, E2 recommendForDestination: 취향 없음·하루 4곳. 앱의 '추천 모두 담기'와 같은 목록). score는 그 여행지 1등급 후보 기준 E2 인기 점수. 중립 검증(2026-12-13)에서 하루가 비는데 대표 명소가 빠진 입력(T-089)",
+ "cityId": "Q1492",
+ "origin": {
+  "lat": 41.3825,
+  "lon": 2.176944
+ },
+ "days": 5,
+ "places": [
+  {
+   "id": "Q48435",
+   "name": "사그라다 파밀리아",
+   "lat": 41.40369,
+   "lon": 2.17433,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Daily: Nov-Mar 09:00-18:00; Oct Mar 09:00-19:00; Apr-Sep 09:00-20:00",
+   "score": 1
+  },
+  {
+   "id": "Q159848",
+   "name": "스포티파이캄프누",
+   "lat": 41.380942,
+   "lon": 2.122862,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.947874
+  },
+  {
+   "id": "Q212867",
+   "name": "구엘 공원",
+   "lat": 41.413837,
+   "lon": 2.150939,
+   "cat": [
+    "heritage",
+    "park"
+   ],
+   "hrs": "Oct 25-Mar: 08:30-18:15; Mar Sep7-Oct24: 08:00-20:00; May-Sep 6: 08:00-21:30; (last entry 30-45 min earlier)",
+   "score": 0.835747
+  },
+  {
+   "id": "Q275715",
+   "name": "에스타디 올림픽 루이스 쿰파니스",
+   "lat": 41.364886,
+   "lon": 2.155792,
+   "cat": [
+    "activity",
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.79093
+  },
+  {
+   "id": "Q461371",
+   "name": "카사 바트요",
+   "lat": 41.39158,
+   "lon": 2.16492,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "09:00-22:00 Last entry 20:45",
+   "score": 0.830568
+  },
+  {
+   "id": "Q17155",
+   "name": "Catedral de Santa Eulalia de Barcelona",
+   "lat": 41.383889,
+   "lon": 2.176389,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.79846
+  },
+  {
+   "id": "Q207870",
+   "name": "카사 밀라",
+   "lat": 41.395278,
+   "lon": 2.161667,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "09:00-20:30",
+   "score": 0.781273
+  },
+  {
+   "id": "Q1122701",
+   "name": "몬주이크",
+   "lat": 41.363151,
+   "lon": 2.165615,
+   "cat": [
+    "nature"
+   ],
+   "hrs": null,
+   "score": 0.744336
+  },
+  {
+   "id": "Q850593",
+   "name": "람블라 거리",
+   "lat": 41.379116,
+   "lon": 2.175065,
+   "cat": [
+    "heritage",
+    "activity"
+   ],
+   "hrs": null,
+   "score": 0.766229
+  },
+  {
+   "id": "Q336246",
+   "name": "토레 글로라이즈",
+   "lat": 41.403489,
+   "lon": 2.189519,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Light show Fri-Sun 19:00-23:00",
+   "score": 0.763032
+  },
+  {
+   "id": "Q327940",
+   "name": "카탈루냐 음악당",
+   "lat": 41.3876,
+   "lon": 2.175145,
+   "cat": [
+    "heritage",
+    "activity"
+   ],
+   "hrs": "Mo-Su 09:00-15:30",
+   "score": 0.759888
+  },
+  {
+   "id": "Q658271",
+   "name": "티비다보",
+   "lat": 41.422368,
+   "lon": 2.118914,
+   "cat": [
+    "nature",
+    "activity"
+   ],
+   "hrs": null,
+   "score": 0.724764
+  },
+  {
+   "id": "Q507282",
+   "name": "산 파우 병원",
+   "lat": 41.411888,
+   "lon": 2.17433,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Nov-Mar: Mon-Sat 10:00–16:30, Sun 10:00–14:30; Apr-Oct: Mon-Sat 10:00–18:30, Sun 10:00–14:30",
+   "score": 0.744779
+  },
+  {
+   "id": "Q631075",
+   "name": "바르셀로나 개선문",
+   "lat": 41.391047,
+   "lon": 2.180648,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.727049
+  },
+  {
+   "id": "Q908802",
+   "name": "산타마리아 델 마르 성당",
+   "lat": 41.383825,
+   "lon": 2.182013,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Lun a Sab 10:00 a 18:00 horas, Dom 13:30 a 17:00 horas",
+   "score": 0.722423
+  },
+  {
+   "id": "Q630630",
+   "name": "Palau Sant Jordi",
+   "lat": 41.363486,
+   "lon": 2.152481,
+   "cat": [
+    "activity",
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.712674
+  },
+  {
+   "id": "Q746333",
+   "name": "Casa Vicens",
+   "lat": 41.40353,
+   "lon": 2.150583,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Mon 10:00-15:00, last admission 13:40, Tue-Sun 10:00-19:00, last admission 17:40",
+   "score": 0.721149
+  },
+  {
+   "id": "Q597051",
+   "name": "구엘 궁전",
+   "lat": 41.378768,
+   "lon": 2.174241,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Tue-Sun: Apr-Oct 10:00-20:00; Nov-Mar 10:00-17:30",
+   "score": 0.718375
+  },
+  {
+   "id": "Q807915",
+   "name": "바르셀로나 독일관",
+   "lat": 41.370539,
+   "lon": 2.149938,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Every day from 10.00 to 20.00",
+   "score": 0.716825
+  },
+  {
+   "id": "Q861252",
+   "name": "카탈루냐 국립 미술관",
+   "lat": 41.368602,
+   "lon": 2.153462,
+   "cat": [
+    "museum"
+   ],
+   "hrs": "Tue-Sat 10:00-19:00, Sun 10:00-14:30",
+   "score": 0.708619
+  }
+ ]
+}
