@@ -162,3 +162,18 @@ test("장소 모드: 전체 후보 수 글", () => {
   assert.equal(allCountText(31, 31), "31곳");
   assert.equal(allCountText(0, 0), "0곳");
 });
+
+test("장소 모드: 추천 제외 표의 장소는 추천 묶음에 없고, 전체 후보 줄에는 짧은 말을 확인 필요 맨 앞에 보인다 (D-090)", () => {
+  const RAE_X = { ...RAE, norec: { kind: "not_sight", note: "스페인어 규범 기관", basis: "자료" } };
+  const TX = { ...TXAKO, norec: { kind: "gone", note: "문을 닫음", basis: "추정" } };
+  assert.deepEqual(listChecks(RAE_X), ["볼거리가 아님"]);
+  assert.deepEqual(listChecks(TX), ["지금은 없는 곳", "검증되지 않은 장소"]);
+  assert.deepEqual(rowView(RAE_X, allWhy(RAE_X, CATS)).checks, ["볼거리가 아님"]);
+  // 추천 6곳을 요청해도 제외 장소는 나오지 않는다(후보 6곳 가운데 5곳)
+  const recs = recommend([PRADO, REINA, PALACIO, SOL, BERNA, RAE_X], { tastes: ["museum"], limit: 6 });
+  const g = recGroups(recs, { tastes: ["museum"], categories: CATS });
+  assert.equal(recs.length, 5); assert.ok(![...g.pop, ...g.taste].some((r) => r.id === RAE.id));
+  // 직접 담은 제외 장소는 "그 밖에 고른 곳"으로 남는다(추천 목록에 없으므로)
+  const get = (id) => [PRADO, REINA, PALACIO, SOL, BERNA, RAE_X].find((p) => p.id === id);
+  assert.deepEqual(extraIds({ selection: [PRADO.id, RAE.id], listed: new Set(recs.map((r) => r.p.id)), getPlace: (id) => ({ ...get(id), city: "Q2807" }), city: MADRID }), [RAE.id]);
+});

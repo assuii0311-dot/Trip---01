@@ -149,3 +149,11 @@ test("ui2 day: 비용 막대와 한 줄", () => {
   assert.deepEqual(costSummary(cost), { min: 50, max: 90, text: "€50~90", parts: ["입장", "식비"] });
   assert.equal(costSummary(null), null); assert.deepEqual(costRows(null), []);
 });
+
+test("ui2 day: 추천 제외 표의 장소가 일정에 있으면 확인 필요 맨 앞에 짧은 말을 보인다 (D-090)", () => {
+  const Z = { id: "Q604921", ver: true, norec: { kind: "closed", note: "스페인 왕실의 사저", basis: "자료" } };
+  assert.deepEqual(checkReasons({ kind: "place", flag: null }, Z), ["일반 관람 불가"]);
+  assert.deepEqual(checkReasons({ kind: "place", flag: "no_hours" }, { ...Z, ver: false }), ["일반 관람 불가", FLAG_REASON.no_hours, "검증되지 않은 장소"]);
+  const it = { days: [{ date: "2027-05-01", items: [{ kind: "place", id: "Q604921", flag: null }, { kind: "place", id: "ok", flag: null }] }] };
+  assert.deepEqual(itineraryChecks(it, (id) => (id === "Q604921" ? Z : { id, ver: true })), [{ date: "2027-05-01", id: "Q604921", reasons: ["일반 관람 불가"] }]);
+});

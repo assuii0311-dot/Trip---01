@@ -41,6 +41,11 @@
 #    압축 파일은 머리말의 시각을 고정해 쓴다. 같은 입력이면 파일의 바이트까지 같다
 # 7) 여행지 목록 검수표(D-030). 검수 결과는 pipeline/e1/config.py의 DEST_OVERRIDES에 반영하고 6)을 다시 돌린다
 python3 -I scripts/destinations_report.py data/cities.json.gz data/regions.json.gz data/airports.json.gz <출력.md> [data/e5/destinations.json.gz]
+# 8) 추천 제외 표(pipeline/e1/norec.json, E1 4절 18항, D-090). 표를 고친 뒤 이것만 돌린다. 6)을 다시 돌리지 않는다
+#    표의 줄을 data/norec.json으로 내보낸다(ID 순, 같은 표면 같은 파일). 1등급 자료에 없는 ID는 건너뛰어 알리고, 잘못된 줄이나 겹친 ID가 있으면 종료 코드 1로 끝난다
+<venv>/bin/python -I pipeline/run.py e1.norec
+#    검수 범위(여행지마다 인기 상위 20곳과 대표 명소)와 아직 검수하지 않은 곳의 수. 6)을 다시 돌린 뒤 새로 범위에 든 곳을 찾을 때 쓴다
+node scripts/norec_scope.mjs [--top 20] [--out 목록.jsonl]
 ```
 
 `pipeline/run.py`는 격리 모드(`-I`)에서 패키지를 찾기 위한 실행기다.
@@ -146,6 +151,7 @@ python3 -I scripts/places_review.py pipeline/e5/content/places_ko.jsonl <루트>
 | e5/lines.json.gz | 장소의 한 줄 설명(요약의 첫 문장, D-039). 앱이 시작할 때 읽어 목록 카드에 쓴다 |
 | airports.json.gz | IATA 코드가 있는 공항(D-029): 영문·현지어·한국어 이름, 소속 도시, 좌표, 연 이용객 |
 | attribution.json | 출처·라이선스·생성일·건수 |
+| norec.json | 추천 제외 표(D-090): 자동 추천에서 빼는 장소의 ID와 종류(closed·not_sight·gone), 화면에 적을 말, 근거 구분. 표 `pipeline/e1/norec.json`에서 내보낸다 |
 | crossval_report.json | 입력 건수, 매칭 통계, 교차검증·검증·좌표 출처·도시 귀속 분포, 필드 보유율, 파일 크기 |
 
 레코드 필드는 `docs/02-data-model.md`. 라이선스는 `data/LICENSE-DATA.md`.

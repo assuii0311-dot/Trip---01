@@ -4,7 +4,7 @@
 import { toHHMM, toMin, EDGE_BUFFER_MIN } from "../engines/e4.js";
 import { modeKo, perDayKo, gmapsTransitCities } from "../engines/e3.js";
 import { fmtDistance, fmtMinutes } from "../util/format.js";
-import { sortByProminence, placeName } from "../data/places.js";
+import { sortByProminence, placeName, norecShort } from "../data/places.js";
 import { needsCheck, shortName } from "./mapmodel.js";
 
 // ── 표기(문서 04 9절) ──
@@ -29,6 +29,7 @@ export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_s
 export function checkReasons(item, place) {
   if (!needsCheck(item, place)) return [];
   const out = [];
+  if (norecShort(place)) out.push(norecShort(place)); // 추천 제외 표의 장소(D-090): 직접 담아 일정에 든 곳에 먼저 알린다
   if (item && item.flag) out.push(FLAG_REASON[item.flag] || "영업시간 확인 필요");
   if (place && place.ver === false) out.push("검증되지 않은 장소");
   return out;

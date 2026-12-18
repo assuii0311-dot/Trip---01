@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hav, filterPlaces, sortByProminence, isForeignLandmark, placeName, altNames, firstSentences, applyPlaceKo, hasPlaceKoShard } from "../../app/src/data/places.js";
+import { hav, filterPlaces, sortByProminence, isForeignLandmark, placeName, altNames, firstSentences, applyPlaceKo, hasPlaceKoShard, applyNorec, norecNote, norecShort, NOREC_LEAD, NOREC_SHORT } from "../../app/src/data/places.js";
 
 const P = [
   { id: "Q160112", city: "Q2807", tier: 1, cat: ["museum"], n: { local: "Museo del Prado", es: "Museo del Prado", en: "Museo del Prado", ko: "프라도 미술관" }, pop: { sl: 80, pv: { en: 14055, es: 8710 }, en_share: 0.617 }, lat: 40.4139, lon: -3.6922 },
@@ -55,4 +55,31 @@ test("한 줄 설명: 한국어 생성 설명의 첫 문장이 먼저, 없으면
   assert.deepEqual(placeLine({ desc: [{ src: "wikidata", lang: "es", text: "museo" }, { src: "wikidata", lang: "en", text: "museum in Madrid" }] }), { text: "museum in Madrid", lang: "en" });
   assert.deepEqual(placeLine({ desc: [{ src: "wikidata", lang: "en", text: "museum" }, { src: "wikidata", lang: "ko", text: "미술관" }] }), { text: "미술관", lang: "ko" });
   assert.equal(placeLine({ desc: [{ src: "wikivoyage", lang: "en", page: "Madrid", idx: 1 }] }), null); assert.equal(placeLine({}), null);
+});
+
+test("applyNorec: 추천 제외 표의 장소에만 norec을 붙이고 입력은 바꾸지 않는다 (D-090)", () => {
+  const file = { format: "trip01-norec", version: 1, generated: "2026-12-18", items: {
+    Q160112: { kind: "closed", note: "스페인 왕실의 사저", basis: "자료" }, // 고정 입력의 ID를 빌린 표(실제 표의 줄이 아니다)
+    Q5: { kind: "not_sight", note: "언어 규범 기관", basis: "추정" },
+    "osm:n1": { kind: "ask", note: "모르는 종류", basis: "자료" },
+    Q999: { kind: "gone", note: "목록에 없는 곳", basis: "자료" } } };
+  const before = JSON.stringify(P);
+  const out = applyNorec(P, file);
+  assert.deepEqual(out[0].norec, { kind: "closed", note: "스페인 왕실의 사저", basis: "자료" });
+  assert.deepEqual(out[2].norec, { kind: "not_sight", note: "언어 규범 기관", basis: "추정" });
+  assert.equal(out[1], P[1]); assert.equal(out[1].norec, undefined); // 모르는 종류는 붙이지 않는다
+  assert.equal(JSON.stringify(P), before); assert.notEqual(out[0], P[0]);
+  assert.equal(out[0].n.ko, "프라도 미술관"); // 다른 칸은 그대로
+  // 표가 없거나 형식이 다르면 아무 곳도 바꾸지 않는다(같은 배열)
+  assert.equal(applyNorec(P, null), P); assert.equal(applyNorec(P, { format: "other", items: file.items }), P); assert.equal(applyNorec(P, { format: "trip01-norec" }), P);
+  assert.equal(applyNorec(P, { format: "trip01-norec", items: {} }).every((p, i) => p === P[i]), true);
+});
+test("norecNote/norecShort: 상세의 사유 한 줄과 목록·일정의 짧은 말, 근거가 추정이면 (추정) (D-090)", () => {
+  assert.deepEqual(Object.keys(NOREC_LEAD), ["closed", "not_sight", "gone"]); assert.deepEqual(Object.keys(NOREC_SHORT), Object.keys(NOREC_LEAD));
+  assert.equal(norecNote({ norec: { kind: "closed", note: "스페인 왕실의 사저", basis: "자료" } }), "일반 관람이 안 되는 곳입니다 · 스페인 왕실의 사저");
+  assert.equal(norecNote({ norec: { kind: "not_sight", note: "언어 규범 기관", basis: "추정" } }), "볼거리로 운영하는 곳이 아닙니다 · 언어 규범 기관 (추정)");
+  assert.equal(norecNote({ norec: { kind: "gone", note: "", basis: "자료" } }), "지금은 없는 곳입니다");
+  assert.equal(norecNote(P[0]), ""); assert.equal(norecNote(null), ""); assert.equal(norecNote({ norec: { kind: "ask" } }), "");
+  assert.equal(norecShort({ norec: { kind: "closed" } }), "일반 관람 불가"); assert.equal(norecShort({ norec: { kind: "not_sight" } }), "볼거리가 아님"); assert.equal(norecShort({ norec: { kind: "gone" } }), "지금은 없는 곳");
+  assert.equal(norecShort(P[0]), ""); assert.equal(norecShort(undefined), "");
 });

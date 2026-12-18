@@ -2,7 +2,7 @@
 // 1판에서 복사(T-078): screens/s3_explore.js의 추천 두 묶음 나누기(대표 명소·취향 추천), 전체 후보의 거르기·정렬·표시 수(상위 300), 카드의 표시(해외 대표 명소, 범주, 영업시간, 검증),
 // screens/s4_arrange.js의 직접 추가 입력 확인. 2판에서 바뀐 것: 묶음 이름은 "인기"와 "취향: 범주 이름", 점수·순위·데이터 통계(1등급·2등급 수)는 보이지 않고 근거를 말로 보인다(문서 03 4.4).
 // 범주 칩은 하나만 고른다(1판은 여럿). DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_places.test.js
-import { placeLine, isForeignLandmark, filterPlaces } from "../data/places.js";
+import { placeLine, isForeignLandmark, filterPlaces, norecShort } from "../data/places.js";
 import { inDest } from "../data/dest.js";
 import { placeTitle, placeLocal } from "./daymodel.js";
 import { dayRangeText } from "./model.js";
@@ -54,10 +54,11 @@ export function rowChecks(p) {
 }
 /**
  * 장소 모드 목록 줄의 확인 필요(D-078 E7): rowChecks에서 "영업시간 정보 없음"을 뺀다. 마드리드 1등급의 약 85%에 붙어 목록 줄이 모두 흙빛이 되므로
- * 영업시간은 펼친 설명(placemodel.hoursView)과 하루 타임라인(daymodel.checkReasons)에서만 알린다. 검증되지 않은 장소는 줄에도 보인다
+ * 영업시간은 펼친 설명(placemodel.hoursView)과 하루 타임라인(daymodel.checkReasons)에서만 알린다. 검증되지 않은 장소는 줄에도 보인다.
+ * 추천 제외 표의 장소(D-090)는 짧은 말("일반 관람 불가")을 맨 앞에 둔다. 자동 추천에는 없고 전체 후보와 고른 곳에만 나온다
  */
 export function listChecks(p) {
-  return rowChecks(p).filter((x) => x !== "영업시간 정보 없음");
+  return [...(norecShort(p) ? [norecShort(p)] : []), ...rowChecks(p).filter((x) => x !== "영업시간 정보 없음")];
 }
 
 const catNames = (ids, categories) => ids.map((id) => ((categories || []).find((c) => c.id === id) || {}).ko || id);

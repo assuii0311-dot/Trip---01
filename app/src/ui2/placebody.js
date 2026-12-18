@@ -9,7 +9,7 @@ import { Icon } from "./icons.js";
 import { Tag, sparkle } from "./components.js";
 import { md5 } from "../util/hash.js";
 import { makeSpeaker } from "../util/speech.js";
-import { hasPlaceKoShard } from "../data/places.js";
+import { hasPlaceKoShard, norecNote } from "../data/places.js";
 import { reservationHint } from "../engines/e2.js";
 import { nameView, categoryView, verifyView, topChecks, hoursView, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows } from "./placemodel.js";
 
@@ -77,6 +77,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
   // 원어 줄: 머리가 있으면 1판과 같은 병기(원어 / 영어). 블록 아래에서는 블록의 원어 줄에 없는 것만 — 한국어 이름이 없는 장소는 블록에서 잘릴 수 있는 원래 이름을 다시 보인다
   const altLine = head ? nv.alt : nv.local ? nv.extra : [nv.title, nv.alt].filter(Boolean).join(" / ");
   const checks = inBlock ? [] : topChecks(p);
+  const nr = norecNote(p); // 추천 제외 표의 장소(D-090): 사유 한 줄. 블록 아래에서도 보인다(블록은 짧은 말만 보인다)
   const d = descView(ko), fb = ko === null && src ? fallbackView(p, src) : null;
   const minimal = ko === null && !!src && !fb; // 설명 재료가 하나도 없는 장소(2등급 다수, 직접 추가한 장소)
   const hv = hoursView(p, flag), pv = priceView(p);
@@ -100,7 +101,8 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
   const setRes = (v) => { if (!t.canEdit) { t.deny(); return; } t.setReservation(id, v || null); };
   const memo = () => t.propose("memo", t.placeTarget(id));
   const showHours = !hv.none || !minimal, showPrice = !pv.none || !minimal;
-  const showReserve = !minimal || rv.level !== "none" || !!rv.confirmed || t.canEdit;
+  // 추천 제외 표의 장소에는 예약 제안("예약 불필요" 등)을 보이지 않는다(E2 4절 7항). 이미 확정해 둔 값이 있을 때만 확정 칸을 남긴다
+  const showReserve = nr ? !!rv.confirmed : !minimal || rv.level !== "none" || !!rv.confirmed || t.canEdit;
 
   return html`<div class="u2-pb">
     <div class="u2-pb-top">
@@ -112,6 +114,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
       ${nv.full && html`<span class="u2-pb-full">${nv.full}</span>`}
       ${altLine && html`<span class="u2-loc" lang="es">${altLine}</span>`}
       ${!head && nv.generated && html`<${Tag} kind="est">한글 표기 생성</${Tag}>`}</p>`}
+    ${nr && html`<p class="u2-pb-check u2-pb-norec"><${Icon} name="alert" size=${15} /><span>${nr}</span></p>`}
     ${checks.length > 0 && html`<p class="u2-pb-check"><${Icon} name="alert" size=${15} /><span>확인 필요 · ${checks.join(", ")}</span></p>`}
 
     <div class="u2-pb-desc">
@@ -137,8 +140,8 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
           : html`${pv.value && html`<span class="u2-pb-val">${pv.value}${pv.tier && html`<small> · ${pv.tier}</small>`}</span>`}${pv.orig && html`<${OrigText} text=${pv.orig} long=${pv.long} label="가격" />`}`}</dd></div>`}
       ${p.osm_tags && p.osm_tags.cuisine && html`<div class="u2-pb-fact"><dt><span>음식</span><small>OpenStreetMap 원문</small></dt><dd><p class="u2-pb-orig">${p.osm_tags.cuisine}</p></dd></div>`}
       ${showReserve && html`<div class="u2-pb-fact">
-        <dt><span>예약 제안</span></dt>
-        <dd><span class="u2-pb-val">${rv.label} <${Tag} kind="est" /></span><span class="u2-pb-why">${rv.reason}</span>
+        <dt><span>${nr ? "예약" : "예약 제안"}</span></dt>
+        <dd>${!nr && html`<span class="u2-pb-val">${rv.label} <${Tag} kind="est" /></span><span class="u2-pb-why">${rv.reason}</span>`}
           ${t.canEdit ? html`<div class="u2-pb-res" role="group" aria-label="예약 확정">
               <span class="u2-pb-res-k">확정</span>
               ${RESERVE_CHOICES.map(([k, label]) => html`<button type="button" key=${k || "none0"} aria-pressed=${rv.confirmed === k ? "true" : "false"} aria-label=${k ? `${label}로 확정` : "확정하지 않음"} onClick=${() => setRes(k)}>${k === "" ? label : label.replace(/^예약 /, "")}</button>`)}
