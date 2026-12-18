@@ -1,0 +1,145 @@
+{
+ "note": "마드리드 3일 여행의 추천 12곳(2026-12-18 데이터, E2 recommendForDestination: 취향 없음·하루 4곳. 앱의 '추천 모두 담기'와 같은 목록). score는 그 여행지 1등급 후보 기준 E2 인기 점수. 중립 검증(2026-12-13)에서 하루가 비는데 대표 명소가 빠진 입력(T-089)",
+ "cityId": "Q2807",
+ "origin": {
+  "lat": 40.416944,
+  "lon": -3.703333
+ },
+ "days": 3,
+ "places": [
+  {
+   "id": "Q164027",
+   "name": "에스타디오 산티아고 베르나베우",
+   "lat": 40.453,
+   "lon": -3.688265,
+   "cat": [
+    "activity"
+   ],
+   "hrs": null,
+   "score": 1
+  },
+  {
+   "id": "Q160112",
+   "name": "프라도 미술관",
+   "lat": 40.413889,
+   "lon": -3.692222,
+   "cat": [
+    "museum"
+   ],
+   "hrs": "Mon-Sat 10:00-20:00, Sun 10:00-19:00; closed/shortened hrs on some holidays; extended hrs for special exhibits; last admission 30 min before closing",
+   "score": 0.949651
+  },
+  {
+   "id": "Q171517",
+   "name": "마드리드 왕궁",
+   "lat": 40.41674,
+   "lon": -3.713622,
+   "cat": [
+    "museum",
+    "heritage"
+   ],
+   "hrs": "Oct-Mar daily 10:00-18:00, Apr-Sep daily 10:00-20:00; last admission 1 hr before closing; closed occasionally for official ceremonies",
+   "score": 0.897597
+  },
+  {
+   "id": "Q11993457",
+   "name": "스페인 왕립 학술원",
+   "lat": 40.41502,
+   "lon": -3.69091,
+   "cat": [
+    "museum"
+   ],
+   "hrs": null,
+   "score": 0.855469
+  },
+  {
+   "id": "Q1123493",
+   "name": "마요르 광장",
+   "lat": 40.415444,
+   "lon": -3.707355,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.829153
+  },
+  {
+   "id": "Q460889",
+   "name": "국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)",
+   "lat": 40.408189,
+   "lon": -3.694494,
+   "cat": [
+    "museum",
+    "heritage"
+   ],
+   "hrs": "Mon Wed-Sat 10:00-21:00, Sun 10:00-19:00",
+   "score": 0.841191
+  },
+  {
+   "id": "Q604921",
+   "name": "Palacio de la Zarzuela",
+   "lat": 40.483302,
+   "lon": -3.801463,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.828248
+  },
+  {
+   "id": "Q427163",
+   "name": "푸에르타 델 솔",
+   "lat": 40.41694,
+   "lon": -3.70361,
+   "cat": [
+    "square"
+   ],
+   "hrs": null,
+   "score": 0.819158
+  },
+  {
+   "id": "Q176251",
+   "name": "티센보르네미차 미술관",
+   "lat": 40.416041,
+   "lon": -3.694925,
+   "cat": [
+    "museum"
+   ],
+   "hrs": "Permanent collection and Francisco Bores: Tue-Sun 10:00-19:00, Mon 12:00-16:00; Bulgari and Rome collections: Tue-Fri 10:00-19:00, Sat 10:00-21:00, Sun 10:00-19:00",
+   "score": 0.817219
+  },
+  {
+   "id": "Q1140249",
+   "name": "Templo de Debod",
+   "lat": 40.424087,
+   "lon": -3.717582,
+   "cat": [
+    "museum"
+   ],
+   "hrs": "Oct-Mar: Tue-Fri 10:00-14:00 16:00-18:00, Sat Sun and holidays 09:30-20:00; Apr-Sep: Tue-Fri 10:00-14:00 18:00-20:00, Sat Sun and holidays 09:30-20:00; last admission 15 min before closing",
+   "score": 0.80529
+  },
+  {
+   "id": "Q1367970",
+   "name": "Palacio de la Moncloa",
+   "lat": 40.443611,
+   "lon": -3.736944,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.793394
+  },
+  {
+   "id": "Q1131807",
+   "name": "레티로 공원",
+   "lat": 40.415,
+   "lon": -3.683889,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "score": 0.777696
+  }
+ ]
+}

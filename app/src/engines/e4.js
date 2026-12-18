@@ -1,8 +1,9 @@
-// E4 일정 생성 엔진(docs/engines/E4-itinerary.md, 설계 동의 D-025, 체류·마감 규칙 D-024). 순수 함수.
+// E4 일정 생성 엔진(docs/engines/E4-itinerary.md, 설계 동의 D-025, 체류·마감 규칙 D-024·D-084, 날 고르기와 저녁 범위 D-089). 순수 함수.
 import { hav } from "../data/places.js";
 
 export const DWELL_MIN = { museum: 180, heritage: 135, religious: 70, square: 45, nature: 70, park: 90, beach: 180, market: 90, restaurant: 135, cafe: 70, activity: 180, lodging: 0 }; // D-024
-export const MEAL = { lunch: { min: 75, from: "12:30", to: "14:30" }, dinner: { min: 90, from: "19:30" } }; // D-025 (b)
+// 식사 슬롯(D-025 (b)). 저녁은 범위(from~until) 안에 통째로 들어가게 두고, 자리가 같으면 prefer에 가까운 시작을 고른다(D-089)
+export const MEAL = { lunch: { min: 75, from: "12:30", to: "14:30" }, dinner: { min: 90, from: "18:00", until: "22:00", prefer: "19:30" } };
 export const TRAVEL_SHARE_MAX = 0.4; // D-025 (d)
 export const EDGE_BUFFER_MIN = { flight: 180, train: 60 }; // D-025 (c)
 
@@ -11,10 +12,10 @@ export const toHHMM = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, 
 
 export function dwellOf(p, overrides = {}) { if (overrides[p.id] != null) return overrides[p.id]; return Math.max(...p.cat.map((c) => DWELL_MIN[c] ?? 60)); }
 
-/** 식사 슬롯 길이(분). 식사 형태 가안: 가볍게 -15, 간식 포함 +30(16시 전후) */
+/** 식사 슬롯 길이(분). 식사 형태 가안: 가볍게 -15, 간식 포함 +30(16시 전후). 저녁 슬롯은 범위(from~until)와 선호 시작(prefer)을 갖는다(D-089) */
 export function mealSlots(meals = []) {
   const light = meals.includes("light") ? -15 : 0;
-  const slots = [{ kind: "lunch", min: MEAL.lunch.min + light, from: toMin(MEAL.lunch.from), to: toMin(MEAL.lunch.to) }, { kind: "dinner", min: MEAL.dinner.min + light, from: toMin(MEAL.dinner.from), to: toMin("22:30") }];
+  const slots = [{ kind: "lunch", min: MEAL.lunch.min + light, from: toMin(MEAL.lunch.from), to: toMin(MEAL.lunch.to) }, { kind: "dinner", min: MEAL.dinner.min + light, from: toMin(MEAL.dinner.from), until: toMin(MEAL.dinner.until), prefer: toMin(MEAL.dinner.prefer) }];
   if (meals.includes("snack")) slots.push({ kind: "snack", min: 30, from: toMin("15:30"), to: toMin("17:00") });
   return slots;
 }
@@ -99,70 +100,141 @@ export function parseHours(h) {
 
 /**
  * 하루 일정 배치(E4 4절 2·6·7항). 마감은 장소의 끝 시각(시작 + 체류) 기준, 예약 시각을 정한 장소만 시작 시각 기준(D-084, D-024 (2) 개정).
- * @param {object} opt {date, start, end(HHMM), places:[{p, dwell, fixedAt?}], origin:{lat,lon,name}, travel(a,b)→{min, mode...}, meals:[], locked:[]}
+ * 저녁(D-089): 저녁 범위 안에 저녁 칸을 하나 두고 장소는 그 시간을 뺀 나머지에 넣는다. 저녁을 둘 자리(순서의 각 장소 앞, 마지막 장소 뒤)를
+ * 모두 배치해 보고 4절 6항의 기준으로 하나를 고른다. 점심·간식은 전처럼 다음 장소 앞에서 슬롯 시각이 지났을 때 넣는다.
+ * @param {object} opt {start, end(HHMM), places:[{p, dwell, fixedAt?}], origin:{lat,lon,name}, travel(a,b)→{min, mode...}, meals:[], order?:[places의 인덱스]}
  * 반환 {items:[...], overflow:[placeIds], summary}
  */
 export function placeDay({ start, end, places, origin, travel, meals = [], hoursOf = (p) => parseHours(p.hrs), order }) {
   const s0 = toMin(start), e0 = toMin(end);
-  const slots = mealSlots(meals); const usedSlot = new Set();
-  const items = []; const overflow = [];
-  let t = s0; let cur = origin; let travelTotal = 0, walkM = 0;
+  const slots = mealSlots(meals); const din = slots.find((sl) => sl.kind === "dinner"); const others = slots.filter((sl) => sl.kind !== "dinner");
+  // 저녁 칸은 dFrom 이후에 시작하고 dLast까지는 시작해야 저녁 범위와 하루 마감 안에 끝난다. 그럴 수 없는 날(일찍 끝나는 날)은 저녁 칸을 두지 않는다
+  const dFrom = din ? Math.max(din.from, s0) : 0, dLast = din ? Math.min(din.until, e0) - din.min : -1;
+  const dinnerDay = !!din && dLast >= dFrom;
   const seq = order || orderRoute(places.map((x) => x.p), origin, (a, b) => travel(a, b).min);
-  for (const idx of seq) {
-    const { p, dwell, fixedAt } = places[idx];
-    // 식사 슬롯: 다음 항목 전에 슬롯 시각이 지나면 삽입
-    for (const sl of slots) { if (!usedSlot.has(sl.kind) && t >= sl.from && t <= sl.to + 60 && t + sl.min <= e0 && !p.cat.includes("restaurant")) { items.push({ kind: "meal", meal: sl.kind, start: t, end: t + sl.min }); t += sl.min; usedSlot.add(sl.kind); } }
-    const tr = travel(cur, p);
-    let st = t + tr.min;
-    if (fixedAt != null) st = Math.max(st, fixedAt);
-    const hrs = hoursOf(p); let flag = null;
-    if (hrs) { if (st < hrs.open) { st = hrs.open; } if (st + dwell > hrs.close) flag = "closed_or_short"; } else flag = "no_hours";
-    if ((fixedAt != null ? st : st + dwell) > e0) { overflow.push(p.id); continue; } // 마감은 끝 시각 기준(고정 항목은 시작 시각 기준, D-084)
-    if (p.cat.includes("restaurant")) { for (const sl of slots) if (!usedSlot.has(sl.kind) && st >= sl.from - 30 && st <= sl.to + 60) usedSlot.add(sl.kind); }
-    items.push({ kind: "place", id: p.id, start: st, end: st + dwell, dwell, travel: tr, flag, fixed: fixedAt != null });
-    travelTotal += tr.min; walkM += tr.mode === "walk" ? (tr.m || 0) : 0; t = st + dwell; cur = p;
-  }
+  /** 저녁 칸을 seq의 k번째 장소 앞에 두고(k = seq.length면 마지막 장소 뒤, k = -1이면 저녁 칸 없이) 하루를 배치해 본다 */
+  const sim = (k) => {
+    const used = new Set(); const items = []; const overflow = [];
+    let t = s0, cur = origin, travelTotal = 0, walkM = 0, idle = 0, closed = 0, fixedOut = 0, fixedLate = 0, placed = 0, both = 0, dStart = null, dBlock = false;
+    const putDinner = () => { if (!dinnerDay || used.has("dinner")) return; const ds = Math.max(t, dFrom); if (ds > dLast) return; idle += ds - t; items.push({ kind: "meal", meal: "dinner", start: ds, end: ds + din.min }); t = ds + din.min; used.add("dinner"); dStart = ds; dBlock = true; };
+    seq.forEach((idx, i) => {
+      const { p, dwell, fixedAt } = places[idx]; const eats = p.cat.includes("restaurant");
+      if (i === k) putDinner();
+      // 점심·간식 슬롯: 다음 항목 전에 슬롯 시각이 지나면 삽입
+      for (const sl of others) { if (!used.has(sl.kind) && t >= sl.from && t <= sl.to + 60 && t + sl.min <= e0 && !eats) { items.push({ kind: "meal", meal: sl.kind, start: t, end: t + sl.min }); t += sl.min; used.add(sl.kind); } }
+      const tr = travel(cur, p);
+      let st = t + tr.min; const arrive = st;
+      if (fixedAt != null) st = Math.max(st, fixedAt);
+      const hrs = hoursOf(p); let flag = null;
+      if (hrs) { if (st < hrs.open) { st = hrs.open; } if (st + dwell > hrs.close) flag = "closed_or_short"; } else flag = "no_hours";
+      if ((fixedAt != null ? st : st + dwell) > e0) { overflow.push(p.id); if (fixedAt != null) fixedOut++; return; } // 마감은 끝 시각 기준(고정 항목은 시작 시각 기준, D-084)
+      if (eats) {
+        for (const sl of others) if (!used.has(sl.kind) && st >= sl.from - 30 && st <= sl.to + 60) used.add(sl.kind);
+        if (dinnerDay && st >= dFrom - 30 && st <= dLast + 60) { if (dBlock) both = 1; else if (!used.has("dinner")) { used.add("dinner"); dStart = st; } } // 저녁 시간대의 식당 장소가 저녁이다
+      }
+      idle += st - arrive; if (flag === "closed_or_short") closed++;
+      if (fixedAt != null && arrive > fixedAt) fixedLate += arrive - fixedAt; // 예약 시각보다 늦게 시작하는 시간
+      items.push({ kind: "place", id: p.id, start: st, end: st + dwell, dwell, travel: tr, flag, fixed: fixedAt != null });
+      travelTotal += tr.min; walkM += tr.mode === "walk" ? (tr.m || 0) : 0; t = st + dwell; cur = p; placed++;
+    });
+    if (k === seq.length && placed) putDinner();
+    // 고르는 기준(4절 6항, 작을수록 좋다): 예약 시각 장소가 빠지지 않는다 → 예약 시각에 늦지 않는다 → 장소가 하나라도 놓인다 → 저녁이 있다 → 저녁 칸과 저녁 시간대 식당이 함께 있지 않다
+    // → 들지 못한 장소가 적다 → 영업 마감을 넘기는 장소가 적다 → 빈 시간이 적다 → 저녁 시작이 선호 시각에 가깝다 → 앞자리
+    const key = [fixedOut, fixedLate, placed ? 0 : 1, dinnerDay && !used.has("dinner") ? 1 : 0, both, overflow.length, closed, idle, dStart == null ? 0 : Math.abs(dStart - din.prefer), k < 0 ? seq.length + 1 : k];
+    return { items, overflow, t, travelTotal, walkM, placed, key };
+  };
+  let best = sim(-1);
+  if (dinnerDay) for (let k = 0; k <= seq.length; k++) { const r = sim(k); for (let i = 0; i < r.key.length; i++) { if (r.key[i] !== best.key[i]) { if (r.key[i] < best.key[i]) best = r; break; } } }
+  let { items, t } = best; const { overflow, travelTotal, walkM, placed } = best;
+  if (!placed && items.some((i) => i.meal === "dinner")) { items = items.filter((i) => i.meal !== "dinner"); t = items.length ? items[items.length - 1].end : s0; } // 장소가 없는 날에는 저녁 칸을 두지 않는다
   // 안전장치(T-081, E4 4절 9항): 고정된 순서(order)에 들지 않은 장소는 버리지 않고 초과분으로 돌린다
   if (order) { const inOrder = new Set(order); places.forEach((x, i) => { if (!inOrder.has(i)) overflow.push(x.p.id); }); }
   const dayLen = Math.max(1, e0 - s0);
-  return { items, overflow, summary: { places: items.filter((i) => i.kind === "place").length, travelMin: travelTotal, walkM, start: s0, end: t, travelShare: Math.round(travelTotal / dayLen * 100) / 100, warn: travelTotal / dayLen > TRAVEL_SHARE_MAX } };
+  return { items, overflow, summary: { places: placed, travelMin: travelTotal, walkM, start: s0, end: t, travelShare: Math.round(travelTotal / dayLen * 100) / 100, warn: travelTotal / dayLen > TRAVEL_SHARE_MAX } };
 }
 
 /**
- * 전체 일정 생성(E4 4절). dayPlan: [{date, cityId, origin, places:[p...], fixed:{id:HHMM}, locked:bool, lockedOrder?:[id...]}]
- * assigned: 날짜별로 사용자가 배치한 장소 id 목록(배치된 것은 그 날에 둔다). 나머지 도시 장소는 k-means로 나눈다.
- * lockedOrder가 있는 날(순서가 고정된 날, "이 날 다시 만들기"의 다른 날)에는 나머지 장소를 나눠 넣지 않고 넘친 장소도 넘기지 않는다.
- * 그 도시에 순서가 고정되지 않은 날이 없으면 나머지 장소는 초과분이 된다(E4 4절 9항, T-081)
+ * 전체 일정 생성(E4 4절). days: [{date, cityId, origin, edge?, arriveAt?, departAt?, departMode?, lockedOrder?:[id...]}]
+ * assigned: 날짜별로 사용자가 배치한 장소 id 목록(그 날에 둔다). 나머지 도시 장소(자동 배정 장소)는 좌표로 묶어 날짜에 나눈 뒤 하루 배치를 해 보며 날을 고른다(4절 4·8항, D-089):
+ * 넘치는 날의 장소를 가까운 날로 옮기고 → 점수가 낮은 것부터 빼고 → 뺀 곳을 점수가 높은 것부터 다시 넣고 → 빠진 곳보다 점수가 낮은 곳과 맞바꾼다.
+ * scoreOf(p): E2 인기 점수(없으면 모두 0, 동률은 ID 순).
+ * lockedOrder가 있는 날(순서가 고정된 날, "이 날 다시 만들기"의 다른 날)에는 장소를 나눠 넣지도 옮겨 넣지도 않는다.
+ * 그 도시에 순서가 고정되지 않은 날(열린 날)이 없으면 나머지 장소는 초과분이 된다(4절 9항, T-081).
+ * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary}], overflow:[{id, reason}]}
  */
-export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, edges = {} }) {
-  const out = []; const overflow = [];
-  const memo = {}; const tf = (cid) => (memo[cid] ||= memoTravel(travelFor(cid))); // 넘친 장소가 다음 날로 넘어가며 같은 구간을 다시 묻는다(T-052)
+export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0 }) {
+  const memo = {}; const tf = (cid) => (memo[cid] ||= memoTravel(travelFor(cid))); // 날 고르기가 같은 날을 여러 번 다시 배치하며 같은 구간을 다시 묻는다(T-052)
+  const all = placesByCity.__all;
   const byCityDays = {}; days.forEach((d, i) => { (byCityDays[d.cityId] ||= []).push(i); });
   const planned = new Set(Object.values(assigned).flat());
-  const auto = {}; // dayIndex → place objects
-  const stranded = {}; // dayIndex(그 도시의 마지막 날) → 넣을 날이 없어 초과분으로 보낼 장소(T-081)
-  for (const [cityId, idxs] of Object.entries(byCityDays)) {
-    const free = (placesByCity[cityId] || []).filter((p) => !planned.has(p.id));
-    const open = idxs.filter((i) => !days[i].lockedOrder); // 순서가 고정되지 않은 날(T-081). 전체 다시 만들기에서는 idxs와 같다
-    if (!open.length) { if (free.length) stranded[idxs[idxs.length - 1]] = free; continue; }
-    const groups = clusterPlaces(free, open.length);
-    // 묶음을 날짜에 배정: 묶음 중심 경도 순 ↔ 날짜 순(결정적)
-    groups.sort((a, b) => (a.reduce((s, i) => s + free[i].lon, 0) / a.length) - (b.reduce((s, i) => s + free[i].lon, 0) / b.length));
-    groups.forEach((g, gi) => { auto[open[gi % open.length]] = (auto[open[gi % open.length]] || []).concat(g.map((i) => free[i])); });
-  }
-  days.forEach((d, di) => {
-    const fixedList = (assigned[d.date] || []).map((id) => placesByCity.__all.get(id)).filter(Boolean);
-    const list = fixedList.concat(auto[di] || []);
+  const dwell = (p) => dwellOf(p, dwellOverrides);
+  const scores = new Map(); const score = (p) => { let v = scores.get(p.id); if (v === undefined) { v = Number(scoreOf(p)); if (!Number.isFinite(v)) v = 0; scores.set(p.id, v); } return v; };
+  const rank = (a, b) => score(b) - score(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // 점수가 높은 것 먼저, 같으면 ID 순(4절 10항)
+  const win = days.map((d) => { // 그날의 시작·마감
     let start = dayStart, end = dayEnd;
     if (d.edge === "arrive" && d.arriveAt) start = toHHMM(Math.max(toMin(dayStart), toMin(d.arriveAt)));
     if (d.edge === "depart" && d.departAt) end = toHHMM(Math.max(toMin(dayStart), toMin(d.departAt) - (EDGE_BUFFER_MIN[d.departMode] ?? 60)));
-    const day = placeDay({ start, end, places: list.map((p) => ({ p, dwell: dwellOf(p, dwellOverrides), fixedAt: fixed[p.id] ? toMin(fixed[p.id]) : null })), origin: d.origin, travel: tf(d.cityId), meals, order: d.lockedOrder ? d.lockedOrder.map((id) => list.findIndex((p) => p.id === id)).filter((i) => i >= 0) : undefined });
-    out.push({ date: d.date, cityId: d.cityId, origin: d.origin, ...day });
-    // 넘친 장소는 같은 도시의 다음 날로 넘긴다(한 번만). 다음 날이 순서가 고정된 날이면 넘기지 않고 초과분으로(T-081)
-    const next = days[di + 1];
-    if (day.overflow.length && next && next.cityId === d.cityId && !next.lockedOrder) auto[di + 1] = (auto[di + 1] || []).concat(day.overflow.map((id) => placesByCity.__all.get(id)));
-    else overflow.push(...day.overflow.map((id) => ({ id, reason: "시간 부족" })));
-    if (stranded[di]) overflow.push(...stranded[di].map((p) => ({ id: p.id, reason: "시간 부족" })));
+    return { start, end, len: toMin(end) - toMin(start) };
   });
+  const pinned = days.map((d) => (assigned[d.date] || []).map((id) => all.get(id)).filter(Boolean)); // 사용자가 그날에 둔 장소(순서가 고정된 날은 그 순서의 장소)
+  const auto = days.map(() => []); // 자동 배정 장소
+  const listOf = (di) => pinned[di].concat(auto[di]);
+  const run = (di, list) => { const d = days[di]; return placeDay({ start: win[di].start, end: win[di].end, places: list.map((p) => ({ p, dwell: dwell(p), fixedAt: fixed[p.id] ? toMin(fixed[p.id]) : null })), origin: d.origin, travel: tf(d.cityId), meals, order: d.lockedOrder ? d.lockedOrder.map((id) => list.findIndex((p) => p.id === id)).filter((i) => i >= 0) : undefined }); };
+  const res = new Array(days.length); const first = new Array(days.length); const overflow = [];
+  const room = (di) => win[di].len - res[di].items.reduce((sum, it) => sum + (it.end - it.start), 0); // 남은 시간(식사 슬롯 포함 항목 길이를 뺀 값)
+  const center = (di) => { const l = listOf(di); return l.length ? [l.reduce((sum, q) => sum + q.lat, 0) / l.length, l.reduce((sum, q) => sum + q.lon, 0) / l.length] : [days[di].origin.lat, days[di].origin.lon]; };
+  for (const [cityId, idxs] of Object.entries(byCityDays)) {
+    const free = (placesByCity[cityId] || []).filter((p) => !planned.has(p.id));
+    const open = idxs.filter((i) => !days[i].lockedOrder); // 열린 날(순서가 고정되지 않은 날, T-081). 전체 다시 만들기에서는 idxs와 같다
+    let pool = []; // 날에서 뺀 장소
+    if (!open.length) pool.push(...free);
+    else {
+      // (가) 초기 묶음: 묶음 중심 경도 순 ↔ 날짜 순(결정적)
+      const groups = clusterPlaces(free, open.length);
+      groups.sort((a, b) => (a.reduce((sum, i) => sum + free[i].lon, 0) / a.length) - (b.reduce((sum, i) => sum + free[i].lon, 0) / b.length));
+      groups.forEach((g, gi) => { auto[open[gi % open.length]].push(...g.map((i) => free[i])); });
+    }
+    for (const di of idxs) { first[di] = listOf(di).map((p) => p.id); res[di] = run(di, listOf(di)); }
+    // (나) 넘치는 날의 자동 배정 장소를, 받아도 넘치지 않는 가장 가까운 열린 날로 옮긴다
+    const stuck = new Set();
+    for (let guard = free.length * open.length + 1; guard > 0; guard--) {
+      const from = open.find((di) => res[di].overflow.length && auto[di].length && !stuck.has(di)); if (from == null) break;
+      const cands = [];
+      for (const p of auto[from]) { if (fixed[p.id]) continue; for (const to of open) { if (to === from || room(to) < dwell(p)) continue; cands.push({ p, to, d: hav(p.lat, p.lon, ...center(to)) }); } }
+      cands.sort((a, b) => a.d - b.d || a.to - b.to || rank(a.p, b.p));
+      let moved = false;
+      for (const { p, to } of cands) { const r = run(to, listOf(to).concat([p])); if (!r.overflow.length) { auto[to].push(p); res[to] = r; auto[from] = auto[from].filter((q) => q !== p); res[from] = run(from, listOf(from)); moved = true; break; } }
+      if (!moved) stuck.add(from);
+    }
+    // (다) 그래도 넘치는 날은 자동 배정 장소를 점수가 낮은 것부터 뺀다(예약 시각을 정한 곳은 나중에). 자동 배정 장소가 없으면 그날 들지 못한 장소를 뺀다(8항)
+    for (const di of idxs) {
+      // 지름길: 예약 시각이 없는 장소의 체류 시간 합이 그날 길이보다 길면 배치해 보지 않아도 넘친다. 아래 되풀이와 같은 순서로 빼되 배치만 건너뛴다(장소가 아주 많을 때의 시간, T-052)
+      if (res[di].overflow.length) { const need = () => listOf(di).reduce((sum, p) => sum + (fixed[p.id] ? 0 : dwell(p)), 0); let cut = false;
+        for (let plain = auto[di].filter((p) => !fixed[p.id]).sort(rank); plain.length && need() > win[di].len;) { const v = plain.pop(); auto[di] = auto[di].filter((p) => p !== v); pool.push(v); cut = true; }
+        if (cut) res[di] = run(di, listOf(di)); }
+      while (res[di].overflow.length && auto[di].length) { const plain = auto[di].filter((p) => !fixed[p.id]); const c = (plain.length ? plain : auto[di]).slice().sort(rank); const v = c[c.length - 1]; auto[di] = auto[di].filter((p) => p !== v); pool.push(v); res[di] = run(di, listOf(di)); }
+      while (res[di].overflow.length) { const out = new Set(res[di].overflow); pool.push(...pinned[di].filter((p) => out.has(p.id))); pinned[di] = pinned[di].filter((p) => !out.has(p.id)); res[di] = run(di, listOf(di)); }
+    }
+    // (라) 뺀 장소를 점수가 높은 것부터, 가까운 열린 날부터 넣어 본다(그날이 넘치지 않을 때만). 더 들어가는 곳이 없을 때까지
+    const tryFill = (p) => {
+      const c = open.map((di) => ({ di, d: hav(p.lat, p.lon, ...center(di)) })).sort((a, b) => a.d - b.d || a.di - b.di);
+      for (const { di } of c) { const r = run(di, listOf(di).concat([p])); if (!r.overflow.length) { auto[di].push(p); res[di] = r; return true; } }
+      return false;
+    };
+    const fillAll = (list) => { let rest = [...new Set(list)].sort(rank); for (let again = true; again;) { again = false; const next = []; for (const p of rest) { if (tryFill(p)) again = true; else next.push(p); } rest = next; } return rest; };
+    let rest = fillAll(pool);
+    // (마) 빠진 곳보다 점수가 낮은 자동 배정 장소가 일정에 있으면 맞바꿔 본다(빠진 곳은 점수가 높은 것부터, 일정의 곳은 점수가 낮은 것부터)
+    for (let guard = (free.length + 1) * (free.length + 1), swapped = true; swapped && rest.length && guard > 0; guard--) {
+      swapped = false;
+      for (const p of rest) {
+        const lower = open.flatMap((di) => auto[di].filter((q) => !fixed[q.id] && score(q) < score(p)).map((q) => ({ q, di }))).sort((a, b) => rank(b.q, a.q));
+        for (const { q, di } of lower) { const r = run(di, listOf(di).filter((x) => x !== q).concat([p])); if (!r.overflow.length) { auto[di] = auto[di].filter((x) => x !== q).concat([p]); res[di] = r; rest = rest.filter((x) => x !== p).concat([q]); swapped = true; break; } }
+        if (swapped) break;
+      }
+      if (swapped) rest = fillAll(rest);
+    }
+    overflow.push(...rest.sort(rank).map((p) => ({ id: p.id, reason: "시간 부족" })));
+  }
+  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); return { date: d.date, cityId: d.cityId, origin: d.origin, ...res[di], overflow: first[di].filter((id) => !now.has(id)) }; });
   return { days: out, overflow };
 }

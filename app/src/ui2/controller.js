@@ -12,7 +12,7 @@ import { generate, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
 import { makeIntraIndex, makeTransitIndex, cityLeg, intercityLeg, makeIslandIndex } from "../engines/e3.js";
 import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections } from "../state/plan.js";
 import { estimateCost } from "../engines/e6.js";
-import { profile, placeAlternatives, knownCount, defaultDays, daysToNights, tripAlternatives } from "../engines/e2.js";
+import { profile, placeAlternatives, knownCount, defaultDays, daysToNights, tripAlternatives, popularity } from "../engines/e2.js";
 import { tripDays } from "../state/store.js";
 import { makeGitHub } from "../engines/e7/github.js";
 import { makeSync, parseRepo } from "../engines/e7/sync.js";
@@ -280,7 +280,10 @@ export function useTripController(data, loader, opts = {}) {
       const assigned = { ...plan0.days };
       for (const [id, locked] of Object.entries(plan0.locks || {})) if (locked && prev) { const d = prev.days.find((dd) => dd.items.some((it) => it.id === id)); if (d) assigned[d.date] = [...(assigned[d.date] || []).filter((x) => x !== id), id]; }
       days0.forEach((d) => { if (prev && onlyDate && d.date !== onlyDate) { const pd = prev.days.find((x) => x.date === d.date); if (pd) { d.lockedOrder = pd.items.filter((it) => it.kind === "place").map((it) => it.id); assigned[d.date] = d.lockedOrder; } } });
-      const r = generate({ days: days0, placesByCity: byCity, assigned, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00" });
+      // 장소 점수(E4 4절 4·8항, D-089): 그 여행지의 1등급 후보를 기준으로 한 E2 인기 점수. 넘치는 날에서 뺄 순서와 다시 넣을 순서에 쓴다. 점수가 없는 곳(직접 추가한 장소, 2등급 장소)은 0
+      const pops = {}; for (const cid of new Set(days0.map((d) => d.cityId))) { const c = data.cities.find((x) => x.id === cid); if (c) pops[cid] = popularity(data.tier1.filter((p) => inDest(p, c))); }
+      const scoreOf = (p) => { const f = pops[destOf(p) || p.city]; return f ? f(p) : 0; };
+      const r = generate({ days: days0, placesByCity: byCity, assigned, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00", scoreOf });
       const inter0 = travelCache.get(days0[0]?.cityId)?.inter;
       r.days.forEach((d, i) => { const src = days0[i].intercityFrom; if (src && inter0) { const a = data.cities.find((c) => c.id === src), b = data.cities.find((c) => c.id === d.cityId); if (a && b) d.intercity = { from: src, to: d.cityId, leg: intercityLeg(a, b, inter0) }; } });
       setPlan((pl) => ({ ...pl, itinerary: { ...r, generated: new Date().toISOString() } }));
