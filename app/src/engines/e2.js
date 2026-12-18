@@ -51,10 +51,11 @@ export function diversify(sorted, n, runMax = RUN_MAX) {
  * 수는 dayCapacity×days. 대표 명소의 몫은 BUNDLE_SHARE[balance](올림), 취향을 고르지 않았으면 전부 대표 명소.
  * 묶음에 드는 곳은 점수로 정하고, 같은 범주가 이어지지 않게 하는 제한(diversify)은 묶음 안의 순서에만 쓴다.
  * 돌려주는 배열은 대표 명소가 앞, 취향 추천이 뒤다. 각 항목: { p, score, bundle: "top"|"taste", reasons, match, her, landmark }
+ * 추천 제외 표의 장소(p.norec, D-090)는 후보에서 뺀다. 인기 점수의 기준은 빼기 전의 후보로 구해 다른 장소의 점수가 달라지지 않게 한다.
  */
 export function recommend(places, { tastes = [], balance = "balance", dayCapacity = 4, days = 1, limit } = {}) {
   const pop = popularity(places), sel = new Set(tastes);
-  const scored = places.map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
+  const scored = places.filter((p) => !p.norec).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
     .sort((a, b) => b.raw - a.raw || String(a.p.id).localeCompare(String(b.p.id)));
   const n = Math.min(scored.length, limit ?? dayCapacity * Math.max(1, days));
   const nTop = sel.size ? Math.ceil(n * (BUNDLE_SHARE[balance] ?? BUNDLE_SHARE.balance)) : n;
@@ -82,10 +83,10 @@ export function cityAlternatives(places, opts) {
   return { landmark: recommend(places, { ...opts, balance: "landmark" }), other: recommend(places, { ...opts, balance: "other" }) };
 }
 
-/** 장소 수준 대안: 같은 상위 범주, 2km 안, 인기 점수 상위 2개 */
+/** 장소 수준 대안: 같은 상위 범주, 2km 안, 인기 점수 상위 2개. 추천 제외 표의 장소(q.norec, D-090)는 내지 않는다 */
 export function placeAlternatives(p, places) {
   const pop = popularity(places);
-  return places.filter((q) => q.id !== p.id && q.cat.some((c) => p.cat.includes(c)) && hav(p.lat, p.lon, q.lat, q.lon) <= 2000)
+  return places.filter((q) => q.id !== p.id && !q.norec && q.cat.some((c) => p.cat.includes(c)) && hav(p.lat, p.lon, q.lat, q.lon) <= 2000)
     .map((q) => ({ p: q, score: Math.round(pop(q) * 1000) / 1000, raw: pop(q), dist: hav(p.lat, p.lon, q.lat, q.lon) }))
     .sort((a, b) => b.raw - a.raw || a.dist - b.dist || String(a.p.id).localeCompare(String(b.p.id))).slice(0, 2);
 }

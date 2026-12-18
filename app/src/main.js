@@ -4,7 +4,7 @@
 import { h, render } from "./lib.js";
 import { makeLoader } from "./data/loader.js";
 import { applyDestinationKo } from "./data/dest.js";
-import { applyPlaceKo } from "./data/places.js";
+import { applyPlaceKo, applyNorec } from "./data/places.js";
 
 const root = document.getElementById("app");
 const loader = makeLoader("data/");
@@ -12,9 +12,10 @@ const appModule = import("./ui2/app2.js").then((m) => m.App2);
 appModule.catch(() => {}); // 실패는 아래에서 데이터를 다 읽은 뒤 화면에 보인다
 (async () => {
   try {
-    const [attribution, cities0, categoriesFile, airports, tier1raw, regions, e5, e5Index, e5Lines] = await Promise.all([loader.attribution(), loader.cities(), loader.categories(), loader.airports(), loader.tier1(), loader.regions().catch(() => []), loader.e5Destinations().catch(() => null), loader.e5Index().catch(() => null), loader.e5Lines().catch(() => null)]);
+    const [attribution, cities0, categoriesFile, airports, tier1raw, regions, e5, e5Index, e5Lines, norec] = await Promise.all([loader.attribution(), loader.cities(), loader.categories(), loader.airports(), loader.tier1(), loader.regions().catch(() => []), loader.e5Destinations().catch(() => null), loader.e5Index().catch(() => null), loader.e5Lines().catch(() => null), loader.norec().catch(() => null)]);
     const cities = applyDestinationKo(cities0, e5); // 여행지 한국어 소개와 생성 이름(E5). 파일이 없으면 영문 소개를 그대로 쓴다
-    const tier1 = applyPlaceKo(tier1raw, e5Index, e5Lines); // 장소의 생성 한글 이름과 한 줄 설명(E5). 파일이 없으면 그대로 쓴다
+    // 장소의 생성 한글 이름과 한 줄 설명(E5), 추천 제외 표(E1 4절 18항, D-090). 파일이 없으면 그대로 쓴다
+    const tier1 = applyNorec(applyPlaceKo(tier1raw, e5Index, e5Lines), norec);
     const data = { attribution, cities, categories: categoriesFile.categories, airports, tier1, regions, e5Index, e5Lines, tier2cache: new Map() };
     let AppView;
     try { AppView = await appModule; } catch (e) {

@@ -20,3 +20,15 @@ test("makeLoader: 메모리 캐시와 404 처리", async () => {
   assert.deepEqual(await L.e5PlaceShard("missing"), {}); // 설명 샤드가 없으면 빈 객체(E5)
   await assert.rejects(L.load("missing.json.gz"));
 });
+
+test("makeLoader: 추천 제외 표는 압축하지 않은 norec.json을 읽고, 없으면 실패한다(부르는 쪽이 없는 것으로 다룬다, D-090)", async () => {
+  const seen = [];
+  const file = { format: "trip01-norec", version: 1, generated: null, items: {} };
+  const L = makeLoader("data/", async (url) => { seen.push(url); return new Response(JSON.stringify(file)); });
+  L.clear();
+  assert.deepEqual(await L.norec(), file); assert.deepEqual(seen, ["data/norec.json"]);
+  const L2 = makeLoader("data/", async () => new Response("x", { status: 404 }));
+  L2.clear();
+  await assert.rejects(L2.norec());
+  assert.equal(await L2.norec().catch(() => null), null);
+});

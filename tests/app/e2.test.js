@@ -180,3 +180,29 @@ test("tripAlternatives: 기준별 조합 네 가지 안, 기본안과 같은지,
   assert.equal(tripAlternatives({ order: ["mad", "bcn", "sev", "gra"], totalDays: 10, known, leg })[1].same, true);
 });
 
+test("recommend: 추천 제외 표의 장소는 두 묶음 어디에도 없고 그 자리는 다음 순위가 채운다. 다른 장소의 점수는 그대로다 (D-090)", () => {
+  const X = P.map((p) => (p.id === "palacio" ? { ...p, norec: { kind: "closed", note: "시험", basis: "자료" } } : p));
+  const base = recommend(P, { tastes: [], dayCapacity: 4, days: 1 }), cut = recommend(X, { tastes: [], dayCapacity: 4, days: 1 });
+  assert.deepEqual(base.map((x) => x.p.id), ["prado", "palacio", "reina", "thyssen"]);
+  assert.deepEqual(cut.map((x) => x.p.id), ["prado", "reina", "thyssen", "retiro"]);
+  const score = (rs) => Object.fromEntries(rs.map((x) => [x.p.id, x.score]));
+  for (const id of ["prado", "reina", "thyssen"]) assert.equal(score(cut)[id], score(base)[id]);
+  // 취향 묶음에서도 뺀다(취향이 유적이어도 제외 장소는 나오지 않는다)
+  const taste = recommend(X, { tastes: ["heritage"], dayCapacity: 4, days: 1 });
+  assert.ok(!taste.some((x) => x.p.id === "palacio")); assert.deepEqual(taste.filter((x) => x.bundle === "taste").map((x) => x.p.id), ["ermita"]);
+  // 후보보다 많이 요청하면 제외 장소를 뺀 수만 나온다
+  assert.equal(recommend(X, { tastes: [], dayCapacity: 4, days: 5 }).length, P.length - 1);
+  // 도시 대안 세트와 여행지 추천도 같은 후보를 쓴다
+  const alt = cityAlternatives(X, { tastes: ["heritage"], limit: 6 });
+  assert.ok(![...alt.landmark, ...alt.other].some((x) => x.p.id === "palacio"));
+  assert.ok(!recommendForDestination(X.map((p) => ({ ...p, tier: 1 })), { limit: 7 }).some((x) => x.p.id === "palacio"));
+  // 가장 인기 있는 곳을 빼도 남은 곳의 점수가 올라가지 않는다(기준은 빼기 전의 후보)
+  const noPrado = recommend(P.map((p) => (p.id === "prado" ? { ...p, norec: { kind: "gone", note: "시험", basis: "자료" } } : p)), { limit: 3 });
+  assert.equal(noPrado[0].p.id, "palacio"); assert.equal(noPrado[0].score, score(base).palacio); assert.ok(noPrado[0].score < 1);
+});
+test("placeAlternatives: 추천 제외 표의 장소는 대체 후보로 내지 않는다. 제외 장소의 대안은 낸다 (D-090)", () => {
+  const X = P.map((p) => (p.id === "reina" ? { ...p, norec: { kind: "not_sight", note: "시험", basis: "추정" } } : p));
+  assert.deepEqual(placeAlternatives(X[0], X).map((a) => a.p.id), ["thyssen"]); // 프라도의 대안에서 레이나가 빠진다
+  assert.deepEqual(placeAlternatives(X[1], X).map((a) => a.p.id), ["prado", "thyssen"]); // 제외 장소를 펼치면 갈 수 있는 대안이 나온다
+  assert.equal(placeAlternatives(X[0], X)[0].score, placeAlternatives(P[0], P)[1].score); // 점수는 그대로
+});

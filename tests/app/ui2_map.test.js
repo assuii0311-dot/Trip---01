@@ -184,6 +184,7 @@ test("하루 핀: 일정 순서의 번호(식사는 세지 않음), 확인 필�
   assert.equal(shortName("국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)"), "국립 소피아 왕비 예술센터");
   assert.equal(shortName("(괄호만)"), "(괄호만)"); assert.equal(shortName(" 프라도 미술관 "), "프라도 미술관");
   assert.equal(needsCheck({ flag: "no_hours" }, { ver: true }), true); assert.equal(needsCheck({ flag: null }, { ver: false }), true); assert.equal(needsCheck({ flag: null }, {}), false);
+  assert.equal(needsCheck({ flag: null }, { ver: true, norec: { kind: "closed" } }), true); // 추천 제외 표의 장소(D-090)
   // 1판으로 만든 여행의 3일차(마드리드) 일정 모양
   const day = { items: [{ kind: "place", id: "Q1140634", flag: "no_hours" }, { kind: "meal", meal: "lunch" }, { kind: "place", id: "Q460889", flag: null }, { kind: "place", id: "user:x", flag: null }, { kind: "place", id: "Q171517", flag: "closed_or_short" }] };
   const P = { Q1140634: { n: { ko: "푸에르타 데 알칼라" }, lat: 40.42, lon: -3.6887 }, Q460889: { n: { ko: "국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)" }, lat: 40.408, lon: -3.6946 }, Q171517: { n: { local: "Palacio Real de Madrid" }, lat: 40.418, lon: -3.7143, ver: true } };

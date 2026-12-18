@@ -226,9 +226,9 @@ export function shortName(name) {
   const t = s.replace(/\s*\([^()]*\)\s*$/, "").trim();
   return t || s;
 }
-/** 확인 필요(문서 03 4절, D-021 ①⑤): 영업시간을 확인하지 못했거나 참고값과 맞지 않는 항목(일정 생성의 flag), 검증되지 않은 장소 */
+/** 확인 필요(문서 03 4절, D-021 ①⑤): 영업시간을 확인하지 못했거나 참고값과 맞지 않는 항목(일정 생성의 flag), 검증되지 않은 장소, 추천 제외 표의 장소(D-090) */
 export function needsCheck(item, place) {
-  return !!(item && item.flag) || !!(place && place.ver === false);
+  return !!(item && item.flag) || !!(place && place.ver === false) || !!(place && place.norec);
 }
 /**
  * 그날 일정의 번호 핀(일정 순서). day: 일정 생성 결과의 하루({items}). getPlace(id): 장소 레코드.

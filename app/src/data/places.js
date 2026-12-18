@@ -64,6 +64,33 @@ export function applyPlaceKo(places, index, lines = null) {
   });
 }
 
+/** 추천 제외 사유(E2 4절 4항, D-090): 종류별 머리말(상세)과 짧은 말(목록 줄, 일정 칸의 "확인 필요") */
+export const NOREC_LEAD = { closed: "일반 관람이 안 되는 곳입니다", not_sight: "볼거리로 운영하는 곳이 아닙니다", gone: "지금은 없는 곳입니다" };
+export const NOREC_SHORT = { closed: "일반 관람 불가", not_sight: "볼거리가 아님", gone: "지금은 없는 곳" };
+
+/**
+ * 추천 제외 표(E1 4절 18항, data/norec.json)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 표에 있는 장소만 norec: {kind, note, basis}를 단 새 레코드가 된다. 표가 없거나 모르는 종류면 그대로 둔다(아무 곳도 빼지 않는다).
+ */
+export function applyNorec(places, file) {
+  const items = file && file.format === "trip01-norec" && file.items && typeof file.items === "object" ? file.items : null;
+  if (!items) return places;
+  return places.map((p) => {
+    const x = items[p.id];
+    return x && NOREC_LEAD[x.kind] ? { ...p, norec: { kind: x.kind, note: typeof x.note === "string" ? x.note : "", basis: x.basis === "추정" ? "추정" : "자료" } } : p;
+  });
+}
+
+/** 추천 제외 장소의 짧은 말("일반 관람 불가"). 제외 장소가 아니면 빈 문자열 */
+export const norecShort = (p) => (p && p.norec ? NOREC_SHORT[p.norec.kind] || "" : "");
+
+/** 추천 제외 장소의 사유 한 줄("일반 관람이 안 되는 곳입니다 · 스페인 왕실의 사저"). 근거가 추정이면 끝에 "(추정)". 제외 장소가 아니면 빈 문자열 */
+export function norecNote(p) {
+  const x = p && p.norec;
+  if (!x || !NOREC_LEAD[x.kind]) return "";
+  return `${NOREC_LEAD[x.kind]}${x.note ? ` · ${x.note}` : ""}${x.basis === "추정" ? " (추정)" : ""}`;
+}
+
 /**
  * 목록 카드의 한 줄 설명(D-039). 한국어 생성 설명의 첫 문장이 있으면 그것, 없으면 Wikidata 설명(한국어 → 영어 → 스페인어).
  * 반환 {text, lang} 또는 null. lang이 ko가 아니면 화면에서 원문임을 흐리게 보인다.
