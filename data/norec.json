@@ -378,5 +378,351 @@
    "note": "1960년대에 헐린 봉화탑",
    "basis": "자료"
   }
+ },
+ "hl": {
+  "Q10282": [
+   {
+    "id": "Q389210",
+    "n": {
+     "en": "Pamplona Cathedral",
+     "local": "Catedral de Pamplona"
+    }
+   },
+   {
+    "id": "Q2887569",
+    "n": {
+     "en": "Navarre Museum",
+     "local": "Museo de Navarra"
+    }
+   },
+   {
+    "id": "Q3111498",
+    "n": {
+     "en": "Castle Square",
+     "local": "Plaza del Castillo"
+    }
+   }
+  ],
+  "Q14314": [
+   {
+    "id": "Q205136",
+    "n": {
+     "ko": "산티아고데콤포스텔라 대성당",
+     "en": "Cathedral of Santiago de Compostela",
+     "local": "Catedral Basílica Metropolitana de Santiago de Compostela"
+    }
+   },
+   {
+    "id": "Q155443",
+    "n": {
+     "en": "Hospital de los Reyes Católicos",
+     "local": "Hospital de los Reyes Católicos"
+    }
+   },
+   {
+    "id": "Q1568704",
+    "n": {
+     "en": "Monte do Gozo",
+     "local": "Monte do Gozo"
+    }
+   }
+  ],
+  "Q14317": [
+   {
+    "id": "Q155414",
+    "n": {
+     "en": "La Foncalada",
+     "local": "Fuente de Foncalada"
+    }
+   },
+   {
+    "id": "Q1570099",
+    "n": {
+     "en": "church of Santa María de Bendones",
+     "local": "Santa María de Bendones"
+    }
+   },
+   {
+    "id": "Q1246842",
+    "n": {
+     "en": "Santa María del Naranjo",
+     "local": "Santa María del Naranco"
+    }
+   }
+  ],
+  "Q14323": [
+   {
+    "id": "Q588535",
+    "n": {
+     "en": "Merida Roman Bridge",
+     "local": "Puente Romano"
+    }
+   },
+   {
+    "id": "Q3774528",
+    "n": {
+     "ko": "밀라그로스 수도교",
+     "en": "Acueducto de los Milagros",
+     "local": "Acueducto de los Milagros"
+    }
+   },
+   {
+    "id": "Q2700544",
+    "n": {
+     "en": "Roman Theatre of Emerita Augusta",
+     "local": "teatro romano de Mérida"
+    }
+   }
+  ],
+  "Q15088": [
+   {
+    "id": "Q974716",
+    "n": {
+     "en": "Metropolitan and Primatial Cathedral Basilica of St. Tecla",
+     "local": "Catedral Basílica Metropolitana y Primada de Santa Tecla"
+    }
+   },
+   {
+    "id": "Q2746482",
+    "n": {
+     "en": "Roman Amphitheater",
+     "local": "Amfiteatre Romà"
+    }
+   },
+   {
+    "id": "Q623448",
+    "n": {
+     "en": "Ferreres Aqueduct",
+     "local": "Aqüeducte de les Ferreres"
+    }
+   }
+  ],
+  "Q15699": [
+   {
+    "id": "Q175874",
+    "n": {
+     "ko": "레온 대성당",
+     "en": "León Cathedral",
+     "local": "Catedral de León"
+    }
+   },
+   {
+    "id": "Q2547508",
+    "n": {
+     "en": "Casa de los Botines",
+     "local": "Casa Botines"
+    }
+   },
+   {
+    "id": "Q383659",
+    "n": {
+     "en": "Basilica of San Isidoro",
+     "local": "Basílica de San Isidoro"
+    }
+   }
+  ],
+  "Q210887": [
+   {
+    "id": "Q8342559",
+    "n": {
+     "en": "Castillo de Santiago",
+     "local": "Castillo de Santiago"
+    }
+   },
+   {
+    "id": "Q6058144",
+    "n": {
+     "en": "Palacio de Orleans-Borbón",
+     "local": "Palacio de Orleans-Borbón"
+    }
+   },
+   {
+    "id": "Q97619247",
+    "n": {
+     "en": "Medina Sidonia Ducal Palace",
+     "local": "Palacio Ducal de Medina Sidonia"
+    }
+   }
+  ],
+  "Q40846": [
+   {
+    "id": "Q715124",
+    "n": {
+     "ko": "테이데 국립공원",
+     "en": "Teide National Park",
+     "local": "Parque Nacional del Teide"
+    }
+   },
+   {
+    "id": "Q619588",
+    "n": {
+     "ko": "귀마르의 피라미드",
+     "en": "Pyramids of Güímar",
+     "local": "Pirámides de Güímar"
+    }
+   },
+   {
+    "id": "Q2073408",
+    "n": {
+     "en": "Castillo de San Juan Bautista",
+     "local": "Castillo de San Juan"
+    }
+   }
+  ],
+  "Q485329": [
+   {
+    "id": "Q12266204",
+    "n": {
+     "en": "Cabo Prior Lighthouse",
+     "local": "Faro de Cabo Prior"
+    }
+   },
+   {
+    "id": "Q3395068",
+    "n": {
+     "en": "San Felipe Castle",
+     "local": "Castelo de San Felipe"
+    }
+   },
+   {
+    "id": "Q33247542",
+    "n": {
+     "en": "Faro de Cabo Prioriño",
+     "local": "Batería de Prioriño Chico"
+    }
+   }
+  ],
+  "Q487268": [
+   {
+    "id": "Q34485",
+    "n": {
+     "en": "Basilica of Candelaria",
+     "local": "Basilica Nuestra Señora de Candelaria"
+    }
+   },
+   {
+    "id": "Q938339",
+    "n": {
+     "en": "Plaza de la Patrona de Canarias",
+     "local": "Plaza de la Patrona de Canarias"
+    }
+   },
+   {
+    "id": "Q5192633",
+    "n": {
+     "en": "Cueva de Achbinico",
+     "local": "Cueva de Achbinico"
+    }
+   }
+  ],
+  "Q492741": [
+   {
+    "id": "Q5910519",
+    "n": {
+     "en": "Iglesia de San Juan Bautista",
+     "local": "Iglesia de San Juan Bautista"
+    }
+   },
+   {
+    "id": "Q16615181",
+    "n": {
+     "en": "Palacio de Beniel",
+     "local": "Palacio de Beniel"
+    }
+   },
+   {
+    "id": "Q97633680",
+    "n": {
+     "en": "Toscanos",
+     "local": "Toscanos"
+    }
+   }
+  ],
+  "Q493817": [
+   {
+    "id": "Q133575",
+    "n": {
+     "ko": "알타미라 동굴",
+     "en": "Cave of Altamira",
+     "local": "Cueva de Altamira"
+    }
+   },
+   {
+    "id": "Q1609022",
+    "n": {
+     "en": "Collegiate Church of Santa Juliana",
+     "local": "Colegiata de Santillana del Mar"
+    }
+   },
+   {
+    "id": "Q6079008",
+    "n": {
+     "en": "Playa de Santa Justa",
+     "local": "Playa de Santa Justa"
+    }
+   }
+  ],
+  "Q737440": [
+   {
+    "id": "Q1049248",
+    "n": {
+     "en": "Fortress of Saint Barbara",
+     "local": "Castillo de Santa Bárbara"
+    }
+   },
+   {
+    "id": "Q4397801",
+    "n": {
+     "en": "Teguise",
+     "local": "Villa de Teguise"
+    }
+   },
+   {
+    "id": "Q6078843",
+    "n": {
+     "en": "Playa de las Conchas",
+     "local": "Playa de Las Conchas"
+    }
+   }
+  ],
+  "Q842220": [
+   {
+    "id": "Q1775925",
+    "n": {
+     "en": "Monastery of San Millán de Yuso",
+     "local": "Monasterio de San Millán de Yuso"
+    }
+   },
+   {
+    "id": "Q2572709",
+    "n": {
+     "en": "Monastery of San Millán de Suso",
+     "local": "Monasterio de Suso"
+    }
+   }
+  ],
+  "Q842632": [
+   {
+    "id": "Q5118000",
+    "n": {
+     "en": "Church of the Monastery of San Miguel de Bárcena",
+     "local": "iglesia del Monasterio de San Miguel (Bárcena del Monasterio)"
+    }
+   },
+   {
+    "id": "Q4811768",
+    "n": {
+     "en": "Asturias Gold Museum",
+     "local": "Museo del Oro de Asturias"
+    }
+   },
+   {
+    "id": "Q6898375",
+    "n": {
+     "en": "Monastery of Santa María la Real in Obona",
+     "local": "Monasteriu de Santa María la Real de Obona"
+    }
+   }
+  ]
  }
 }

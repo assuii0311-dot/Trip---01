@@ -1,4 +1,6 @@
-"""E1 추천 제외 표(E1 4절 18항, D-090) 테스트. 고정 입력은 마드리드 상위 20곳에서 뽑은 장소 ID다."""
+"""E1 추천 제외 표(E1 4절 18항, D-090) 테스트. 고정 입력은 마드리드 상위 20곳에서 뽑은 장소 ID와,
+대표 명소 다시 고르기(D-092)에 쓰는 산티아고데콤포스텔라의 1등급 장소 5곳(data/places_tier1.json.gz 2026-11-25, 대표 명소 규칙에 쓰는 필드만)이다."""
+import copy
 import gzip
 import json
 import pathlib
@@ -60,14 +62,18 @@ def test_same_rows_in_any_order_give_same_bytes_and_input_is_untouched():
 
 
 def test_main_writes_file_and_fails_on_invalid_row(tmp_path):
-    table, tier1, out = tmp_path / "t.json", tmp_path / "p.json.gz", tmp_path / "o.json"
+    table, tier1, cities, out = tmp_path / "t.json", tmp_path / "p.json.gz", tmp_path / "c.json.gz", tmp_path / "o.json"
     with gzip.open(tier1, "wt", encoding="utf-8") as fh:
         json.dump([{"id": i} for i in sorted(KNOWN)], fh)
+    with gzip.open(cities, "wt", encoding="utf-8") as fh:
+        json.dump([{"id": "Q2807", "hl": [{"id": "Q160112", "n": {"ko": "프라도 미술관"}}]}], fh)
     table.write_text(json.dumps({"rows": [ZARZUELA, RAE]}, ensure_ascii=False), encoding="utf-8")
-    assert norec.main(["--table", str(table), "--tier1", str(tier1), "--out", str(out)]) == 0
-    assert list(json.loads(out.read_text(encoding="utf-8"))["items"]) == ["Q11993457", "Q604921"]
+    args = ["--table", str(table), "--tier1", str(tier1), "--cities", str(cities), "--out", str(out)]
+    assert norec.main(args) == 0
+    written = json.loads(out.read_text(encoding="utf-8"))
+    assert list(written["items"]) == ["Q11993457", "Q604921"] and written["hl"] == {}  # 대표 명소에 제외 장소가 없으면 hl은 비어 있다
     table.write_text(json.dumps({"rows": [ZARZUELA, {**RAE, "kind": "ask"}]}, ensure_ascii=False), encoding="utf-8")
-    assert norec.main(["--table", str(table), "--tier1", str(tier1), "--out", str(out)]) == 1
+    assert norec.main(args) == 1
     assert list(json.loads(out.read_text(encoding="utf-8"))["items"]) == ["Q604921"]
 
 
@@ -82,7 +88,58 @@ def test_repo_table_is_valid_and_data_file_is_its_export():
     assert not rows or table["reviewed"]["date"]  # 줄이 있으면 검수한 날짜가 있다
     assert len(reviewed) == len(table["reviewed"]["ids"])
     with gzip.open(ROOT / "data" / "places_tier1.json.gz", "rt", encoding="utf-8") as fh:
-        known = {p["id"] for p in json.load(fh)}
-    obj, rep = norec.export(rows, known)
+        places = json.load(fh)
+    with gzip.open(ROOT / "data" / "cities.json.gz", "rt", encoding="utf-8") as fh:
+        cities = json.load(fh)
+    known = {p["id"] for p in places}
+    obj, rep = norec.export(rows, known, places=places, cities=cities)
     assert rep["unknown"] == []  # 표의 ID는 모두 지금의 장소 파일에 있다
+    assert rep["hl_mismatch"] == []  # 대표 명소 규칙을 다시 돌린 결과가 도시 파일과 같다
+    for cid, hl in obj["hl"].items():  # 다시 고른 대표 명소에는 제외 장소가 없고 모두 지금의 장소다
+        assert all(h["id"] in known and h["id"] not in obj["items"] for h in hl), cid
+    left = [c["id"] for c in cities if c["id"] not in obj["hl"] and any(h["id"] in obj["items"] for h in c.get("hl") or [])]
+    assert left == []  # 대표 명소에 제외 장소가 든 도시는 모두 다시 골랐다
     assert (ROOT / "data" / "norec.json").read_text(encoding="utf-8") == norec.dumps(obj)
+
+
+def _place(pid, cat, names, sl, en_share, wv=False, city="Q14314"):
+    return {"id": pid, "tier": 1, "city": city, "cat": cat, "n": names, "pop": {"sl": sl, "en_share": en_share}, "src": {"wv": ["Santiago de Compostela"] if wv else []}}
+
+
+CAMINO = _place("Q41150", ["heritage"], {"ko": "산티아고 순례길", "en": "Saint James the Apostle", "local": "Santiago Apóstolo"}, 78, 0.863)
+CATHEDRAL = _place("Q205136", ["religious"], {"ko": "산티아고데콤포스텔라 대성당", "en": "Cathedral of Santiago de Compostela"}, 65, 0.537, wv=True)
+HOSPITAL = _place("Q155443", ["heritage"], {"en": "Hospital de los Reyes Católicos", "local": "Hospital de los Reyes Católicos"}, 19, 0.819)
+GOZO = _place("Q1568704", ["nature"], {"en": "Monte do Gozo", "local": "Monte do Gozo"}, 14, 0.395)
+ROCHA = _place("Q3395078", ["heritage"], {"en": "Castle da Rocha Forte", "local": "O Castelo da Rocha Forte"}, 13, 0.078)
+SANTIAGO_PLACES = [CAMINO, CATHEDRAL, HOSPITAL, GOZO, ROCHA]
+HL = lambda *ps: [{"id": p["id"], "n": p["n"]} for p in ps]  # noqa: E731
+
+
+def test_highlight_fixes_repick_with_the_same_rule_and_skip_cities_that_do_not_reproduce():
+    isle = [_place("QA", ["beach"], {"en": "Playa A"}, 30, 0.6, city="M1"), _place("QB", ["nature"], {"en": "Mirador B"}, 12, 0.2, city="M2"), _place("QC", ["heritage"], {"en": "Torre C"}, 5, 0.1, city="M2")]
+    places = SANTIAGO_PLACES + isle + [{**ROCHA, "id": "Q2x", "tier": 2}]  # 2등급 장소는 보지 않는다
+    cities = [
+        {"id": "Q14314", "hl": HL(CAMINO, CATHEDRAL, HOSPITAL)},
+        {"id": "QISL", "kind": "island", "members": ["M1", "M2"], "hl": HL(isle[0], isle[1], isle[2])},  # 섬은 소속 지자체의 장소를 모은다
+        {"id": "M1", "hl": HL(isle[0])},  # 대표 명소에 제외 장소가 없는 도시는 건드리지 않는다
+        {"id": "QBAD", "hl": HL(CAMINO, GOZO)},  # 규칙을 다시 돌린 결과와 다른 도시(장소가 없다)
+        {"id": "QNOHL"},
+    ]
+    before = copy.deepcopy((places, cities))
+    fixes, mismatch = norec.highlight_fixes({"Q41150": {}, "QB": {}}, places, cities)
+    assert fixes == {"Q14314": HL(CATHEDRAL, HOSPITAL, GOZO), "QISL": HL(isle[0], isle[2])}  # 빈자리는 다음 순위(몬테 도 고소). 남은 곳이 모자라면 있는 만큼
+    assert list(fixes) == ["Q14314", "QISL"] and mismatch == ["QBAD"]
+    assert (places, cities) == before  # 입력은 바꾸지 않는다
+    assert norec.highlight_fixes({}, places, cities) == ({}, [])
+
+
+def test_export_adds_hl_only_when_places_and_cities_are_given():
+    cities = [{"id": "Q14314", "hl": HL(CAMINO, CATHEDRAL, HOSPITAL)}]
+    row = {**ZARZUELA, "id": "Q41150", "kind": "not_sight", "note": "한 곳이 아니라 순례길 전체"}
+    known = {p["id"] for p in SANTIAGO_PLACES}
+    obj, rep = norec.export([row], known, places=SANTIAGO_PLACES, cities=cities)
+    assert obj["hl"] == {"Q14314": HL(CATHEDRAL, HOSPITAL, GOZO)} and rep["hl"] == 1 and rep["hl_mismatch"] == []
+    assert list(obj) == ["format", "version", "generated", "items", "hl"]
+    plain, rep2 = norec.export([row], known)
+    assert "hl" not in plain and "hl" not in rep2 and plain["items"] == obj["items"]
+    assert norec.dumps(obj) == norec.dumps(norec.export([row], known, places=list(reversed(SANTIAGO_PLACES)), cities=cities)[0])  # 장소의 순서가 달라도 같은 바이트

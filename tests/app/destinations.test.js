@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { destinationList, filterDestinations, searchOthers, nearestAirport, regionOptions, fmtPop } from "../../app/src/util/destinations.js";
-import { memberIds, inDest, makeDestOf, destName, isIsland, applyDestinationKo } from "../../app/src/data/dest.js";
+import { memberIds, inDest, makeDestOf, destName, isIsland, applyDestinationKo, applyNorecHl } from "../../app/src/data/dest.js";
 
 // 고정 입력: 2026-11-14 빌드 결과의 모양을 축약
 const C = [
@@ -103,4 +103,46 @@ test("여행지의 인기와 취향 추천: 조회수의 크기와 비중으로 
   assert.deepEqual(sortDestinations(L, "taste", R).map((c) => c.id), ["mus", "big", "isl", "her", "none"]);
   assert.deepEqual(onlyDestinations(L, "pop", R).map((c) => c.id), ["big", "isl"]); assert.deepEqual(onlyDestinations(L, "taste", R).map((c) => c.id), ["big", "mus"]); assert.equal(onlyDestinations(L, "", R), L);
   assert.ok(isPopular({ dest: { rank: POPULAR_N } }) && !isPopular({ dest: { rank: POPULAR_N + 1 } }) && !isPopular({}) && TASTE_TOP_N === 10);
+});
+
+// 고정 입력(D-092): data/cities.json.gz의 산티아고데콤포스텔라 대표 명소와 data/norec.json의 해당 줄(2026-12-18 내보냄)
+const CAMINO = { id: "Q41150", n: { ko: "산티아고 순례길", en: "Saint James the Apostle", local: "Santiago Apóstolo" } };
+const CATHEDRAL = { id: "Q205136", n: { ko: "산티아고데콤포스텔라 대성당", en: "Cathedral of Santiago de Compostela" } };
+const HOSPITAL = { id: "Q155443", n: { en: "Hospital de los Reyes Católicos", local: "Hospital de los Reyes Católicos" } };
+const GOZO = { id: "Q1568704", n: { en: "Monte do Gozo", local: "Monte do Gozo" } };
+const SANTIAGO = { id: "Q14314", n: { ko: "산티아고데콤포스텔라", en: "Santiago de Compostela" }, dest: { tier: 1, rank: 15 }, hl: [CAMINO, CATHEDRAL, HOSPITAL] };
+const NOREC = { format: "trip01-norec", version: 1, generated: "2026-12-18",
+  items: { Q41150: { kind: "not_sight", note: "한 곳이 아니라 순례길 전체", basis: "자료" } }, hl: { Q14314: [CATHEDRAL, HOSPITAL, GOZO] } };
+
+test("applyNorecHl: 대표 명소의 제외 장소를 빼고 다시 고른 목록으로 바꿔 끼운다. 뺀 항목은 hlx에 남긴다 (D-092)", () => {
+  const toledo = { id: "Q5836", n: { ko: "톨레도" }, hl: [{ id: "Q1123180", n: { ko: "톨레도 대성당" } }] }, plain = { id: "Qnohl", n: { en: "X" } };
+  const cities = [SANTIAGO, toledo, plain], before = JSON.stringify(cities);
+  const out = applyNorecHl(cities, NOREC);
+  assert.deepEqual(out[0].hl.map((h) => h.id), ["Q205136", "Q155443", "Q1568704"]); // 순례길이 빠지고 그다음 순위(몬테 도 고소)가 든다
+  assert.deepEqual(out[0].hlx, [CAMINO]);
+  assert.equal(out[1], toledo); assert.equal(out[2], plain); // 대표 명소에 제외 장소가 없는 도시는 같은 레코드 그대로
+  assert.equal(JSON.stringify(cities), before); // 입력은 바꾸지 않는다
+  // 다시 고른 목록이 없으면 제외 장소만 뺀다(2곳). 다시 고른 목록에 제외 장소가 섞여 있어도 보이지 않는다
+  assert.deepEqual(applyNorecHl([SANTIAGO], { ...NOREC, hl: undefined })[0].hl.map((h) => h.id), ["Q205136", "Q155443"]);
+  assert.deepEqual(applyNorecHl([SANTIAGO], { ...NOREC, hl: { Q14314: [CAMINO, CATHEDRAL, GOZO] } })[0].hl.map((h) => h.id), ["Q205136", "Q1568704"]);
+  // 표가 없거나 다른 파일이거나 모르는 종류면 그대로 둔다(applyNorec와 같은 기준)
+  assert.equal(applyNorecHl(cities, null), cities); assert.equal(applyNorecHl(cities, { format: "other", items: NOREC.items }), cities);
+  assert.equal(applyNorecHl([SANTIAGO], { ...NOREC, items: { Q41150: { kind: "ask" } } })[0], SANTIAGO);
+});
+
+test("여행지 검색: 추천 제외로 뺀 대표 명소의 이름으로도 찾고, 새로 든 대표 명소의 이름으로도 찾는다 (D-092)", () => {
+  const L = destinationList(applyNorecHl([SANTIAGO, ...C], NOREC));
+  assert.deepEqual(filterDestinations(L, { q: "순례길" }).map((c) => c.id), ["Q14314"]); // 뺀 이름(hlx)
+  assert.deepEqual(filterDestinations(L, { q: "monte do gozo" }).map((c) => c.id), ["Q14314"]); // 새로 든 이름
+  assert.deepEqual(filterDestinations(L, { q: "알람브라" }).map((c) => c.id), ["Q8810"]); // 다른 여행지는 그대로
+});
+
+test("취향 추천의 이유: 추천 제외 장소의 이름은 내지 않고 그다음 장소를 낸다. 범주의 순서는 그대로다 (D-092)", () => {
+  const np = (name, cat, v, norec) => ({ n: { ko: name }, city: "big", cat, pop: { pv: { en: v, es: 0 } }, ...(norec ? { norec: { kind: "not_sight", note: "", basis: "자료" } } : {}) });
+  const W = destViews([{ id: "big", dest: { tier: 1, rank: 1 } }], [np("순례길", ["heritage"], 900, true), np("대성당", ["heritage", "religious"], 500), np("탑", ["heritage"], 300), np("수도원", ["religious"], 200), np("기관", ["museum"], 100, true), np("해변", ["beach"], 50)]).get("big");
+  const names = (r) => r.map((x) => [x.cat, x.places.map((p) => p.n.ko)]);
+  assert.deepEqual(names(tasteReasons(W, ["heritage"])), [["heritage", ["대성당", "탑"]]]); // 조회수 1위인 순례길 대신 그다음 두 곳
+  assert.deepEqual(names(tasteReasons(W, ["religious", "heritage"])), [["heritage", ["대성당", "탑"]], ["religious", ["수도원"]]]); // 범주의 순서는 제외 장소의 조회수를 넣은 합으로 정한다(heritage 1,700 > religious 700)
+  assert.deepEqual(names(tasteReasons(W, ["museum", "beach"])), [["beach", ["해변"]]]); // 제외 장소뿐인 범주는 적지 않는다
+  assert.equal(tasteRanking([{ id: "big", dest: { tier: 1, rank: 1 } }], new Map([["big", W]]), ["heritage"]).get("big").mass, 1700); // 취향 점수의 조회수 합에는 그대로 들어간다
 });

@@ -11,7 +11,7 @@ export function destinationList(cities) {
 }
 
 /**
- * 목록 거르기. q: 이름(한·영·서·현지어)과 대표 명소 이름, kind: all|city|island,
+ * 목록 거르기. q: 이름(한·영·서·현지어)과 대표 명소 이름(추천 제외로 뺀 대표 명소 hlx의 이름도 찾는다, D-092), kind: all|city|island,
  * focus: 취향 범주 ID 배열(하나라도 중심이면 통과), region: 자치주 ID.
  */
 export function filterDestinations(list, { q = "", kind = "all", focus = [], region = "" } = {}) { // focus: 취향 중심 범주로 거를 때만 넣는다(화면의 거르기는 onlyDestinations)
@@ -22,7 +22,7 @@ export function filterDestinations(list, { q = "", kind = "all", focus = [], reg
     if (region && (c.region?.community || "") !== region) return false;
     if (focus.length && !focus.some((f) => (c.focus || []).includes(f))) return false;
     if (nq) {
-      const hay = names(c).concat((c.hl || []).flatMap((h) => Object.values(h.n || {}))).map(norm);
+      const hay = names(c).concat((c.hl || []).concat(c.hlx || []).flatMap((h) => Object.values(h.n || {}))).map(norm);
       if (!hay.some((v) => v.includes(nq))) return false;
     }
     return true;
@@ -123,6 +123,7 @@ export function tasteRanking(list, views, tastes = [], top = TASTE_TOP_N) {
 /**
  * 취향 추천의 이유(E2 4절 4-1항, D-059): 고른 취향 범주 가운데 그 여행지에서 조회수 합이 큰 범주부터 maxCats개,
  * 범주마다 조회수가 큰 장소 maxPlaces곳. 한 장소가 두 범주에 들면 앞 범주에만 넣는다. 동점은 고른 순서와 받은 순서.
+ * 추천 제외 표의 장소(p.norec, D-092)는 이름을 내지 않고 그다음 장소를 낸다. 범주의 순서를 정하는 조회수 합에는 그대로 들어간다.
  * view는 destViews의 한 여행지 값. 돌려주는 값: [{ cat, places: [장소, ...] }]. 맞는 장소가 없으면 빈 배열.
  */
 export function tasteReasons(view, tastes = [], { maxCats = 2, maxPlaces = 2 } = {}) {
@@ -132,7 +133,7 @@ export function tasteReasons(view, tastes = [], { maxCats = 2, maxPlaces = 2 } =
   const seen = new Set(), out = [];
   for (const x of per) {
     if (out.length >= maxCats) break;
-    const places = x.rows.filter((r) => r[2] && !seen.has(r[2])).sort((a, b) => b[1] - a[1]).slice(0, maxPlaces).map((r) => r[2]);
+    const places = x.rows.filter((r) => r[2] && !r[2].norec && !seen.has(r[2])).sort((a, b) => b[1] - a[1]).slice(0, maxPlaces).map((r) => r[2]);
     places.forEach((p) => seen.add(p));
     if (places.length) out.push({ cat: x.cat, places });
   }

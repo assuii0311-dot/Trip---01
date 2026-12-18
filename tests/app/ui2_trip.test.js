@@ -250,3 +250,16 @@ test("여행지 고르기 지도 장면: 고른 순서 번호, 취향 원, 먼 �
   assert.equal(pickScene({ cands, selected: ["Qnone"] }).route.length, 0); // 좌표 없는(후보에 없는) 곳은 잇지 않는다
   assert.equal(pickScene({ cands, readOnly: true }).readOnly, true);
 });
+
+// 고정 입력(D-092): data/cities.json.gz의 산티아고데콤포스텔라 대표 명소와 data/norec.json의 해당 줄(2026-12-18 내보냄). 장소 이름은 main.js applyPlaceKo를 거친 값
+test("여행지 설명의 대표 명소: 추천 제외 장소는 보이지 않고 다시 고른 곳이 든다 (D-092)", async () => {
+  const { applyNorecHl } = await import("../../app/src/data/dest.js");
+  const hl = (id, n) => ({ id, n });
+  const santiago = { id: "Q14314", n: { ko: "산티아고데콤포스텔라" }, hl: [hl("Q41150", { ko: "산티아고 순례길" }), hl("Q205136", { ko: "산티아고데콤포스텔라 대성당" }), hl("Q155443", { en: "Hospital de los Reyes Católicos" })] };
+  const file = { format: "trip01-norec", version: 1, items: { Q41150: { kind: "not_sight", note: "한 곳이 아니라 순례길 전체", basis: "자료" } },
+    hl: { Q14314: [santiago.hl[1], santiago.hl[2], hl("Q1568704", { en: "Monte do Gozo", local: "Monte do Gozo" })] } };
+  const places = new Map([["Q155443", { id: "Q155443", n: { ko: "레예스 카톨리코스 병원", ko_src: "generated" } }], ["Q1568704", { id: "Q1568704", n: { ko: "몬테 도 고소", ko_src: "generated" } }]]);
+  const get = (id) => places.get(id) || null;
+  assert.deepEqual(destDetail(santiago, get).highlights, ["산티아고 순례길", "산티아고데콤포스텔라 대성당", "레예스 카톨리코스 병원"]); // 표를 붙이기 전
+  assert.deepEqual(destDetail(applyNorecHl([santiago], file)[0], get).highlights, ["산티아고데콤포스텔라 대성당", "레예스 카톨리코스 병원", "몬테 도 고소"]);
+});
