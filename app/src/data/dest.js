@@ -1,6 +1,8 @@
 // 여행지(도시 또는 섬) 보조(순수 함수). 섬은 members(소속 지자체 ID)를 가진 도시 모양 레코드다(D-030, E1 4절 14항).
 // 장소의 city는 항상 지자체 ID이므로, 섬을 고른 여행에서는 "그 지자체가 속한 여행지"를 이 모듈로 찾는다.
 
+import { NOREC_LEAD } from "./places.js";
+
 export const isIsland = (c) => !!c && c.kind === "island";
 
 /** 여행지가 포함하는 지자체 ID 목록(도시는 자기 자신) */
@@ -38,5 +40,23 @@ export function applyDestinationKo(cities, e5) {
     if (!it) return c;
     const n = !c.n?.ko && it.name_ko ? { ...c.n, ko: it.name_ko, ko_src: "generated" } : c.n;
     return { ...c, n, ko: { summary: it.summary, sources: it.sources || [], confidence: it.confidence, generated: it.generated, food: it.food || null } };
+  });
+}
+
+/**
+ * 추천 제외 표(E1 4절 18항, data/norec.json)에 따라 여행지의 대표 명소를 바꿔 끼운다(E2 4절 4-1항, D-092). 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 대표 명소(c.hl)에 제외 장소가 든 도시만 바뀐다. hl은 E1이 같은 규칙으로 다시 고른 목록(file.hl[도시 ID])이고, 그 목록이 없으면 제외 장소만 뺀 것이다.
+ * 뺀 항목은 hlx에 남긴다. 화면에는 보이지 않고 여행지 검색이 그 이름으로도 찾는 데만 쓴다. 표가 없거나 모르는 종류면 그대로 둔다.
+ */
+export function applyNorecHl(cities, file) {
+  const items = file && file.format === "trip01-norec" && file.items && typeof file.items === "object" ? file.items : null;
+  if (!items) return cities;
+  const out = (h) => !!(h && items[h.id] && NOREC_LEAD[items[h.id].kind]);
+  const fixes = file.hl && typeof file.hl === "object" ? file.hl : {};
+  return cities.map((c) => {
+    const gone = (c.hl || []).filter(out);
+    if (!gone.length) return c;
+    const next = Array.isArray(fixes[c.id]) ? fixes[c.id] : c.hl;
+    return { ...c, hl: next.filter((h) => h && !out(h)), hlx: gone };
   });
 }
