@@ -112,7 +112,7 @@ const HOSPITAL = { id: "Q155443", n: { en: "Hospital de los Reyes Católicos", l
 const GOZO = { id: "Q1568704", n: { en: "Monte do Gozo", local: "Monte do Gozo" } };
 const SANTIAGO = { id: "Q14314", n: { ko: "산티아고데콤포스텔라", en: "Santiago de Compostela" }, dest: { tier: 1, rank: 15 }, hl: [CAMINO, CATHEDRAL, HOSPITAL] };
 const NOREC = { format: "trip01-norec", version: 1, generated: "2026-12-18",
-  items: { Q41150: { kind: "not_sight", note: "한 곳이 아니라 순례길 전체", basis: "자료" } }, hl: { Q14314: [CATHEDRAL, HOSPITAL, GOZO] } };
+  items: { Q41150: { kind: "not_single", note: "순례길 전체", basis: "자료" } }, hl: { Q14314: [CATHEDRAL, HOSPITAL, GOZO] } };
 
 test("applyNorecHl: 대표 명소의 제외 장소를 빼고 다시 고른 목록으로 바꿔 끼운다. 뺀 항목은 hlx에 남긴다 (D-092)", () => {
   const toledo = { id: "Q5836", n: { ko: "톨레도" }, hl: [{ id: "Q1123180", n: { ko: "톨레도 대성당" } }] }, plain = { id: "Qnohl", n: { en: "X" } };

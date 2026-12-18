@@ -1,8 +1,8 @@
-"""E1 추천 제외 표(E1 4절 18항, D-090): 갈 수 없는 곳·볼거리가 아닌 곳·없어진 곳을 적은 표를 앱이 읽는 파일로 내보낸다.
+"""E1 추천 제외 표(E1 4절 18항, D-090): 갈 수 없는 곳·볼거리가 아닌 곳·한 곳이 아닌 이름·없어진 곳을 적은 표를 앱이 읽는 파일로 내보낸다.
 
 표(pipeline/e1/norec.json): {"format": "trip01-e1-norec", "version": 1, "reviewed": {"date", "ids"}, "rows": [줄]}
 줄: {"id": 장소 ID, "kind": 종류, "note": 화면에 보일 사유, "why": 근거, "basis": 근거의 종류, "date": 확인한 날짜, "name": 참고용 이름}
-- kind: closed(들어갈 수 없는 곳) | not_sight(볼거리가 아닌 곳) | gone(없어진 곳)
+- kind: closed(들어갈 수 없는 곳) | not_sight(볼거리가 아닌 곳) | not_single(한 곳이 아닌 이름, D-093) | gone(없어진 곳)
 - basis: 자료(입력 자료나 공개 자료에서 확인한 것) | 추정(검수자의 지식으로 판단한 것)
 내보낸 파일(data/norec.json): {"format": "trip01-norec", "version": 1, "generated": 날짜, "items": {장소 ID: {"kind", "note", "basis"}}, "hl": {도시 ID: [대표 명소]}}
 - items는 ID 순, generated는 내보낸 줄의 날짜 가운데 가장 늦은 날(줄이 없으면 null). 같은 표와 같은 장소 파일이면 같은 바이트가 나온다.
@@ -22,7 +22,7 @@ import sys
 from . import destinations
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-KINDS = ("closed", "not_sight", "gone")
+KINDS = ("closed", "not_sight", "not_single", "gone")
 BASES = ("자료", "추정")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
