@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hav, filterPlaces, sortByProminence, isForeignLandmark, placeName, altNames, firstSentences, applyPlaceKo, hasPlaceKoShard, applyNorec, norecNote, norecShort, NOREC_LEAD, NOREC_SHORT } from "../../app/src/data/places.js";
+import { hav, filterPlaces, sortByProminence, isForeignLandmark, placeName, altNames, firstSentences, applyPlaceKo, hasPlaceKoShard, applyNorec, applyStay, norecNote, norecShort, NOREC_LEAD, NOREC_SHORT } from "../../app/src/data/places.js";
 
 const P = [
   { id: "Q160112", city: "Q2807", tier: 1, cat: ["museum"], n: { local: "Museo del Prado", es: "Museo del Prado", en: "Museo del Prado", ko: "프라도 미술관" }, pop: { sl: 80, pv: { en: 14055, es: 8710 }, en_share: 0.617 }, lat: 40.4139, lon: -3.6922 },
@@ -74,6 +74,22 @@ test("applyNorec: 추천 제외 표의 장소에만 norec을 붙이고 입력은
   assert.equal(applyNorec(P, null), P); assert.equal(applyNorec(P, { format: "other", items: file.items }), P); assert.equal(applyNorec(P, { format: "trip01-norec" }), P);
   assert.equal(applyNorec(P, { format: "trip01-norec", items: {} }).every((p, i) => p === P[i]), true);
 });
+test("applyStay: 머무는 시간 검수 표의 장소에만 stay(분)를 붙이고 입력은 바꾸지 않는다 (D-098)", () => {
+  const file = { format: "trip01-stay", version: 1, generated: "2026-12-20", items: { Q160112: 150, Q5: 120, "osm:n1": 0, Q999: 60 } };
+  const before = JSON.stringify(P), out = applyStay(P, file);
+  assert.equal(out[0].stay, 150); assert.equal(out[2].stay, 120); assert.equal(out[0].n.ko, "프라도 미술관"); // 다른 칸은 그대로
+  assert.equal(out[1], P[1]); assert.equal(out[1].stay, undefined); // 0은 붙이지 않는다
+  assert.equal(JSON.stringify(P), before); assert.notEqual(out, P); assert.notEqual(out[0], P[0]);
+  // 양의 정수가 아닌 값은 붙이지 않는다
+  for (const bad of [-30, 1.5, "120", null, true, NaN]) assert.equal(applyStay(P, { ...file, items: { Q160112: bad } })[0], P[0], String(bad));
+  // 표가 없거나 형식이 다르면 그대로 돌려준다(규칙의 값만 쓴다)
+  assert.equal(applyStay(P, null), P); assert.equal(applyStay(P, { format: "trip01-norec", items: file.items }), P); assert.equal(applyStay(P, { format: "trip01-stay" }), P);
+  assert.equal(applyStay(P, { format: "trip01-stay", items: {} }).every((p, i) => p === P[i]), true);
+  // 추천 제외 표와 함께 붙여도 서로의 칸을 건드리지 않는다
+  const both = applyStay(applyNorec(P, { format: "trip01-norec", version: 1, items: { Q160112: { kind: "closed", note: "시험", basis: "자료" } } }), file);
+  assert.equal(both[0].stay, 150); assert.equal(both[0].norec.kind, "closed");
+});
+
 test("norecNote/norecShort: 상세의 사유 한 줄과 목록·일정의 짧은 말, 근거가 추정이면 (추정) (D-090)", () => {
   assert.deepEqual(Object.keys(NOREC_LEAD), ["closed", "not_sight", "not_single", "gone"]); assert.deepEqual(Object.keys(NOREC_SHORT), Object.keys(NOREC_LEAD));
   assert.equal(norecNote({ norec: { kind: "closed", note: "스페인 왕실의 사저", basis: "자료" } }), "일반 관람이 안 되는 곳입니다 · 스페인 왕실의 사저");

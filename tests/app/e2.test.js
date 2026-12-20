@@ -18,6 +18,10 @@ test("profile: 선택 범주 1.0, 비선택 0.3, 미선택이면 전부 1.0", ()
   const pr = profile({ tastes: ["museum"], budget: "mid" }, CATS);
   assert.equal(pr.weights.museum, 1.0); assert.equal(pr.weights.cafe, 0.3); assert.ok(pr.sentence.includes("박물관·미술관 중심"));
   assert.equal(profile({ tastes: [], budget: "low" }, CATS).weights.cafe, 1.0);
+  // 하루 수용 수의 기본값은 6곳이다(D-098). 넘겨받으면 그 값을 쓴다
+  const many = Array.from({ length: 20 }, (_, i) => mk("p" + i, "heritage", 50 - i, 500 - i * 10, 250));
+  assert.equal(recommend(many, { days: 1 }).length, 6); assert.equal(recommend(many, { days: 2 }).length, 12); assert.equal(recommend(many, { days: 2, dayCapacity: 4 }).length, 8); // 추천 수 = 하루 수용 수 × 일수
+  assert.equal(pr.dayCapacity, 6); assert.ok(pr.sentence.endsWith("하루 6곳 안팎")); assert.equal(profile({ tastes: [] }, CATS, 4).dayCapacity, 4); assert.ok(profile({ tastes: [] }, CATS, 4).sentence.endsWith("하루 4곳 안팎"));
 });
 test("popularity: 실제 크기의 로그 비율, 0~1, 큰 도시에서도 상위권이 동점이 아니다 (D-049)", () => {
   const pop = popularity(P);
@@ -116,7 +120,8 @@ test("shareOut/splitDays: 가장 큰 나머지 방식, 여행지마다 1일 보�
 });
 test("defaultDays: 알려진 곳 수로 나누고, 고른 장소는 일수를 늘리기만 한다 (D-051, D-053)", () => {
   const order = ["mad", "sev", "gra", "bcn"], known = { mad: 119, sev: 42, gra: 21, bcn: 99 };
-  const d = (picked, extra = {}) => defaultDays({ order, totalDays: 10, known, picked, ...extra });
+  // 수치는 하루 4곳으로 맞춘 고정 입력이다. 기본값(6곳, D-098)은 끝에서 따로 본다
+  const d = (picked, extra = {}) => defaultDays({ order, totalDays: 10, known, picked, dayCapacity: 4, ...extra });
   // 아무것도 고르지 않았으면 알려진 곳 수에 비례
   assert.deepEqual(d({}).days, { mad: 4, sev: 2, gra: 1, bcn: 3 });
   // 고른 장소가 받은 일수에 들어가면 일수는 그대로다. 장소를 하나만 골라도 그 여행지의 일수가 줄지 않는다(예전 규칙은 마드리드가 1일이 됐다)
@@ -131,13 +136,18 @@ test("defaultDays: 알려진 곳 수로 나누고, 고른 장소는 일수를 �
   const k = d({ gra: 9, mad: 16 });
   assert.equal(k.days.mad, 4); assert.equal(k.days.gra, 3); assert.equal(k.days.sev + k.days.bcn, 3); assert.equal(k.over, false);
   // 여유를 다 모아도 모자라면 필요한 일수에 비례해 나누고 알린다
-  const o = defaultDays({ order, totalDays: 6, known, picked: { mad: 20, sev: 12, gra: 4 } });
+  const o = defaultDays({ order, totalDays: 6, known, picked: { mad: 20, sev: 12, gra: 4 }, dayCapacity: 4 });
   assert.equal(Object.values(o.days).reduce((a, b) => a + b, 0), 6); assert.equal(o.over, true); assert.ok(o.days.mad >= o.days.sev && o.days.bcn === 1);
   // 숙박 탭에서 직접 정한 일수는 그대로 두고 나머지만 나눈다
   const fx = d({}, { fixed: { bcn: 5 } });
   assert.equal(fx.days.bcn, 5); assert.deepEqual([fx.days.mad, fx.days.sev, fx.days.gra], [2, 2, 1]); // 남은 5일: 1일씩 주고 2일을 119:42:21로
   assert.deepEqual(defaultDays({ order: ["mad"], totalDays: 5, known }).days, { mad: 5 });
   for (const p of [{}, { mad: 1 }, { gra: 9 }, { mad: 20 }, { gra: 9, mad: 16 }]) assert.equal(Object.values(d(p).days).reduce((a, b) => a + b, 0), 10); // 합은 언제나 여행 일수
+  // 기본값은 하루 6곳이다(D-098): 12곳은 2일, 8곳은 2일, 4곳은 1일. 그라나다 9곳은 3일이 아니라 2일이면 된다
+  const d6 = (picked) => defaultDays({ order, totalDays: 10, known, picked });
+  assert.deepEqual(d6({ mad: 12, sev: 8, gra: 4 }).need, { mad: 2, sev: 2, gra: 1, bcn: 0 });
+  assert.deepEqual(d6({ gra: 9 }).days, { mad: 3, sev: 2, gra: 2, bcn: 3 }); assert.deepEqual(d6({ gra: 6 }).days, { mad: 4, sev: 2, gra: 1, bcn: 3 });
+  assert.deepEqual(d6({ gra: 9 }), defaultDays({ order, totalDays: 10, known, picked: { gra: 9 }, dayCapacity: 6 }));
 });
 test("daysToNights: 숙박 일수는 마지막 여행지만 하루 적다", () => {
   assert.deepEqual(daysToNights(["a", "b", "c"], { a: 3, b: 2, c: 5 }), { a: 3, b: 2, c: 4 }); assert.deepEqual(daysToNights(["a"], { a: 1 }), { a: 0 });
@@ -165,7 +175,7 @@ test("stopovers: 두 여행지를 잇는 길 가까이의 여행지를 참고 �
 test("tripAlternatives: 기준별 조합 네 가지 안, 기본안과 같은지, 긴 구간과 넘치는 고른 장소 (D-051)", () => {
   const order = ["mad", "bcn", "gra", "sev"], known = { mad: 119, sev: 42, gra: 21, bcn: 99 }, tasteKnown = { mad: 10, sev: 30, gra: 20, bcn: 5 };
   const leg = (a, b) => ({ mode: a === "bcn" || b === "bcn" ? "flight" : "train", min: legMin(a, b), estimate: a === "bcn" || b === "bcn" });
-  const alts = tripAlternatives({ order, totalDays: 10, picked: { gra: 9 }, known, tasteKnown, tastes: ["religious"], leg });
+  const alts = tripAlternatives({ order, totalDays: 10, picked: { gra: 9 }, known, tasteKnown, tastes: ["religious"], leg, dayCapacity: 4 }); // 수치는 하루 4곳으로 맞춘 고정 입력
   assert.deepEqual(alts.map((a) => a.key), ["base", "move", "landmark", "taste"]); assert.equal(LONG_LEG_MIN, 240);
   const [base, move, land, taste] = alts;
   assert.deepEqual(base.order, order); assert.deepEqual(base.days, { gra: 3, mad: 3, bcn: 2, sev: 2 }); // 그라나다 9곳 → 3일, 남은 7일을 알려진 곳 수로 assert.equal(base.balance, "balance"); assert.equal(base.travelMin, 739);
@@ -178,6 +188,9 @@ test("tripAlternatives: 기준별 조합 네 가지 안, 기본안과 같은지,
   assert.deepEqual(tripAlternatives({ order, totalDays: 10, known, leg }).map((a) => a.key), ["base", "move", "landmark"]);
   assert.deepEqual(tripAlternatives({ order: ["mad"], totalDays: 5, known, leg }), []);
   assert.equal(tripAlternatives({ order: ["mad", "bcn", "sev", "gra"], totalDays: 10, known, leg })[1].same, true);
+  // 기본값은 하루 6곳이다(D-098): 그라나다 9곳은 2일, 대표 명소안의 1일(6곳)에는 3곳이 넘친다
+  const alts6 = tripAlternatives({ order, totalDays: 10, picked: { gra: 9 }, known, tasteKnown, tastes: ["religious"], leg });
+  assert.deepEqual(alts6[0].days, { gra: 2, mad: 3, bcn: 3, sev: 2 }); assert.deepEqual(alts6[2].days, alts[2].days); assert.deepEqual(alts6[2].overPicked, { gra: 3 });
 });
 
 test("recommend: 추천 제외 표의 장소는 두 묶음 어디에도 없고 그 자리는 다음 순위가 채운다. 다른 장소의 점수는 그대로다 (D-090)", () => {

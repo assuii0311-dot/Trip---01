@@ -3,7 +3,7 @@
 // 범주 칩 한 줄(앱 데이터의 범주 이름과 수, 단색 아이콘), 추천의 두 묶음("인기", "취향: 범주 이름")과 추천 기준, 그 밖에 고른 곳, 장소 줄(이름·원어·한 줄 설명·근거, 오른쪽 + / ✓),
 // 전체 후보의 이름 검색, 추천 모두 담기, 직접 추가. 줄을 누르면 그 줄 아래에 장소 설명(placebody.js)을 펼치고 그 안에 + / ✓ 단추를 둔다(주소 #places/도시 ID/p/장소 ID).
 // 지도: 그 도시의 후보 핀(빈 원)과 고른 핀(채운 원 ✓), 범주 칩에 들지 않는 핀은 흐리게(mapmodel.placesScene, map2.js). 핀을 누르면 목록의 그 줄을 펼치고 그 줄로 옮긴다(app2.js).
-// 1판에서 복사(T-078): screens/s3_explore.js의 추천 계산(E2 recommendForDestination: 하루 4곳 × 그 여행지의 일수, 추천 기준의 몫), 2등급 장소(도시 파일) 읽기,
+// 1판에서 복사(T-078): screens/s3_explore.js의 추천 계산(E2 recommendForDestination: 하루 6곳 × 그 여행지의 일수(D-098), 추천 기준의 몫), 2등급 장소(도시 파일) 읽기,
 // 전체 후보(이름 검색, 범주, 알려진 순 300곳), 고르기(서브 수립자는 넣기·빼기 제안, 공유자는 보기만), 이 여행지에서 고른 곳 지우기(app.js clearPicks),
 // screens/s2_summary.js의 "추천 N곳 모두 담기", screens/s4_arrange.js의 직접 추가. 화면의 모양과 문구는 2판에 맞췄다(점수·순위·1등급/2등급 수는 보이지 않는다).
 import { html, useEffect, useMemo, useRef, useState } from "../lib.js";

@@ -25,6 +25,7 @@ test("숙박 모드: 상수(1판 숙박 일수 입력의 범위, 추천 기준 �
   assert.deepEqual(BALANCE_KO, { landmark: "대표 명소 중심", balance: "균형", other: "취향 중심" });
   assert.equal(stayWhy(4), "정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳이 하루 4곳씩 들지 않는 곳은 늘립니다.");
   assert.doesNotMatch(stayWhy(4), /E2|절|D-0/); // 개발용 문구 없음
+  assert.equal(stayWhy(), stayWhy(6)); assert.match(stayWhy(), /하루 6곳씩/); // 기본값은 하루 6곳(D-098)
   assert.match(ALT_ESTIMATE_NOTE, /^추정이 붙은 시간은/);
 });
 

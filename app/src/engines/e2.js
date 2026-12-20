@@ -7,8 +7,8 @@ export const LANDMARK_TH = { share: 0.5, sitelinks: 10 }; // D-025 (d)
 export const BUNDLE_SHARE = { landmark: 0.75, balance: 0.5, other: 0.25 }; // D-049: 추천 가운데 대표 명소 묶음의 몫(제안값)
 export const RUN_MAX = 3; // 같은 첫 범주가 이어질 수 있는 수
 
-/** 선호 분석(R-05): 범주 가중치와 프로필 문장. budget·dayCapacity는 E6·E4 값과 맞춘다. */
-export function profile(trip, categories, dayCapacity = 4) {
+/** 선호 분석(R-05): 범주 가중치와 프로필 문장. budget·dayCapacity는 E6·E4 값과 맞춘다(하루 수용 수 기본 6곳, D-098). */
+export function profile(trip, categories, dayCapacity = 6) {
   const sel = new Set(trip.tastes || []);
   const weights = Object.fromEntries(categories.map((c) => [c.id, sel.size === 0 ? W_SELECTED : sel.has(c.id) ? W_SELECTED : W_UNSELECTED]));
   const names = categories.filter((c) => sel.has(c.id)).map((c) => c.ko);
@@ -53,7 +53,7 @@ export function diversify(sorted, n, runMax = RUN_MAX) {
  * 돌려주는 배열은 대표 명소가 앞, 취향 추천이 뒤다. 각 항목: { p, score, bundle: "top"|"taste", reasons, match, her, landmark }
  * 추천 제외 표의 장소(p.norec, D-090)는 후보에서 뺀다. 인기 점수의 기준은 빼기 전의 후보로 구해 다른 장소의 점수가 달라지지 않게 한다.
  */
-export function recommend(places, { tastes = [], balance = "balance", dayCapacity = 4, days = 1, limit } = {}) {
+export function recommend(places, { tastes = [], balance = "balance", dayCapacity = 6, days = 1, limit } = {}) {
   const pop = popularity(places), sel = new Set(tastes);
   const scored = places.filter((p) => !p.norec).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
     .sort((a, b) => b.raw - a.raw || String(a.p.id).localeCompare(String(b.p.id)));
@@ -128,7 +128,7 @@ export function splitDays(ids, weights, total) {
  * order: 여행지 순서, picked: {여행지: 고른 장소 수}, known: {여행지: 알려진 곳 수}, fixed: {여행지: 사용자가 정한 일수}.
  * 돌려주는 값: { days: {여행지: 일수}(합은 totalDays), need: {여행지: 고른 장소에 필요한 일수}, over: 고른 장소가 일정보다 많은가 }
  */
-export function defaultDays({ order, totalDays, picked = {}, known = {}, fixed = {}, dayCapacity = 4 }) {
+export function defaultDays({ order, totalDays, picked = {}, known = {}, fixed = {}, dayCapacity = 6 }) {
   const days = {}, free = [];
   let remain = totalDays;
   for (const id of order) { if (fixed[id] != null) { days[id] = Math.max(0, Number(fixed[id]) || 0); remain -= days[id]; } else free.push(id); }
@@ -199,7 +199,7 @@ export function stopovers(a, b, destinations, exclude = []) {
  * leg(a, b): 두 여행지 사이의 가장 빠른 이동 { mode, min, estimate }. cityOf(id): 여행지 레코드(들를 만한 곳에 쓴다).
  * 돌려주는 값: [{ key, title, basis, order, days, nights, balance, legs, travelMin, estimateLegs, longLegs, overPicked, same }]. 여행지가 한 곳이면 빈 배열
  */
-export function tripAlternatives({ order, totalDays, picked = {}, known = {}, tasteKnown = {}, fixed = {}, tastes = [], leg, dayCapacity = 4, destinations = [], cityOf = () => null }) {
+export function tripAlternatives({ order, totalDays, picked = {}, known = {}, tasteKnown = {}, fixed = {}, tastes = [], leg, dayCapacity = 6, destinations = [], cityOf = () => null }) {
   if (order.length < 2) return [];
   const memo = new Map();
   const legC = (a, b) => { const k = a + ">" + b; if (!memo.has(k)) memo.set(k, leg(a, b) || { mode: null, min: 0, estimate: true }); return memo.get(k); };

@@ -15,7 +15,7 @@ export const BALANCE_KO = { landmark: "대표 명소 중심", balance: "균형",
 /** 대안의 추정 시간 안내(1판 trip_alts.js의 ESTIMATE_NOTE를 2판 태그 표기에 맞춤. 문서 03 4절: 대안에도 적는다) */
 export const ALT_ESTIMATE_NOTE = "추정이 붙은 시간은 거리로 어림한 값이며 실제 시간표가 아닙니다. 운행 여부와 시간을 직접 확인하세요.";
 /** 1판 S4 숙박 탭의 제안 일수 설명을 한 줄로(개발용 문구 없이). 하루에 넣는 곳 수(dayCapacity)를 받는다 */
-export const stayWhy = (dayCapacity = 4) => `정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳이 하루 ${dayCapacity}곳씩 들지 않는 곳은 늘립니다.`;
+export const stayWhy = (dayCapacity = 6) => `정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳이 하루 ${dayCapacity}곳씩 들지 않는 곳은 늘립니다.`;
 
 const num = (v) => Math.max(0, Number(v) || 0);
 const dur = (min) => fmtMinutes(Math.max(0, Math.round(Number(min) || 0)));

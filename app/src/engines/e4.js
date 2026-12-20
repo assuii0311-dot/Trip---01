@@ -1,7 +1,7 @@
-// E4 일정 생성 엔진(docs/engines/E4-itinerary.md, 설계 동의 D-025, 체류·마감 규칙 D-024·D-084, 날 고르기와 저녁 범위 D-089, 이동일 D-096). 순수 함수.
+// E4 일정 생성 엔진(docs/engines/E4-itinerary.md, 설계 동의 D-025, 체류·마감 규칙 D-024·D-084, 날 고르기와 저녁 범위 D-089, 이동일 D-096, 종류별 체류 시간 D-098). 순수 함수.
 import { hav } from "../data/places.js";
 
-export const DWELL_MIN = { museum: 180, heritage: 135, religious: 70, square: 45, nature: 70, park: 90, beach: 180, market: 90, restaurant: 135, cafe: 70, activity: 180, lodging: 0 }; // D-024
+export const DWELL_MIN = { museum: 180, heritage: 135, religious: 70, square: 45, nature: 70, park: 90, beach: 180, market: 90, restaurant: 135, cafe: 70, activity: 180, lodging: 0 }; // 범주별 기본값(D-024). 종류를 가르지 못한 곳에 쓴다(D-098)
 // 식사 슬롯(D-025 (b)). 저녁은 범위(from~until) 안에 통째로 들어가게 두고, 자리가 같으면 prefer에 가까운 시작을 고른다(D-089)
 export const MEAL = { lunch: { min: 75, from: "12:30", to: "14:30" }, dinner: { min: 90, from: "18:00", until: "22:00", prefer: "19:30" } };
 export const TRAVEL_SHARE_MAX = 0.4; // D-025 (d)
@@ -22,7 +22,92 @@ export function moveBlock(leg) {
   return { mode: leg.mode, min: Math.round(min), allow: MOVE_ALLOW_MIN[leg.mode] ?? 0 };
 }
 
-export function dwellOf(p, overrides = {}) { if (overrides[p.id] != null) return overrides[p.id]; return Math.max(...p.cat.map((c) => DWELL_MIN[c] ?? 60)); }
+// ── 장소 종류별 체류 시간(4절 1항 (다), D-098). 값은 모두 추정 ──
+/** 종류별 체류 시간(분, 추정). 20: 스쳐 보는 곳, 30: 겉을 보는 곳, 45: 광장·거리·성당, 60: 수도원, 75: 대성당·유적·동굴, 90: 성·궁전·공원·경기장, 180: 박물관 */
+export const STAY_KIND_MIN = {
+  gate: 20, statue: 20, fountain: 20, bridge: 20, lighthouse: 20, station: 20, megalith: 20,
+  building: 30, tower: 30, viewpoint: 30, theatre: 30, aqueduct: 30, walls: 30, port: 30, cemetery: 30,
+  square: 45, street: 45, bullring: 45, church: 45, mosque: 45,
+  monastery: 60,
+  cathedral: 75, archaeology: 75, cave: 75,
+  castle: 90, palace: 90, park: 90, stadium: 90,
+  museum: 180,
+};
+/** Wikidata 영어 설명 머리말의 낱말 → 종류. 위에서부터 먼저 걸리는 것을 쓴다(구체적인 것이 앞). building은 이름보다 뒤에 본다 */
+export const STAY_DESC = [
+  ["bullring", /bullring|bullfighting/], ["lighthouse", /lighthouse/], ["station", /railway station|train station|metro station/],
+  ["megalith", /dolmen|megalith|menhir|tholos|talayot|\btaula\b|naveta/], ["aqueduct", /aqueduct/], ["bridge", /bridge|viaduct/], ["fountain", /fountain/],
+  ["gate", /city gate|triumphal arch|\bgate\b|\barch\b/], ["statue", /statue|sculpture|memorial|obelisk/],
+  ["stadium", /stadium/], ["cathedral", /cathedral|basilica/],
+  ["monastery", /monastery|convent|abbey|charterhouse|collegiate|priory/], ["mosque", /mosque|synagogue/], ["church", /church|chapel|hermitage|shrine|oratory|temple/],
+  ["walls", /city walls?|town walls?|defensive walls?|\bwalls\b/], ["castle", /castle|fortress|fortification|citadel|alcazaba|\bfort\b|bastion/], ["palace", /palace|royal residence|alc[aá]zar/],
+  ["museum", /museum|art gallery|art centre|art center/],
+  ["archaeology", /archaeological|roman theatre|roman theater|amphitheat|ruins|ancient city|roman villa|necropolis|roman circus|roman forum|\bcastro\b|rock art/],
+  ["cave", /\bcaves?\b/], ["viewpoint", /viewpoint|observation deck|lookout/], ["tower", /watchtower|\btower\b/], ["cemetery", /cemetery/], ["port", /\bport\b|harbou?r|marina/],
+  ["square", /\bsquare\b|\bplaza\b/], ["street", /street|thoroughfare|avenue|promenade|boulevard|neighbou?rhood|\bquarter\b/],
+  ["park", /\bpark\b|garden/], ["theatre", /theatre|theater|opera house|concert hall|auditorium/],
+  ["building", /building|\bhouse\b|skyscraper|town hall|city hall|library|hotel|hospital|university|school|casino|\bbank\b|pavilion|residence|factory|\bmill\b/],
+];
+/** 이름(소문자)의 첫 낱말 → 종류. 카스티야어·카탈루냐어·갈리시아어·바스크어 꼴. 위에서부터 먼저 걸리는 것을 쓴다 */
+export const STAY_NAME = [
+  ["lighthouse", /^(faro|far)\b/], ["station", /^(estaci[óo]n?)\b/],
+  ["megalith", /^(dolmen|paradolmen|menhir|tholos|taula|talaiot|naveta)\b/], ["aqueduct", /^(acueducto|aqüeducte|acueduto)/], ["bridge", /^(puente|pont|ponte|viaducto|zubi)\b/], ["fountain", /^(fuente|font|fonte)\b/],
+  ["gate", /^(puerta|porta|portal|arco|arc|portalet)\b/], ["statue", /^(monumento|monument) (a|al|als|ao|aos)\b|^(estatua|estàtua|escultura)\b/],
+  ["stadium", /^(estadio|estadi)\b/], ["cathedral", /bas[ií]lica/],
+  ["monastery", /^(real )?(monasterio|monestir|mosteiro|convento|convent|cartuja|cartoixa|abad[ií]a|colegiata|col·legiata)\b/], ["mosque", /^(mezquita|sinagoga)\b/],
+  ["church", /^(iglesia|església|igrexa|eliza|parroquia|capilla|capella|ermita|oratorio|santuario|santuari|templo|temple)\b/],
+  ["walls", /^(muralla|murallas|muralles|murada|muros)\b/], ["castle", /^(castillo|castell|castelo|alcazaba|fortaleza|fuerte|fort|ciudadela|ciutadella|baluarte|bater[ií]a)\b/], ["palace", /^(real )?(palacio|palau|pazo|alc[aá]zar|reales alc[aá]zares)\b/],
+  ["archaeology", /^(yacimiento|jaciment|ruinas|ruínas|teatro romano|teatre romà|anfiteatro|amfiteatre|necr[óo]polis|villa romana|vil·la romana|castro|foro|f[òo]rum|circo romano|ciudad romana|ciutat romana|poblat|poblado)\b/],
+  ["cave", /^(cueva|cuevas|cova|coves)\b/], ["viewpoint", /^(mirador|miradoiro)\b/], ["tower", /^(torre|torres|torreón|dorre)\b/], ["cemetery", /^(cementerio|cementiri)\b/], ["port", /^(puerto|port)\b/],
+  ["square", /^(plaza|plaça|praza|plazuela|plazoleta)\b/], ["street", /^(calle|carrer|rúa|paseo|passeig|avenida|avinguda|rambla|gran vía|barrio|barri)\b/],
+  ["park", /^(parque|parc|jard[ií]n|jardines|jard[ií]|jardins|alameda)\b/], ["theatre", /^(gran )?(teatro|teatre|auditorio|auditori)\b/],
+  ["building", /^(casa|ayuntamiento|ajuntament|concello|edificio|edifici|biblioteca|hotel|universidad|universitat|pabell[óo]n|lonja|llotja|hospital|colegio|escola|escuela|f[áa]brica|farinera|banco|casino|c[íi]rculo|ateneo|ateneu)\b/],
+];
+const STAY_BULL = /plaza de toros|plaça de toros|plaça de bous|praza de touros/, STAY_MUSEUM = /\b(museo|museu|museoa)\b/, STAY_CATHEDRAL = /catedral|katedrala|^(la )?seu\b/;
+// 넓은 자연 구역과 놀이공원은 종류를 가르지 않는다(공원·정원 90분으로 잡히지 않게. 범주값을 쓴다)
+const STAY_WILD = /national park|natural park|nature park|nature reserve|protected area|marine park|theme park|amusement park|water park|biosphere/, STAY_WILD_NAME = /^(parque|parc) (nacional|natural)\b|^(reserva|paraje|paratge|monumento) natural\b/;
+// 설명 머리말이 자연 지형이면 이름 낱말로 종류를 잡지 않는다(산 이름 "Torre Cerredo"가 탑이 되지 않게). "hill fort"와 "island and hermitage"처럼 다른 것을 함께 적은 머리말은 지형으로 보지 않는다
+const STAY_LAND = /^(?:[a-z-]+ ){0,2}(?:mountain|mountain pass|mountain range|peak|summit|volcano|massif|hill(?! ?fort)|lake|lagoon|reservoir|island|islet|river|waterfall|valley|cape|headland)s?$/;
+const STAY_LOOKOUT = /^(mirador|miradoiro)\b/;
+const STAY_CATS = ["heritage", "religious", "square", "park", "nature", "activity"], STAY_NOT_CATS = ["museum", "restaurant", "cafe", "lodging", "market", "beach"];
+/** 설명 머리말: 첫 전치사나 쉼표 앞까지(소문자). "square in Madrid, Spain" → "square" */
+export const descHead = (text) => String(text || "").toLowerCase().split(/\s(?:in|at|near|on|of|from|located|situated|designed|built|dedicated|over|across|between|along)\s|[,(;]/)[0].trim();
+const kindCache = new WeakMap(); // 같은 장소 레코드를 여러 번 묻는다(결과는 레코드만으로 정해진다)
+/**
+ * 장소의 종류(4절 1항 (다), D-098). 이름과 Wikidata 영어 설명의 낱말로 가른다. 가르지 못하면 null.
+ * p: {cat: [범주], n: {local, es, en}, desc: [{src: "wikidata", lang: "en", text}]}
+ */
+export function stayKind(p) {
+  if (!p || typeof p !== "object") return null;
+  if (kindCache.has(p)) return kindCache.get(p);
+  const k = stayKindRaw(p); kindCache.set(p, k); return k;
+}
+function stayKindRaw(p) {
+  const cat = Array.isArray(p.cat) ? p.cat : [];
+  if (cat.some((c) => STAY_NOT_CATS.includes(c)) || !cat.some((c) => STAY_CATS.includes(c))) return null;
+  const n = p.n || {}, names = [n.local, n.es, n.en].filter((x) => typeof x === "string" && x).map((x) => x.toLowerCase());
+  const wd = (Array.isArray(p.desc) ? p.desc : []).find((d) => d && d.src === "wikidata" && d.lang === "en" && typeof d.text === "string");
+  const head = descHead(wd ? wd.text : "");
+  if (STAY_LAND.test(head)) return names.some((x) => STAY_LOOKOUT.test(x)) ? "viewpoint" : null; // 산·호수 등. 전망대 이름만 전망대로 둔다
+  if (names.some((x) => STAY_BULL.test(x))) return "bullring";
+  if (names.some((x) => STAY_MUSEUM.test(x))) return "museum";
+  if (names.some((x) => STAY_CATHEDRAL.test(x))) return "cathedral";
+  if (STAY_WILD.test(head) || names.some((x) => STAY_WILD_NAME.test(x))) return null;
+  let byDesc = null;
+  for (const [k, re] of STAY_DESC) if (re.test(head)) { byDesc = k; break; }
+  if (byDesc && byDesc !== "building") return byDesc;
+  for (const [k, re] of STAY_NAME) if (names.some((x) => re.test(x))) return k;
+  return byDesc;
+}
+
+/** 체류 시간 기본값(4절 1항): 사용자가 정한 값 → 검수 표의 값(p.stay, E1 4절 19항) → 종류별 값 → 범주별 기본값의 최댓값 */
+export function dwellOf(p, overrides = {}) {
+  if (overrides[p.id] != null) return overrides[p.id];
+  if (Number.isFinite(p.stay) && p.stay > 0) return p.stay;
+  const k = stayKind(p);
+  if (k) return STAY_KIND_MIN[k];
+  return Math.max(...p.cat.map((c) => DWELL_MIN[c] ?? 60));
+}
 
 /** 식사 슬롯 길이(분). 식사 형태 가안: 가볍게 -15, 간식 포함 +30(16시 전후). 저녁 슬롯은 범위(from~until)와 선호 시작(prefer)을 갖는다(D-089) */
 export function mealSlots(meals = []) {
@@ -56,7 +141,7 @@ export function clusterPlaces(places, k) {
  * 중심에서 먼 장소부터, 자리가 남은 가장 가까운 묶음으로 옮긴다. 어디에도 자리가 없으면 rest(미배치)로 돌려준다.
  * 하루 안의 순서는 묶음 중심에서 가까운 곳부터 이어 가는 최근접 순서다.
  */
-export function spreadOverDays(places, dates, capacity = 4) {
+export function spreadOverDays(places, dates, capacity = 6) {
   if (!dates.length || !places.length) return { byDate: {}, rest: places.map((p) => p.id) };
   const cen = (g) => [g.reduce((s, p) => s + p.lat, 0) / g.length, g.reduce((s, p) => s + p.lon, 0) / g.length];
   const groups = clusterPlaces(places, dates.length).map((g) => g.map((i) => places[i]));

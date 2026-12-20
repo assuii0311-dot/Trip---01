@@ -47,6 +47,11 @@ python3 -I scripts/destinations_report.py data/cities.json.gz data/regions.json.
 <venv>/bin/python -I pipeline/run.py e1.norec
 #    검수 범위(여행지마다 인기 상위 20곳과 대표 명소)와 아직 검수하지 않은 곳의 수. 6)을 다시 돌린 뒤 새로 범위에 든 곳을 찾을 때 쓴다
 node scripts/norec_scope.mjs [--top 20] [--out 목록.jsonl]
+# 9) 머무는 시간 검수 표(pipeline/e1/stay.json, E1 4절 19항, D-098). 표를 고친 뒤 이것만 돌린다. 6)을 다시 돌리지 않는다
+#    표의 줄을 data/stay.json으로 내보낸다(장소 ID → 분, ID 순, 같은 표면 같은 파일). 1등급 자료에 없는 ID는 건너뛰어 알리고, 잘못된 줄이나 겹친 ID가 있으면 종료 코드 1로 끝난다
+<venv>/bin/python -I pipeline/run.py e1.stay
+#    검수 범위(여행지 111곳의 기본 추천 3일·하루 6곳 가운데 사이트링크 30개 이상)와 아직 검수하지 않은 곳의 수
+node scripts/stay_scope.mjs [--min-sl 30] [--out 목록.jsonl]
 ```
 
 `pipeline/run.py`는 격리 모드(`-I`)에서 패키지를 찾기 위한 실행기다.
