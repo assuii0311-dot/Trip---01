@@ -8,7 +8,7 @@
 //   고른 장소 한꺼번에 지우기·저장 충돌의 덮어쓰기(T-078 8단계). 주지 않으면 묻지 않고 그만둔다(되돌릴 수 없는 동작을 확인 없이 하지 않는다).
 // 알림은 문자열 대신 {text, undo, id}를 쓴다(문서 04 5절: 되돌릴 수 있는 동작에는 "되돌리기" 단추). 1판의 문자열 알림은 notify로 바꿨다.
 import { useEffect, useMemo, useRef, useState } from "../lib.js";
-import { generate, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
+import { generate, regenerateEdit, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
 import { makeIntraIndex, makeTransitIndex, cityLeg, intercityLeg, makeIslandIndex } from "../engines/e3.js";
 import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections } from "../state/plan.js";
 import { estimateCost } from "../engines/e6.js";
@@ -323,6 +323,50 @@ export function useTripController(data, loader, opts = {}) {
       if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else setNotice(msg);
     } finally { setGenBusy(false); }
   }
+  /**
+   * 수정 뒤 걸린 날만 다시 계산한다(T-097, D-094. E4 4절 9항 "수정 뒤 다시 계산의 세부 규칙"). 메인 수립자(와 연결 전 기기)만.
+   * edit: {kind: "remove", id} | {kind: "move", id, date} | {kind: "dwell", id, minutes} | {kind: "fixed", id, at(빈 값이면 지운다)}
+   * 계획 값(고른 장소, 날짜 지정, 머무는 시간, 예약 시각)과 일정을 한 번에 바꾼다. 일정은 E4 regenerateEdit가 걸린 날만 다시 계산하고 다른 날은 지난 일정 그대로 둔다
+   * (빼기·머무는 시간·예약 시각은 그 장소가 있던 날, 옮기기는 보내는 날과 받는 날). 일정을 만든 시각(generated)은 바꾸지 않고 화면도 옮기지 않는다.
+   * 일정이 아직 없거나 일정의 날짜별 여행지가 지금과 다르면(기간·박 수·순서를 바꾼 뒤) 걸린 날만 계산할 수 없으므로 전처럼 값을 바꾸고 전체를 다시 만든다(runGenerate).
+   * 돌려주는 값: regenerateEdit의 {changed, entered, moved, lost, landed}. 전체를 다시 만들었거나 실패하면 null(실패하면 계획을 바꾸지 않는다)
+   */
+  async function applyEdit(edit) {
+    if (!can(roleRef.current, "edit")) { deny(); return null; }
+    const x = edit.id;
+    const change = (pl) => (edit.kind === "remove" ? (pl.selection.includes(x) ? planToggle(pl, x) : pl)
+      : edit.kind === "move" ? assignDay(pl, x, edit.date)
+      : edit.kind === "dwell" ? { ...pl, dwell: { ...(pl.dwell || {}), [x]: edit.minutes } }
+      : edit.kind === "fixed" ? { ...pl, fixed: { ...(pl.fixed || {}), [x]: edit.at || null } } : pl);
+    const before = planRef.current, prev = before.itinerary;
+    if (!prev || itineraryDaysDrift(prev, buildDays(change(before)))) { setPlan(change); await runGenerate(); return null; }
+    setGenBusy(true);
+    try {
+      const plan1 = change(before), days0 = buildDays(plan1);
+      const idsOf = (d) => ((d && d.items) || []).filter((it) => it.kind === "place").map((it) => it.id);
+      const src = prev.days.find((d) => idsOf(d).includes(x));
+      const dates = [...new Set([src && src.date, edit.kind === "move" ? edit.date : null].filter(Boolean))]; // 걸린 날
+      const cities = [...new Set(dates.map((dt) => (days0.find((d) => d.date === dt) || {}).cityId).filter(Boolean))];
+      const need = () => [x, ...dates.flatMap((dt) => idsOf(prev.days.find((d) => d.date === dt))), ...(prev.overflow || []).map((o) => o.id)];
+      if (need().some((id) => !getPlace(id))) for (const cid of cities) { try { await loaderWithCache.tier2(cid); } catch {} } // 식당·카페처럼 도시 파일에 있는 장소
+      const destOf = makeDestOf(data.cities, plan1.trip.cities); // 장소의 지자체 → 여행지(섬 포함)
+      const travelFns = {};
+      for (const cid of cities) travelFns[cid] = await travelFor(cid, [...new Set(plan1.selection.map(getPlace).filter((p) => p && (destOf(p) || p.city) === cid).map((p) => p.city).filter(Boolean))]);
+      // 잠근 장소는 있던 날에 둔다(runGenerate와 같다). 옮기는 곳 자신은 옮긴 날을 따른다
+      const assigned = { ...plan1.days };
+      for (const [id, locked] of Object.entries(plan1.locks || {})) if (locked && !(edit.kind === "move" && id === x)) { const d = prev.days.find((dd) => dd.items.some((it) => it.id === id)); if (d) assigned[d.date] = [...(assigned[d.date] || []).filter((v) => v !== id), id]; }
+      // 장소 점수(runGenerate와 같다): 모든 여행지의 점수를 준다. 초과분 목록의 순서(도시 안에서 점수가 높은 순)에 다른 도시의 곳도 들어가기 때문이다
+      const pops = {}; for (const cid of new Set(days0.map((d) => d.cityId))) { const c = data.cities.find((v) => v.id === cid); if (c) pops[cid] = popularity(data.tier1.filter((p) => inDest(p, c))); }
+      const scoreOf = (p) => { const f = pops[destOf(p) || p.city]; return f ? f(p) : 0; };
+      const r = regenerateEdit(edit, { prev, days: days0, selection: plan1.selection, assigned, getPlace, destOf, dwellOverrides: plan1.dwell || {}, fixed: plan1.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan1.trip.meals, dayStart: plan1.trip.dayStart || "09:00", dayEnd: plan1.trip.dayEnd || "22:00", scoreOf });
+      setPlan((pl) => ({ ...change(pl), itinerary: r.itinerary }));
+      return { changed: r.changed, entered: r.entered, moved: r.moved, lost: r.lost, landed: r.landed };
+    } catch (e) {
+      const msg = "일정을 고치지 못했습니다: " + (e.message || e);
+      if (typeof (optsRef.current && optsRef.current.onAlert) === "function") optsRef.current.onAlert(msg); else setNotice(msg);
+      return null;
+    } finally { setGenBusy(false); }
+  }
   /** 예상 비용(E6). 1판은 비용 패널을 열 때 계산했다. 일정이 없으면 null */
   const estimate = () => (planRef.current.itinerary ? estimateCost({ itinerary: planRef.current.itinerary, getPlace, cityOf: cityById, trip: planRef.current.trip, lodging: planRef.current.lodging, faresByCity: Object.fromEntries([...travelCache.entries()].map(([k, v]) => [k, v.tidx?.fares || []])) }) : null);
 
@@ -482,7 +526,7 @@ export function useTripController(data, loader, opts = {}) {
     setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest,
     moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,
     // 일정 생성
-    runGenerate, reorderDay, // reorderDay: 2판 추가(T-078 9단계)
+    runGenerate, reorderDay, applyEdit, // reorderDay: 2판 추가(T-078 9단계), applyEdit: 수정 뒤 걸린 날만 다시 계산(T-097)
     // 설정·저장소·역할·제안
     setCfg, onCheck, onInit, onLoad, onSave, doSave, onDisconnect, onSetSubs, refreshProposals, propose, setProposalDraft, submitProposal, onDecide, onRestoreMine, onDropMine,
     conflictLoadLatest, conflictOverwrite, conflictDismiss,

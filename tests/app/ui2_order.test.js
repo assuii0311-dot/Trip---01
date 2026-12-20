@@ -1,7 +1,7 @@
 // 2판 하루 안 순서 바꾸기·끌어 놓기의 순수 함수(T-078 9단계). 1판 S4의 위로·아래로(state/plan.js moveInDay)와 결과 계획을 견준다
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moveItem, stepTarget, dropIndex, dropAction, reorderPinned, mergeDay, pinnedDate, unpinView } from "../../app/src/ui2/ordermodel.js";
+import { moveItem, stepTarget, dropIndex, dropAction, reorderPinned, mergeDay, pinnedDate, unpinView, editNotice } from "../../app/src/ui2/ordermodel.js";
 import { moveInDay, assignDay } from "../../app/src/state/plan.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행(T-078 2단계 plan.json)의 2일차 장소 ID
@@ -92,7 +92,7 @@ test("ui2 order: 고른 곳은 두고 날짜만 풀기(D-078 E19) = 1판 S4 \"�
   assert.equal(pinnedDate(days, D), null); // 일정 생성이 날짜를 정한 장소
   assert.equal(pinnedDate(null, A), null);
   // 직접 배치한 장소만 누를 수 있다. 잠근 장소는 이유를 보이고 누를 수 없다(잠금은 다시 만들어도 그 날에 둔다)
-  assert.deepEqual(unpinView({ pinned: DATE }), { label: "고른 곳은 두고 날짜만 풀기", sub: "고른 장소에 두고 날짜 지정만 풀어 일정을 다시 만듭니다", disabled: false });
+  assert.deepEqual(unpinView({ pinned: DATE }), { label: "고른 곳은 두고 날짜만 풀기", sub: "고른 장소에 두고 날짜 지정만 풉니다. 일정은 그대로입니다", disabled: false });
   assert.equal(unpinView({ pinned: DATE, busy: true }).disabled, true);
   assert.equal(unpinView({ pinned: null }).disabled, true);
   assert.match(unpinView({ pinned: null }).sub, /직접 정하지 않은/);
@@ -107,4 +107,23 @@ test("ui2 order: 고른 곳은 두고 날짜만 풀기(D-078 E19) = 1판 S4 \"�
   assert.deepEqual(after.selection, [A, B, C]);
   assert.deepEqual(after.days, { [DATE]: [B], "2027-05-03": [C] });
   assert.equal(pinnedDate(after.days, A), null);
+});
+
+test("ui2 order: 수정 뒤 알림 글에 들어온 곳, 옮겨진 곳, 빠진 곳의 이름을 적는다(T-097, D-094)", () => {
+  const NAME = { [A]: "데보드 신전", [B]: "몽클로아 궁", [C]: "베르나베우", [D]: "레이나 소피아", E: "Palacio de la Zarzuela" };
+  const o = { nameOf: (id) => NAME[id] || id, dayNo: (date) => Number(date.slice(-2)) };
+  const none = { entered: [], moved: [], lost: [], landed: null };
+  assert.equal(editNotice("뺐습니다.", null, o), "뺐습니다."); // 일정을 통째로 다시 만든 경우(돌려준 값 없음)
+  assert.equal(editNotice("뺐습니다.", none, o), "뺐습니다.");
+  assert.equal(editNotice("뺐습니다.", { ...none, entered: [{ id: A, date: "2027-05-01" }] }, o), "뺐습니다. 1일째의 빈 시간에 데보드 신전이 들어왔습니다.");
+  assert.equal(editNotice("옮겼습니다.", { ...none, landed: true, moved: [{ id: D, from: "2027-05-03", to: "2027-05-01" }] }, o), "옮겼습니다. 레이나 소피아는 1일째로 옮겨졌습니다.");
+  assert.equal(editNotice("옮겼습니다.", { ...none, landed: true, entered: [{ id: A, date: "2027-05-01" }], lost: [B] }, o), "옮겼습니다. 1일째의 빈 시간에 데보드 신전이 들어왔습니다. 몽클로아 궁은 시간이 모자라 날짜에 들지 못한 장소로 갔습니다.");
+  // 한글로 끝나지 않는 이름은 조사를 둘 다 적고, 세 곳부터는 "외 N곳"
+  assert.equal(editNotice("바꿨습니다.", { ...none, landed: true, lost: ["E"] }, o), "바꿨습니다. Palacio de la Zarzuela은(는) 시간이 모자라 날짜에 들지 못한 장소로 갔습니다.");
+  assert.equal(editNotice("바꿨습니다.", { ...none, landed: true, lost: [A, B, C, D] }, o), "바꿨습니다. 데보드 신전, 몽클로아 궁 외 2곳은 시간이 모자라 날짜에 들지 못한 장소로 갔습니다.");
+  // 수정한 곳 자신이 들지 못했을 때의 글은 landed가 false일 때만 붙는다
+  assert.equal(editNotice("바꿨습니다.", { ...none, landed: false }, { ...o, ifOut: "그 날에 들지 못했습니다." }), "바꿨습니다. 그 날에 들지 못했습니다.");
+  assert.equal(editNotice("바꿨습니다.", { ...none, landed: true }, { ...o, ifOut: "그 날에 들지 못했습니다." }), "바꿨습니다.");
+  // 들어온 곳이 두 날에 걸치면 날마다 한 문장
+  assert.equal(editNotice("옮겼습니다.", { ...none, entered: [{ id: A, date: "2027-05-01" }, { id: B, date: "2027-05-02" }, { id: C, date: "2027-05-01" }] }, o), "옮겼습니다. 1일째의 빈 시간에 데보드 신전, 베르나베우가 들어왔습니다. 2일째의 빈 시간에 몽클로아 궁이 들어왔습니다.");
 });
