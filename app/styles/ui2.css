@@ -467,6 +467,11 @@ a { color: #1E63D6; }
 .ui2 .u2-xc-best { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; margin: 2px 0 0 28px; }
 .ui2 .u2-xc-best b { font-size: var(--fs-body); font-weight: 700; }
 .ui2 .u2-xc-best .u2-tag { margin-left: 4px; }
+/* 비행기의 이용 공항 줄(문서 03 2판 "일정 모드: 하루", D-097): 이름이 길어 좁은 화면에서는 줄을 넘긴다 */
+.ui2 .u2-xc-via { display: flex; align-items: baseline; gap: 6px; margin: 2px 0 0 28px; color: var(--ink-2); }
+.ui2 .u2-xc-via .u2-xc-k { flex: none; }
+.ui2 .u2-xc-via > span:last-child { min-width: 0; }
+.ui2 .u2-xc-far { display: inline-block; margin-left: 4px; } /* "공항이 멀어 45분을 더한 값"은 한 덩어리로 줄을 넘긴다 */
 .ui2 .u2-xc-alts { list-style: none; margin: 4px 0 0 28px; }
 .ui2 .u2-xc-alts li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-height: 26px; color: var(--ink-2); }
 .ui2 .u2-xc-k { font-size: var(--fs-tag); font-weight: 600; }

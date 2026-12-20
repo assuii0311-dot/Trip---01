@@ -134,6 +134,31 @@ test("ui2 day: 도시 사이 이동 카드(1판과 같은 링크)", () => {
   const u = intercityView({ from: "A", to: "B", leg: { best: est, alternatives: [], link: "https://example.invalid/x" } }, () => null);
   assert.equal(u.link, "https://example.invalid/x"); assert.equal(u.hasEstimate, true); assert.equal(u.best.tag, "추정"); assert.deepEqual(u.alts, []);
   assert.equal(intercityView(null), null);
+  assert.deepEqual([v.best.via, v.best.viaShort, v.best.far, v.alts[0].via, v.alts[0].viaShort], ["", "", "", "", ""]); // 공항은 비행기에만 적는다
+});
+
+test("ui2 day: 이동 카드의 비행기에는 이용 공항을 적는다(D-097)", () => {
+  // 고정 입력: E3 intercityLeg가 내는 비행기 선택지(바르셀로나 → 톨레도, 마드리드 → 바르셀로나. tests/app/e3.test.js와 같은 값)
+  const far = { mode: "flight", min: 206, confidence: "estimate", airports: [{ iata: "BCN", name: "바르셀로나 엘프라트 공항" }, { iata: "MAD", name: "마드리드 바라하스 국제공항" }], accessExtra: 45 };
+  const car = { mode: "car", min: 524, km: 699, confidence: "estimate" };
+  const v = intercityView({ from: "A", to: "B", leg: { best: far, alternatives: [car], options: [car, far] } });
+  assert.equal(v.best.via, "바르셀로나 엘프라트 공항(BCN) → 마드리드 바라하스 국제공항(MAD)"); assert.equal(v.best.viaShort, "BCN → MAD"); assert.equal(v.best.far, "공항이 멀어 45분을 더한 값");
+  assert.deepEqual([v.best.label, v.best.time, v.best.tag], ["비행기", "3시간 26분", "추정"]);
+  // 기차가 최적안이고 비행기가 대안일 때: 대안에는 코드만 쓴다. 공항이 가까우면 더한 시간을 적지 않는다
+  const train = { mode: "train", min: 182, perDay: 27.8, confidence: "computed" };
+  const nearF = { mode: "flight", min: 161, confidence: "estimate", airports: [{ iata: "MAD", name: "마드리드 바라하스 국제공항" }, { iata: "BCN", name: "바르셀로나 엘프라트 공항" }], accessExtra: 0 };
+  const w = intercityView({ from: "A", to: "B", leg: { best: train, alternatives: [nearF], options: [train, nearF] } });
+  assert.deepEqual([w.best.label, w.best.via], ["기차", ""]); assert.deepEqual(w.alts.map((a) => [a.label, a.time, a.viaShort, a.far]), [["비행기", "2시간 41분", "MAD → BCN", ""]]);
+  assert.equal(intercityView({ from: "A", to: "B", leg: { best: { ...far, accessExtra: 72 }, alternatives: [] } }).best.far, "공항이 멀어 1시간 12분을 더한 값");
+  // 공항을 모르는 비행기(섬 구간, 이 규칙 전에 만든 일정)와 이름이나 코드가 빠진 값
+  const old = { mode: "flight", min: 138, confidence: "estimate" };
+  assert.deepEqual([intercityView({ from: "A", to: "B", leg: { best: old, alternatives: [] } }).best.via, intercityView({ from: "A", to: "B", leg: { best: { ...old, airports: [{ iata: "PMI" }] }, alternatives: [] } }).best.via], ["", ""]);
+  const noCode = intercityView({ from: "A", to: "B", leg: { best: { ...old, airports: [{ iata: "", name: "가 공항" }, { iata: "VGO", name: "" }], accessExtra: 0 }, alternatives: [] } }).best;
+  assert.deepEqual([noCode.via, noCode.viaShort], ["가 공항 → VGO", "가 공항 → VGO"]);
+  const blank = intercityView({ from: "A", to: "B", leg: { best: { ...old, airports: [{ iata: "", name: "" }, { iata: "MAD", name: "마드리드 바라하스 국제공항" }], accessExtra: 45 }, alternatives: [] } }).best;
+  assert.deepEqual([blank.via, blank.viaShort, blank.far], ["", "", ""]); // 한쪽 공항의 이름과 코드가 모두 비면 적지 않는다
+  const notFlight = intercityView({ from: "A", to: "B", leg: { best: { ...train, airports: far.airports, accessExtra: 45 }, alternatives: [] } }).best;
+  assert.deepEqual([notFlight.via, notFlight.viaShort, notFlight.far], ["", "", ""]); // 비행기가 아닌 수단에는 적지 않는다
 });
 
 test("ui2 day: 비용 막대와 한 줄", () => {

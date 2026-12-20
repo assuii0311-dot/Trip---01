@@ -6,6 +6,9 @@ export const PARAMS = {
   walkCorrection: 1.12, carCorrection: 1.23, walkPreferM: 1500, // D-025 (c)(e)
   stopRadiusM: 400, waitMin: { 1: 5, 0: 6, 3: 8, 2: 8, 7: 6 }, speedKmh: { 1: 30, 0: 18, 3: 14, 2: 40, 7: 12 }, transferMin: 6, // D-025 (d)
   taxiWaitMin: 2, flightKmh: 700, flightProcMin: 120, ferryKmh: 35, ferryProcMin: 60, // D-025 (f)
+  // 도시 간 수단 판정(4절 6·7항, D-097. 250km와 80km/h는 전부터 쓰던 값, 나머지는 추정): 본토 구간의 비행기는 직선 250km 초과일 때만, 공항은 연 이용객 10만 명 이상,
+  // 공항까지의 도로 시간(직선 × carDetour ÷ 80km/h)이 한쪽 30분(E4 비행기 여유 60분의 절반, D-096)을 넘으면 넘는 만큼 더한다. 기차는 하루 1회 이상이고 비행기 + 60분 안이면 최적안
+  flightMinM: 250000, roadKmh: 80, airportMinPax: 100000, airportNearMin: 30, trainPreferMin: 60, trainPreferPerDay: 1,
   islandMatrixMinM: 5000, islandMuniMaxM: 15000, // 섬 안 지자체 간 행렬(T-048): 직선 5km 이상 떨어진 구간에만 쓰고, 소속을 모르는 지점은 15km 안의 가장 가까운 지자체로 본다(추정값)
 };
 const MODE_KO = { walk: "도보", transit: "대중교통", taxi: "택시", car: "차량", train: "기차", flight: "비행기", ferry: "배" };
@@ -117,25 +120,64 @@ export function cityLeg(a, b, { intra, tidx, taxi, island } = {}) {
   return { best, alternatives, options };
 }
 
-/** 도시 간 구간(사전 계산 행렬 + 기차 + 비행기·배 추정) */
+/** 본토와 바다로 떨어져 있어 섬처럼 배나 비행기로 가는 도시(E3 4절 6항, D-097. D-047의 사실): 세우타, 멜리야(레코드 둘) */
+const OVERSEAS = { Q5823: "ceuta", Q5831: "melilla", Q24022058: "melilla" };
+/** 바다로 나뉜 구역: 섬 여행지(D-030)는 자기 ID, 섬 안의 지자체는 island 필드, 세우타·멜리야는 고정 이름, 본토는 null */
+const seaGroup = (c) => (c.kind === "island" ? c.id : c.island || OVERSEAS[c.id] || null);
+/** 도로 직선 추정(분): 직선거리 × 우회 계수 ÷ 시속 80km. 행렬 밖 도시의 차량과 공항까지의 접근에 쓴다 */
+const roadMin = (m) => m * PARAMS.carDetour / 1000 / PARAMS.roadKmh * 60;
+const airportName = (a) => (a.n && (a.n.ko || a.n.es || a.n.local || a.n.en)) || a.iata || "";
+
+/** 가장 가까운 여객 공항(연 이용객 PARAMS.airportMinPax 이상. E3 4절 6항, D-097). 돌려주는 값 {a: 공항, m: 직선거리} 또는 null */
+export function nearestPaxAirport(c, airports = []) {
+  let best = null;
+  for (const a of airports || []) {
+    if (!a || a.lat == null || a.lon == null || (a.pax || 0) < PARAMS.airportMinPax) continue;
+    const m = hav(c.lat, c.lon, a.lat, a.lon);
+    if (!best || m < best.m) best = { a, m };
+  }
+  return best;
+}
+
+/**
+ * 도시 간 구간(사전 계산 행렬 + 기차 + 비행기·배 추정. E3 4절 5~7항).
+ * airports: 공항 목록(data.airports). 넘기면 본토 구간의 비행기를 가장 가까운 공항끼리 잇는다(D-097). 넘기지 않으면 두 곳의 좌표를 공항 자리로 본다.
+ * 비행기 선택지의 추가 필드: airports [{iata, name}, {iata, name}] (떠나는 쪽, 닿는 쪽), accessExtra(공항이 멀어 더한 분. 0이면 더하지 않음)
+ */
 export function intercityLeg(fromCity, toCity, inter, { airports = [] } = {}) {
   const ia = inter.cities.findIndex((c) => c.id === fromCity.id), ib = inter.cities.findIndex((c) => c.id === toCity.id);
   const options = [];
   const car = ia >= 0 && ib >= 0 ? inter.car_min[ia][ib] : null;
   const dist = hav(fromCity.lat, fromCity.lon, toCity.lat, toCity.lon);
-  // 서로 다른 섬이거나 섬과 본토 사이면(D-030) 차량으로 갈 수 없으므로 비행기와 배만 제시한다
-  const islandOf = (c) => (c.kind === "island" ? c.id : c.island || null);
-  const sea = islandOf(fromCity) !== islandOf(toCity);
+  // 바다를 건너는 구간(서로 다른 섬, 섬과 본토, 세우타·멜리야)은 차량으로 갈 수 없으므로 비행기와 배만 제시한다(D-030, D-097)
+  const sea = seaGroup(fromCity) !== seaGroup(toCity);
   if (sea) { /* 차량 없음 */ }
   else if (car != null) options.push({ mode: "car", min: car, km: inter.car_km[ia][ib], confidence: "computed" });
-  else options.push({ mode: "car", min: Math.round(dist * PARAMS.carDetour / 1000 / 80 * 60), km: Math.round(dist * PARAMS.carDetour / 1000), confidence: "estimate", note: "행렬 밖 도시. 직선 추정" });
+  else options.push({ mode: "car", min: Math.round(roadMin(dist)), km: Math.round(dist * PARAMS.carDetour / 1000), confidence: "estimate", note: "행렬 밖 도시. 직선 추정" });
   const tr = ia >= 0 && ib >= 0 ? inter.train_min[ia][ib] : null;
   if (tr != null) options.push({ mode: "train", min: tr, perDay: inter.trains_per_day[ia][ib], confidence: "computed", note: "Renfe 직통 열차 가운데 빠른 편(역 접근 제외). 하루 운행 수는 4주 평균" });
-  if (dist > 250000 || car == null || sea) options.push({ mode: "flight", min: Math.round(dist / 1000 / PARAMS.flightKmh * 60 + PARAMS.flightProcMin), confidence: "estimate", link: gmapsTransitCities(fromCity, toCity), note: "거리 기반 추정(D-021 ②)" });
-  if (car == null || sea) options.push({ mode: "ferry", min: Math.round(dist / 1000 / PARAMS.ferryKmh * 60 + PARAMS.ferryProcMin), confidence: "estimate", link: gmapsTransitCities(fromCity, toCity), note: "항로 존재 여부 미확인. 거리 기반 추정" });
-  const best = [...options].sort((x, y) => x.min - y.min)[0];
+  const airMin = (m) => m / 1000 / PARAMS.flightKmh * 60 + PARAMS.flightProcMin;
+  const link = gmapsTransitCities(fromCity, toCity);
+  if (sea) {
+    // 바다를 건너는 구간: 두 곳 사이의 거리로 추정한다(공항·항구 판정은 하지 않는다)
+    options.push({ mode: "flight", min: Math.round(airMin(dist)), confidence: "estimate", link, note: "거리 기반 추정(D-021 ②)" });
+    options.push({ mode: "ferry", min: Math.round(dist / 1000 / PARAMS.ferryKmh * 60 + PARAMS.ferryProcMin), confidence: "estimate", link, note: "항로 존재 여부 미확인. 거리 기반 추정" });
+  } else if (dist > PARAMS.flightMinM) {
+    // 본토 구간의 비행기(D-097): 가장 가까운 공항끼리 잇는다. 두 공항이 같으면 내지 않고, 공항이 멀면 넘는 만큼 더한다. 배는 내지 않는다
+    const A = nearestPaxAirport(fromCity, airports), B = nearestPaxAirport(toCity, airports);
+    if (!A || !B) options.push({ mode: "flight", min: Math.round(airMin(dist)), confidence: "estimate", link, note: "거리 기반 추정(D-021 ②)" });
+    else if (A.a.id !== B.a.id) {
+      const extra = Math.max(0, roadMin(A.m) - PARAMS.airportNearMin) + Math.max(0, roadMin(B.m) - PARAMS.airportNearMin);
+      options.push({ mode: "flight", min: Math.round(airMin(hav(A.a.lat, A.a.lon, B.a.lat, B.a.lon)) + extra), confidence: "estimate", link, note: "가까운 공항 사이의 거리 기반 추정(D-021 ②, D-097)",
+        airports: [{ iata: A.a.iata || "", name: airportName(A.a) }, { iata: B.a.iata || "", name: airportName(B.a) }], accessExtra: Math.round(extra) });
+    }
+  }
+  // 최적안(4절 7항): 시간 최소. 단, 비행기가 가장 짧아도 하루 1회 이상의 직통 기차가 비행기 + 60분 안이면 기차(D-097: 비행기는 추정값이고 공항은 역보다 시내에서 멀다)
+  let best = [...options].sort((x, y) => x.min - y.min)[0];
+  const train = options.find((o) => o.mode === "train");
+  if (best.mode === "flight" && train && (train.perDay || 0) >= PARAMS.trainPreferPerDay && train.min <= best.min + PARAMS.trainPreferMin) best = train;
   // link: 실제 시간표를 확인하는 구글맵 대중교통 경로(E3 4절 5항, D-058). 앱의 값은 계획용 어림값이라 수단과 관계없이 붙인다. 출발·도착은 이름으로 넘긴다(D-060)
-  return { best, alternatives: options.filter((o) => o !== best).sort((x, y) => x.min - y.min).slice(0, 2), options, link: gmapsTransitCities(fromCity, toCity) };
+  return { best, alternatives: options.filter((o) => o !== best).sort((x, y) => x.min - y.min).slice(0, 2), options, link };
 }
 
 /** 기차 값의 뜻을 밝히는 안내(E3 4절 5항, D-058) */

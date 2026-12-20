@@ -132,7 +132,7 @@ export function useTripController(data, loader, opts = {}) {
   const tripAlts = useMemo(() => {
     if (!inter || tripOrder.length < 2 || totalDays < 1) return null;
     const cityOf = (id) => data.cities.find((c) => c.id === id);
-    const leg = (a, b) => { const A = cityOf(a), B = cityOf(b); if (!A || !B) return null; const l = intercityLeg(A, B, inter).best; return { mode: l.mode, min: l.min, estimate: l.confidence === "estimate" }; };
+    const leg = (a, b) => { const A = cityOf(a), B = cityOf(b); if (!A || !B) return null; const l = intercityLeg(A, B, inter, { airports: data.airports || [] }).best; return { mode: l.mode, min: l.min, estimate: l.confidence === "estimate" }; };
     return tripAlternatives({ order: tripOrder, totalDays, picked: pickedBy, known: knownBy, tasteKnown: tasteKnownBy, fixed: fixedDays, tastes: prof.tastes, leg, dayCapacity: DAY_CAPACITY, destinations: data.cities, cityOf });
   }, [inter, tripOrder.join(","), totalDays, JSON.stringify(pickedBy), JSON.stringify(fixedDays), destStats, prof.tastes.join(",")]);
   /**
@@ -142,7 +142,7 @@ export function useTripController(data, loader, opts = {}) {
   const interLeg = (a, b) => {
     if (!inter) return undefined;
     const A = cityById(a), B = cityById(b); if (!A || !B) return null;
-    try { const l = intercityLeg(A, B, inter).best; return l ? { mode: l.mode, min: l.min, km: l.km ?? null, perDay: l.perDay ?? null, confidence: l.confidence } : null; } catch { return null; }
+    try { const l = intercityLeg(A, B, inter, { airports: data.airports || [] }).best; return l ? { mode: l.mode, min: l.min, km: l.km ?? null, perDay: l.perDay ?? null, confidence: l.confidence } : null; } catch { return null; }
   };
   /** 장소 수준 대안(같은 범주, 2km 안). 1판은 열어 둔 상세 하나에 대해 계산했다 */
   const placeAltsOf = (id) => { const p = id ? getPlace(id) : null; return p ? placeAlternatives(p, data.tier1.filter((q) => q.city === p.city)) : []; };
@@ -277,7 +277,7 @@ export function useTripController(data, loader, opts = {}) {
       if (!d || !d.intercityFrom) continue;
       const a = data.cities.find((c) => c.id === d.intercityFrom), b = data.cities.find((c) => c.id === d.cityId);
       if (!a || !b) continue;
-      try { const leg = intercityLeg(a, b, inter0); legs[d.date] = { from: d.intercityFrom, to: d.cityId, leg }; const mv = moveBlock(leg.best); if (mv) d.move = mv; } catch {}
+      try { const leg = intercityLeg(a, b, inter0, { airports: data.airports || [] }); legs[d.date] = { from: d.intercityFrom, to: d.cityId, leg }; const mv = moveBlock(leg.best); if (mv) d.move = mv; } catch {}
     }
     return legs;
   }
