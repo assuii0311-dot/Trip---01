@@ -1,6 +1,7 @@
 // 2판 하루 안 순서 바꾸기와 끌어 놓기의 순수 함수(T-078 9단계). DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_order.test.js
 // 문서 03 2판 4.3(날짜 배치는 블록 메뉴의 "다른 날로 옮기기"와 끌어 놓기(타임라인 안·날짜 띠로)로 고친다),
 // 문서 04 2판 10절(끌어 놓기에는 대체 동작: 블록 메뉴의 "다른 날로 옮기기", "앞으로/뒤로").
+import { josa } from "./tripmodel.js";
 
 /** 목록에서 from 자리의 항목을 꺼내 to 자리에 넣은 새 목록. 자리가 목록 밖이거나 같으면 원래 목록을 그대로 돌려준다(1판 state/plan.js moveInDay와 같은 규칙) */
 export function moveItem(list = [], from, to) {
@@ -66,7 +67,7 @@ export function unpinView({ pinned = null, locked = false, propose = false, busy
   const label = propose ? "날짜만 풀기 제안" : "고른 곳은 두고 날짜만 풀기";
   if (!pinned) return { label, sub: "날짜를 직접 정하지 않은 장소입니다. 일정을 만들 때 날짜가 정해집니다", disabled: true };
   if (locked) return { label, sub: propose ? "잠근 장소입니다. 메인 수립자가 잠금을 풀어야 날짜를 풀 수 있습니다" : "잠근 장소입니다. 잠금을 풀어야 날짜를 풀 수 있습니다", disabled: true };
-  return { label, sub: propose ? "고른 장소에 두고 날짜 지정만 풀자고 제안합니다" : "고른 장소에 두고 날짜 지정만 풀어 일정을 다시 만듭니다", disabled: !!busy };
+  return { label, sub: propose ? "고른 장소에 두고 날짜 지정만 풀자고 제안합니다" : "고른 장소에 두고 날짜 지정만 풉니다. 일정은 그대로입니다", disabled: !!busy };
 }
 
 /**
@@ -81,4 +82,22 @@ export function mergeDay(itinerary, date, newDay) {
   const have = new Set(over.map((o) => o.id));
   for (const id of newDay.overflow || []) if (!have.has(id)) { over.push({ id, reason: "시간 부족" }); have.add(id); }
   return { ...itinerary, days, overflow: over };
+}
+
+/**
+ * 수정 뒤 알림 글(T-097, D-094. 문서 03 2판 4.3: 알림에 수정으로 들어온 곳, 옮겨진 곳, 빠진 곳의 이름을 적는다).
+ * head: 한 일(예: "…을(를) 일정에서 뺐습니다."), r: controller.applyEdit이 돌려준 값 {entered: [{id, date}], moved: [{id, from, to}], lost: [id], landed}(없으면 head만),
+ * nameOf(id), dayNo(date), ifOut: 수정한 곳 자신이 날짜에 들지 못했을 때(landed가 false) 덧붙일 글.
+ * 이름은 두 곳까지 적고 나머지는 "외 N곳"으로 줄인다
+ */
+export function editNotice(head, r, { nameOf = (id) => id, dayNo = () => 0, ifOut = "" } = {}) {
+  if (!r) return head;
+  const names = (ids) => { const a = ids.map(nameOf); return a.length > 2 ? `${a.slice(0, 2).join(", ")} 외 ${a.length - 2}곳` : a.join(", "); };
+  const group = (rows, key) => { const m = new Map(); for (const x of rows || []) { const k = x[key]; if (!m.has(k)) m.set(k, []); m.get(k).push(x.id); } return [...m]; };
+  const out = [head];
+  if (r.landed === false && ifOut) out.push(ifOut);
+  for (const [date, ids] of group(r.entered, "date")) out.push(`${dayNo(date)}일째의 빈 시간에 ${josa(names(ids), ["이", "가"])} 들어왔습니다.`);
+  for (const [date, ids] of group(r.moved, "to")) out.push(`${josa(names(ids), ["은", "는"])} ${dayNo(date)}일째로 옮겨졌습니다.`);
+  if ((r.lost || []).length) out.push(`${josa(names(r.lost), ["은", "는"])} 시간이 모자라 날짜에 들지 못한 장소로 갔습니다.`);
+  return out.join(" ");
 }

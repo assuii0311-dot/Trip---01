@@ -17,8 +17,9 @@ import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { destName, inDest } from "../data/dest.js";
 import { PlaceBody } from "./placebody.js";
-import { moveItem, stepTarget, dropIndex, dropAction, pinnedDate, unpinView } from "./ordermodel.js";
+import { moveItem, stepTarget, dropIndex, dropAction, pinnedDate, unpinView, editNotice } from "./ordermodel.js";
 import { driftState } from "./staymodel.js";
+import { josa } from "./tripmodel.js";
 
 const MEAL_KO = { lunch: "점심", dinner: "저녁", snack: "간식" }; // 1판 S5에서 복사(T-078)
 const DWELL_STEP = 15, DWELL_MIN = 15, DWELL_MAX = 600; // 1판 S5 체류 입력의 범위와 단위(분)
@@ -30,8 +31,10 @@ const cityNameOf = (t, id) => { const c = t.cityById(id); return c ? destName(c)
 
 // ── 일정 모드의 동작과 메뉴 상태 ──
 /**
- * 블록 메뉴·날짜 머리 메뉴·날짜 고르기의 상태와 동작. 동작은 controller의 1판 동작(assignPlace, setDwell, setFixed, toggleLock, toggleSelect, runGenerate)을 쓴다.
- * 1판과 달라진 점: 머무는 시간·예약 시각을 바꾸면 일정을 다시 만든다(1판은 값만 바꾸고 "재생성"을 따로 눌렀다). 다시 만드는 방식은 1판 "다른 날로"(onMoveToDay)와 같은 전체 다시 만들기다.
+ * 블록 메뉴·날짜 머리 메뉴·날짜 고르기의 상태와 동작. 동작은 controller의 1판 동작(assignPlace, setDwell, toggleLock, toggleSelect, runGenerate)과 2판의 reorderDay·applyEdit를 쓴다.
+ * 1판과 달라진 점: 머무는 시간·예약 시각을 바꾸면 일정도 바로 고친다(1판은 값만 바꾸고 "재생성"을 따로 눌렀다).
+ * 빼기·머무는 시간·예약 시각·다른 날로 옮기기는 걸린 날만 다시 계산하고 다른 날은 그대로 둔다(controller.applyEdit, T-097, D-094. 전에는 1판 "다른 날로"처럼 전체를 다시 만들었다).
+ * 알림에는 수정으로 들어온 곳, 옮겨진 곳, 빠진 곳의 이름을 적는다(ordermodel.editNotice). 날짜만 풀기는 지정만 풀고 일정은 그대로 둔다.
  * 되돌릴 수 있는 동작에는 되돌리기 알림을 띄우고(문서 04 5절), 다시 만들기는 확인 시트를 거친다.
  * deps: {go(patch, opts), ask({title, text, ok, cancel}) → Promise<boolean>, getNav()}
  */
@@ -64,54 +67,53 @@ export function usePlanUi(t, deps) {
       if (ok) await T().withUndoAsync(`${n}일째를 다시 만들었습니다.`, () => T().runGenerate(date));
     },
     /**
-     * 다른 날로 옮기기(1판 onMoveToDay: 날짜에 넣고 전체 다시 만들기). 서브는 제안.
-     * 그 날에 시간이 모자라면 일정 생성이 그 장소(또는 그 날의 다른 장소)를 날짜에 들지 못한 장소로 남긴다(1판과 같다). 알림은 다시 만든 결과대로 쓴다
+     * 다른 날로 옮기기: 날짜에 넣고 보내는 날과 받는 날만 다시 계산한다(T-097, D-094. 1판 onMoveToDay는 전체를 다시 만들었다). 서브는 제안.
+     * 옮긴 곳은 직접 정한 곳이므로 받는 날이 넘치면 자동 배정 장소가 자리를 비키고, 밀려난 곳은 보내는 날의 빈 시간이나 날짜에 들지 못한 장소로 간다. 알림은 계산한 결과대로 쓴다
      */
     moveTo: (id, date) => {
       close(); const t0 = T();
       if (t0.role === "sub") { t0.assignPlace(id, date); return; }
       if (!editOnly()) return;
-      const n = dayNo(date);
+      const n = dayNo(date); let r = null;
       const text = () => {
         const d = itinDayOf(T().getPlan(), date), landed = !!d && d.items.some((x) => x.kind === "place" && x.id === id);
-        return landed ? `${nameOf(id)}을(를) ${n}일째로 옮기고 일정을 다시 만들었습니다.` : `${nameOf(id)}을(를) ${n}일째에 넣었지만 시간이 모자라 날짜에 들지 못한 장소로 남았습니다.`;
+        const nm = josa(nameOf(id), ["을", "를"]); // 뒤에 붙는 문장(editNotice)과 조사 표기를 맞춘다
+        return editNotice(landed ? `${nm} ${n}일째로 옮겼습니다.` : `${nm} ${n}일째에 넣었지만 시간이 모자라 날짜에 들지 못한 장소로 남았습니다.`, r, { nameOf, dayNo });
       };
-      return t0.withUndoAsync(text, async () => { T().assignPlace(id, date); await T().runGenerate(); });
+      return t0.withUndoAsync(text, async () => { r = await T().applyEdit({ kind: "move", id, date }); });
     },
     /**
-     * 고른 곳은 두고 날짜만 풀기(D-078 E19, 1판 S4 "미배치로 ✕" = assignPlace(id, null)). 직접 배치한 날짜를 풀고 일정을 다시 만든다(다른 날로 옮기기와 같은 전체 다시 만들기).
-     * 고른 장소에는 남고 날짜는 일정 생성이 다시 정한다. 서브는 1판처럼 이동 제안(날짜 없음)
+     * 고른 곳은 두고 날짜만 풀기(D-078 E19, 1판 S4 "미배치로 ✕" = assignPlace(id, null)). 직접 배치한 날짜 지정만 풀고 일정은 그대로 둔다(T-097, D-094. 전에는 풀면서 전체를 다시 만들었다).
+     * 고른 장소에는 남고 날짜는 다음에 일정을 다시 만들 때 일정 생성이 다시 정한다. 서브는 1판처럼 이동 제안(날짜 없음)
      */
     unpin: (id) => {
       close(); const t0 = T();
       if (t0.role === "sub") { t0.assignPlace(id, null); return; }
       if (!editOnly()) return;
       if (!pinnedDate(t0.getPlan().days, id)) return;
-      const text = () => {
-        const n = dayNo((T().getPlan().itinerary?.days || []).find((d) => d.items.some((x) => x.kind === "place" && x.id === id))?.date);
-        return n > 0 ? `${nameOf(id)}의 날짜 지정을 풀고 일정을 다시 만들었습니다. 지금은 ${n}일째입니다.` : `${nameOf(id)}의 날짜 지정을 풀고 일정을 다시 만들었습니다. 날짜에 들지 못한 장소로 남았습니다.`;
-      };
-      return t0.withUndoAsync(text, async () => { T().assignPlace(id, null); await T().runGenerate(); });
+      return t0.withUndo(`${nameOf(id)}의 날짜 지정을 풀었습니다. 일정은 그대로이고, 다시 만들 때 날짜를 다시 정합니다.`, () => T().assignPlace(id, null));
     },
-    /** 일정에서 빼기: 고른 장소에서 빼고(1판 toggleSelect) 일정을 다시 만든다. 서브는 빼기 제안 */
+    /** 일정에서 빼기: 고른 장소에서 빼고(1판 toggleSelect) 그 장소가 있던 날만 다시 계산한다(T-097, D-094). 남은 곳은 그 날에 두고 빈 시간에는 날짜에 들지 못한 장소를 넣어 본다. 서브는 빼기 제안 */
     remove: (id) => {
       close(); const t0 = T(); const picked = t0.plan.selection.includes(id);
       if (t0.role === "sub") { if (picked) t0.toggleSelect(id); else t0.deny(); return; }
       if (!editOnly()) return;
-      clearPlace(id);
-      return t0.withUndoAsync(`${nameOf(id)}을(를) 일정에서 뺐습니다.`, async () => { if (picked) T().toggleSelect(id); await T().runGenerate(); });
+      clearPlace(id); let r = null;
+      return t0.withUndoAsync(() => editNotice(`${josa(nameOf(id), ["을", "를"])} 일정에서 뺐습니다.`, r, { nameOf, dayNo }), async () => { r = await T().applyEdit({ kind: "remove", id }); });
     },
-    /** 머무는 시간(1판 체류 입력). 서브는 제안 */
+    /** 머무는 시간(1판 체류 입력): 그 날의 순서는 그대로 두고 시각만 다시 계산한다(T-097, D-094). 서브는 제안 */
     dwell: (id, min) => {
       close(); const t0 = T();
       if (t0.role === "sub") { t0.setDwell(id, min); return; }
       if (!editOnly()) return;
-      return t0.withUndoAsync(`${nameOf(id)}의 머무는 시간을 ${dur(min)}으로 바꾸고 일정을 다시 만들었습니다.`, async () => { T().setDwell(id, min); await T().runGenerate(); });
+      let r = null;
+      return t0.withUndoAsync(() => editNotice(`${nameOf(id)}의 머무는 시간을 ${dur(min)}으로 바꿨습니다.`, r, { nameOf, dayNo, ifOut: "이 순서로는 그 날에 넣을 수 없어 날짜에 들지 못한 장소로 갔습니다." }), async () => { r = await T().applyEdit({ kind: "dwell", id, minutes: min }); });
     },
-    /** 예약 시각(1판 예약 시각 입력, 메인만). 빈 값이면 지운다 */
+    /** 예약 시각(1판 예약 시각 입력, 메인만): 그 날만 다시 계산한다(T-097, D-094). 빈 값이면 지운다 */
     fixed: (id, v) => {
       close(); if (!editOnly()) return;
-      return T().withUndoAsync(v ? `${nameOf(id)}의 예약 시각을 ${v}로 정하고 일정을 다시 만들었습니다.` : `${nameOf(id)}의 예약 시각을 지우고 일정을 다시 만들었습니다.`, async () => { T().setFixed(id, v || null); await T().runGenerate(); });
+      let r = null;
+      return T().withUndoAsync(() => editNotice(v ? `${nameOf(id)}의 예약 시각을 ${v}로 정했습니다.` : `${nameOf(id)}의 예약 시각을 지웠습니다.`, r, { nameOf, dayNo, ifOut: "그 시각으로는 그 날에 넣을 수 없어 날짜에 들지 못한 장소로 갔습니다." }), async () => { r = await T().applyEdit({ kind: "fixed", id, at: v || null }); });
     },
     /**
      * 하루 안 순서 바꾸기(T-078 9단계: 블록 메뉴의 앞으로/뒤로, 타임라인 안 끌어 놓기). 메인 수립자(와 연결 전 기기)만(1판 S4의 위로·아래로도 메인만이었다).
@@ -666,7 +668,7 @@ function BlockMenu({ t, pui, m }) {
       <${MenuRow} icon="chevDown" label="뒤로 옮기기" sub=${idx >= 0 && idx < ids.length - 1 ? `${idx + 2}번째로. 이 날의 시각을 다시 계산합니다` : "맨 뒤입니다"} disabled=${busy || idx < 0 || idx >= ids.length - 1} onClick=${() => pui.actions.step(m.date, m.id, 1)} />`}
     <${MenuRow} icon="calendar" label=${canPropose ? "다른 날로 옮기기 제안" : "다른 날로 옮기기"} disabled=${busy} onClick=${() => pui.setMenu({ ...m, view: "move" })} />
     ${(canEdit || canPropose) && html`<${MenuRow} icon="undo" label=${un.label} sub=${un.sub} disabled=${un.disabled} onClick=${() => pui.actions.unpin(m.id)} />`}
-    <${MenuRow} icon="trash" label=${canPropose ? "일정에서 빼기 제안" : "일정에서 빼기"} sub=${canPropose ? "고른 장소에서 빼자고 제안합니다" : "고른 장소에서 빼고 일정을 다시 만듭니다"} disabled=${busy} onClick=${() => pui.actions.remove(m.id)} />
+    <${MenuRow} icon="trash" label=${canPropose ? "일정에서 빼기 제안" : "일정에서 빼기"} sub=${canPropose ? "고른 장소에서 빼자고 제안합니다" : "고른 장소에서 빼고 이 날만 다시 계산합니다"} disabled=${busy} onClick=${() => pui.actions.remove(m.id)} />
     ${canPropose && html`<p class="u2-small-note">서브 수립자는 계획을 직접 바꿀 수 없어 제안으로 보내집니다.</p>`}
   </${MenuSheet}>`;
 }
@@ -681,7 +683,7 @@ function DwellView({ t, pui, id, name, cur, propose, onBack }) {
       <output class="u2-stepper-v" aria-live="polite">${dur(v)}</output>
       <button type="button" class="u2-round" aria-label="15분 늘리기" disabled=${v >= DWELL_MAX} onClick=${() => step(DWELL_STEP)}><${Icon} name="plus" size=${20} /></button>
     </div>
-    <p class="u2-small-note">지금 ${dur(cur)}. 15분 단위로 바꿉니다. ${propose ? "제안으로 보내집니다." : "바꾸면 일정을 다시 만듭니다."}</p>
+    <p class="u2-small-note">지금 ${dur(cur)}. 15분 단위로 바꿉니다. ${propose ? "제안으로 보내집니다." : "바꾸면 이 날의 시각만 다시 계산합니다. 순서와 다른 날은 그대로입니다."}</p>
     <div class="u2-confirm-row"><button type="button" class="u2-btn is-quiet" onClick=${onBack}>뒤로</button>
       <button type="button" class="u2-btn is-primary" disabled=${v === cur || t.genBusy} onClick=${() => pui.actions.dwell(id, v)}>${propose ? "제안하기" : "바꾸기"}</button></div>
   </${MenuSheet}>`;
@@ -693,7 +695,7 @@ function FixedView({ t, pui, id, name, onBack }) {
   const [v, setV] = useState(cur);
   return html`<${MenuSheet} title="예약 시각" sub=${name} label=${`${name} 예약 시각`} onClose=${pui.close} onBack=${onBack}>
     <label class="u2-field"><span>시각</span><input class="u2-input" type="time" value=${v} onInput=${(e) => setV(e.target.value)} /></label>
-    <p class="u2-small-note">정하면 그 시각보다 일찍 시작하지 않게 일정을 다시 만듭니다.</p>
+    <p class="u2-small-note">정하면 그 시각보다 일찍 시작하지 않게 이 날만 다시 계산합니다. 다른 날은 그대로입니다.</p>
     <div class="u2-confirm-row">
       ${cur ? html`<button type="button" class="u2-btn is-quiet" disabled=${t.genBusy} onClick=${() => pui.actions.fixed(id, null)}>예약 시각 지우기</button>` : html`<button type="button" class="u2-btn is-quiet" onClick=${onBack}>뒤로</button>`}
       <button type="button" class="u2-btn is-primary" disabled=${!v || v === cur || t.genBusy} onClick=${() => pui.actions.fixed(id, v)}>정하기</button></div>
@@ -706,7 +708,7 @@ function MovePicker({ t, pui, id, from, onBack }) {
   const home = p ? t.days.filter((d) => { const c = t.cityById(d.cityId); return c && inDest(p, c); }).map((d) => d.date) : [];
   const propose = t.role === "sub";
   return html`<${MenuSheet} title=${from ? "다른 날로 옮기기" : "날짜로 옮기기"} sub=${name} label=${`${name} 날짜 고르기`} onClose=${pui.close} onBack=${onBack}>
-    <p class="u2-small-note">${propose ? "날짜를 고르면 제안으로 보내집니다." : "옮기면 일정을 다시 만듭니다. 같은 도시의 날이 아니면 이동이 길어질 수 있습니다."}</p>
+    <p class="u2-small-note">${propose ? "날짜를 고르면 제안으로 보내집니다." : `${from ? "옮기면 보내는 날과 받는 날만 다시 계산합니다." : "옮기면 받는 날만 다시 계산합니다."} 같은 도시의 날이 아니면 이동이 길어질 수 있습니다.`}</p>
     <div class="u2-daylist" role="group" aria-label="날짜">${t.days.map((d, i) => html`<${MenuRow} key=${d.date} label=${`${i + 1}일째 · ${longDate(d.date)}`} sub=${cityNameOf(t, d.cityId)} value=${d.date === from ? "지금 날" : home.includes(d.date) ? "같은 도시" : null} current=${d.date === from} disabled=${d.date === from || t.genBusy} onClick=${() => pui.actions.moveTo(id, d.date)} />`)}</div>
   </${MenuSheet}>`;
 }

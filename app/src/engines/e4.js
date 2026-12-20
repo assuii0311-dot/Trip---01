@@ -238,3 +238,72 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); return { date: d.date, cityId: d.cityId, origin: d.origin, ...res[di], overflow: first[di].filter((id) => !now.has(id)) }; });
   return { days: out, overflow };
 }
+
+/**
+ * 수정 뒤 걸린 날만 다시 계산한다(E4 4절 9항 "수정 뒤 다시 계산의 세부 규칙", D-094). 지난 일정(prev)의 다른 날은 항목과 시각을 그대로 둔다.
+ * edit: {kind: "remove"|"dwell"|"fixed", id} | {kind: "move", id, date}. 수정을 반영한 뒤의 계획 값을 넘긴다.
+ *  - prev: 지난 일정 {days, overflow}. days: 지금의 날 목록(generate의 days와 같은 꼴. 걸린 날의 도시·출발지·시작과 마감을 여기서 읽는다)
+ *  - selection: 고른 장소 id. assigned: 사용자가 날짜를 정한 장소 {날짜: [id]}(잠근 장소는 있던 날에 더해서 넘긴다). getPlace(id), destOf(p) → 여행지 id
+ *  - dwellOverrides, fixed, travelFor, meals, dayStart, dayEnd, scoreOf: generate와 같다
+ * 걸린 날: 빼기·머무는 시간·예약 시각은 그 장소가 있던 날, 옮기기는 받는 날과 보내는 날. 그 장소가 날짜에 없었으면(초과분, 새로 담은 곳) 옮기기의 받는 날 말고는 걸린 날이 없다.
+ * 반환 {itinerary, changed: [다시 계산한 날짜], entered: [{id, date}], moved: [{id, from, to}], lost: [id], landed}
+ *  - entered: 지난 초과분에서 날짜에 든 곳, moved: 다른 날로 옮겨진 곳, lost: 날짜에 있다가 초과분으로 간 곳. 셋 다 수정한 곳 자신은 뺀다
+ *  - landed: 옮기기에서는 옮긴 곳이 받는 날에 들었는가. 머무는 시간·예약 시각에서는 바꾼 곳이 그 날에 남았는가(들지 못해 초과분으로 가면 false). 빼기와 날짜에 없던 곳은 null
+ */
+export function regenerateEdit(edit, { prev, days, selection, assigned = {}, getPlace, destOf = (p) => p.city, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0 }) {
+  const x = edit.id, sel = new Set(selection);
+  const idsOf = (d) => ((d && d.items) || []).filter((it) => it.kind === "place").map((it) => it.id);
+  const prevDay = (date) => prev.days.find((d) => d.date === date) || null;
+  const src = prev.days.find((d) => idsOf(d).includes(x)) || null, s = src ? src.date : null;
+  const members = (date) => idsOf(prevDay(date)).filter((id) => id !== x && sel.has(id)); // 그 날에 있던 곳 가운데 수정한 곳을 빼고 지금도 고른 곳
+  const cityOf = (date) => (days.find((d) => d.date === date) || {}).cityId;
+  const prevOver = (prev.overflow || []).map((o) => o.id);
+  const candOf = (ids, cityId) => [...new Set(ids)].filter((id) => { const p = getPlace(id); return !!p && id !== x && sel.has(id) && (destOf(p) || p.city) === cityId; });
+  /** 하루만 배치한다. ids: 그날의 후보, pins: 그날에 지키는 곳(자동 배정 장소가 먼저 자리를 비킨다), order: 순서까지 고정 */
+  const runDay = (date, ids, { pins = [], order = null } = {}) => {
+    const d0 = days.find((d) => d.date === date); if (!d0) throw new Error(`날짜를 찾지 못했습니다: ${date}`);
+    const places = ids.map((id) => getPlace(id)); if (places.some((p) => !p)) throw new Error("장소 정보를 읽지 못했습니다");
+    const day = { ...d0 }; delete day.lockedOrder; if (order) day.lockedOrder = order;
+    const r = generate({ days: [day], placesByCity: { __all: new Map(places.map((p) => [p.id, p])), [d0.cityId]: places }, assigned: { [date]: order || pins }, dwellOverrides, fixed, travelFor, meals, dayStart, dayEnd, scoreOf });
+    return { day: r.days[0], kept: idsOf(r.days[0]) };
+  };
+  /** 빈 시간이 생긴 날: 남은 곳(keep)은 지키고 후보(cands)를 점수가 높은 것부터 넣어 본다. 들어온 곳이 없거나 남은 곳이 빠지면 남은 곳의 순서를 그대로 둔 결과를 쓴다 */
+  const refill = (date, keep, cands) => {
+    const base = runDay(date, keep, { order: keep }); if (!cands.length) return base;
+    const r = runDay(date, keep.concat(cands), { pins: keep });
+    return r.kept.length > keep.length && keep.every((id) => r.kept.includes(id)) ? r : base;
+  };
+  const replaced = new Map(); let landed = null;
+  if (edit.kind === "remove") { if (s) replaced.set(s, refill(s, members(s), candOf(prevOver, cityOf(s))).day); }
+  else if (edit.kind === "dwell") { if (s) { const order = idsOf(src).filter((id) => sel.has(id)); replaced.set(s, runDay(s, order, { order }).day); } }
+  else if (edit.kind === "fixed") { if (s) { const mem = idsOf(src).filter((id) => sel.has(id)); replaced.set(s, runDay(s, mem, { pins: (assigned[s] || []).filter((id) => mem.includes(id)) }).day); } }
+  else if (edit.kind === "move") {
+    const t = edit.date;
+    if (t && t === s) landed = true;
+    else if (t) {
+      const mem = members(t); const rt = runDay(t, mem.concat([x]), { pins: [...new Set((assigned[t] || []).filter((id) => mem.includes(id)).concat([x]))] });
+      replaced.set(t, rt.day); landed = rt.kept.includes(x);
+      if (s) replaced.set(s, refill(s, members(s), candOf(mem.filter((id) => !rt.kept.includes(id)).concat(prevOver), cityOf(s))).day); // 받는 날에서 밀려난 곳을 보내는 날의 빈 시간에 넣어 본다
+    }
+  } else throw new Error(`모르는 수정 종류: ${edit.kind}`);
+  const newDays = prev.days.map((d) => { const nd = replaced.get(d.date); return nd ? { ...nd, ...(d.intercity ? { intercity: d.intercity } : {}) } : d; });
+  const now = new Map(), was = new Map();
+  for (const d of newDays) for (const id of idsOf(d)) now.set(id, d.date);
+  for (const d of prev.days) for (const id of idsOf(d)) was.set(id, d.date);
+  if ((edit.kind === "dwell" || edit.kind === "fixed") && s) landed = now.has(x); // 바꾼 곳 자신이 그 날에 들지 못하면 false(초과분으로 간다)
+  // 초과분: 지난 초과분에 걸린 날에서 빠진 곳을 더하고 날짜에 든 곳과 뺀 곳을 지운다. 순서는 8항(도시가 일정에 나오는 순, 도시 안에서는 점수가 높은 순, 같으면 ID 순)
+  const dropped = [...was.keys()].filter((id) => !now.has(id) && sel.has(id));
+  const over = [...new Set(prevOver.concat(dropped, edit.kind === "move" && landed === false ? [x] : []))].filter((id) => !now.has(id) && !(edit.kind === "remove" && id === x));
+  const cityIdx = new Map(); newDays.forEach((d) => { if (!cityIdx.has(d.cityId)) cityIdx.set(d.cityId, cityIdx.size); });
+  const keys = new Map(over.map((id) => { const p = getPlace(id); const c = p ? cityIdx.get(destOf(p) || p.city) : undefined; let v = p ? Number(scoreOf(p)) : 0; if (!Number.isFinite(v)) v = 0; return [id, { c: c === undefined ? cityIdx.size : c, v }]; }));
+  over.sort((a, b) => keys.get(a).c - keys.get(b).c || keys.get(b).v - keys.get(a).v || (a < b ? -1 : a > b ? 1 : 0));
+  const reason = new Map((prev.overflow || []).map((o) => [o.id, o.reason]));
+  return {
+    itinerary: { ...prev, days: newDays, overflow: over.map((id) => ({ id, reason: reason.get(id) || "시간 부족" })) },
+    changed: [...replaced.keys()],
+    entered: [...now].filter(([id]) => id !== x && !was.has(id)).map(([id, date]) => ({ id, date })),
+    moved: [...now].filter(([id, date]) => id !== x && was.has(id) && was.get(id) !== date).map(([id, date]) => ({ id, from: was.get(id), to: date })),
+    lost: dropped.filter((id) => id !== x),
+    landed,
+  };
+}
