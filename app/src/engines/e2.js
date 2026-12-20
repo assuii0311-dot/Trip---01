@@ -52,10 +52,12 @@ export function diversify(sorted, n, runMax = RUN_MAX) {
  * 묶음에 드는 곳은 점수로 정하고, 같은 범주가 이어지지 않게 하는 제한(diversify)은 묶음 안의 순서에만 쓴다.
  * 돌려주는 배열은 대표 명소가 앞, 취향 추천이 뒤다. 각 항목: { p, score, bundle: "top"|"taste", reasons, match, her, landmark }
  * 추천 제외 표의 장소(p.norec, D-090)는 후보에서 뺀다. 인기 점수의 기준은 빼기 전의 후보로 구해 다른 장소의 점수가 달라지지 않게 한다.
+ * 식당(범주에 식당이 든 곳)은 식당 취향을 골랐을 때만 후보다(4절 4항, D-100). 일정에서 식당은 끼니 칸에만 놓이므로 고르지 않은 식당이 끼니를 차지하지 않게 한다.
  */
 export function recommend(places, { tastes = [], balance = "balance", dayCapacity = 6, days = 1, limit } = {}) {
   const pop = popularity(places), sel = new Set(tastes);
-  const scored = places.filter((p) => !p.norec).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
+  const eats = sel.has("restaurant");
+  const scored = places.filter((p) => !p.norec && (eats || !p.cat.includes("restaurant"))).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
     .sort((a, b) => b.raw - a.raw || String(a.p.id).localeCompare(String(b.p.id)));
   const n = Math.min(scored.length, limit ?? dayCapacity * Math.max(1, days));
   const nTop = sel.size ? Math.ceil(n * (BUNDLE_SHARE[balance] ?? BUNDLE_SHARE.balance)) : n;

@@ -12,12 +12,12 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, dur, dist, checkReasons, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, dur, dist, checkReasons, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { destName, inDest } from "../data/dest.js";
 import { PlaceBody } from "./placebody.js";
-import { moveItem, stepTarget, dropIndex, dropAction, pinnedDate, unpinView, editNotice } from "./ordermodel.js";
+import { moveItem, stepTarget, dropIndex, dropAction, pinnedDate, unpinView, editNotice, outWhy } from "./ordermodel.js";
 import { driftState } from "./staymodel.js";
 import { josa } from "./tripmodel.js";
 
@@ -45,6 +45,7 @@ export function usePlanUi(t, deps) {
   const T = () => tRef.current;
   const nameOf = (id) => placeTitle(T().getPlace(id)) || "장소";
   const dayNo = (date) => T().days.findIndex((d) => d.date === date) + 1;
+  const whyOf = (id) => { const pl = T().getPlan(); return ((((pl && pl.itinerary) || {}).overflow || []).find((o) => o.id === id) || {}).reason || ""; }; // 날짜에 들지 못한 이유(끼니 칸이 모자람 등, D-100)
   const close = () => setMenu(null);
   const clearPlace = (id) => { if (dRef.current.getNav().place === id) dRef.current.go({ place: null }, { replace: true }); };
   const editOnly = () => { if (T().canEdit) return true; T().deny(); return false; };
@@ -78,7 +79,7 @@ export function usePlanUi(t, deps) {
       const text = () => {
         const d = itinDayOf(T().getPlan(), date), landed = !!d && d.items.some((x) => x.kind === "place" && x.id === id);
         const nm = josa(nameOf(id), ["을", "를"]); // 뒤에 붙는 문장(editNotice)과 조사 표기를 맞춘다
-        return editNotice(landed ? `${nm} ${n}일째로 옮겼습니다.` : `${nm} ${n}일째에 넣었지만 시간이 모자라 날짜에 들지 못한 장소로 남았습니다.`, r, { nameOf, dayNo });
+        return editNotice(landed ? `${nm} ${n}일째로 옮겼습니다.` : `${nm} ${n}일째에 넣었지만 ${outWhy(whyOf(id))} 날짜에 들지 못한 장소로 남았습니다.`, r, { nameOf, dayNo, whyOf });
       };
       return t0.withUndoAsync(text, async () => { r = await T().applyEdit({ kind: "move", id, date }); });
     },
@@ -99,7 +100,7 @@ export function usePlanUi(t, deps) {
       if (t0.role === "sub") { if (picked) t0.toggleSelect(id); else t0.deny(); return; }
       if (!editOnly()) return;
       clearPlace(id); let r = null;
-      return t0.withUndoAsync(() => editNotice(`${josa(nameOf(id), ["을", "를"])} 일정에서 뺐습니다.`, r, { nameOf, dayNo }), async () => { r = await T().applyEdit({ kind: "remove", id }); });
+      return t0.withUndoAsync(() => editNotice(`${josa(nameOf(id), ["을", "를"])} 일정에서 뺐습니다.`, r, { nameOf, dayNo, whyOf }), async () => { r = await T().applyEdit({ kind: "remove", id }); });
     },
     /** 머무는 시간(1판 체류 입력): 그 날의 순서는 그대로 두고 시각만 다시 계산한다(T-097, D-094). 서브는 제안 */
     dwell: (id, min) => {
@@ -107,13 +108,13 @@ export function usePlanUi(t, deps) {
       if (t0.role === "sub") { t0.setDwell(id, min); return; }
       if (!editOnly()) return;
       let r = null;
-      return t0.withUndoAsync(() => editNotice(`${nameOf(id)}의 머무는 시간을 ${dur(min)}으로 바꿨습니다.`, r, { nameOf, dayNo, ifOut: "이 순서로는 그 날에 넣을 수 없어 날짜에 들지 못한 장소로 갔습니다." }), async () => { r = await T().applyEdit({ kind: "dwell", id, minutes: min }); });
+      return t0.withUndoAsync(() => editNotice(`${nameOf(id)}의 머무는 시간을 ${dur(min)}으로 바꿨습니다.`, r, { nameOf, dayNo, whyOf, ifOut: "이 순서로는 그 날에 넣을 수 없어 날짜에 들지 못한 장소로 갔습니다." }), async () => { r = await T().applyEdit({ kind: "dwell", id, minutes: min }); });
     },
     /** 예약 시각(1판 예약 시각 입력, 메인만): 그 날만 다시 계산한다(T-097, D-094). 빈 값이면 지운다 */
     fixed: (id, v) => {
       close(); if (!editOnly()) return;
       let r = null;
-      return T().withUndoAsync(() => editNotice(v ? `${nameOf(id)}의 예약 시각을 ${v}로 정했습니다.` : `${nameOf(id)}의 예약 시각을 지웠습니다.`, r, { nameOf, dayNo, ifOut: "그 시각으로는 그 날에 넣을 수 없어 날짜에 들지 못한 장소로 갔습니다." }), async () => { r = await T().applyEdit({ kind: "fixed", id, at: v || null }); });
+      return T().withUndoAsync(() => editNotice(v ? `${nameOf(id)}의 예약 시각을 ${v}로 정했습니다.` : `${nameOf(id)}의 예약 시각을 지웠습니다.`, r, { nameOf, dayNo, whyOf, ifOut: "그 시각으로는 그 날에 넣을 수 없어 날짜에 들지 못한 장소로 갔습니다." }), async () => { r = await T().applyEdit({ kind: "fixed", id, at: v || null }); });
     },
     /**
      * 하루 안 순서 바꾸기(T-078 9단계: 블록 메뉴의 앞으로/뒤로, 타임라인 안 끌어 놓기). 메인 수립자(와 연결 전 기기)만(1판 S4의 위로·아래로도 메인만이었다).
@@ -330,9 +331,10 @@ function IntercityCard({ t, ic, mv = null }) {
 let timelineIntroShown = false, lastTimelineDay = null;
 const ANIM_MS = 1600; // 가장 긴 등장 움직임이 끝나는 시각(블록 자라기 0.55초 + 차례 지연 최대 0.66초) 뒤
 
-/** 블록에 붙는 표시(1판 S5의 칩): 잠금, 예약 시각, 예약 필요·권장 */
-function metaBits(plan, id) {
+/** 블록에 붙는 표시(1판 S5의 칩): 끼니가 된 식당(점심 식사·저녁 식사, D-100), 잠금, 예약 시각, 예약 필요·권장. item: 그 블록의 일정 항목 */
+function metaBits(plan, id, item = null) {
   const out = [];
+  if (mealMark(item)) out.push({ icon: "restaurant", text: mealMark(item) });
   if ((plan.locks || {})[id]) out.push({ icon: "lock", text: "잠금" });
   if ((plan.fixed || {})[id]) out.push({ icon: "clock", text: `예약 ${plan.fixed[id]}` });
   const r = (plan.reservations || {})[id];
@@ -494,7 +496,7 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
   const k = timelineScale(segs.length ? segs[segs.length - 1].t1 - segs[0].t0 : 0, vh * 0.66 - 250);
   // 구간마다 글이 들어갈 최소 높이(px): 블록 44px(위아래 2px 띄움 포함 48) + 확인 필요 줄 22 + 표시 줄 20, 두 줄 이동 46, 링크가 있는 이동 50
   const size = (g) => {
-    if (g.type === "place") return { min: 48 + (checkReasons(g.item, t.getPlace(g.id)).length ? 22 : 0) + (metaBits(plan, g.id).length ? 20 : 0) };
+    if (g.type === "place") return { min: 48 + (checkReasons(g.item, t.getPlace(g.id)).length ? 22 : 0) + (metaBits(plan, g.id, g.item).length ? 20 : 0) };
     if (g.type === "leg") { const v = legView(g.travel); return { min: v.link ? 50 : v.alts || v.route || g.first ? 46 : 28 }; }
     if (g.type === "meal") return { min: 40 };
     if (g.type === "move") return { min: 64, max: 120 }; // 이동 블록(문서 04): 구간·시각 한 줄과 수단·여유 두 줄이 들어갈 높이, 긴 이동이 하루를 덮지 않게 위를 막는다(추정)
@@ -548,7 +550,7 @@ function Block({ t, g, i, open, onToggle, onLift, onMenu, onDrag = null, busy, m
   }, [open, g.h]);
   const name = p ? placeTitle(p) : "장소 정보를 읽는 중";
   const loc = p ? placeLocal(p) : "";
-  const reasons = checkReasons(item, p), meta = metaBits(t.plan, g.id);
+  const reasons = checkReasons(item, p), meta = metaBits(t.plan, g.id, item);
   const avail = g.h - 4 - (reasons.length ? 22 : 0) - (meta.length ? 20 : 0);
   const size = avail < 60 ? "is-sm" : avail < 96 ? "is-md" : "is-lg";
   const press = useBlockPress(onMenu && (() => !busy && onMenu()), onDrag && !busy ? onDrag : null);

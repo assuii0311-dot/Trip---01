@@ -25,6 +25,9 @@ export const eurRange = (a, b) => (Math.round(a) === Math.round(b) ? eur(a) : `$
  * closed_or_short는 E4가 머무는 시간을 그날의 참고 영업시간 안에 다 넣지 못했을 때, closed_day는 사용자가 둔 날이 참고 영업시간의 쉬는 날일 때 붙인다(e4 placeDay, E4 4절 6항·D-099)
  */
 export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_short: "마감을 넘길 수 있음", closed_day: "쉬는 날일 수 있음" };
+/** 끼니가 된 식당(E4 4절 2·6항, D-100)의 블록 표시 글: 일정 항목의 meal이 "lunch"면 "점심 식사", "dinner"면 "저녁 식사". 끼니 칸(kind가 "meal")과 다른 장소는 빈 문자열 */
+export const MEAL_MARK = { lunch: "점심 식사", dinner: "저녁 식사" };
+export const mealMark = (item) => (item && item.kind === "place" && MEAL_MARK[item.meal]) || "";
 /** 확인 필요 이유 목록(없으면 빈 목록). item: 일정 항목, place: 장소 레코드 */
 export function checkReasons(item, place) {
   if (!needsCheck(item, place)) return [];

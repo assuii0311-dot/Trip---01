@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary } from "../../app/src/ui2/daymodel.js";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -227,4 +227,16 @@ test("ui2 day: 이동일의 이동 블록(타임라인 맨 앞의 구간, 머리
   const bare = moveView({ cityId: "Q1492", move: mv, items: [] }, nameOf);
   assert.deepEqual([bare.from, bare.to, bare.route], ["", "바르셀로나", "바르셀로나까지 이동"]);
   assert.equal(moveView(DAY2, nameOf), null); assert.equal(moveView(null), null);
+});
+
+test("ui2 day: 끼니가 된 식당의 블록 표시(D-100)", () => {
+  assert.equal(mealMark({ kind: "place", id: "r", meal: "lunch" }), "점심 식사"); assert.equal(mealMark({ kind: "place", id: "r", meal: "dinner" }), "저녁 식사");
+  // 끼니 칸(장소를 정하지 않은 식사)과 끼니가 아닌 장소에는 붙지 않는다
+  assert.equal(mealMark({ kind: "meal", meal: "lunch" }), ""); assert.equal(mealMark({ kind: "place", id: "p" }), ""); assert.equal(mealMark({ kind: "place", id: "p", meal: "snack" }), ""); assert.equal(mealMark(null), "");
+  assert.deepEqual(Object.keys(MEAL_MARK), ["lunch", "dinner"]);
+  // 끼니가 된 식당은 타임라인에서 식사 줄이 아니라 장소 블록이다(번호가 붙고 이동 구간이 앞에 온다)
+  const day = { items: [{ kind: "place", id: "a", start: 600, end: 700, travel: { min: 10, mode: "walk" } }, { kind: "place", id: "r", start: 760, end: 850, meal: "lunch", travel: { min: 8, mode: "walk" } }, { kind: "meal", meal: "dinner", start: 1080, end: 1170 }] };
+  const segs = daySegments(day, { end: 1320 });
+  assert.deepEqual(segs.filter((g) => g.type === "place").map((g) => [g.id, g.no, mealMark(g.item)]), [["a", 1, ""], ["r", 2, "점심 식사"]]);
+  assert.deepEqual(segs.filter((g) => g.type === "meal").map((g) => g.meal), ["dinner"]);
 });

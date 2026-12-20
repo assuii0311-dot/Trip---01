@@ -219,3 +219,19 @@ test("placeAlternatives: 추천 제외 표의 장소는 대체 후보로 내지 
   assert.deepEqual(placeAlternatives(X[1], X).map((a) => a.p.id), ["prado", "thyssen"]); // 제외 장소를 펼치면 갈 수 있는 대안이 나온다
   assert.equal(placeAlternatives(X[0], X)[0].score, placeAlternatives(P[0], P)[1].score); // 점수는 그대로
 });
+
+test("recommend: 식당은 식당 취향을 골랐을 때만 추천한다. 범주가 섞인 곳도 식당으로 본다 (D-100)", () => {
+  // 인기 점수가 가장 높은 식당과, 유적이면서 식당인 곳을 더한다. 식당이 아닌 일곱 곳은 그대로다
+  const botin = mk("botin", "restaurant", 90, 16000, 9000, [], { lat: 40.4142, lon: -3.7080 }), mixed = { ...mk("colon", "heritage", 85, 15000, 8000, [], { lat: 40.4250, lon: -3.6900 }), cat: ["heritage", "restaurant"] };
+  const all = [...P, botin, mixed]; const ids = (r) => r.map((x) => x.p.id);
+  // 취향을 고르지 않았거나 식당이 아닌 취향만 골랐으면 식당은 두 묶음 어디에도 없고, 그 자리는 다음 순위가 채운다
+  const none = recommend(all, { days: 2 }); assert.ok(!ids(none).includes("botin") && !ids(none).includes("colon")); assert.deepEqual(ids(none).sort(), P.map((p) => p.id).sort());
+  const mus = recommend(all, { tastes: ["museum"], days: 2 }); assert.ok(!ids(mus).includes("botin") && !ids(mus).includes("colon"));
+  assert.ok(recommend(all, { limit: 3 }).every((x) => !x.p.cat.includes("restaurant"))); // 점수가 가장 높은 두 곳이 식당이어도 위 3곳에 들지 않는다
+  // 식당 취향을 고르면 대표 명소 묶음과 취향 추천 묶음에 모두 들 수 있다
+  const eat = recommend(all, { tastes: ["restaurant"], days: 2 }); assert.ok(ids(eat).includes("botin") && ids(eat).includes("colon")); assert.equal(eat.length, 9);
+  assert.ok(eat.find((x) => x.p.id === "botin").match);
+  // 식당을 빼도 다른 장소의 점수는 달라지지 않는다(인기 점수의 기준은 빼기 전의 후보)
+  const sc = (r) => Object.fromEntries(r.map((x) => [x.p.id, x.score])); const a = sc(none), b = sc(eat); for (const id of Object.keys(a)) assert.equal(a[id], b[id], id);
+  assert.deepEqual(recommend(all, { days: 2 }), none); // 결정적
+});
