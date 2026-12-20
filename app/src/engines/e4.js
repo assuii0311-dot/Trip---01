@@ -208,6 +208,8 @@ export const LUNCH_WAIT_MAX = 90; // 장소를 정하지 않은 점심 칸 앞�
 const EAT_TRY = { free: 2, locked: 4 }; // 끼니가 될 수 있는지 살피는 식당 수(4절 6항). 하루의 끼니는 둘이고, 순서가 고정된 날은 순서의 앞에서 넷까지 살핀다
 
 /** 식당인가(범주에 식당이 든 곳). 식당은 끼니 칸의 자리에만 놓이고 그 끼니가 된다(4절 2·6항, D-100) */
+export const BALANCE_GAP_MIN = 120; // 날 사이 고르기(4절 4항 (바), D-101): 두 날의 남는 시간 차이가 이 값 이상일 때만 옮겨 본다(분, 추정)
+export const BALANCE_TRAVEL_MAX = 20; // 고르기에서 한 번 옮길 때 두 날의 이동 시간 합이 늘어도 되는 한도(분, 추정)
 export const isEatery = (p) => !!p && Array.isArray(p.cat) && p.cat.includes("restaurant");
 
 /** 그날에 둘 수 있는 끼니 칸(4절 2항): 점심은 점심 시간대 안에 시작해 마감 전에 끝낼 수 있을 때, 저녁은 저녁 범위와 마감 안에 들 때. start·end는 HHMM */
@@ -339,6 +341,7 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
  * move가 있는 날(이동일, 4절 3항·D-096)은 그날의 시작 시각에 떠나 이동 블록(min + allow분)이 끝난 뒤에 일정을 시작한다. 시작이 마감보다 늦으면 그날에는 장소를 넣지 않는다.
  * assigned: 날짜별로 사용자가 배치한 장소 id 목록(그 날에 둔다). 나머지 도시 장소(자동 배정 장소)는 좌표로 묶어 날짜에 나눈 뒤 하루 배치를 해 보며 날을 고른다(4절 4·8항, D-089):
  * 넘치는 날의 장소를 가까운 날로 옮기고 → 점수가 낮은 것부터 빼고 → 뺀 곳을 점수가 높은 것부터 다시 넣고 → 빠진 곳보다 점수가 낮은 곳과 맞바꾼다.
+ * 끝으로 날 사이를 고른다(4절 4항 (바), D-101): 남는 시간이 적은 날의 자동 배정 장소를 남는 시간이 많은 날로, 받는 날에 가까운 것부터 옮긴다(차이 BALANCE_GAP_MIN분 이상, 이동 증가 BALANCE_TRAVEL_MAX분 이하).
  * scoreOf(p): E2 인기 점수(없으면 모두 0, 동률은 ID 순).
  * lockedOrder가 있는 날(순서가 고정된 날, "이 날 다시 만들기"의 다른 날)에는 장소를 나눠 넣지도 옮겨 넣지도 않는다.
  * 그 도시에 순서가 고정되지 않은 날(열린 날)이 없으면 나머지 장소는 초과분이 된다(4절 9항, T-081).
@@ -445,6 +448,40 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
         if (swapped) break;
       }
       if (swapped) rest = fillAll(rest);
+    }
+    // (바) 날 사이 고르기(4절 4항, D-101): 남는 시간이 적은 날의 자동 배정 장소를 남는 시간이 많은 날로, 받는 날에 가까운 것부터 옮겨 본다
+    if (open.length > 1) {
+      const spare = (di, r) => win[di].len - r.items.reduce((sum, it) => sum + (it.end - it.start) + (it.kind === "place" ? it.travel.min : 0), 0); // 남는 시간(기다리는 시간은 남는 시간에 든다)
+      const warn = (r) => r.items.filter((it) => it.kind === "place" && (it.flag === "closed_day" || it.flag === "closed_or_short")).length; // 운영 시간 표시가 붙은 곳의 수
+      const eatsOn = (di) => listOf(di).filter(isEatery).length;
+      const dead = new Set(); // 옮길 장소가 없던 (보내는 날 > 받는 날) 쌍. 두 날이 그대로인 동안은 다시 보지 않는다
+      for (let guard = free.length * open.length + 1; guard > 0; guard--) {
+        const pairs = [];
+        for (const h of open) for (const l of open) { if (h === l || dead.has(`${h}>${l}`)) continue; const gap = spare(l, res[l]) - spare(h, res[h]); if (gap >= BALANCE_GAP_MIN) pairs.push({ h, l, gap }); }
+        pairs.sort((a, b) => b.gap - a.gap || a.h - b.h || a.l - b.l);
+        let moved = false;
+        for (const { h, l, gap } of pairs) {
+          const sh = spare(h, res[h]), cl = center(l), eatFree = eatsOn(l) < slotsOf(l);
+          const cands = auto[h].filter((p) => !fixed[p.id] && !shutDay(p, days[l].date) && (!isEatery(p) || eatFree))
+            .map((p) => ({ p, d: hav(p.lat, p.lon, ...cl) })).sort((a, b) => a.d - b.d || rank(a.p, b.p));
+          for (const { p } of cands) {
+            const rl = run(l, listOf(l).concat([p])); if (rl.overflow.length) continue; // ① 받는 날이 넘치지 않는다
+            const rh = run(h, listOf(h).filter((q) => q !== p)); if (rh.overflow.length) continue; // ① 보내는 날도 넘치지 않는다
+            const nh = spare(h, rh), nl = spare(l, rl);
+            if (Math.min(nh, nl) <= sh) continue; // ② 빠듯한 쪽이 느슨해진다
+            if (Math.abs(nl - nh) >= gap) continue; // ③ 두 날의 차이가 준다
+            if (rl.summary.travelMin + rh.summary.travelMin - res[l].summary.travelMin - res[h].summary.travelMin > BALANCE_TRAVEL_MAX) continue; // ④ 이동이 한도보다 많이 늘지 않는다
+            if (warn(rl) + warn(rh) > warn(res[l]) + warn(res[h])) continue; // ⑤ 운영 시간 표시가 늘지 않는다
+            auto[h] = auto[h].filter((q) => q !== p); auto[l].push(p); res[h] = rh; res[l] = rl; moved = true;
+            for (const k of [...dead]) { const [a, b] = k.split(">").map(Number); if (a === h || a === l || b === h || b === l) dead.delete(k); }
+            break;
+          }
+          if (moved) break;
+          dead.add(`${h}>${l}`);
+        }
+        if (!moved) break;
+      }
+      rest = fillAll(rest); // 가벼워진 날에 들어갈 수 있는 초과분을 한 번 더 넣어 본다
     }
     const shutAll = (p) => open.length > 0 && open.every((di) => shutDay(p, days[di].date)); // 그 여행지의 열린 날 모두가 쉬는 날이다
     const mealFree = open.some((di) => slotsOf(di) > res[di].items.filter((it) => it.kind === "place" && it.meal).length); // 식당이 차지하지 않은 끼니 칸이 남은 열린 날이 있다
