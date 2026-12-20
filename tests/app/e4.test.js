@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, clusterPlaces, orderRoute, parseHours, placeDay, generate, regenerateEdit, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
+import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
 import { cityLeg } from "../../app/src/engines/e3.js";
 import { applyStay } from "../../app/src/data/places.js";
 
@@ -111,7 +111,49 @@ test("k-means와 경로 순서는 결정적", () => {
   const g1 = clusterPlaces(P, 2), g2 = clusterPlaces(P, 2); assert.deepEqual(g1, g2); assert.equal(g1.flat().length, P.length);
   const o1 = orderRoute(P, { lat: 40.4169, lon: -3.7033 }, (a, b) => travel(a, b).min); assert.deepEqual(o1, orderRoute(P, { lat: 40.4169, lon: -3.7033 }, (a, b) => travel(a, b).min)); assert.equal(new Set(o1).size, P.length);
 });
-test("parseHours: 첫 시간대", () => { assert.deepEqual(parseHours("Mon-Sat 10:00-20:00, Sun 10:00-19:00"), { open: 600, close: 1200 }); assert.equal(parseHours("daily"), null); });
+// 영업시간(4절 6항, D-099). 2027-06-06은 일요일, 06-07 월요일, 06-08 화요일
+const HOME = { lat: 40.4169, lon: -3.7033 };
+test("placeDay: 그날의 요일로 영업시간을 읽는다 — 일요일 마감, 낮 휴식, 날짜가 없으면 첫 시간대(D-099)", () => {
+  const prado = mk("prado2", 40.4138, -3.6921, "museum", "Mon-Sat 10:00-20:00, Sun 10:00-19:00");
+  const at = (date, fixedAt) => placeDay({ start: "09:00", end: "22:00", date, places: [{ p: prado, dwell: 180, fixedAt: toMin(fixedAt) }], origin: HOME, travel, meals: [] }).items.find((i) => i.kind === "place");
+  assert.equal(at("2027-06-05", "16:30").flag, null); // 토요일 16:30~19:30은 20:00 마감 안
+  assert.equal(at("2027-06-06", "16:30").flag, "closed_or_short"); // 일요일은 19:00 마감이라 넘긴다
+  assert.equal(at(null, "16:30").flag, null); // 날짜를 모르면 글의 첫 시간대(10:00~20:00)
+  // 오전·오후로 나뉜 곳: 낮 휴식(14:00~16:00)에 닿으면 오후에 여는 시각까지 기다린다
+  const split = mk("split", 40.4150, -3.7000, "heritage", "Mon-Sat 10:00-14:00 16:00-19:00");
+  const day = (fixedAt, dwell = 60) => placeDay({ start: "09:00", end: "22:00", date: "2027-06-05", places: [{ p: split, dwell, fixedAt: toMin(fixedAt) }], origin: HOME, travel, meals: [] }).items.find((i) => i.kind === "place");
+  assert.deepEqual([day("14:30").start, day("14:30").flag], [toMin("16:00"), null]);
+  assert.deepEqual([day("13:10").start, day("13:10").flag], [toMin("13:10"), "closed_or_short"]); // 열려 있는데 다음 시간대까지 90분 넘게: 기다리지 않는다
+  assert.deepEqual([day("09:00").start, day("09:00").flag], [toMin("10:00"), null]);
+  // hoursOf를 넘기면 그 값을 쓴다({open, close} 한 쌍도 받는다)
+  const legacy = placeDay({ start: "09:00", end: "22:00", places: [{ p: mk("z", 40.4150, -3.7000), dwell: 60 }], origin: HOME, travel, meals: [], hoursOf: () => ({ open: 720, close: 900 }) }).items.find((i) => i.kind === "place");
+  assert.deepEqual([legacy.start, legacy.flag], [720, null]);
+});
+test("placeDay·generate: 쉬는 날 — 자동 배정 장소는 여는 날로 가고, 사용자가 둔 곳은 표시와 함께 남는다(D-099)", () => {
+  const museum = mk("monshut", 40.4138, -3.6921, "museum", "Tue-Sun 10:00-20:00"); // 월요일에 쉰다
+  assert.equal(shutDay(museum, "2027-06-07"), true); assert.equal(shutDay(museum, "2027-06-08"), false); assert.equal(shutDay(mk("nohrs", 40.41, -3.70), "2027-06-07"), false);
+  const one = (keep) => placeDay({ start: "09:00", end: "22:00", date: "2027-06-07", places: [{ p: museum, dwell: 120, keep }], origin: HOME, travel, meals: [] });
+  assert.deepEqual(one(false).overflow, ["monshut"]); assert.equal(one(false).items.length, 0);
+  assert.equal(one(true).items.find((i) => i.kind === "place").flag, "closed_day"); assert.deepEqual(one(true).overflow, []);
+  // 일정 전체: 월요일(06-07)과 화요일(06-08). 박물관은 어느 묶음에 들든 화요일에 놓인다
+  const others = [mk("a", 40.4150, -3.6840, "park"), mk("b", 40.4154, -3.7074, "square"), mk("c", 40.4180, -3.7143, "heritage"), mk("d", 40.4169, -3.7033, "square")];
+  const sel = [museum, ...others];
+  const gen = (dates, extra = {}) => generate({ days: dates.map((date) => ({ date, cityId: "M", origin: HOME })), placesByCity: { __all: new Map(sel.map((p) => [p.id, p])), M: sel }, travelFor: () => travel, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", ...extra });
+  const dayOf = (r, id) => (r.days.find((d) => d.items.some((i) => i.id === id)) || {}).date || null;
+  const two = gen(["2027-06-07", "2027-06-08"]);
+  assert.equal(dayOf(two, "monshut"), "2027-06-08"); assert.deepEqual(two.overflow, []);
+  assert.ok(two.days.every((d) => d.items.every((i) => i.flag !== "closed_day")));
+  assert.deepEqual(gen(["2027-06-07", "2027-06-08"]), two); // 같은 입력에 같은 결과
+  // 월요일 하루뿐이면 여는 날이 없어 초과분("쉬는 날")이 된다. 다른 곳은 그대로 든다
+  const mon = gen(["2027-06-07"]);
+  assert.deepEqual(mon.overflow, [{ id: "monshut", reason: "쉬는 날" }]); assert.equal(mon.days[0].items.filter((i) => i.kind === "place").length, 4);
+  // 사용자가 월요일에 둔 곳은 그대로 두고 표시한다
+  const pinned = gen(["2027-06-07", "2027-06-08"], { assigned: { "2027-06-07": ["monshut"] } });
+  assert.equal(dayOf(pinned, "monshut"), "2027-06-07"); assert.equal(pinned.days[0].items.find((i) => i.id === "monshut").flag, "closed_day");
+  // 예약 시각을 정한 자동 배정 장소는 여는 날이 없어도 그 날에 둔다
+  const fixedOnly = gen(["2027-06-07"], { fixed: { monshut: "11:00" } });
+  assert.equal(fixedOnly.days[0].items.find((i) => i.id === "monshut").flag, "closed_day"); assert.deepEqual(fixedOnly.overflow, []);
+});
 test("placeDay: 시작·마감(끝 시각 기준, D-084), 확인 필요 표시, 초과분", () => {
   const d = placeDay({ start: "09:00", end: "22:00", places: P.map((p) => ({ p, dwell: dwellOf(p) })), origin: { lat: 40.4169, lon: -3.7033 }, travel, meals: ["normal"] });
   const items = d.items.filter((i) => i.kind === "place");
@@ -143,6 +185,7 @@ test("generate: 배치된 장소는 그 날에, 나머지는 도시 묶음으로
 // 고정 입력: 마드리드 10일 여행의 추천 54곳(앱의 "추천 모두 담기" 결과). expected는 구간 기억을 넣기 전 엔진의 출력이었고(T-052),
 // 마감을 장소의 끝 시각에 적용하도록 바꾸며(D-084, T-084) 바뀐 엔진의 출력으로 다시 만들었다(배치 42곳·초과분 12곳 → 36곳·18곳).
 // 날 고르기와 저녁 범위를 바꾸며(D-089, T-089) 다시 만들었다(36곳·18곳 → 32곳·22곳). 줄어든 까닭: 저녁 칸이 10일 중 5일 → 10일 모두에 생겨 하루 90분씩 장소가 들어갈 시간이 줄었다.
+// 영업시간을 요일별로 읽으며(D-099, T-107) 다시 만들었다(32곳·22곳 그대로, 놓이는 날과 시각이 바뀜).
 // 이 입력에는 점수가 없어(모두 0점) 무엇을 뺄지는 ID 순으로 정해진다
 test("generate: 장소가 많아도 같은 구간의 이동 계산은 한 번만 하고 일정은 고정 출력과 같다(T-052)", () => {
   const fx = JSON.parse(readFileSync(new URL("./fixtures/madrid54.json", import.meta.url), "utf8"));
@@ -176,6 +219,13 @@ test("spreadOverDays: 하루 용량을 넘지 않게 날짜에 나누고, 남는
   assert.equal(Object.values(few.byDate).flat().length, 6); assert.deepEqual(few.rest, []);
   assert.deepEqual(spreadOverDays(fx.places.slice(0, 2), [], 4), { byDate: {}, rest: fx.places.slice(0, 2).map((p) => p.id) });
   // 하루 용량의 기본값은 6곳이다(D-098): 5일이면 30곳을 놓고 24곳이 남는다
+  // 쉬는 날(D-099): 쉬는 날의 묶음에 든 곳은 자리가 남은 여는 날의 묶음으로 간다. 옮길 곳이 없으면 그대로 둔다
+  const eight = fx.places.slice(0, 8), base8 = spreadOverDays(eight, dates.slice(0, 3), 4, () => false);
+  const [dx, [x]] = Object.entries(base8.byDate)[0]; // 쉬는 날을 가리지 않을 때 첫 날짜에 놓이는 한 곳
+  const moved = spreadOverDays(eight, dates.slice(0, 3), 4, (p, date) => date === dx && p.id === x);
+  assert.ok(base8.byDate[dx].includes(x) && !(moved.byDate[dx] || []).includes(x)); assert.ok(Object.values(moved.byDate).flat().includes(x));
+  assert.equal(Object.values(moved.byDate).flat().length + moved.rest.length, 8);
+  const stuck = spreadOverDays(eight, dates.slice(0, 3), 4, (p) => p.id === x); assert.ok(stuck.byDate[dx].includes(x)); // 모든 날이 쉬는 날이면 그대로 둔다
   const six = spreadOverDays(fx.places, dates.slice(0, 5));
   assert.deepEqual(six, spreadOverDays(fx.places, dates.slice(0, 5), 6));
   assert.ok(Object.values(six.byDate).every((ids) => ids.length <= 6)); assert.equal(Object.values(six.byDate).flat().length, 30); assert.equal(six.rest.length, 24);
@@ -234,7 +284,8 @@ test("placeDay: 고정된 순서(order)에 들지 않은 장소는 버리지 않
 // 고정값: 2도시 10일(앞 5일 A, 뒤 5일 B) 54곳 전체 생성의 고치기 전 엔진 출력("장소id@시작 분"). 전체 다시 만들기에는 고정된 순서가 없으므로 같아야 한다
 // 기대값은 T-081 고치기 전 엔진의 출력이었고, D-084(마감은 끝 시각 기준, T-084)로 바뀐 엔진의 출력으로 다시 만들었다.
 // D-089(날 고르기·저녁 범위, T-089)로 다시 만들었다(배치 31곳·초과분 23곳 → 33곳·21곳). 점수가 없는 입력이라 모두 0점이다
-test("generate: 2도시 10일 전체 다시 만들기의 고정 출력(T-081, D-089로 다시 만듦)", () => {
+// D-099(요일별 영업시간, T-107)로 다시 만들었다(33곳·21곳 그대로, 놓이는 날과 시각이 바뀜: 05-03과 05-10이 월요일이라 월요일에 쉬는 곳이 다른 날로 간다)
+test("generate: 2도시 10일 전체 다시 만들기의 고정 출력(T-081, D-089·D-099로 다시 만듦)", () => {
   const fx = JSON.parse(readFileSync(new URL("./fixtures/madrid54.json", import.meta.url), "utf8"));
   const s = [...fx.places].sort((a, b) => a.lon - b.lon || (a.id < b.id ? -1 : 1));
   const days = Array.from({ length: 10 }, (_, i) => ({ date: `2027-05-${String(i + 1).padStart(2, "0")}`, cityId: i < 5 ? "A" : "B", origin: { lat: 40.4169, lon: -3.7033 } }));
@@ -243,17 +294,17 @@ test("generate: 2도시 10일 전체 다시 만들기의 고정 출력(T-081, D-
   assert.deepEqual(got, {
     days: [
       "Q1687025@563 Q604921@833 Q1368571@1035",
-      "Q1140249@600 Q3109752@865 Q1046524@1081",
-      "Q2568412@580 Q49101402@847 Q1367970@993",
-      "Q1070622@559 Q2838423@657 Q2473884@878 Q3845616@1075",
+      "Q976019@557 Q1140249@741 Q1046524@1042",
+      "Q1070622@559 Q3109752@663 Q49101402@948 Q1367970@1094",
+      "Q2473884@630 Q2838423@896 Q3845616@1055",
       "Q1123493@545 Q171517@688 Q205524@949",
-      "Q2982559@545 Q5117080@692 Q5117102@912 Q4889526@1049",
-      "Q1164358@555 Q1849031@702 Q2079615@920 Q2420025@1069",
+      "Q2982559@545 Q5117080@692 Q876383@908 Q1164358@1093",
+      "Q1849031@554 Q1352282@697 Q1592523@971",
       "Q160112@600 Q1794858@859 Q1131807@1048",
-      "Q1352282@570 Q5117114@830 Q756621@997",
-      "Q2628455@554 Q1592523@713 Q2054035@1085",
+      "Q5117114@561 Q756621@728 Q2054035@1069",
+      "Q3321632@548 Q4889526@731 Q5117102@943 Q3889284@1082",
     ],
-    overflow: "Q211250 Q2268271 Q3288223 Q3682887 Q3827251 Q4407295 Q5117018 Q5117097 Q6770825 Q7415013 Q976019 Q2917041 Q3321174 Q3321632 Q3567521 Q3889284 Q3891623 Q460889 Q570665 Q7131757 Q876383",
+    overflow: "Q211250 Q2268271 Q2568412 Q3288223 Q3682887 Q3827251 Q4407295 Q5117018 Q5117097 Q6770825 Q7415013 Q2079615 Q2420025 Q2628455 Q2917041 Q3321174 Q3567521 Q3891623 Q460889 Q570665 Q7131757",
   });
 });
 
@@ -514,16 +565,18 @@ test("regenerateEdit 머무는 시간: 그 날의 순서를 지킨다. 늘려서
   // 바르셀로나: 점수 1위와 바꾼 곳 자신이 남는다
   const bx = fxOf("barcelona20"); const { all: ball, r: br } = gen89(bx); const bsel = bx.places.map((p) => p.id); const cur = (id) => { const it = br.days.flatMap((d) => d.items).find((i) => i.id === id); return it.end - it.start; };
   let calls = 0; const brun = (x, min, extra = {}) => regenerateEdit({ kind: "dwell", id: x }, { ...editBase(bx, ball), prev: br, selection: bsel, dwellOverrides: { [x]: min }, ...extra });
-  // 사그라다 파밀리아(5일째, 점수 1위)를 60분 늘리면 전 규칙은 사그라다 파밀리아 자신이 빠졌다. 이제 점수가 가장 낮은 독일관이 빠진다
-  const h = brun("Q48435", cur("Q48435") + 60); assert.equal(h.landed, true); assert.deepEqual(h.lost, ["Q807915"]);
+  // 사그라다 파밀리아(5일째, 점수 1위)를 60분 늘리면 전 규칙은 사그라다 파밀리아 자신이 빠졌다. 이제 그 날에서 점수가 가장 낮은 곳이 빠진다
+  // (요일별 영업시간(D-099)으로 처음 일정이 바뀌어 5일째는 Q48435 · Q336246 · Q507282 · Q631075이고 가장 낮은 곳은 Q631075(0.727)다. 그 전에는 독일관 Q807915였다)
+  const h = brun("Q48435", cur("Q48435") + 60); assert.equal(h.landed, true); assert.deepEqual(h.lost, ["Q631075"]);
   // 카사 바트요(3일째)를 60분 늘리면 전 규칙은 맨 뒤의 캄프누(점수 0.95)가 빠졌다. 이제 몬주이크(0.74)가 빠지고 캄프누는 남는다
   const k = brun("Q461371", cur("Q461371") + 60); assert.deepEqual(k.lost, ["Q1122701"]); assert.ok(placeIds(k.itinerary.days[2]).includes("Q159848"));
-  // 토레 글로리에스(19:00부터 여는 곳)는 60분 늘리면 혼자서도 22:00 전에 끝나지 않는다: 다른 곳은 그대로 두고 자신이 초과분으로 간다(landed false)
-  const m = brun("Q336246", cur("Q336246") + 60); assert.equal(m.landed, false); assert.deepEqual(m.lost, []); assert.deepEqual(placeIds(m.itinerary.days[4]), ["Q807915", "Q597051", "Q48435"]);
+  // 혼자서도 22:00 전에 끝나지 않게 늘리면(800분. 09:00~22:00은 780분) 다른 곳은 그대로 두고 자신이 초과분으로 간다(landed false).
+  // D-099 전에는 토레 글로리에스(Q336246)의 빛 공연 시간(19:00~23:00)을 영업시간으로 읽어 60분만 늘려도 이렇게 됐다. 이제 그 글은 읽지 않는다
+  const m = brun("Q336246", 800); assert.equal(m.landed, false); assert.deepEqual(m.lost, []); assert.deepEqual(placeIds(m.itinerary.days[4]), ["Q48435", "Q507282", "Q631075"]);
   // 살피는 조합은 64개까지다: 자동 배정된 다른 곳이 8곳인 날(조합 255개)에서 들 수 없는 곳을 늘려도 하루 계산은 처음 1번과 조합 64번뿐이다
-  const nine = ["Q807915", "Q597051", "Q48435", "Q461371", "Q1122701", "Q327940", "Q159848", "Q17155", "Q336246"];
+  const nine = ["Q48435", "Q507282", "Q631075", "Q461371", "Q1122701", "Q327940", "Q159848", "Q17155", "Q336246"]; // 5일째의 네 곳에 3일째의 네 곳과 2일째의 한 곳을 더한다
   const packed = { ...br, days: br.days.map((d, i) => (i === 4 ? { ...d, items: nine.map((id) => ({ kind: "place", id, start: 0, end: 0 })) } : i === 1 || i === 2 ? { ...d, items: d.items.filter((it) => !nine.includes(it.id)) } : d)) };
-  const n = regenerateEdit({ kind: "dwell", id: "Q336246" }, { ...editBase(bx, ball), prev: packed, selection: bsel, dwellOverrides: { Q336246: 195 }, travelFor: () => { calls += 1; return legT; } });
+  const n = regenerateEdit({ kind: "dwell", id: "Q336246" }, { ...editBase(bx, ball), prev: packed, selection: bsel, dwellOverrides: { Q336246: 800 }, travelFor: () => { calls += 1; return legT; } });
   assert.equal(n.landed, false); assert.equal(calls, 65);
 });
 
@@ -582,9 +635,9 @@ test("generate 이동일: 하루 시작 시각에 떠나 이동 블록이 끝난
   assert.deepEqual(d.move, { start: 540, end: 782, mode: "train", min: 182, allow: 60 }); // 09:00 출발, 13:02 도착
   assert.equal(d.summary.start, 782);
   assert.ok(afterMove(d) && noOverlap(d));
-  assert.deepEqual(d.items.map((it) => [it.kind === "meal" ? it.meal : it.id, toHHMM(it.start)]), [["lunch", "13:02"], ["Q507282", "14:30"], ["Q658271", "17:04"], ["dinner", "20:04"]]); // 고정 출력
+  assert.deepEqual(d.items.map((it) => [it.kind === "meal" ? it.meal : it.id, toHHMM(it.start)]), [["lunch", "13:02"], ["Q597051", "14:25"], ["Q658271", "17:05"], ["dinner", "20:05"]]); // 고정 출력(요일별 영업시간 D-099로 다시 만듦. 그 전에는 Q507282 14:30, Q658271 17:04, 저녁 20:04)
   // 이동 블록이 없을 때 이 날은 09:00에 시작해 세 곳이 들었다. 이동이 끝나기 전에 첫 장소를 시작하던 것이 사라진다
-  assert.deepEqual(a.days[3].items.filter((it) => it.kind === "place").map((it) => [it.id, toHHMM(it.start)]), [["Q631075", "09:17"], ["Q507282", "11:42"], ["Q658271", "15:31"]]);
+  assert.deepEqual(a.days[3].items.filter((it) => it.kind === "place").map((it) => [it.id, toHHMM(it.start)]), [["Q597051", "10:00"], ["Q807915", "12:25"], ["Q658271", "16:19"]]);
   assert.ok(!("move" in a.days[3]));
   // 이동일이 아닌 날에는 이동 블록이 없고, 다른 도시(마드리드)의 날은 값이 같다
   b.days.forEach((x, i) => { if (i !== 3) assert.ok(!("move" in x), x.date); });
@@ -593,7 +646,7 @@ test("generate 이동일: 하루 시작 시각에 떠나 이동 블록이 끝난
   assert.deepEqual(everyId(b), everyId(a));
   assert.deepEqual(everyId(b), [...all2.keys()].sort());
   assert.equal(b.days.flatMap(placeIds).length, 27); assert.equal(a.days.flatMap(placeIds).length, 28);
-  assert.deepEqual(overIds(b), ["Q1140249", "Q1131807", "Q746333", "Q630630", "Q861252"]);
+  assert.deepEqual(overIds(b), ["Q1140249", "Q1131807", "Q807915", "Q630630", "Q861252"]);
   for (const x of b.days) assert.ok(noOverlap(x), x.date);
   // 초과분의 어떤 곳도 이동일에 더하면 넘친다(들어갈 자리가 있는데 빠진 곳 0, D-089)
   for (const id of overIds(b).filter((v) => all2.get(v) && B20.places.some((p) => p.id === v))) {
@@ -649,14 +702,15 @@ test("regenerateEdit 이동일: 걸린 날을 다시 계산해도 이동 블록 
   const prev = gen2(TRAIN), mv = { start: 540, end: 782, mode: "train", min: 182, allow: 60 };
   prev.days[3].intercity = { from: M12.cityId, to: B20.cityId, leg: { best: { mode: "train", min: 182 } } }; // 화면이 붙이는 도시 사이 이동 카드의 값
   const check = (r, dates, msg) => { otherDaysSame(prev, r.itinerary, dates, msg); const d = r.itinerary.days[3]; assert.deepEqual(d.move, mv, msg); assert.ok(afterMove(d) && noOverlap(d), msg); assert.deepEqual(d.intercity, prev.days[3].intercity, msg); };
+  // (이동일 5/4의 곳은 요일별 영업시간(D-099)으로 처음 일정이 바뀌어 Q597051 · Q658271이다. 그 전에는 Q507282 · Q658271)
   // 빼기: 이동일의 한 곳을 빼면 그 날만 다시 계산하고, 이동 블록은 그대로다
-  const rm = regenerateEdit({ kind: "remove", id: "Q507282" }, { ...base2, prev, days: days2(TRAIN), selection: base2.selection.filter((id) => id !== "Q507282") });
+  const rm = regenerateEdit({ kind: "remove", id: "Q597051" }, { ...base2, prev, days: days2(TRAIN), selection: base2.selection.filter((id) => id !== "Q597051") });
   assert.deepEqual(rm.changed, [D4]); check(rm, [D4], "빼기");
-  assert.ok(!placeIds(rm.itinerary.days[3]).includes("Q507282") && placeIds(rm.itinerary.days[3]).includes("Q658271"));
+  assert.ok(!placeIds(rm.itinerary.days[3]).includes("Q597051") && placeIds(rm.itinerary.days[3]).includes("Q658271"));
   // 머무는 시간: 순서를 지키고 도착 뒤에 시작한다
   const dw = regenerateEdit({ kind: "dwell", id: "Q658271" }, { ...base2, prev, days: days2(TRAIN), dwellOverrides: { Q658271: 60 } });
   assert.deepEqual(dw.changed, [D4]); check(dw, [D4], "머무는 시간");
-  assert.deepEqual(placeIds(dw.itinerary.days[3]), ["Q507282", "Q658271"]); assert.equal(dw.landed, true);
+  assert.deepEqual(placeIds(dw.itinerary.days[3]), ["Q597051", "Q658271"]); assert.equal(dw.landed, true);
   // 옮기기: 다른 날의 곳을 이동일로 옮기면 받는 날(이동일)과 보내는 날만 다시 계산한다
   const src = prev.days[4], x = placeIds(src)[0];
   const mvE = regenerateEdit({ kind: "move", id: x, date: D4 }, { ...base2, prev, days: days2(TRAIN), assigned: { [D4]: [x] } });
@@ -665,10 +719,10 @@ test("regenerateEdit 이동일: 걸린 날을 다시 계산해도 이동 블록 
   assert.deepEqual(everyId(mvE.itinerary), everyId(prev));
   // 이 규칙 전에 만든 일정(이동 블록 없음): 이동일의 곳을 고치면 그 날에 이동 블록이 생기고 도착 뒤로 밀린다. 다른 날은 지난 일정 그대로다
   const old = gen2(null);
-  const up = regenerateEdit({ kind: "dwell", id: "Q507282" }, { ...base2, prev: old, days: days2(TRAIN), dwellOverrides: { Q507282: 120 } });
+  const up = regenerateEdit({ kind: "dwell", id: "Q597051" }, { ...base2, prev: old, days: days2(TRAIN), dwellOverrides: { Q597051: 120 } });
   assert.deepEqual(up.changed, [D4]); otherDaysSame(old, up.itinerary, [D4], "옛 일정");
   assert.deepEqual(up.itinerary.days[3].move, mv); assert.ok(afterMove(up.itinerary.days[3]));
-  assert.ok(placeIds(up.itinerary.days[3]).includes("Q507282")); // 바꾼 곳은 그 날에 남는다(D-095)
+  assert.ok(placeIds(up.itinerary.days[3]).includes("Q597051")); // 바꾼 곳은 그 날에 남는다(D-095)
   assert.deepEqual(everyId(up.itinerary), everyId(old));
   // 이동일이 아닌 날을 고치면 이동 블록이 생기지 않는다
   const y = placeIds(old.days[5])[0];

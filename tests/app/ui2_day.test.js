@@ -35,6 +35,7 @@ test("ui2 day: 확인 필요 이유와 일정 전체의 확인 필요", () => {
   assert.deepEqual(checkReasons(DAY2.items[0], P.Q1140249), []);
   assert.deepEqual(checkReasons(DAY2.items[2], P.Q1367970), [FLAG_REASON.no_hours]);
   assert.deepEqual(checkReasons({ kind: "place", flag: "closed_or_short" }, P.Q171517), [FLAG_REASON.closed_or_short, "검증되지 않은 장소"]);
+  assert.equal(FLAG_REASON.closed_day, "쉬는 날일 수 있음"); assert.deepEqual(checkReasons({ kind: "place", flag: "closed_day" }, P.Q1367970), ["쉬는 날일 수 있음"]); // 사용자가 둔 날이 쉬는 날(D-099)
   assert.deepEqual(checkReasons({ kind: "place", flag: null }, P.Q171517), ["검증되지 않은 장소"]);
   const it = { days: [{ date: "2027-05-01", items: [{ kind: "place", id: "Q171517", flag: null }] }, DAY2] };
   assert.deepEqual(itineraryChecks(it, get).map((c) => [c.date, c.id]), [["2027-05-01", "Q171517"], ["2027-05-02", "Q1367970"], ["2027-05-02", "Q164027"]]);

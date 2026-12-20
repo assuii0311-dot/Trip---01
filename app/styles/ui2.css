@@ -563,6 +563,7 @@ a { color: #1E63D6; }
 .ui2 .u2-pb-val small { font-size: var(--fs-sub); font-weight: 400; color: var(--ink-2); }
 .ui2 .u2-pb-val .u2-tag { margin-left: 2px; }
 .ui2 .u2-pb-val.is-none { font-weight: 400; color: var(--ink-2); }
+.ui2 .u2-pb-val.u2-pb-hrs { overflow-wrap: anywhere; } /* 영업시간의 한국어 요약(요일별 시간, D-099): 긴 줄은 줄을 바꾼다 */
 .ui2 .u2-pb-orig { font-size: var(--fs-sub); line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
 .ui2 .u2-pb-orig.is-clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* 원문 전체 단추: 44px 누름 칸을 위아래 줄에 겹쳐 높이를 늘리지 않는다(시안 B1 .orig) */

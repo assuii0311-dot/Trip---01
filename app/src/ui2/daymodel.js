@@ -22,9 +22,9 @@ export const eurRange = (a, b) => (Math.round(a) === Math.round(b) ? eur(a) : `$
 // ── 확인 필요(문서 03 4절, D-021 ①⑤) ──
 /**
  * 일정 생성의 영업시간 표시(flag)가 뜻하는 이유. 1판 S5의 FLAG 문구("영업시간 확인 필요(정보 없음)", "(참고값과 불일치)")를 블록 한 줄에 드는 짧은 이유로 옮겼다.
- * closed_or_short는 E4가 머무는 끝 시각이 참고 영업시간의 마감보다 늦을 때 붙인다(e4 placeDay)
+ * closed_or_short는 E4가 머무는 시간을 그날의 참고 영업시간 안에 다 넣지 못했을 때, closed_day는 사용자가 둔 날이 참고 영업시간의 쉬는 날일 때 붙인다(e4 placeDay, E4 4절 6항·D-099)
  */
-export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_short: "마감을 넘길 수 있음" };
+export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_short: "마감을 넘길 수 있음", closed_day: "쉬는 날일 수 있음" };
 /** 확인 필요 이유 목록(없으면 빈 목록). item: 일정 항목, place: 장소 레코드 */
 export function checkReasons(item, place) {
   if (!needsCheck(item, place)) return [];

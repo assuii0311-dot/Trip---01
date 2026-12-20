@@ -11,7 +11,7 @@ import { md5 } from "../util/hash.js";
 import { makeSpeaker } from "../util/speech.js";
 import { hasPlaceKoShard, norecNote } from "../data/places.js";
 import { reservationHint } from "../engines/e2.js";
-import { nameView, categoryView, verifyView, topChecks, hoursView, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows } from "./placemodel.js";
+import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows } from "./placemodel.js";
 
 /** 파이프라인과 같은 샤드 키: md5(id)의 앞 두 자리(1판 s6_detail.js md5Prefix와 같다) */
 const shardOf = (id) => md5(String(id)).slice(0, 2);
@@ -58,7 +58,7 @@ function OrigText({ text, long, label }) {
  * 장소 설명 본문.
  * t: controller(useTripController), id: 장소 ID.
  * head: 이름 머리를 보일까(블록 아래 펼침은 블록이 이름을 보이므로 false, 블록 밖에서 펼칠 때 true).
- * flag: 그 일정 항목의 영업시간 표시(no_hours, closed_or_short) — 영업시간 줄에 흙빛 확인 필요로 붙인다.
+ * flag: 그 일정 항목의 영업시간 표시(no_hours, closed_or_short, closed_day) — 영업시간 줄에 흙빛 확인 필요로 붙인다.
  * inBlock: 블록 바로 아래에서 펼친다(블록이 이미 "확인 필요 · 검증되지 않은 장소"를 보이므로 위쪽 확인 줄을 뺀다).
  * onOpen(id): 대안 장소를 누를 때(그 장소를 펼친다). children: 장소 모드의 추가 단추처럼 부르는 쪽이 붙일 동작(출처 줄 위)
  */
@@ -80,7 +80,9 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
   const nr = norecNote(p); // 추천 제외 표의 장소(D-090): 사유 한 줄. 블록 아래에서도 보인다(블록은 짧은 말만 보인다)
   const d = descView(ko), fb = ko === null && src ? fallbackView(p, src) : null;
   const minimal = ko === null && !!src && !fb; // 설명 재료가 하나도 없는 장소(2등급 다수, 직접 추가한 장소)
-  const hv = hoursView(p, flag), pv = priceView(p);
+  // 영업시간 요약의 기준 날짜: 일정에 놓인 날 → 여행 첫날 → 오늘(E4 4절 6항, D-099)
+  const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  const hv = hoursView(p, flag, hoursDate(t.plan.itinerary, id, t.plan.trip && t.plan.trip.start, today)), pv = priceView(p);
   const confirmed = (t.plan.reservations || {})[id] || null;
   const rv = reserveView(reservationHint(p), confirmed);
   const links = mapLinks(p, cityQueryName(t.cityById(p.city)));
@@ -132,7 +134,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
     ${(showHours || showPrice || showReserve || (p.osm_tags && p.osm_tags.cuisine)) && html`<dl class="u2-pb-facts">
       ${showHours && html`<div class="u2-pb-fact">
         <dt><span>영업시간</span>${!hv.none && html`<${Tag} kind="ref" />`}${hv.src && html`<small>${hv.src} 원문</small>`}</dt>
-        <dd>${hv.none ? html`<span class="u2-pb-val is-none">정보 없음</span>` : html`<${OrigText} text=${hv.text} long=${hv.long} label="영업시간" />`}
+        <dd>${hv.none ? html`<span class="u2-pb-val is-none">정보 없음</span>` : html`${hv.ko && html`<span class="u2-pb-val u2-pb-hrs">${hv.ko}${hv.note && html`<small> · ${hv.note}</small>`}</span>`}<${OrigText} text=${hv.text} long=${hv.long} label="영업시간" />`}
           ${hv.check && html`<span class="u2-pb-flag"><${Tag} kind="check">${hv.none ? "확인 필요" : `확인 필요 · ${hv.check}`}</${Tag}></span>`}</dd></div>`}
       ${showPrice && html`<div class="u2-pb-fact">
         <dt><span>입장료·가격</span>${!pv.none && html`<${Tag} kind="ref" />`}${pv.src && html`<small>${pv.src}</small>`}</dt>
