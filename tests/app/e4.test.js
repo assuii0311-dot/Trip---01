@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dwellOf, mealSlots, clusterPlaces, orderRoute, parseHours, placeDay, generate, regenerateEdit, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
+import { dwellOf, mealSlots, clusterPlaces, orderRoute, parseHours, placeDay, generate, regenerateEdit, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
 import { cityLeg } from "../../app/src/engines/e3.js";
 
 const mk = (id, lat, lon, cat = "heritage", hrs = null) => ({ id, lat, lon, cat: [cat], hrs });
@@ -458,4 +458,123 @@ test("regenerateEdit: 도시 사이 이동과 일정의 다른 값은 남기고,
   assert.throws(() => regenerateEdit({ kind: "swap", id: "Q427163" }, { ...base, prev: r, selection: sel }), /모르는 수정 종류/);
   assert.throws(() => regenerateEdit({ kind: "move", id: "Q427163", date: "2027-06-01" }, { ...base, prev: r, selection: sel }), /날짜를 찾지 못했습니다/);
   assert.throws(() => regenerateEdit({ kind: "remove", id: "Q427163" }, { ...base, getPlace: () => null, prev: r, selection: sel.filter((id) => id !== "Q427163") }), /장소 정보를 읽지 못했습니다/);
+});
+
+// ── 이동일(4절 3항, D-096, T-100): 도시 간 이동 블록 뒤에 그날 일정을 시작한다 ──
+// 고정 입력 두 개를 이은 두 도시 여행: 마드리드 3일(5/1~5/3) → 바르셀로나 5일(5/4~5/8). 4일째(5/4)가 이동일이다
+const M12 = fxOf("madrid12"), B20 = fxOf("barcelona20");
+const all2 = new Map([...M12.places, ...B20.places].map((p) => [p.id, p]));
+const days2 = (mv, patch = {}) => Array.from({ length: 8 }, (_, i) => { const f = i < 3 ? M12 : B20; const date = `2027-05-0${i + 1}`; return { date, cityId: f.cityId, origin: f.origin, ...(i === 3 && mv ? { move: mv } : {}), ...(patch[date] || {}) }; });
+const gen2 = (mv, patch, extra = {}) => generate({ days: days2(mv, patch), placesByCity: { [M12.cityId]: M12.places, [B20.cityId]: B20.places, __all: all2 }, travelFor: () => legT, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", scoreOf: (p) => p.score, ...extra });
+const D4 = "2027-05-04", TRAIN = { mode: "train", min: 182, allow: 60 };
+const afterMove = (d) => d.items.every((it) => (it.kind === "place" ? it.start - it.travel.min : it.start) >= d.move.end); // 이동과 머묾, 식사가 모두 도착 뒤에 있다
+
+test("moveBlock: 가장 빠른 수단의 시간에 수단별 여유를 붙인다. 차량과 모르는 수단은 여유가 없고, 시간을 읽지 못하면 이동 블록이 없다(D-096)", () => {
+  assert.deepEqual(MOVE_ALLOW_MIN, { train: 60, flight: 60, ferry: 60, car: 0 });
+  assert.deepEqual(moveBlock({ mode: "train", min: 182, perDay: 28, confidence: "computed" }), { mode: "train", min: 182, allow: 60 });
+  assert.deepEqual(moveBlock({ mode: "flight", min: 162.6 }), { mode: "flight", min: 163, allow: 60 });
+  assert.deepEqual(moveBlock({ mode: "ferry", min: 400 }), { mode: "ferry", min: 400, allow: 60 });
+  assert.deepEqual(moveBlock({ mode: "car", min: 124 }), { mode: "car", min: 124, allow: 0 });
+  assert.deepEqual(moveBlock({ mode: "bus", min: 90 }), { mode: "bus", min: 90, allow: 0 });
+  for (const bad of [null, undefined, {}, { mode: "train" }, { mode: "train", min: 0 }, { mode: "train", min: -5 }, { mode: "train", min: "x" }]) assert.equal(moveBlock(bad), null);
+});
+
+test("generate 이동일: 하루 시작 시각에 떠나 이동 블록이 끝난 뒤에 일정을 시작한다. 다른 도시의 날은 그대로이고 고른 곳은 모두 남는다(D-096)", () => {
+  const a = gen2(null), b = gen2(TRAIN);
+  const d = b.days[3];
+  assert.deepEqual(d.move, { start: 540, end: 782, mode: "train", min: 182, allow: 60 }); // 09:00 출발, 13:02 도착
+  assert.equal(d.summary.start, 782);
+  assert.ok(afterMove(d) && noOverlap(d));
+  assert.deepEqual(d.items.map((it) => [it.kind === "meal" ? it.meal : it.id, toHHMM(it.start)]), [["lunch", "13:02"], ["Q507282", "14:30"], ["Q658271", "17:04"], ["dinner", "20:04"]]); // 고정 출력
+  // 이동 블록이 없을 때 이 날은 09:00에 시작해 세 곳이 들었다. 이동이 끝나기 전에 첫 장소를 시작하던 것이 사라진다
+  assert.deepEqual(a.days[3].items.filter((it) => it.kind === "place").map((it) => [it.id, toHHMM(it.start)]), [["Q631075", "09:17"], ["Q507282", "11:42"], ["Q658271", "15:31"]]);
+  assert.ok(!("move" in a.days[3]));
+  // 이동일이 아닌 날에는 이동 블록이 없고, 다른 도시(마드리드)의 날은 값이 같다
+  b.days.forEach((x, i) => { if (i !== 3) assert.ok(!("move" in x), x.date); });
+  assert.deepEqual(b.days.slice(0, 3), a.days.slice(0, 3));
+  // 이동일에서 밀린 곳은 그 도시의 다른 날이나 초과분으로 간다. 사라지는 곳은 없다
+  assert.deepEqual(everyId(b), everyId(a));
+  assert.deepEqual(everyId(b), [...all2.keys()].sort());
+  assert.equal(b.days.flatMap(placeIds).length, 27); assert.equal(a.days.flatMap(placeIds).length, 28);
+  assert.deepEqual(overIds(b), ["Q1140249", "Q1131807", "Q746333", "Q630630", "Q861252"]);
+  for (const x of b.days) assert.ok(noOverlap(x), x.date);
+  // 초과분의 어떤 곳도 이동일에 더하면 넘친다(들어갈 자리가 있는데 빠진 곳 0, D-089)
+  for (const id of overIds(b).filter((v) => all2.get(v) && B20.places.some((p) => p.id === v))) {
+    const ids = placeIds(d).concat([id]);
+    const r = generate({ days: [{ ...days2(TRAIN)[3] }], placesByCity: { [B20.cityId]: ids.map((v) => all2.get(v)), __all: new Map(ids.map((v) => [v, all2.get(v)])) }, assigned: { [D4]: ids }, travelFor: () => legT, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", scoreOf: (p) => p.score });
+    assert.ok(r.overflow.length > 0, id);
+  }
+  // 같은 입력은 같은 출력
+  assert.deepEqual(gen2(TRAIN), b);
+});
+
+test("generate 이동일: 여유가 없는 수단은 이동 시간만큼만 늦추고, 읽지 못하는 이동 블록은 없는 것으로 본다(D-096)", () => {
+  const a = gen2(null);
+  const c = gen2({ mode: "car", min: 410 }); // 여유 값이 없으면 0
+  assert.deepEqual(c.days[3].move, { start: 540, end: 950, mode: "car", min: 410, allow: 0 });
+  assert.equal(c.days[3].summary.start, 950); assert.ok(afterMove(c.days[3]));
+  assert.deepEqual(gen2({ mode: "car", min: 410.4, allow: -30 }).days[3].move, { start: 540, end: 950, mode: "car", min: 410, allow: 0 }); // 분으로 반올림, 음수 여유는 0
+  assert.ok(placeIds(c.days[3]).length <= placeIds(gen2(TRAIN).days[3]).length); // 이동이 길수록 그날에 드는 곳이 늘지 않는다
+  for (const bad of [{}, { mode: "train" }, { mode: "train", min: 0 }, { mode: "train", min: -10, allow: 60 }, { mode: "train", min: "x" }]) assert.deepEqual(gen2(bad), a, JSON.stringify(bad));
+});
+
+test("generate 이동일: 이동이 마감을 넘기면 그날을 비우고 곳은 다른 날이나 초과분으로 보낸다. 출국일·도착 시각·고정된 순서와 함께 쓸 수 있다(D-096)", () => {
+  // 하루보다 긴 이동(배 1099분 + 여유 60분): 그날은 비고 이동 블록은 그대로 적는다
+  const f = gen2({ mode: "ferry", min: 1099, allow: 60 });
+  assert.deepEqual(f.days[3].move, { start: 540, end: 1699, mode: "ferry", min: 1099, allow: 60 });
+  assert.deepEqual(f.days[3].items, []); assert.equal(f.days[3].summary.places, 0);
+  assert.deepEqual(everyId(f), [...all2.keys()].sort());
+  assert.ok(f.days.slice(4).every((x) => placeIds(x).length > 0 && noOverlap(x)));
+  // 이동일이 출국일이기도 하면(출발 15:00, 비행기 3시간 전 = 12:00 마감) 도착(13:02)이 마감보다 늦어 그날은 빈다
+  const one = (day, ids, extra = {}) => generate({ days: [day], placesByCity: { [B20.cityId]: ids.map((v) => all2.get(v)), __all: new Map(ids.map((v) => [v, all2.get(v)])) }, travelFor: () => legT, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", scoreOf: (p) => p.score, ...extra });
+  const base = { date: D4, cityId: B20.cityId, origin: B20.origin };
+  const e = one({ ...base, move: TRAIN, edge: "depart", departAt: "15:00", departMode: "flight" }, ["Q507282", "Q658271"]);
+  assert.deepEqual(e.days[0].items, []); assert.deepEqual(e.days[0].move, { start: 540, end: 782, mode: "train", min: 182, allow: 60 });
+  assert.deepEqual(overIds(e).sort(), ["Q507282", "Q658271"]);
+  // 출발이 늦으면(21:00 → 18:00 마감) 도착 뒤부터 마감까지만 쓴다
+  const e2 = one({ ...base, move: TRAIN, edge: "depart", departAt: "21:00", departMode: "flight" }, ["Q507282", "Q658271"]);
+  assert.ok(placeIds(e2.days[0]).length >= 1 && afterMove(e2.days[0]));
+  assert.ok(e2.days[0].items.every((it) => it.end <= toMin("18:00")));
+  // 도착 시각이 있는 날이면 그 시각에 떠나는 것으로 본다(첫날이 이동일인 경우는 화면에서 생기지 않는다. 엔진의 정의만 둔다)
+  const g = one({ ...base, move: TRAIN, edge: "arrive", arriveAt: "11:00" }, ["Q507282"]);
+  assert.deepEqual(g.days[0].move, { start: 660, end: 902, mode: "train", min: 182, allow: 60 }); assert.ok(afterMove(g.days[0]));
+  // 순서가 고정된 날(하루 안 순서 바꾸기, 이 날만 다시 만들 때의 다른 날): 순서를 지키고 도착 뒤에 시작한다. 들지 못한 곳은 초과분으로
+  const order = ["Q658271", "Q507282", "Q631075", "Q17155"];
+  const h = one({ ...base, move: TRAIN, lockedOrder: order }, order, { assigned: { [D4]: order } });
+  const kept = placeIds(h.days[0]);
+  assert.deepEqual(kept, order.filter((id) => kept.includes(id))); assert.ok(kept.length >= 1 && kept.length < order.length && afterMove(h.days[0]));
+  assert.deepEqual([...kept, ...overIds(h)].sort(), [...order].sort());
+  assert.deepEqual(h.days[0].move, { start: 540, end: 782, mode: "train", min: 182, allow: 60 });
+});
+
+test("regenerateEdit 이동일: 걸린 날을 다시 계산해도 이동 블록 뒤에 시작하고, 이 규칙 전에 만든 일정은 다시 계산한 날에만 이동 블록이 생긴다(D-094, D-096)", () => {
+  const base2 = { getPlace: (id) => all2.get(id), destOf: (p) => (M12.places.some((q) => q.id === p.id) ? M12.cityId : B20.cityId), travelFor: () => legT, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", scoreOf: (p) => p.score, selection: [...all2.keys()] };
+  const prev = gen2(TRAIN), mv = { start: 540, end: 782, mode: "train", min: 182, allow: 60 };
+  prev.days[3].intercity = { from: M12.cityId, to: B20.cityId, leg: { best: { mode: "train", min: 182 } } }; // 화면이 붙이는 도시 사이 이동 카드의 값
+  const check = (r, dates, msg) => { otherDaysSame(prev, r.itinerary, dates, msg); const d = r.itinerary.days[3]; assert.deepEqual(d.move, mv, msg); assert.ok(afterMove(d) && noOverlap(d), msg); assert.deepEqual(d.intercity, prev.days[3].intercity, msg); };
+  // 빼기: 이동일의 한 곳을 빼면 그 날만 다시 계산하고, 이동 블록은 그대로다
+  const rm = regenerateEdit({ kind: "remove", id: "Q507282" }, { ...base2, prev, days: days2(TRAIN), selection: base2.selection.filter((id) => id !== "Q507282") });
+  assert.deepEqual(rm.changed, [D4]); check(rm, [D4], "빼기");
+  assert.ok(!placeIds(rm.itinerary.days[3]).includes("Q507282") && placeIds(rm.itinerary.days[3]).includes("Q658271"));
+  // 머무는 시간: 순서를 지키고 도착 뒤에 시작한다
+  const dw = regenerateEdit({ kind: "dwell", id: "Q658271" }, { ...base2, prev, days: days2(TRAIN), dwellOverrides: { Q658271: 60 } });
+  assert.deepEqual(dw.changed, [D4]); check(dw, [D4], "머무는 시간");
+  assert.deepEqual(placeIds(dw.itinerary.days[3]), ["Q507282", "Q658271"]); assert.equal(dw.landed, true);
+  // 옮기기: 다른 날의 곳을 이동일로 옮기면 받는 날(이동일)과 보내는 날만 다시 계산한다
+  const src = prev.days[4], x = placeIds(src)[0];
+  const mvE = regenerateEdit({ kind: "move", id: x, date: D4 }, { ...base2, prev, days: days2(TRAIN), assigned: { [D4]: [x] } });
+  assert.deepEqual([...mvE.changed].sort(), [D4, src.date]); check(mvE, [D4, src.date], "옮기기");
+  assert.equal(mvE.landed, placeIds(mvE.itinerary.days[3]).includes(x));
+  assert.deepEqual(everyId(mvE.itinerary), everyId(prev));
+  // 이 규칙 전에 만든 일정(이동 블록 없음): 이동일의 곳을 고치면 그 날에 이동 블록이 생기고 도착 뒤로 밀린다. 다른 날은 지난 일정 그대로다
+  const old = gen2(null);
+  const up = regenerateEdit({ kind: "dwell", id: "Q507282" }, { ...base2, prev: old, days: days2(TRAIN), dwellOverrides: { Q507282: 120 } });
+  assert.deepEqual(up.changed, [D4]); otherDaysSame(old, up.itinerary, [D4], "옛 일정");
+  assert.deepEqual(up.itinerary.days[3].move, mv); assert.ok(afterMove(up.itinerary.days[3]));
+  assert.ok(placeIds(up.itinerary.days[3]).includes("Q507282")); // 바꾼 곳은 그 날에 남는다(D-095)
+  assert.deepEqual(everyId(up.itinerary), everyId(old));
+  // 이동일이 아닌 날을 고치면 이동 블록이 생기지 않는다
+  const y = placeIds(old.days[5])[0];
+  const no = regenerateEdit({ kind: "remove", id: y }, { ...base2, prev: old, days: days2(TRAIN), selection: base2.selection.filter((id) => id !== y) });
+  assert.deepEqual(no.changed, [old.days[5].date]); assert.ok(no.itinerary.days.every((d) => !("move" in d)));
 });

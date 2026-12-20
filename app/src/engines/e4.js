@@ -1,4 +1,4 @@
-// E4 일정 생성 엔진(docs/engines/E4-itinerary.md, 설계 동의 D-025, 체류·마감 규칙 D-024·D-084, 날 고르기와 저녁 범위 D-089). 순수 함수.
+// E4 일정 생성 엔진(docs/engines/E4-itinerary.md, 설계 동의 D-025, 체류·마감 규칙 D-024·D-084, 날 고르기와 저녁 범위 D-089, 이동일 D-096). 순수 함수.
 import { hav } from "../data/places.js";
 
 export const DWELL_MIN = { museum: 180, heritage: 135, religious: 70, square: 45, nature: 70, park: 90, beach: 180, market: 90, restaurant: 135, cafe: 70, activity: 180, lodging: 0 }; // D-024
@@ -6,9 +6,21 @@ export const DWELL_MIN = { museum: 180, heritage: 135, religious: 70, square: 45
 export const MEAL = { lunch: { min: 75, from: "12:30", to: "14:30" }, dinner: { min: 90, from: "18:00", until: "22:00", prefer: "19:30" } };
 export const TRAVEL_SHARE_MAX = 0.4; // D-025 (d)
 export const EDGE_BUFFER_MIN = { flight: 180, train: 60 }; // D-025 (c)
+// 이동일의 수단별 여유(분. 추정, D-096. 4절 3항): 떠나는 곳에서 역·공항·항구까지 가는 시간과 도착한 뒤 시내로 들어오는 시간을 합친 값. 차량은 문에서 문까지라 0
+export const MOVE_ALLOW_MIN = { train: 60, flight: 60, ferry: 60, car: 0 };
 
 export const toMin = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 export const toHHMM = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(Math.round(min % 60)).padStart(2, "0")}`;
+
+/**
+ * 이동일의 이동 블록(4절 3항, D-096). leg: E3 도시 간 구간의 수단 하나({mode, min}. 보통 가장 빠른 수단).
+ * 반환 {mode, min, allow}: 이동 시간과 수단별 여유(분). generate의 days[].move로 넘긴다. 시간을 읽지 못하면 null
+ */
+export function moveBlock(leg) {
+  const min = leg ? Number(leg.min) : NaN;
+  if (!Number.isFinite(min) || min <= 0) return null;
+  return { mode: leg.mode, min: Math.round(min), allow: MOVE_ALLOW_MIN[leg.mode] ?? 0 };
+}
 
 export function dwellOf(p, overrides = {}) { if (overrides[p.id] != null) return overrides[p.id]; return Math.max(...p.cat.map((c) => DWELL_MIN[c] ?? 60)); }
 
@@ -154,13 +166,14 @@ export function placeDay({ start, end, places, origin, travel, meals = [], hours
 }
 
 /**
- * 전체 일정 생성(E4 4절). days: [{date, cityId, origin, edge?, arriveAt?, departAt?, departMode?, lockedOrder?:[id...]}]
+ * 전체 일정 생성(E4 4절). days: [{date, cityId, origin, edge?, arriveAt?, departAt?, departMode?, lockedOrder?:[id...], move?:{mode, min, allow}}]
+ * move가 있는 날(이동일, 4절 3항·D-096)은 그날의 시작 시각에 떠나 이동 블록(min + allow분)이 끝난 뒤에 일정을 시작한다. 시작이 마감보다 늦으면 그날에는 장소를 넣지 않는다.
  * assigned: 날짜별로 사용자가 배치한 장소 id 목록(그 날에 둔다). 나머지 도시 장소(자동 배정 장소)는 좌표로 묶어 날짜에 나눈 뒤 하루 배치를 해 보며 날을 고른다(4절 4·8항, D-089):
  * 넘치는 날의 장소를 가까운 날로 옮기고 → 점수가 낮은 것부터 빼고 → 뺀 곳을 점수가 높은 것부터 다시 넣고 → 빠진 곳보다 점수가 낮은 곳과 맞바꾼다.
  * scoreOf(p): E2 인기 점수(없으면 모두 0, 동률은 ID 순).
  * lockedOrder가 있는 날(순서가 고정된 날, "이 날 다시 만들기"의 다른 날)에는 장소를 나눠 넣지도 옮겨 넣지도 않는다.
  * 그 도시에 순서가 고정되지 않은 날(열린 날)이 없으면 나머지 장소는 초과분이 된다(4절 9항, T-081).
- * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary}], overflow:[{id, reason}]}
+ * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary, move?:{start, end(분), mode, min, allow}}], overflow:[{id, reason}]}
  */
 export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0 }) {
   const memo = {}; const tf = (cid) => (memo[cid] ||= memoTravel(travelFor(cid))); // 날 고르기가 같은 날을 여러 번 다시 배치하며 같은 구간을 다시 묻는다(T-052)
@@ -171,10 +184,17 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   const scores = new Map(); const score = (p) => { let v = scores.get(p.id); if (v === undefined) { v = Number(scoreOf(p)); if (!Number.isFinite(v)) v = 0; scores.set(p.id, v); } return v; };
   const rank = (a, b) => score(b) - score(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // 점수가 높은 것 먼저, 같으면 ID 순(4절 10항)
   const win = days.map((d) => { // 그날의 시작·마감
-    let start = dayStart, end = dayEnd;
+    let start = dayStart, end = dayEnd, move = null;
     if (d.edge === "arrive" && d.arriveAt) start = toHHMM(Math.max(toMin(dayStart), toMin(d.arriveAt)));
     if (d.edge === "depart" && d.departAt) end = toHHMM(Math.max(toMin(dayStart), toMin(d.departAt) - (EDGE_BUFFER_MIN[d.departMode] ?? 60)));
-    return { start, end, len: toMin(end) - toMin(start) };
+    // 이동일(4절 3항, D-096): 그날의 시작 시각에 떠나 이동 블록이 끝난 뒤에 시작한다. 시작이 마감보다 늦으면 마감에 맞춰 그날을 비운다
+    const mm = d.move ? Math.round(Number(d.move.min)) : NaN;
+    if (Number.isFinite(mm) && mm > 0) {
+      const al = Number(d.move.allow) > 0 ? Math.round(Number(d.move.allow)) : 0, s0 = toMin(start), e0 = toMin(end);
+      move = { start: s0, end: s0 + mm + al, mode: d.move.mode, min: mm, allow: al };
+      if (e0 >= s0) start = move.end >= e0 ? end : toHHMM(move.end);
+    }
+    return { start, end, len: toMin(end) - toMin(start), move };
   });
   const pinned = days.map((d) => (assigned[d.date] || []).map((id) => all.get(id)).filter(Boolean)); // 사용자가 그날에 둔 장소(순서가 고정된 날은 그 순서의 장소)
   const auto = days.map(() => []); // 자동 배정 장소
@@ -235,7 +255,7 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
     }
     overflow.push(...rest.sort(rank).map((p) => ({ id: p.id, reason: "시간 부족" })));
   }
-  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); return { date: d.date, cityId: d.cityId, origin: d.origin, ...res[di], overflow: first[di].filter((id) => !now.has(id)) }; });
+  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); return { date: d.date, cityId: d.cityId, origin: d.origin, ...res[di], overflow: first[di].filter((id) => !now.has(id)), ...(win[di].move ? { move: win[di].move } : {}) }; });
   return { days: out, overflow };
 }
 
@@ -244,7 +264,7 @@ const KEEP_TRIES = 64; // 머무는 시간을 늘려 넘친 날에서 뺄 곳의
 /**
  * 수정 뒤 걸린 날만 다시 계산한다(E4 4절 9항 "수정 뒤 다시 계산의 세부 규칙", D-094). 지난 일정(prev)의 다른 날은 항목과 시각을 그대로 둔다.
  * edit: {kind: "remove"|"dwell"|"fixed", id} | {kind: "move", id, date}. 수정을 반영한 뒤의 계획 값을 넘긴다.
- *  - prev: 지난 일정 {days, overflow}. days: 지금의 날 목록(generate의 days와 같은 꼴. 걸린 날의 도시·출발지·시작과 마감을 여기서 읽는다)
+ *  - prev: 지난 일정 {days, overflow}. days: 지금의 날 목록(generate의 days와 같은 꼴. 걸린 날의 도시·출발지·시작과 마감, 이동일의 이동 블록(move)을 여기서 읽는다)
  *  - selection: 고른 장소 id. assigned: 사용자가 날짜를 정한 장소 {날짜: [id]}(잠근 장소는 있던 날에 더해서 넘긴다). getPlace(id), destOf(p) → 여행지 id
  *  - dwellOverrides, fixed, travelFor, meals, dayStart, dayEnd, scoreOf: generate와 같다
  * 걸린 날: 빼기·머무는 시간·예약 시각은 그 장소가 있던 날, 옮기기는 받는 날과 보내는 날. 그 장소가 날짜에 없었으면(초과분, 새로 담은 곳) 옮기기의 받는 날 말고는 걸린 날이 없다.

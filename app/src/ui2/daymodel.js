@@ -89,16 +89,23 @@ export function cityLine(cityId, itinDays = [], getPlace = () => null, { n = 3, 
 }
 
 // ── 하루 요약 ──
+/** 그날의 이동 블록(E4 generate가 이동일에 적는 day.move = {start, end(분), mode, min, allow}). 없거나 읽지 못하면 null */
+export function moveOf(day) {
+  const m = day && day.move;
+  return m && Number.isFinite(m.start) && Number.isFinite(m.end) && m.end > m.start ? m : null;
+}
 /**
  * 하루 머리의 요약(문서 03: 시각 범위·장소 수·도보 합계). 시각은 일정 생성 요약(summary)의 시작(출발)과 끝,
- * 도보는 걷는 이동만 더한다(미터와 분). travelMin은 모든 이동 시간의 합, warn은 이동이 하루의 40%를 넘는가(E4)
+ * 도보는 걷는 이동만 더한다(미터와 분). travelMin은 모든 이동 시간의 합, warn은 이동이 하루의 40%를 넘는가(E4).
+ * 이동일(day.move, E4 4절 3항·D-096)의 시작은 이동 블록의 출발 시각이다. travelMin과 warn은 도시 안 이동만 본다
  */
 export function dayStats(day) {
   const items = (day && day.items) || [], s = (day && day.summary) || {};
   const places = items.filter((it) => it && it.kind === "place");
   const walks = places.map((it) => it.travel).filter((t) => t && t.mode === "walk" && t.min > 0);
   const first = items[0], last = items[items.length - 1];
-  const start = Number.isFinite(s.start) ? s.start : first ? first.start - ((first.travel && first.travel.min) || 0) : null;
+  const start0 = Number.isFinite(s.start) ? s.start : first ? first.start - ((first.travel && first.travel.min) || 0) : null;
+  const mv = moveOf(day), start = mv ? (start0 == null ? mv.start : Math.min(mv.start, start0)) : start0;
   const end = Number.isFinite(s.end) ? s.end : last ? last.end : null;
   return {
     start, end, places: places.length,
@@ -122,7 +129,8 @@ export function dayEndMin(bd, trip = {}) {
  * 그날 일정을 시간 구간으로 나눈다(문서 04 5절: 블록, 이동 막대, 빈 시간). 일정 생성의 순서 그대로다:
  * 장소마다 앞 장소(첫 장소는 출발지)에서의 이동(leg) → 기다림(wait: 영업 시작·예약 시각까지) → 머묾(place). 식사 칸(meal)은 그 자리에.
  * end를 주면 마지막 항목 뒤부터 end까지를 빈 시간(free)으로 둔다. 1분이 안 되는 틈은 버린다.
- * 돌려주는 값: [{type: "leg"|"wait"|"place"|"meal"|"free", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg에는 travel·first·to
+ * 이동일(day.move)은 맨 앞에 이동 블록(move) 구간을 둔다(E4 4절 3항, D-096). 그 뒤 구간은 도착 시각부터 이어진다.
+ * 돌려주는 값: [{type: "move"|"leg"|"wait"|"place"|"meal"|"free", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg에는 travel·first·to, move에는 move
  */
 export function daySegments(day, { end = null } = {}) {
   const items = ((day && day.items) || []).filter(Boolean);
@@ -131,6 +139,8 @@ export function daySegments(day, { end = null } = {}) {
   let t = Number.isFinite(st.start) ? Math.min(st.start, items[0].start) : items[0].start;
   const out = [];
   const gap = (a, b, type = "wait") => { if (b - a >= 1) out.push({ type, t0: a, t1: b }); };
+  const mv = moveOf(day);
+  if (mv) { out.push({ type: "move", t0: mv.start, t1: mv.end, move: mv }); t = Math.max(t, mv.end); }
   let no = 0, firstPlace = true;
   for (const it of items) {
     if (it.kind === "meal") { gap(t, it.start); out.push({ type: "meal", t0: Math.max(t, it.start), t1: it.end, meal: it.meal }); t = Math.max(t, it.end); continue; }
@@ -222,6 +232,32 @@ export function intercityView(ic, cityOf = () => null) {
     alts: options.filter((o) => o !== ic.leg.best && !(o.mode === ic.leg.best.mode && o.min === ic.leg.best.min)).sort((x, y) => x.min - y.min).map(opt),
     hasTrain: options.some((o) => o.mode === "train"), hasEstimate: options.some((o) => o.confidence === "estimate"),
     link: a && b ? gmapsTransitCities(a, b) : ic.leg.link || ic.leg.best.link || null,
+  };
+}
+
+/** 이동 블록의 여유가 뜻하는 것(E4 4절 3항, D-096): 떠나는 곳에서 역·공항·항구까지와 도착한 뒤 시내까지 */
+export const MOVE_ALLOW_KO = { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유" };
+/** 이동일 안내(이동 카드): 출발 시각과 그날 일정의 시작 */
+export const MOVE_NOTE = "하루 시작 시각에 떠나는 것으로 보고, 이 날 일정은 도착한 뒤에 시작합니다. 여유는 어림값입니다.";
+/**
+ * 이동일의 이동 블록 표시(타임라인 맨 앞의 블록과 이동 카드의 시각 줄. 문서 03 2판 "일정 모드: 하루", 문서 04 이동 블록, D-096).
+ * day: 일정 하루({move: {start, end, mode, min, allow}, intercity?: {from, to}, cityId}), cityName(id) → 여행지 이름
+ * 돌려주는 값: {mode, from, to, route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02",
+ *   parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 분, tag: "추정"|"계산"}. 이동 블록이 없으면 null.
+ * 자정을 넘는 시각은 "다음 날 01:20"으로 적는다. 여유가 들어가면 어림값이라 늘 "추정"이고, 여유가 없으면(차량) 도시 간 구간의 계산/추정을 따른다
+ */
+export function moveView(day, cityName = (id) => id) {
+  const m = moveOf(day);
+  if (!m) return null;
+  const ic = (day && day.intercity) || null, best = ic && ic.leg && ic.leg.best;
+  const allow = Number.isFinite(m.allow) && m.allow > 0 ? m.allow : 0, min = Number.isFinite(m.min) && m.min > 0 ? m.min : m.end - m.start - allow;
+  const clock = (t) => (t >= 1440 ? "다음 날 " : "") + hhmm(t);
+  const from = ic && ic.from ? cityName(ic.from) : "", to = cityName((ic && ic.to) || day.cityId);
+  return {
+    mode: m.mode, from, to, route: from ? `${from} → ${to}` : `${to}까지 이동`,
+    depart: clock(m.start), arrive: clock(m.end), range: `${clock(m.start)}–${clock(m.end)}`,
+    parts: `${modeKo(m.mode)} ${dur(min)}` + (allow ? ` + ${MOVE_ALLOW_KO[m.mode] || "오가는 여유"} ${dur(allow)}` : ""),
+    total: m.end - m.start, tag: !allow && best && best.mode === m.mode ? confTag(best) : "추정",
   };
 }
 

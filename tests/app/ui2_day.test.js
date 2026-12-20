@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, costRows, costSummary } from "../../app/src/ui2/daymodel.js";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -156,4 +156,49 @@ test("ui2 day: 추천 제외 표의 장소가 일정에 있으면 확인 필요 
   assert.deepEqual(checkReasons({ kind: "place", flag: "no_hours" }, { ...Z, ver: false }), ["일반 관람 불가", FLAG_REASON.no_hours, "검증되지 않은 장소"]);
   const it = { days: [{ date: "2027-05-01", items: [{ kind: "place", id: "Q604921", flag: null }, { kind: "place", id: "ok", flag: null }] }] };
   assert.deepEqual(itineraryChecks(it, (id) => (id === "Q604921" ? Z : { id, ver: true })), [{ date: "2027-05-01", id: "Q604921", reasons: ["일반 관람 불가"] }]);
+});
+
+test("ui2 day: 이동일의 이동 블록(타임라인 맨 앞의 구간, 머리의 시작 시각, 블록과 이동 카드의 글. D-096)", () => {
+  // 고정 입력의 하루를 이동일로 바꾼다: 09:00에 떠나 13:02에 도착(기차 182분 + 여유 60분), 항목은 도착 뒤로 242분 민다
+  const mv = { start: 540, end: 782, mode: "train", min: 182, allow: 60 }, sh = 242;
+  const ic = { from: "Q2807", to: "Q1492", leg: { best: { mode: "train", min: 182, perDay: 28, confidence: "computed" } } };
+  const day = { ...DAY2, cityId: "Q1492", move: mv, intercity: ic, items: DAY2.items.map((it) => ({ ...it, start: it.start + sh, end: it.end + sh })), summary: { ...DAY2.summary, start: 782, end: 1198 + sh } };
+  const names = { Q2807: "마드리드", Q1492: "바르셀로나" }, nameOf = (id) => names[id] || id;
+  assert.equal(moveOf(day), mv);
+  for (const bad of [null, {}, DAY2, { move: {} }, { move: { start: 540 } }, { move: { start: 540, end: 540 } }, { move: { start: "09:00", end: "13:02" } }]) assert.equal(moveOf(bad), null);
+  // 머리의 시각 범위는 출발 시각부터. 도시 안 이동 합계는 그대로다
+  const st = dayStats(day);
+  assert.deepEqual([st.start, st.end, st.places, st.travelMin], [540, 1440, 3, 35]);
+  assert.equal(dayStats(DAY2).start, 540); // 이동일이 아닌 날은 전과 같다
+  // 타임라인: 맨 앞에 이동 블록, 그 뒤 구간은 도착 시각부터 전과 같은 차례로 이어진다
+  const segs = daySegments(day, { end: 1440 });
+  assert.deepEqual(segs.map((g) => [g.type, g.t0, g.t1]), [
+    ["move", 540, 782], ["leg", 782, 789], ["wait", 789, 842], ["place", 842, 1022], ["meal", 1022, 1097],
+    ["leg", 1097, 1108], ["place", 1108, 1243], ["leg", 1243, 1260], ["place", 1260, 1440],
+  ]);
+  assert.equal(segs[0].move, mv); assert.equal(segs[1].first, true);
+  assert.deepEqual(segs.filter((g) => g.type === "place").map((g) => g.no), [1, 2, 3]); // 이동 블록은 장소 번호를 쓰지 않는다
+  assert.ok(daySegments(DAY2, { end: 1320 }).every((g) => g.type !== "move"));
+  assert.deepEqual(daySegments({ items: [], move: mv }), []); // 장소가 없는 날은 타임라인이 없다(이동 카드가 시각을 보인다)
+  // 긴 이동 블록의 높이는 size의 위·아래 한도 안에 든다(화면: 64~120px)
+  const L = layoutTimeline(segs, { k: 0.6, size: (g) => (g.type === "move" ? { min: 64, max: 120 } : {}) });
+  assert.equal(L.segs[0].h, 120); assert.equal(L.segs[1].y, 120);
+  // 블록과 이동 카드의 글
+  const v = moveView(day, nameOf);
+  assert.deepEqual(v, { mode: "train", from: "마드리드", to: "바르셀로나", route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02", parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 242, tag: "추정" });
+  assert.deepEqual(MOVE_ALLOW_KO, { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유" });
+  assert.equal(moveView({ ...day, move: { ...mv, mode: "flight", min: 163, end: 763 } }, nameOf).parts, "비행기 2시간 43분 + 공항을 오가는 여유 1시간");
+  assert.equal(moveView({ ...day, move: { ...mv, mode: "ferry", min: 400, end: 1000 } }, nameOf).parts, "배 6시간 40분 + 항구를 오가는 여유 1시간");
+  // 여유가 없는 수단(차량): 계산 값이면 "계산", 추정 값이면 "추정". 여유가 있으면 늘 "추정"
+  const car = { start: 540, end: 664, mode: "car", min: 124, allow: 0 };
+  const cv = moveView({ ...day, move: car, intercity: { ...ic, leg: { best: { mode: "car", min: 124, km: 130, confidence: "computed" } } } }, nameOf);
+  assert.deepEqual([cv.parts, cv.range, cv.tag, cv.total], ["차량 2시간 4분", "09:00–11:04", "계산", 124]);
+  assert.equal(moveView({ ...day, move: car, intercity: { ...ic, leg: { best: { mode: "car", min: 124, confidence: "estimate" } } } }, nameOf).tag, "추정");
+  assert.equal(moveView({ ...day, move: car, intercity: ic }, nameOf).tag, "추정"); // 카드의 수단과 다르면 계산이라 하지 않는다
+  // 자정을 넘는 도착, 도시 사이 이동 카드가 없는 날, 이동 블록이 없는 날
+  const late = moveView({ ...day, move: { start: 540, end: 1699, mode: "ferry", min: 1099, allow: 60 } }, nameOf);
+  assert.deepEqual([late.depart, late.arrive, late.range], ["09:00", "다음 날 04:19", "09:00–다음 날 04:19"]);
+  const bare = moveView({ cityId: "Q1492", move: mv, items: [] }, nameOf);
+  assert.deepEqual([bare.from, bare.to, bare.route], ["", "바르셀로나", "바르셀로나까지 이동"]);
+  assert.equal(moveView(DAY2, nameOf), null); assert.equal(moveView(null), null);
 });

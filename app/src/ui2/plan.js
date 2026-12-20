@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, dur, dist, checkReasons, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, dur, dist, checkReasons, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { destName, inDest } from "../data/dest.js";
@@ -292,7 +292,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${n} onSelect=${pickDay} flash=${flash} />`}
     ${t.plan.itinerary && html`<${DriftLine} t=${t} pui=${pui} />`}
     ${t.genBusy && html`<p class="u2-busy" role="status">일정을 만드는 중…</p>`}
-    ${it && it.intercity && html`<${IntercityCard} t=${t} ic=${it.intercity} />`}
+    ${it && it.intercity && html`<${IntercityCard} t=${t} ic=${it.intercity} mv=${moveView(it, (id) => cityNameOf(t, id))} />`}
     ${!side && html`<${Fold} open=${!!loose} cls="u2-ex is-loose"><${LooseCard} t=${t} id=${loose} n=${n} onShow=${onShow} onClose=${() => onToggle(loose)} openPlace=${openPlace} /></${Fold}>`}
     ${!t.plan.itinerary ? html`<${NoPlanNote} t=${t} />`
       : !it ? html`<p class="u2-note">이 날의 일정이 없습니다. 기간이나 박 수가 바뀌었으면 일정을 다시 만드세요.</p>`
@@ -307,7 +307,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
  * 도시 사이 이동 카드(문서 03 2판, 문서 04 5절 이동 막대). 1판 S5의 도시 간 카드에서 복사(T-078): 수단 선택지, 하루 운행 수, 계산/추정,
  * 기차 값의 뜻(TRAIN_NOTE), 추정 안내, 구글맵 실제 시간표 링크(도시 이름 링크, D-058·D-060)
  */
-function IntercityCard({ t, ic }) {
+function IntercityCard({ t, ic, mv = null }) {
   const v = intercityView(ic, t.cityById);
   if (!v) return null;
   const b = v.best;
@@ -315,6 +315,8 @@ function IntercityCard({ t, ic }) {
     <p class="u2-xc-hd"><${Icon} name=${MODE_ICON[b.mode] || "route"} size=${20} /><b>${cityNameOf(t, v.from)} → ${cityNameOf(t, v.to)}</b></p>
     <p class="u2-xc-best"><b>${b.label} ${b.time}</b>${b.dist && html`<span> · ${b.dist}</span>`}${b.perDay && html`<span> · ${b.perDay}</span>`}<${Tag} kind=${b.tag === "계산" ? "calc" : "est"} /></p>
     ${v.alts.length > 0 && html`<ul class="u2-xc-alts" aria-label="대안">${v.alts.map((a) => html`<li><span class="u2-xc-k">대안</span><${Icon} name=${MODE_ICON[a.mode] || "route"} size=${15} /><span>${a.label} ${a.time}${a.dist ? ` · ${a.dist}` : ""}${a.perDay ? ` · ${a.perDay}` : ""}</span><${Tag} kind=${a.tag === "계산" ? "calc" : "est"} /></li>`)}</ul>`}
+    ${mv && html`<p class="u2-xc-when"><b>${mv.depart} 출발 → ${mv.arrive}쯤 도착</b><span>${mv.parts}</span><${Tag} kind=${mv.tag === "계산" ? "calc" : "est"} /></p>
+      <p class="u2-xc-note">${MOVE_NOTE}</p>`}
     ${v.hasTrain && html`<p class="u2-xc-note">${TRAIN_NOTE}</p>`}
     <p class="u2-xc-note is-strong">${v.hasEstimate ? ESTIMATE_NOTE : TIMETABLE_NOTE}</p>
     ${v.link && html`<a class="u2-xc-link" href=${v.link} target="_blank" rel="noopener">${TIMETABLE_LINK_LABEL}</a>`}
@@ -493,6 +495,7 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
     if (g.type === "place") return { min: 48 + (checkReasons(g.item, t.getPlace(g.id)).length ? 22 : 0) + (metaBits(plan, g.id).length ? 20 : 0) };
     if (g.type === "leg") { const v = legView(g.travel); return { min: v.link ? 50 : v.alts || v.route || g.first ? 46 : 28 }; }
     if (g.type === "meal") return { min: 40 };
+    if (g.type === "move") return { min: 64, max: 120 }; // 이동 블록(문서 04): 구간·시각 한 줄과 수단·여유 두 줄이 들어갈 높이, 긴 이동이 하루를 덮지 않게 위를 막는다(추정)
     if (g.type === "wait") return g.t1 - g.t0 >= 15 ? { min: 32, max: 120 } : { min: 0, max: 14 };
     if (g.type === "free") return { min: 36, max: 96 };
     return {};
@@ -518,6 +521,9 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
           <div class="u2-wl"><${Icon} name=${MODE_ICON[v.mode] || "route"} size=${15} /><span class="u2-wl-main">${v.main}</span><${Tag} kind=${v.tag === "계산" ? "calc" : "est"} />
             ${second && html`<span class="u2-wl-sub">${second}</span>`}
             ${v.link && html`<a class="u2-wl-link" href=${v.link} target="_blank" rel="noopener" aria-label="구글맵에서 대중교통 경로 보기">구글맵 ↗</a>`}</div></div>`; }
+      if (g.type === "move") { const v = moveView(it, (id) => cityNameOf(t, id));
+        return html`<div class="u2-sg u2-sg-move" style=${st} key="mv">${ticks(g)}<div class="u2-mv" role="group" aria-label=${`도시 사이 이동: ${v.route}, ${v.range}`}>
+          <${Icon} name=${MODE_ICON[v.mode] || "route"} size=${16} /><b>${v.route}</b><span>${v.range}</span><small><span>${v.parts}</span><${Tag} kind=${v.tag === "계산" ? "calc" : "est"} /></small></div></div>`; }
       if (g.type === "meal") return html`<div class="u2-sg u2-sg-meal" style=${st} key=${"m" + gi}>${ticks(g)}<div class="u2-ml"><${Icon} name="restaurant" size=${16} /><b>${MEAL_KO[g.meal] || "식사"}</b><span>${hhmm(g.t0)}–${hhmm(g.t1)}</span><small>식사 시간 · 장소는 정하지 않음</small></div></div>`;
       if ((g.type === "wait" || g.type === "free") && g.t1 - g.t0 >= 15) return html`<div class=${"u2-sg u2-sg-" + g.type} style=${st} key=${"w" + gi}>${ticks(g)}<div class="u2-fz"><span>빈 시간 ${dur(g.t1 - g.t0)}</span></div></div>`;
       return html`<div class="u2-sg" style=${st} key=${"g" + gi}>${ticks(g)}</div>`;
