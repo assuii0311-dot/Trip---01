@@ -220,11 +220,18 @@ export const TIMETABLE_NOTE = "앱의 이동 시간은 계획용 값이며 실�
 /**
  * 도시 사이 이동 카드(문서 03 2판 "일정 모드: 하루"). ic: 일정 하루의 intercity({from, to, leg: {best, alternatives, options, link}}), cityOf(id).
  * 링크는 1판 S5와 같이 도시를 찾으면 늘 도시 이름 링크(gmapsTransitCities, D-058·D-060)로 다시 만들고, 못 찾으면 저장된 링크를 쓴다.
- * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link}. best·alts의 항목은 {mode, label, min, km, perDay, tag}
+ * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link}. best·alts의 항목은 {mode, label, min, km, perDay, tag, via, viaShort, far}(뒤의 셋은 이용 공항을 아는 비행기만, 아니면 빈 문자열)
  */
 export function intercityView(ic, cityOf = () => null) {
   if (!ic || !ic.leg || !ic.leg.best) return null;
-  const opt = (o) => ({ mode: o.mode, label: modeKo(o.mode), min: o.min, time: dur(o.min), km: o.km ?? null, dist: o.km ? dist(o.km * 1000) : "", perDay: perDayKo(o.perDay), tag: confTag(o) });
+  // 비행기의 이용 공항(E3 4절 6항, D-097): via "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)", viaShort "MAD → BCN", far "공항이 멀어 45분을 더한 값"
+  const apLabel = (a) => `${a.name || a.iata || ""}${a.name && a.iata ? `(${a.iata})` : ""}`;
+  const viaOf = (o) => (o.mode === "flight" && Array.isArray(o.airports) && o.airports.length === 2 && o.airports.every((a) => a && (a.name || a.iata)) ? o.airports : null);
+  const opt = (o) => {
+    const v = viaOf(o);
+    return { mode: o.mode, label: modeKo(o.mode), min: o.min, time: dur(o.min), km: o.km ?? null, dist: o.km ? dist(o.km * 1000) : "", perDay: perDayKo(o.perDay), tag: confTag(o),
+      via: v ? `${apLabel(v[0])} → ${apLabel(v[1])}` : "", viaShort: v ? v.map((a) => a.iata || a.name).join(" → ") : "", far: v && o.accessExtra > 0 ? `공항이 멀어 ${dur(o.accessExtra)}을 더한 값` : "" };
+  };
   const options = ic.leg.options && ic.leg.options.length ? ic.leg.options : [ic.leg.best, ...(ic.leg.alternatives || [])];
   const a = cityOf(ic.from), b = cityOf(ic.to);
   return {

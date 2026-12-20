@@ -305,7 +305,8 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
 
 /**
  * 도시 사이 이동 카드(문서 03 2판, 문서 04 5절 이동 막대). 1판 S5의 도시 간 카드에서 복사(T-078): 수단 선택지, 하루 운행 수, 계산/추정,
- * 기차 값의 뜻(TRAIN_NOTE), 추정 안내, 구글맵 실제 시간표 링크(도시 이름 링크, D-058·D-060)
+ * 기차 값의 뜻(TRAIN_NOTE), 추정 안내, 구글맵 실제 시간표 링크(도시 이름 링크, D-058·D-060).
+ * 비행기는 이용 공항 두 곳을 적는다(최적안은 이름과 코드 한 줄, 대안은 코드만. E3 4절 6항, D-097)
  */
 function IntercityCard({ t, ic, mv = null }) {
   const v = intercityView(ic, t.cityById);
@@ -314,7 +315,8 @@ function IntercityCard({ t, ic, mv = null }) {
   return html`<section class="u2-xc" aria-label=${`도시 사이 이동: ${cityNameOf(t, v.from)}에서 ${cityNameOf(t, v.to)}`}>
     <p class="u2-xc-hd"><${Icon} name=${MODE_ICON[b.mode] || "route"} size=${20} /><b>${cityNameOf(t, v.from)} → ${cityNameOf(t, v.to)}</b></p>
     <p class="u2-xc-best"><b>${b.label} ${b.time}</b>${b.dist && html`<span> · ${b.dist}</span>`}${b.perDay && html`<span> · ${b.perDay}</span>`}<${Tag} kind=${b.tag === "계산" ? "calc" : "est"} /></p>
-    ${v.alts.length > 0 && html`<ul class="u2-xc-alts" aria-label="대안">${v.alts.map((a) => html`<li><span class="u2-xc-k">대안</span><${Icon} name=${MODE_ICON[a.mode] || "route"} size=${15} /><span>${a.label} ${a.time}${a.dist ? ` · ${a.dist}` : ""}${a.perDay ? ` · ${a.perDay}` : ""}</span><${Tag} kind=${a.tag === "계산" ? "calc" : "est"} /></li>`)}</ul>`}
+    ${b.via && html`<p class="u2-xc-via"><span class="u2-xc-k">공항</span><span>${b.via}${b.far && html`<span class="u2-xc-far">· ${b.far}</span>`}</span></p>`}
+    ${v.alts.length > 0 && html`<ul class="u2-xc-alts" aria-label="대안">${v.alts.map((a) => html`<li><span class="u2-xc-k">대안</span><${Icon} name=${MODE_ICON[a.mode] || "route"} size=${15} /><span>${a.label} ${a.time}${a.dist ? ` · ${a.dist}` : ""}${a.perDay ? ` · ${a.perDay}` : ""}${a.viaShort ? ` · ${a.viaShort}` : ""}</span><${Tag} kind=${a.tag === "계산" ? "calc" : "est"} /></li>`)}</ul>`}
     ${mv && html`<p class="u2-xc-when"><b>${mv.depart} 출발 → ${mv.arrive}쯤 도착</b><span>${mv.parts}</span><${Tag} kind=${mv.tag === "계산" ? "calc" : "est"} /></p>
       <p class="u2-xc-note">${MOVE_NOTE}</p>`}
     ${v.hasTrain && html`<p class="u2-xc-note">${TRAIN_NOTE}</p>`}
