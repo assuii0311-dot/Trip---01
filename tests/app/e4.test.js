@@ -365,31 +365,69 @@ test("regenerateEdit 옮기기: 보내는 날과 받는 날만 다시 계산한�
   const f = run("Q1123493", D1); assert.deepEqual(f.changed, []); assert.equal(f.landed, true); otherDaysSame(r, f.itinerary, [], "같은 날"); assert.deepEqual(f.itinerary.overflow, r.overflow);
 });
 
-test("regenerateEdit 머무는 시간: 그 날의 순서를 그대로 두고 시각만 다시 계산한다. 들지 못한 곳은 초과분으로 간다(D-094)", () => {
+test("regenerateEdit 머무는 시간: 그 날의 순서를 지킨다. 늘려서 넘치면 바꾼 곳은 두고 다른 곳을 가장 적게, 점수가 낮은 것부터 뺀다(D-094, D-095)", () => {
   for (const name of ["madrid12", "barcelona20"]) {
     const fx = fxOf(name); const { all, r } = gen89(fx); const sel = fx.places.map((p) => p.id);
+    // 견줄 기준: 그 목록을 그 순서로 하루에 놓았을 때 모두 드는가(엔진의 하루 배치를 그대로 쓴다)
+    const fits = (date, list, dw) => { const pl = list.map((id) => all.get(id)); const g = generate({ days: [{ date, cityId: fx.cityId, origin: fx.origin, lockedOrder: list }], placesByCity: { __all: new Map(pl.map((q) => [q.id, q])), [fx.cityId]: pl }, assigned: { [date]: list }, dwellOverrides: dw, travelFor: () => legT, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", scoreOf: (q) => q.score }); return placeIds(g.days[0]).length === list.length; };
     for (const d of r.days) for (const x of placeIds(d)) {
       const cur = d.items.find((i) => i.id === x), min = cur.end - cur.start;
       for (const delta of [60, -30]) {
-        const o = regenerateEdit({ kind: "dwell", id: x }, { ...editBase(fx, all), prev: r, selection: sel, dwellOverrides: { [x]: min + delta } }); const it = o.itinerary; const tag = `${name} ${x} ${delta}`;
+        const dw = { [x]: min + delta };
+        const o = regenerateEdit({ kind: "dwell", id: x }, { ...editBase(fx, all), prev: r, selection: sel, dwellOverrides: dw }); const it = o.itinerary; const tag = `${name} ${x} ${delta}`;
         otherDaysSame(r, it, [d.date], `${tag}: 다른 날은 그대로`); assert.deepEqual(o.changed, [d.date]);
         const day = it.days.find((dd) => dd.date === d.date), kept = placeIds(day);
         assert.deepEqual(kept, placeIds(d).filter((id) => kept.includes(id)), `${tag}: 순서 그대로`);
         assert.deepEqual(everyId(it), [...sel].sort(), `${tag}: 빠진 장소 없음`); assert.deepEqual(o.entered, []); assert.deepEqual(o.moved, []);
         assert.equal(o.landed, kept.includes(x)); if (kept.includes(x)) { const now = day.items.find((i) => i.id === x); assert.equal(now.end - now.start, min + delta, `${tag}: 바꾼 시간대로`); }
         if (delta < 0) { assert.deepEqual(kept, placeIds(d), `${tag}: 줄이면 빠지는 곳이 없다`); assert.deepEqual(o.lost, []); assert.deepEqual(it.overflow, r.overflow); }
+        else {
+          // 바꾼 곳이 빠지는 것은 다른 곳을 모두 빼도 그곳이 들지 못할 때뿐이다(D-095)
+          if (!kept.includes(x)) { assert.ok(!fits(d.date, [x], dw), `${tag}: 혼자서도 들지 못한다`); assert.deepEqual(o.lost, [], `${tag}: 다른 곳은 그대로`); }
+          else if (fits(d.date, placeIds(d), dw)) assert.deepEqual(o.lost, [], `${tag}: 모두 들면 빼지 않는다`);
+          else { // 한 곳을 빼서 풀리면 그 가운데 점수가 가장 낮은 곳이 빠진다
+            const single = placeIds(d).filter((y) => y !== x && fits(d.date, placeIds(d).filter((id) => id !== y), dw)).sort((a, b) => all.get(a).score - all.get(b).score);
+            if (single.length) assert.deepEqual(o.lost, [single[0]], `${tag}: 한 곳만, 점수가 가장 낮은 곳`); else assert.ok(o.lost.length >= 2, `${tag}: 한 곳으로 풀리지 않으면 두 곳 이상`);
+          }
+        }
         assert.ok(noOverlap(day)); assert.ok(overSorted(it, all));
       }
     }
   }
-  const fx = fxOf("madrid12"); const { all, r } = gen89(fx); const sel = fx.places.map((p) => p.id); const run = (x, min) => regenerateEdit({ kind: "dwell", id: x }, { ...editBase(fx, all), prev: r, selection: sel, dwellOverrides: { [x]: min } });
-  // 왕궁을 3시간에서 5시간으로: 1일째의 순서는 같고 뒤의 시각이 밀린다
+  const fx = fxOf("madrid12"); const { all, r } = gen89(fx); const sel = fx.places.map((p) => p.id); const run = (x, min, extra = {}) => regenerateEdit({ kind: "dwell", id: x }, { ...editBase(fx, all), prev: r, selection: sel, dwellOverrides: { [x]: min }, ...extra });
+  // 왕궁을 3시간에서 5시간으로: 1일째에 모두 든다. 순서는 같고 뒤의 시각이 밀린다
   const a = run("Q171517", 300); assert.deepEqual(placeIds(a.itinerary.days[0]), placeIds(r.days[0])); assert.equal(a.landed, true); assert.deepEqual(a.lost, []);
   assert.ok(a.itinerary.days[0].items.find((i) => i.id === "Q604921").start > r.days[0].items.find((i) => i.id === "Q604921").start);
-  // 프라도를 8시간으로: 순서를 지키면 프라도가 마감(20:00) 전에 끝나지 않는다 → 프라도가 초과분으로 가고 landed가 false다
-  const b = run("Q160112", 480); assert.equal(b.landed, false); assert.deepEqual(placeIds(b.itinerary.days[2]), ["Q460889", "Q11993457"]); assert.deepEqual(overIds(b.itinerary), ["Q160112", "Q1140249", "Q1131807"]); assert.deepEqual(b.lost, []);
+  // 왕립 학술원(3일째 마지막)을 4시간으로: 전 규칙(D-094)은 순서대로 놓다가 학술원 자신이 빠졌다. 이제 학술원은 남고 점수가 가장 낮은 레이나 소피아가 빠진다
+  const b = run("Q11993457", 240); assert.equal(b.landed, true); assert.deepEqual(b.lost, ["Q460889"]); assert.deepEqual(placeIds(b.itinerary.days[2]), ["Q160112", "Q11993457"]); assert.deepEqual(overIds(b.itinerary), ["Q460889", "Q1140249", "Q1131807"]);
+  // 프라도를 8시간으로: 한 곳을 빼서는 풀리지 않아 두 곳이 빠지고 프라도는 남는다(전 규칙은 프라도가 빠졌다)
+  const c = run("Q160112", 480); assert.equal(c.landed, true); assert.deepEqual(placeIds(c.itinerary.days[2]), ["Q160112"]); assert.deepEqual([...c.lost].sort(), ["Q11993457", "Q460889"]); assert.deepEqual(overIds(c.itinerary), ["Q11993457", "Q460889", "Q1140249", "Q1131807"]);
+  // 사용자가 그 날에 둔 곳(날짜 지정, 잠금)은 빼지 않는다. 레이나 소피아를 3일째에 직접 뒀다면 뺄 수 있는 곳은 학술원뿐이고, 학술원을 빼도 프라도가 들지 못하므로 순서대로 놓은 결과를 쓴다(프라도가 초과분으로)
+  const e = run("Q160112", 480, { assigned: { [D3]: ["Q460889"] } }); assert.equal(e.landed, false); assert.deepEqual(e.lost, []); assert.deepEqual(placeIds(e.itinerary.days[2]), ["Q460889", "Q11993457"]); assert.deepEqual(overIds(e.itinerary), ["Q160112", "Q1140249", "Q1131807"]);
+  // 직접 둔 곳이 있어도 다른 자동 배정 장소를 빼서 풀리면 그렇게 한다: 2일째 베르나베우를 4시간으로, 점수가 가장 낮은 몽클로아 궁을 직접 뒀다면 그다음으로 낮은 티센이 빠진다
+  const f0 = run("Q164027", 240); assert.deepEqual(f0.lost, ["Q1367970"]);
+  const f = run("Q164027", 240, { assigned: { [D2]: ["Q1367970"] } }); assert.equal(f.landed, true); assert.deepEqual(f.lost, ["Q176251"]); assert.deepEqual(placeIds(f.itinerary.days[1]), ["Q427163", "Q164027", "Q1367970"]);
+  // 솔(2일째 첫 곳)을 4시간으로: 점수가 가장 낮은 몽클로아 궁을 빼서는 남은 곳이 모두 들지 못한다. 한 곳을 빼서 모두 드는 것은 티센뿐이므로 티센이 빠진다(남은 곳이 모두 드는 조합만 받는다)
+  const s4 = run("Q427163", 240); assert.deepEqual(s4.lost, ["Q176251"]); assert.deepEqual(placeIds(s4.itinerary.days[1]), ["Q427163", "Q164027", "Q1367970"]);
+  // 4시간 45분으로 더 늘리면 두 곳이 빠진다. 점수 1위 베르나베우는 남는다
+  const s5 = run("Q427163", 285); assert.deepEqual([...s5.lost].sort(), ["Q1367970", "Q176251"]); assert.deepEqual(placeIds(s5.itinerary.days[1]), ["Q427163", "Q164027"]);
   // 날짜에 없는 곳(초과분)의 머무는 시간: 일정은 그대로
-  const c = run("Q1131807", 30); assert.deepEqual(c.changed, []); assert.equal(c.landed, null); otherDaysSame(r, c.itinerary, [], "초과분의 머무는 시간"); assert.deepEqual(c.itinerary.overflow, r.overflow);
+  const g = run("Q1131807", 30); assert.deepEqual(g.changed, []); assert.equal(g.landed, null); otherDaysSame(r, g.itinerary, [], "초과분의 머무는 시간"); assert.deepEqual(g.itinerary.overflow, r.overflow);
+
+  // 바르셀로나: 점수 1위와 바꾼 곳 자신이 남는다
+  const bx = fxOf("barcelona20"); const { all: ball, r: br } = gen89(bx); const bsel = bx.places.map((p) => p.id); const cur = (id) => { const it = br.days.flatMap((d) => d.items).find((i) => i.id === id); return it.end - it.start; };
+  let calls = 0; const brun = (x, min, extra = {}) => regenerateEdit({ kind: "dwell", id: x }, { ...editBase(bx, ball), prev: br, selection: bsel, dwellOverrides: { [x]: min }, ...extra });
+  // 사그라다 파밀리아(5일째, 점수 1위)를 60분 늘리면 전 규칙은 사그라다 파밀리아 자신이 빠졌다. 이제 점수가 가장 낮은 독일관이 빠진다
+  const h = brun("Q48435", cur("Q48435") + 60); assert.equal(h.landed, true); assert.deepEqual(h.lost, ["Q807915"]);
+  // 카사 바트요(3일째)를 60분 늘리면 전 규칙은 맨 뒤의 캄프누(점수 0.95)가 빠졌다. 이제 몬주이크(0.74)가 빠지고 캄프누는 남는다
+  const k = brun("Q461371", cur("Q461371") + 60); assert.deepEqual(k.lost, ["Q1122701"]); assert.ok(placeIds(k.itinerary.days[2]).includes("Q159848"));
+  // 토레 글로리에스(19:00부터 여는 곳)는 60분 늘리면 혼자서도 22:00 전에 끝나지 않는다: 다른 곳은 그대로 두고 자신이 초과분으로 간다(landed false)
+  const m = brun("Q336246", cur("Q336246") + 60); assert.equal(m.landed, false); assert.deepEqual(m.lost, []); assert.deepEqual(placeIds(m.itinerary.days[4]), ["Q807915", "Q597051", "Q48435"]);
+  // 살피는 조합은 64개까지다: 자동 배정된 다른 곳이 8곳인 날(조합 255개)에서 들 수 없는 곳을 늘려도 하루 계산은 처음 1번과 조합 64번뿐이다
+  const nine = ["Q807915", "Q597051", "Q48435", "Q461371", "Q1122701", "Q327940", "Q159848", "Q17155", "Q336246"];
+  const packed = { ...br, days: br.days.map((d, i) => (i === 4 ? { ...d, items: nine.map((id) => ({ kind: "place", id, start: 0, end: 0 })) } : i === 1 || i === 2 ? { ...d, items: d.items.filter((it) => !nine.includes(it.id)) } : d)) };
+  const n = regenerateEdit({ kind: "dwell", id: "Q336246" }, { ...editBase(bx, ball), prev: packed, selection: bsel, dwellOverrides: { Q336246: 195 }, travelFor: () => { calls += 1; return legT; } });
+  assert.equal(n.landed, false); assert.equal(calls, 65);
 });
 
 test("regenerateEdit 예약 시각: 그 날에 있던 곳만으로 다시 계산한다. 다른 날과 초과분의 다른 곳은 그대로다(D-094)", () => {

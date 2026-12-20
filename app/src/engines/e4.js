@@ -239,6 +239,8 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   return { days: out, overflow };
 }
 
+const KEEP_TRIES = 64; // 머무는 시간을 늘려 넘친 날에서 뺄 곳의 조합을 살피는 상한(E4 4절 9항, D-095). 자동 배정된 다른 곳이 6곳 이하면 모든 조합이 63개 이하다
+
 /**
  * 수정 뒤 걸린 날만 다시 계산한다(E4 4절 9항 "수정 뒤 다시 계산의 세부 규칙", D-094). 지난 일정(prev)의 다른 날은 항목과 시각을 그대로 둔다.
  * edit: {kind: "remove"|"dwell"|"fixed", id} | {kind: "move", id, date}. 수정을 반영한 뒤의 계획 값을 넘긴다.
@@ -249,6 +251,7 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
  * 반환 {itinerary, changed: [다시 계산한 날짜], entered: [{id, date}], moved: [{id, from, to}], lost: [id], landed}
  *  - entered: 지난 초과분에서 날짜에 든 곳, moved: 다른 날로 옮겨진 곳, lost: 날짜에 있다가 초과분으로 간 곳. 셋 다 수정한 곳 자신은 뺀다
  *  - landed: 옮기기에서는 옮긴 곳이 받는 날에 들었는가. 머무는 시간·예약 시각에서는 바꾼 곳이 그 날에 남았는가(들지 못해 초과분으로 가면 false). 빼기와 날짜에 없던 곳은 null
+ * 머무는 시간은 그 날의 순서를 지킨다. 늘려서 넘치면 바꾼 곳을 두고 자동 배정된 다른 곳을 가장 적게, 점수가 낮은 것부터 뺀다(D-095, 아래 keepOrder)
  */
 export function regenerateEdit(edit, { prev, days, selection, assigned = {}, getPlace, destOf = (p) => p.city, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0 }) {
   const x = edit.id, sel = new Set(selection);
@@ -273,9 +276,30 @@ export function regenerateEdit(edit, { prev, days, selection, assigned = {}, get
     const r = runDay(date, keep.concat(cands), { pins: keep });
     return r.kept.length > keep.length && keep.every((id) => r.kept.includes(id)) ? r : base;
   };
+  /**
+   * 순서를 지킨 채 하루를 다시 놓는다(머무는 시간, D-095). 모두 들면 그대로 쓴다. 넘치면 바꾼 곳(x)과 사용자가 그 날에 둔 곳(assigned)은 두고,
+   * 자동 배정된 다른 곳에서 뺄 조합을 수가 적은 것부터, 같으면 점수의 합이 낮은 것부터(같으면 ID 순) 살펴 남은 곳이 모두 드는 첫 조합을 뺀다.
+   * 어떤 조합으로도 모두 들지 못하거나 살핀 조합이 KEEP_TRIES개를 넘으면 순서대로 놓고 들지 못한 곳이 빠진 결과(base)를 쓴다(바꾼 곳 자신이 빠질 수 있다)
+   */
+  const keepOrder = (date, order) => {
+    const base = runDay(date, order, { order }); if (base.kept.length === order.length) return base;
+    const held = new Set(assigned[date] || []), free = order.filter((id) => id !== x && !held.has(id));
+    const score = (id) => { const v = Number(scoreOf(getPlace(id))); return Number.isFinite(v) ? v : 0; };
+    let tries = 0;
+    for (let k = 1; k <= free.length; k++) {
+      const combos = []; const pick = (from, acc) => { if (acc.length === k) { combos.push(acc); return; } for (let i = from; i <= free.length - (k - acc.length); i++) pick(i + 1, acc.concat([free[i]])); }; pick(0, []);
+      const rows = combos.map((ids) => ({ ids, sum: ids.reduce((t, id) => t + score(id), 0), key: [...ids].sort().join("|") })).sort((a, b) => a.sum - b.sum || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+      for (const { ids } of rows) {
+        if (++tries > KEEP_TRIES) return base;
+        const rest = order.filter((id) => !ids.includes(id)), r = runDay(date, rest, { order: rest });
+        if (r.kept.length === rest.length) return r;
+      }
+    }
+    return base;
+  };
   const replaced = new Map(); let landed = null;
   if (edit.kind === "remove") { if (s) replaced.set(s, refill(s, members(s), candOf(prevOver, cityOf(s))).day); }
-  else if (edit.kind === "dwell") { if (s) { const order = idsOf(src).filter((id) => sel.has(id)); replaced.set(s, runDay(s, order, { order }).day); } }
+  else if (edit.kind === "dwell") { if (s) replaced.set(s, keepOrder(s, idsOf(src).filter((id) => sel.has(id))).day); }
   else if (edit.kind === "fixed") { if (s) { const mem = idsOf(src).filter((id) => sel.has(id)); replaced.set(s, runDay(s, mem, { pins: (assigned[s] || []).filter((id) => mem.includes(id)) }).day); } }
   else if (edit.kind === "move") {
     const t = edit.date;
