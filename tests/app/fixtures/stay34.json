@@ -1,0 +1,866 @@
+{
+ "note": "머무는 시간을 장소 종류에 맞추기(T-104, D-098)의 고정 입력. 2026-12-20 기준 데이터(data/places_tier1.json.gz)에서 34곳의 이름·좌표·범주·영업시간·Wikidata 영어 설명·사이트링크 수만 옮겼다. 종류마다 한 곳 이상과, 종류를 가르지 않는 곳(박물관 범주, 식당, 시장, 국립공원, 산)을 넣었다. stay는 같은 날의 검수 표(data/stay.json)에서 이 34곳에 해당하는 값이다.",
+ "places": [
+  {
+   "id": "Q1140634",
+   "n": {
+    "ko": "푸에르타 데 알칼라(마드리드 개선문)",
+    "local": "Puerta de Alcalá",
+    "es": "Puerta de Alcalá",
+    "en": "Puerta de Alcala"
+   },
+   "lat": 40.41999,
+   "lon": -3.688725,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "cultural property in Madrid Distritos: Retiro y Salamanca, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 25
+   }
+  },
+  {
+   "id": "Q2288815",
+   "n": {
+    "ko": "콜럼버스 기념탑",
+    "local": "Monument a Colom",
+    "es": "Monumento a Colón",
+    "en": "Columbus Monument"
+   },
+   "lat": 41.375802,
+   "lon": 2.177771,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Lun a Dom de 08:30 a 14:30 horas",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "monument in Barcelona"
+    }
+   ],
+   "pop": {
+    "sl": 24
+   }
+  },
+  {
+   "id": "Q1414600",
+   "n": {
+    "ko": "마법의 분수",
+    "local": "Font Màgica de Montjuïc",
+    "es": "Fuente Mágica de Montjuic",
+    "en": "Magic Fountain of Montjuïc"
+   },
+   "lat": 41.371173,
+   "lon": 2.151749,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "De Octubre a Abril: Vie y Sab de 19:00 a 20:30 horas. De Mayo y Septiembre: Jue a Dom de 21:00 a 23:00 horas",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "fountain in Barcelona, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 24
+   }
+  },
+  {
+   "id": "Q996197",
+   "n": {
+    "ko": "알칸타라 다리",
+    "local": "Puente Romano de Alcántara",
+    "es": "Puente Romano de Alcántara",
+    "en": "Alcántara Bridge"
+   },
+   "lat": 39.722404,
+   "lon": -6.892445,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Roman bridge over the Tagus in Extremadura"
+    }
+   ],
+   "pop": {
+    "sl": 35
+   }
+  },
+  {
+   "id": "Q245151",
+   "n": {
+    "ko": "헤라클레스의 탑",
+    "local": "Torre de Hércules",
+    "es": "Torre de Hércules",
+    "en": "Tower of Hercules"
+   },
+   "lat": 43.385954,
+   "lon": -8.406521,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Daily 10:00-16:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Ancient lighthouse in Spain"
+    }
+   ],
+   "pop": {
+    "sl": 53
+   }
+  },
+  {
+   "id": "Q800449",
+   "n": {
+    "local": "Estació de França",
+    "es": "Barcelona-Estación de Francia",
+    "en": "Barcelona Estació de França"
+   },
+   "lat": 41.384226,
+   "lon": 2.185855,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "railway station in Barcelona, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 19
+   }
+  },
+  {
+   "id": "Q1143218",
+   "n": {
+    "local": "Dolmen de Menga",
+    "es": "Dolmen de Menga",
+    "en": "Dolmen of Menga"
+   },
+   "lat": 37.024187,
+   "lon": -4.548252,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "dolmen located in Málaga, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 23
+   }
+  },
+  {
+   "id": "Q207870",
+   "n": {
+    "ko": "카사 밀라",
+    "local": "Casa Milá",
+    "es": "Casa Milá",
+    "en": "Casa Milà"
+   },
+   "lat": 41.395278,
+   "lon": 2.161667,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "09:00-20:30",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "apartment building in Barcelona, designed by Antoni Gaudí"
+    }
+   ],
+   "pop": {
+    "sl": 52
+   }
+  },
+  {
+   "id": "Q336246",
+   "n": {
+    "ko": "토레 글로라이즈",
+    "local": "Torre Glòries",
+    "es": "Torre Glòries",
+    "en": "Torre Glòries"
+   },
+   "lat": 41.403489,
+   "lon": 2.189519,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Light show Fri-Sun 19:00-23:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "38-story skyscraper in Barcelona"
+    }
+   ],
+   "pop": {
+    "sl": 40
+   }
+  },
+  {
+   "id": "Q2865980",
+   "n": {
+    "local": "Mirador de Artxanda",
+    "es": "Archanda",
+    "en": "Mount Artxanda"
+   },
+   "lat": 43.274203,
+   "lon": -2.922028,
+   "cat": [
+    "nature"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "mountain in Spain"
+    }
+   ],
+   "pop": {
+    "sl": 11
+   }
+  },
+  {
+   "id": "Q211250",
+   "n": {
+    "ko": "왕립극장",
+    "local": "Teatro Real",
+    "es": "Teatro Real",
+    "en": "Teatro Real"
+   },
+   "lat": 40.418227,
+   "lon": -3.710777,
+   "cat": [
+    "activity",
+    "heritage"
+   ],
+   "hrs": "Box office: Mon-Fri and Sat with performance 09:15-20:00, Sun and holidays 2 hrs before performance",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "opera house in Madrid, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 30
+   }
+  },
+  {
+   "id": "Q244947",
+   "n": {
+    "ko": "세고비아 수로 아케이드",
+    "local": "Arcada del Acueducto de Segovia",
+    "es": "Arcada del Acueducto de Segovia",
+    "en": "Arcade of the Aqueduct of Segovia"
+   },
+   "lat": 40.947272,
+   "lon": -4.116041,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "aqueduct bridge in Segovia, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 58
+   }
+  },
+  {
+   "id": "Q3050235",
+   "n": {
+    "local": "Murallas de Ávila",
+    "es": "Muralla de Ávila",
+    "en": "Walls of Ávila"
+   },
+   "lat": 40.656795,
+   "lon": -4.702193,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Historic wall surrounding the city of Ávila, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 18
+   }
+  },
+  {
+   "id": "Q126453",
+   "n": {
+    "ko": "몬주이크 공동묘지",
+    "local": "cementerio de Montjuic",
+    "es": "cementerio de Montjuic",
+    "en": "Montjuïc Cemetery"
+   },
+   "lat": 41.352128,
+   "lon": 2.153628,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "cemetery in Barcelona"
+    }
+   ],
+   "pop": {
+    "sl": 17
+   }
+  },
+  {
+   "id": "Q1123493",
+   "n": {
+    "ko": "마요르 광장",
+    "local": "Plaza Mayor",
+    "es": "Plaza Mayor de Madrid",
+    "en": "Main Square"
+   },
+   "lat": 40.415444,
+   "lon": -3.707355,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "square in Madrid, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 37
+   }
+  },
+  {
+   "id": "Q850593",
+   "n": {
+    "ko": "람블라 거리",
+    "local": "La Rambla",
+    "es": "La Rambla",
+    "en": "La Rambla"
+   },
+   "lat": 41.379116,
+   "lon": 2.175065,
+   "cat": [
+    "heritage",
+    "activity"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "thoroughfare in Barcelona, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 39
+   }
+  },
+  {
+   "id": "Q756621",
+   "n": {
+    "ko": "라스 벤타스",
+    "local": "Plaza de Toros de Las Ventas",
+    "es": "Las Ventas",
+    "en": "Las Ventas"
+   },
+   "lat": 40.432044,
+   "lon": -3.663199,
+   "cat": [
+    "activity",
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "bullring in Madrid, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 29
+   }
+  },
+  {
+   "id": "Q908802",
+   "n": {
+    "ko": "산타마리아 델 마르 성당",
+    "local": "Basílica de Santa Maria del Mar",
+    "es": "basílica de Santa María del Mar",
+    "en": "Santa Maria del Mar"
+   },
+   "lat": 41.383825,
+   "lon": 2.182013,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Lun a Sab 10:00 a 18:00 horas, Dom 13:30 a 17:00 horas",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "church"
+    }
+   ],
+   "pop": {
+    "sl": 30
+   }
+  },
+  {
+   "id": "Q1324080",
+   "n": {
+    "local": "Mezquita del Cristo de la Luz",
+    "es": "Cristo de la Luz",
+    "en": "Mosque of Cristo de la Luz"
+   },
+   "lat": 39.860634,
+   "lon": -4.024111,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Oct 16-Feb 28: Mo-Fr 10:00-14:00,15:30-17:45; Sa-Su 10:00-17:45; Mar 01-Oct 15: Mo-Fr 10:00-14:00,15:30-18:45; Sa-Su 10:00-18:45",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "former mosque in Toledo, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 17
+   }
+  },
+  {
+   "id": "Q645157",
+   "n": {
+    "local": "Reial Monestir de Santa Maria de Poblet",
+    "es": "Real Monasterio de Santa María de Poblet",
+    "en": "Royal Monastery of Santa Maria de Poblet"
+   },
+   "lat": 41.381066,
+   "lon": 1.082454,
+   "cat": [
+    "religious",
+    "heritage"
+   ],
+   "hrs": "daily 10:30-12:30, 15:00-18:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "monastery in Prades mountains, Catalonia. Spain"
+    }
+   ],
+   "pop": {
+    "sl": 48
+   }
+  },
+  {
+   "id": "Q48435",
+   "n": {
+    "ko": "사그라다 파밀리아",
+    "local": "Templo Expiatorio de la Sagrada Familia",
+    "es": "Templo Expiatorio de la Sagrada Familia",
+    "en": "Basilica and Expiatory Church of the Holy Family"
+   },
+   "lat": 41.40369,
+   "lon": 2.17433,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Daily: Nov-Mar 09:00-18:00; Oct Mar 09:00-19:00; Apr-Sep 09:00-20:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "basilica under construction since 1882 in Barcelona, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 110
+   }
+  },
+  {
+   "id": "Q658893",
+   "n": {
+    "ko": "이탈리카",
+    "local": "Itálica",
+    "es": "Itálica",
+    "en": "Italica"
+   },
+   "lat": 37.440042,
+   "lon": -6.038844,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "open Tue-Sun",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "ancient city of Hispania Baetica"
+    }
+   ],
+   "pop": {
+    "sl": 36
+   }
+  },
+  {
+   "id": "Q133575",
+   "n": {
+    "ko": "알타미라 동굴",
+    "local": "Cueva de Altamira",
+    "es": "Cueva de Altamira",
+    "en": "Cave of Altamira"
+   },
+   "lat": 43.376844,
+   "lon": -4.119748,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Tue-Sat 09:30-18:00, Sun 09:30-15:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "cave with prehistoric paintings in Spain"
+    }
+   ],
+   "pop": {
+    "sl": 76
+   }
+  },
+  {
+   "id": "Q47476",
+   "n": {
+    "ko": "알람브라",
+    "local": "Alhambra",
+    "es": "Alhambra",
+    "en": "Alhambra"
+   },
+   "lat": 37.176393,
+   "lon": -3.588832,
+   "cat": [
+    "heritage",
+    "park"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "palace and fortress complex in Granada, Andalusia, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 96
+   }
+  },
+  {
+   "id": "Q498261",
+   "n": {
+    "ko": "세비야 알카사르",
+    "local": "Real Alcázar de Sevilla",
+    "es": "Reales Alcázares",
+    "en": "Alcázar of Seville"
+   },
+   "lat": 37.384026,
+   "lon": -5.991118,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Apr-Sep: daily 09:30-19:00; Oct-Mar: daily 09:30-17:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "royal palace in Seville, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 46
+   }
+  },
+  {
+   "id": "Q1131807",
+   "n": {
+    "ko": "레티로 공원",
+    "local": "Parque del Retiro",
+    "es": "Parque del Retiro",
+    "en": "El Retiro Park"
+   },
+   "lat": 40.415,
+   "lon": -3.683889,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "urban park in Madrid, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 34
+   }
+  },
+  {
+   "id": "Q164027",
+   "n": {
+    "ko": "에스타디오 산티아고 베르나베우",
+    "local": "Bernabéu",
+    "es": "Estadio Santiago Bernabéu",
+    "en": "Bernabéu"
+   },
+   "lat": 40.453,
+   "lon": -3.688265,
+   "cat": [
+    "activity"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Real Madrid's home ground, stadium in Madrid"
+    }
+   ],
+   "pop": {
+    "sl": 81
+   }
+  },
+  {
+   "id": "Q1046529",
+   "n": {
+    "local": "Casa de Pilatos",
+    "es": "Casa de Pilatos",
+    "en": "Casa de Pilatos"
+   },
+   "lat": 37.390269,
+   "lon": -5.986989,
+   "cat": [
+    "heritage"
+   ],
+   "hrs": "Nov-Mar: daily 09:00-18:00, Apr-Oct: daily 09:00-19:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "museum"
+    }
+   ],
+   "pop": {
+    "sl": 19
+   }
+  },
+  {
+   "id": "Q160112",
+   "n": {
+    "ko": "프라도 미술관",
+    "local": "Museo del Prado",
+    "es": "Museo del Prado",
+    "en": "Museo del Prado"
+   },
+   "lat": 40.413889,
+   "lon": -3.692222,
+   "cat": [
+    "museum"
+   ],
+   "hrs": "Mon-Sat 10:00-20:00, Sun 10:00-19:00; closed/shortened hrs on some holidays; extended hrs for special exhibits; last admission 30 min before closing",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Spanish national art museum in Madrid, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 80
+   }
+  },
+  {
+   "id": "Q715124",
+   "n": {
+    "ko": "테이데 국립공원",
+    "local": "Parque Nacional del Teide",
+    "es": "Parque Nacional del Teide",
+    "en": "Teide National Park"
+   },
+   "lat": 28.2647,
+   "lon": -16.6181,
+   "cat": [
+    "nature"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "National Park in Tenerife, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 61
+   }
+  },
+  {
+   "id": "Q5754310",
+   "n": {
+    "local": "Casa Lucio",
+    "es": "Casa Lucio",
+    "en": "Casa Lucio"
+   },
+   "lat": 40.412092,
+   "lon": -3.709674,
+   "cat": [
+    "restaurant"
+   ],
+   "hrs": "Daily 13:00-16:00 20:30-24:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "restaurant in Madrid"
+    }
+   ],
+   "pop": {
+    "sl": 4
+   }
+  },
+  {
+   "id": "Q6770825",
+   "n": {
+    "ko": "산 미구엘 시장(산 미겔 시장)",
+    "local": "Mercado de San Miguel",
+    "es": "Mercado de San Miguel",
+    "en": "Market of San Miguel"
+   },
+   "lat": 40.415345,
+   "lon": -3.709009,
+   "cat": [
+    "heritage",
+    "market"
+   ],
+   "hrs": "Mon-Wed 10:00-24:00, Thu-Sat 10:00-02:00, Sun 10:00-24:00",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "cultural property in Madrid, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 8
+   }
+  },
+  {
+   "id": "Q1520376",
+   "n": {
+    "local": "Torre Cerredo",
+    "es": "Torre Cerredo",
+    "en": "Torre Cerredo"
+   },
+   "lat": 43.19776,
+   "lon": -4.852868,
+   "cat": [
+    "nature"
+   ],
+   "hrs": null,
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "mountain in Picos de Europa National Park, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 24
+   }
+  },
+  {
+   "id": "Q1140249",
+   "n": {
+    "local": "Templo de Debod",
+    "es": "Templo de Debod",
+    "en": "Temple of Debod"
+   },
+   "lat": 40.424087,
+   "lon": -3.717582,
+   "cat": [
+    "museum"
+   ],
+   "hrs": "Oct-Mar: Tue-Fri 10:00-14:00 16:00-18:00, Sat Sun and holidays 09:30-20:00; Apr-Sep: Tue-Fri 10:00-14:00 18:00-20:00, Sat Sun and holidays 09:30-20:00; last admission 15 min before closing",
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Egyptian temple in Madrid, Spain"
+    }
+   ],
+   "pop": {
+    "sl": 30
+   }
+  }
+ ],
+ "stay": {
+  "format": "trip01-stay",
+  "version": 1,
+  "generated": "2026-12-20",
+  "items": {
+   "Q1140249": 30,
+   "Q133575": 90,
+   "Q207870": 75,
+   "Q245151": 60,
+   "Q47476": 180,
+   "Q48435": 120,
+   "Q498261": 120,
+   "Q715124": 240
+  }
+ }
+}

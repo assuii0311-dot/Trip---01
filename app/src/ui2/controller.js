@@ -30,7 +30,7 @@ import { josa } from "./tripmodel.js";
 const CFG_KEY = "trip01.sync.v1";
 const SYNCMETA_KEY = "trip01.syncmeta.v1"; // 마지막으로 읽은 버전, 저장 안 된 변경 여부, meta.json(암호화 매개값)
 const MINE_KEY = "trip01.plan.mine.v1"; // 충돌 때 보존한 내 변경
-export const DAY_CAPACITY = 4; // E4 (e) 하루 수용 3~4곳
+export const DAY_CAPACITY = 6; // E4 (e) 하루 수용 6곳(D-098. 머무는 시간을 종류별 값으로 줄이기 전에는 4곳)
 const AUTOSAVE_MS = 120000; // E7 (g) 유휴 2분
 const NOTICE_MS = 6000; // 1판과 같은 알림 표시 시간
 const NOTICE_UNDO_MS = 8000; // 되돌리기 단추가 있는 알림은 조금 더 둔다(추정: 누를 시간)

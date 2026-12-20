@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dwellOf, mealSlots, clusterPlaces, orderRoute, parseHours, placeDay, generate, regenerateEdit, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
+import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, clusterPlaces, orderRoute, parseHours, placeDay, generate, regenerateEdit, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
 import { cityLeg } from "../../app/src/engines/e3.js";
+import { applyStay } from "../../app/src/data/places.js";
 
 const mk = (id, lat, lon, cat = "heritage", hrs = null) => ({ id, lat, lon, cat: [cat], hrs });
 const P = [mk("prado", 40.4138, -3.6921, "museum", "Mon-Sat 10:00-20:00"), mk("retiro", 40.4150, -3.6840, "park"), mk("mayor", 40.4154, -3.7074, "square"), mk("palacio", 40.4180, -3.7143, "heritage", "10:00-18:00"), mk("sol", 40.4169, -3.7033, "square"), mk("debod", 40.4240, -3.7178, "heritage"), mk("eat1", 40.4160, -3.7050, "restaurant")];
@@ -14,6 +15,98 @@ test("체류 시간 기본값(1.5배)과 식사 슬롯", () => {
   // 저녁은 시작 시각이 아니라 범위(18:00~22:00)로 둔다(D-089). "가볍게"는 15분 짧다
   assert.deepEqual(mealSlots([])[1], { kind: "dinner", min: 90, from: toMin("18:00"), until: toMin("22:00"), prefer: toMin("19:30") }); assert.equal(mealSlots(["light"])[1].min, 75);
 });
+// 고정 입력: 2026-12-20 기준 데이터에서 옮긴 34곳과 그날의 검수 표 값(tests/app/fixtures/stay34.json의 note)
+const SX = JSON.parse(readFileSync(new URL("./fixtures/stay34.json", import.meta.url), "utf8"));
+const sx = (id) => SX.places.find((p) => p.id === id);
+const wdEn = (text) => [{ src: "wikidata", lang: "en", text }];
+
+test("stayKind: 이름과 설명 머리말의 낱말로 장소의 종류를 가른다(D-098)", () => {
+  assert.deepEqual(Object.fromEntries(SX.places.map((p) => [p.id, stayKind(p)])), {
+    Q1140634: "gate", Q2288815: "statue", Q1414600: "fountain", Q996197: "bridge", Q245151: "lighthouse", Q800449: "station", Q1143218: "megalith",
+    Q207870: "building", Q336246: "tower", Q2865980: "viewpoint", Q211250: "theatre", Q244947: "aqueduct", Q3050235: "walls", Q126453: "cemetery",
+    Q1123493: "square", Q850593: "street", Q756621: "bullring", Q908802: "church", Q1324080: "mosque", Q645157: "monastery",
+    Q48435: "cathedral", Q658893: "archaeology", Q133575: "cave", Q47476: "castle", Q498261: "palace", Q1131807: "park", Q164027: "stadium", Q1046529: "museum",
+    Q160112: null, Q715124: null, Q5754310: null, Q6770825: null, Q1520376: null, Q1140249: null });
+  // 범주로 대상을 가린다: 식당 "Casa Lucio"는 건물이 아니고, 시장이 붙은 유적과 박물관 범주도 가르지 않는다
+  assert.equal(sx("Q5754310").n.local, "Casa Lucio"); assert.deepEqual(sx("Q5754310").cat, ["restaurant"]);
+  assert.equal(stayKind({ ...sx("Q5754310"), cat: ["heritage"] }), "building"); // 같은 이름이 유적이면 건물로 잡힌다(범주가 막은 것이다)
+  assert.equal(stayKind({ ...sx("Q1123493"), cat: ["heritage", "market"] }), null); assert.equal(stayKind({ ...sx("Q1123493"), cat: ["beach"] }), null); assert.equal(stayKind({ ...sx("Q1123493"), cat: [] }), null);
+  // 국립공원·자연공원은 공원으로 잡지 않는다. 설명이 없어도 이름으로 가린다
+  assert.equal(stayKind(sx("Q715124")), null); assert.equal(stayKind({ cat: ["nature"], n: { local: "Parc Natural del Montseny" } }), null);
+  assert.equal(stayKind({ cat: ["park"], n: { local: "Parque de María Luisa" } }), "park");
+  // 설명 머리말이 자연 지형이면 이름의 낱말로 잡지 않는다(산 "Torre Cerredo"). 전망대 이름만 전망대로 둔다. "hill fort"와 다른 것을 함께 적은 머리말은 지형이 아니다
+  assert.equal(sx("Q1520376").n.local, "Torre Cerredo"); assert.equal(stayKind(sx("Q1520376")), null);
+  assert.equal(stayKind({ ...sx("Q1520376"), desc: [] }), "tower"); // 설명이 없으면 이름대로다
+  assert.equal(stayKind(sx("Q2865980")), "viewpoint"); assert.equal(sx("Q2865980").desc[0].text, "mountain in Spain");
+  assert.equal(stayKind({ cat: ["nature"], n: { local: "La Catedral" }, desc: wdEn("mountain, Teide National Park") }), null);
+  assert.equal(stayKind({ cat: ["heritage"], n: { local: "Castro de Yecla" }, desc: wdEn("hill fort") }), "castle");
+  assert.equal(stayKind({ cat: ["religious", "nature"], n: { local: "San Juan de Gaztelugatxe" }, desc: wdEn("island and hermitage in Bakio") }), "church");
+  // 이름이 먼저인 셋: 투우장(광장이 아니다), 박물관, 대성당(설명이 "church"여도)
+  assert.equal(stayKind(sx("Q756621")), "bullring"); assert.match(sx("Q756621").n.local, /^Plaza de Toros/);
+  assert.equal(stayKind({ cat: ["activity", "heritage"], n: { local: "Plaza de Toros de la Real Maestranza de Caballería de Sevilla" }, desc: wdEn("cultural property in Sevilla, Spain") }), "bullring"); // 설명이 종류를 말하지 않아도 광장이 되지 않는다
+  assert.equal(stayKind({ cat: ["heritage"], n: { local: "Museo de Santa Cruz" }, desc: wdEn("former hospital in Toledo") }), "museum");
+  assert.equal(stayKind({ cat: ["religious"], n: { local: "Catedral de Burgos" }, desc: wdEn("church in Burgos, Spain") }), "cathedral");
+  // 그다음은 설명 머리말: 이름이 "Basílica"여도 설명이 "church"면 성당, 이름이 "Torre"여도 설명이 "lighthouse"면 등대
+  assert.equal(stayKind(sx("Q908802")), "church"); assert.match(sx("Q908802").n.local, /^Basílica/);
+  assert.equal(stayKind(sx("Q245151")), "lighthouse"); assert.match(sx("Q245151").n.local, /^Torre/);
+  // 설명이 종류를 말하지 않으면("cultural property in …") 이름의 첫 낱말, 설명의 건물 낱말은 이름 다음이다
+  assert.equal(stayKind(sx("Q1140634")), "gate"); assert.match(sx("Q1140634").desc[0].text, /^cultural property/);
+  assert.equal(stayKind({ cat: ["heritage"], n: { local: "Palacio de Cibeles" }, desc: wdEn("building in Madrid") }), "palace");
+  assert.equal(stayKind({ cat: ["heritage"], n: { local: "Edificio Metrópolis" }, desc: wdEn("office building in Madrid") }), "building");
+  // 머리말 뒤쪽의 낱말(지명, 수식어)은 보지 않는다
+  assert.equal(descHead("square in Madrid, Spain"), "square"); assert.equal(descHead("palace and fortress complex in Granada, Andalusia, Spain"), "palace and fortress complex");
+  assert.equal(descHead(null), ""); assert.equal(descHead("Roman bridge over the Tagus"), "roman bridge");
+  assert.equal(stayKind({ cat: ["heritage"], n: { local: "Can Framis" }, desc: wdEn("cultural property in the castle district of Barcelona") }), null);
+  // 가르지 못하면 null. 입력은 바꾸지 않고 같은 입력에 같은 답을 낸다
+  assert.equal(stayKind({ cat: ["heritage"], n: { local: "Sa Llotgeta" } }), null); assert.equal(stayKind({ cat: ["heritage"] }), null); assert.equal(stayKind(null), null); assert.equal(stayKind({}), null);
+  const before = JSON.stringify(SX.places);
+  assert.deepEqual(SX.places.map(stayKind), SX.places.map(stayKind)); assert.equal(JSON.stringify(SX.places), before);
+});
+
+test("종류별 값: 표에 든 종류는 모두 값이 있고, 값은 5분 단위다(D-098)", () => {
+  const kinds = new Set([...STAY_DESC, ...STAY_NAME].map(([k]) => k));
+  for (const k of ["bullring", "museum", "cathedral", "viewpoint"]) kinds.add(k);
+  assert.deepEqual([...kinds].filter((k) => !(STAY_KIND_MIN[k] > 0)), []);
+  assert.deepEqual(Object.keys(STAY_KIND_MIN).filter((k) => !kinds.has(k)), []); // 값만 있고 규칙이 없는 종류도 없다
+  assert.ok(Object.values(STAY_KIND_MIN).every((m) => Number.isInteger(m) && m % 5 === 0 && m >= 20 && m <= 180));
+  assert.equal(STAY_KIND_MIN.gate, 20); assert.equal(STAY_KIND_MIN.building, 30); assert.equal(STAY_KIND_MIN.walls, 30); assert.equal(STAY_KIND_MIN.square, 45); assert.equal(STAY_KIND_MIN.monastery, 60);
+  assert.equal(STAY_KIND_MIN.cathedral, 75); assert.equal(STAY_KIND_MIN.palace, 90); assert.equal(STAY_KIND_MIN.museum, DWELL_MIN.museum);
+});
+
+test("dwellOf: 사용자 값 → 검수 표의 값 → 종류별 값 → 범주별 기본값의 순이다(D-098)", () => {
+  const rule = Object.fromEntries(SX.places.map((p) => [p.id, dwellOf(p)]));
+  assert.deepEqual(rule, {
+    Q1140634: 20, Q2288815: 20, Q1414600: 20, Q996197: 20, Q245151: 20, Q800449: 20, Q1143218: 20,
+    Q207870: 30, Q336246: 30, Q2865980: 30, Q211250: 30, Q244947: 30, Q3050235: 30, Q126453: 30,
+    Q1123493: 45, Q850593: 45, Q756621: 45, Q908802: 45, Q1324080: 45, Q645157: 60,
+    Q48435: 75, Q658893: 75, Q133575: 75, Q47476: 90, Q498261: 90, Q1131807: 90, Q164027: 90, Q1046529: 180,
+    Q160112: 180, Q715124: 70, Q5754310: 135, Q6770825: 135, Q1520376: 70, Q1140249: 180 });
+  // 문 하나를 보는 데 2시간 15분을 잡지 않고(예전 값 135분), 큰 미술관은 줄지 않는다
+  assert.ok(rule.Q1140634 <= 30); assert.equal(Math.max(...sx("Q1140634").cat.map((c) => DWELL_MIN[c])), 135); assert.ok(rule.Q160112 >= 120);
+  // 종류를 가르지 못한 곳은 범주별 기본값의 최댓값 그대로다(D-024)
+  assert.equal(rule.Q6770825, Math.max(DWELL_MIN.heritage, DWELL_MIN.market)); assert.equal(rule.Q715124, DWELL_MIN.nature);
+  // 검수 표의 값이 종류별 값과 범주별 기본값보다 먼저다. 표에 없는 곳은 그대로다
+  const withTable = applyStay(SX.places, SX.stay), tabled = Object.fromEntries(withTable.map((p) => [p.id, dwellOf(p)]));
+  assert.deepEqual(Object.fromEntries(Object.entries(tabled).filter(([id, m]) => m !== rule[id])), { Q245151: 60, Q207870: 75, Q48435: 120, Q133575: 90, Q47476: 180, Q498261: 120, Q715124: 240, Q1140249: 30 });
+  assert.deepEqual(Object.keys(SX.stay.items).filter((id) => tabled[id] !== SX.stay.items[id]), []);
+  // 사용자가 정한 값이 표의 값보다 먼저다
+  const sagrada = withTable.find((p) => p.id === "Q48435");
+  assert.equal(dwellOf(sagrada), 120); assert.equal(dwellOf(sagrada, { Q48435: 45 }), 45); assert.equal(dwellOf(sagrada, { Q47476: 45 }), 120);
+  // 표의 값이 양수가 아니면 쓰지 않는다
+  for (const bad of [0, -30, NaN, "120", null, undefined, Infinity]) assert.equal(dwellOf({ ...sx("Q48435"), stay: bad }), 75, String(bad));
+});
+
+test("placeDay: 종류별 값으로는 마드리드의 여섯 곳이 하루에 들고, 범주별 기본값으로는 넘친다(D-098)", () => {
+  const ids = ["Q1140634", "Q211250", "Q1123493", "Q1131807", "Q160112", "Q1140249"]; // 알칼라 문, 왕립극장, 마요르 광장, 레티로 공원, 프라도, 데보드 신전
+  const places = applyStay(SX.places, SX.stay).filter((p) => ids.includes(p.id));
+  const day = (dwell) => placeDay({ start: "09:00", end: "22:00", places: places.map((p) => ({ p, dwell: dwell(p) })), origin: { lat: 40.4169, lon: -3.7033 }, travel, meals: ["normal"] });
+  const now = day((p) => dwellOf(p)), old = day((p) => Math.max(...p.cat.map((c) => DWELL_MIN[c] ?? 60)));
+  assert.deepEqual(places.map((p) => dwellOf(p)).sort((a, b) => a - b), [20, 30, 30, 45, 90, 180]);
+  assert.equal(now.overflow.length, 0); assert.equal(now.items.filter((i) => i.kind === "place").length, 6);
+  assert.ok(now.items.filter((i) => i.kind === "place").every((i) => i.end <= toMin("22:00")));
+  assert.ok(old.overflow.length >= 1); // 135·180분씩 잡던 값으로는 여섯 곳이 들지 않았다
+});
+
 test("k-means와 경로 순서는 결정적", () => {
   const g1 = clusterPlaces(P, 2), g2 = clusterPlaces(P, 2); assert.deepEqual(g1, g2); assert.equal(g1.flat().length, P.length);
   const o1 = orderRoute(P, { lat: 40.4169, lon: -3.7033 }, (a, b) => travel(a, b).min); assert.deepEqual(o1, orderRoute(P, { lat: 40.4169, lon: -3.7033 }, (a, b) => travel(a, b).min)); assert.equal(new Set(o1).size, P.length);
@@ -82,6 +175,10 @@ test("spreadOverDays: 하루 용량을 넘지 않게 날짜에 나누고, 남는
   const few = spreadOverDays(fx.places.slice(0, 6), dates.slice(0, 3), 4);
   assert.equal(Object.values(few.byDate).flat().length, 6); assert.deepEqual(few.rest, []);
   assert.deepEqual(spreadOverDays(fx.places.slice(0, 2), [], 4), { byDate: {}, rest: fx.places.slice(0, 2).map((p) => p.id) });
+  // 하루 용량의 기본값은 6곳이다(D-098): 5일이면 30곳을 놓고 24곳이 남는다
+  const six = spreadOverDays(fx.places, dates.slice(0, 5));
+  assert.deepEqual(six, spreadOverDays(fx.places, dates.slice(0, 5), 6));
+  assert.ok(Object.values(six.byDate).every((ids) => ids.length <= 6)); assert.equal(Object.values(six.byDate).flat().length, 30); assert.equal(six.rest.length, 24);
 });
 
 // T-081: "이 날 다시 만들기"(다른 날은 지난 일정의 순서로 고정, lockedOrder)에서 장소가 일정과 초과분 어디에도 남지 않던 결함(E4 4절 9항)

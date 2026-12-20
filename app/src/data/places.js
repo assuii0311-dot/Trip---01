@@ -81,6 +81,20 @@ export function applyNorec(places, file) {
   });
 }
 
+/**
+ * 머무는 시간 검수 표(E1 4절 19항, data/stay.json, D-098)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 표에 있는 장소만 stay(분)를 단 새 레코드가 된다. 일정 엔진은 이 값을 종류별 값과 범주별 기본값보다 먼저 쓴다(E4 4절 1항 (나)).
+ * 표가 없거나 값이 양의 정수가 아니면 그대로 둔다(규칙의 값만 쓴다).
+ */
+export function applyStay(places, file) {
+  const items = file && file.format === "trip01-stay" && file.items && typeof file.items === "object" ? file.items : null;
+  if (!items) return places;
+  return places.map((p) => {
+    const m = items[p.id];
+    return Number.isInteger(m) && m > 0 ? { ...p, stay: m } : p;
+  });
+}
+
 /** 추천 제외 장소의 짧은 말("일반 관람 불가"). 제외 장소가 아니면 빈 문자열 */
 export const norecShort = (p) => (p && p.norec ? NOREC_SHORT[p.norec.kind] || "" : "");
 
