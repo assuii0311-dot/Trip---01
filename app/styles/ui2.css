@@ -470,6 +470,10 @@ a { color: #1E63D6; }
 .ui2 .u2-xc-alts { list-style: none; margin: 4px 0 0 28px; }
 .ui2 .u2-xc-alts li { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-height: 26px; color: var(--ink-2); }
 .ui2 .u2-xc-k { font-size: var(--fs-tag); font-weight: 600; }
+/* 이동일의 출발·도착 시각 줄(D-096) */
+.ui2 .u2-xc-when { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin: 6px 0 0 28px; }
+.ui2 .u2-xc-when b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.ui2 .u2-xc-when span { color: var(--ink-2); }
 .ui2 .u2-xc-note { margin: 6px 0 0 28px; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
 .ui2 .u2-xc-note.is-strong { color: var(--ink); font-weight: 600; }
 .ui2 .u2-xc-link { display: inline-flex; align-items: center; min-height: var(--tap); margin-left: 28px; font-size: var(--fs-sub); font-weight: 700; color: var(--blue); text-underline-offset: 3px; }
@@ -614,6 +618,14 @@ a { color: #1E63D6; }
 .ui2 .u2-ml b { font-weight: 600; }
 .ui2 .u2-ml > span { color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .ui2 .u2-ml small { font-size: var(--fs-label); color: var(--ink-2); white-space: nowrap; }
+/* 이동 블록(이동일의 도시 사이 이동, 문서 04·D-096): 타임라인 맨 앞의 흰 상자, 왼쪽 파랑 띠. 첫 줄은 수단 아이콘·구간·시각, 둘째 줄은 수단과 여유·추정 */
+.ui2 .u2-mv { position: absolute; left: var(--bx); right: 0; top: 2px; bottom: 2px; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-content: center; align-items: center; column-gap: 6px; padding: 0 10px 0 12px; border-radius: 3px 10px 10px 3px; background: #fff; box-shadow: inset 3px 0 0 var(--blue), inset 0 0 0 1px var(--line); font-size: var(--fs-sub); line-height: 20px; overflow: hidden; }
+.ui2 .u2-mv > .u2-ic { color: var(--blue); }
+.ui2 .u2-mv b { min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ui2 .u2-mv > span { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui2 .u2-mv small { grid-column: 1 / -1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-label); line-height: 18px; color: var(--ink-2); }
+.ui2 .u2-mv small > span { min-width: 0; } /* 좁은 화면에서는 두 줄로 넘긴다(글이 잘리지 않게) */
+.ui2 .u2-mv .u2-tag { flex: none; height: 18px; line-height: 18px; padding: 0 6px; }
 /* 움직임(문서 04 7절): 처음 한 번 블록이 위에서 아래로 자라고 막대가 이어진다. 날짜를 바꾸면 옆에서 밀려 들어온다 */
 .ui2 .u2-tl.is-grow .u2-tb::before { animation: u2-growY .55s var(--spring-s) both; animation-delay: calc(var(--i) * 70ms + 100ms); }
 .ui2 .u2-tl.is-grow .u2-tb > button { animation: u2-fade .4s ease-out both; animation-delay: calc(var(--i) * 70ms + 260ms); }
