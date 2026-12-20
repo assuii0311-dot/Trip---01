@@ -9,7 +9,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from pipeline.e3 import intercity, island  # noqa: E402
+from pipeline.e3 import intercity, island, transit  # noqa: E402
 
 CITIES = [{"id": "Q40846", "kind": "island", "members": ["Q3", "Q1", "Q2", "Q9"], "lat": 28.27, "lon": -16.6},
           {"id": "Q1", "lat": 28.47, "lon": -16.25}, {"id": "Q2", "lat": 28.05, "lon": -16.72}, {"id": "Q3", "lat": 28.39, "lon": -16.52}, {"id": "Q9", "lat": None, "lon": None}]
@@ -143,3 +143,25 @@ def test_reuse_keeps_cities_and_car_matrix_and_is_deterministic(tmp_path, monkey
     assert obj["cities"] == PTS and obj["car_min"] == old["car_min"] and obj["car_km"] == old["car_km"] and obj["generated"] == "2026-10-25"
     assert obj["train_min"] == [[None, 20], [None, None]] and obj["trains_per_day"] == [[0, 1.7], [0, 0]]
     assert obj["train_basis"]["feeds"] == [{"from": "2026-01-05", "days": 28}] and obj["train_basis"]["access_min_per_km"] == 3.0 and obj["train_basis"]["fast_share"] == 0.05
+
+
+def test_transit_index_lists_city_files_sorted_and_is_deterministic(tmp_path):
+    """대중교통 파일 목록(E3 4절 3항, T-106): <도시>.json.gz만 번호 순으로, 두 번 만들어도 같은 바이트"""
+    for name in ("Q8717.json.gz", "Q14328.json.gz", "Q2807.json.gz"):
+        with gzip.open(tmp_path / name, "wt", encoding="utf-8") as f:
+            json.dump({"city": name.split(".")[0]}, f)
+    (tmp_path / "notes.txt").write_text("x", encoding="utf-8")
+    idx = transit.write_index(tmp_path)
+    assert idx == {"format": "trip01-transit-index", "version": 1, "cities": ["Q14328", "Q2807", "Q8717"]}
+    first = (tmp_path / "index.json").read_bytes()
+    assert json.loads(first) == idx  # 목록 파일 자신은 목록에 들지 않는다
+    transit.write_index(tmp_path)
+    assert (tmp_path / "index.json").read_bytes() == first
+
+
+def test_repo_transit_index_matches_files():
+    """저장소의 목록이 실제 파일과 같다(파일을 더하거나 빼고 목록을 안 고치면 실패)"""
+    d = ROOT / "data" / "transit"
+    assert json.loads((d / "index.json").read_text(encoding="utf-8")) == transit.index_of(d)
+    assert (d / "index.json").read_bytes() == (json.dumps(transit.index_of(d), ensure_ascii=False, indent=1) + "\n").encode("utf-8")
+

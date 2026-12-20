@@ -2,6 +2,8 @@
 
 출력 transit/<city>.json.gz: {feeds:[...], stops:[[lat,lon,name]], routes:[{id, name, type, feed, seq:[stop idx...]}], fares:[{feed, price, currency}]}
 실행: python -I pipeline/run.py e3.transit <gtfs_catalog.json> <피드 zip 디렉터리> <Renfe zip 디렉터리> <cities.json.gz> --out <transit 디렉터리>
+파일 목록 transit/index.json: {format: "trip01-transit-index", version: 1, cities: [파일이 있는 도시 번호...]} (E3 4절 3항, T-106). 앱은 목록에 있는 도시만 파일을 요청한다.
+목록만 다시 만들기: python -I pipeline/run.py e3.transit --index-only --out <transit 디렉터리>
 """
 import argparse
 import collections
@@ -67,9 +69,34 @@ def summarize(zpath, feed_label, center, out):
     return n_routes
 
 
+INDEX_NAME = "index.json"
+INDEX_FORMAT = "trip01-transit-index"
+
+
+def index_of(out_dir):
+    """대중교통 파일(<도시>.json.gz)이 있는 도시 목록. 번호 글자 순으로 정렬해 같은 입력에 같은 출력을 낸다."""
+    ids = sorted(p.name[: -len(".json.gz")] for p in pathlib.Path(out_dir).glob("*.json.gz"))
+    return {"format": INDEX_FORMAT, "version": 1, "cities": ids}
+
+
+def write_index(out_dir):
+    """목록 파일을 쓴다. 돌려주는 값: 목록(dict)"""
+    idx = index_of(out_dir)
+    (pathlib.Path(out_dir) / INDEX_NAME).write_text(json.dumps(idx, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    return idx
+
+
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("catalog"); ap.add_argument("feeds"); ap.add_argument("renfe"); ap.add_argument("cities"); ap.add_argument("--out", required=True)
+    ap = argparse.ArgumentParser()
+    for name in ("catalog", "feeds", "renfe", "cities"):
+        ap.add_argument(name, nargs="?")
+    ap.add_argument("--out", required=True); ap.add_argument("--index-only", action="store_true", help="파일은 그대로 두고 목록(index.json)만 다시 만든다")
     a = ap.parse_args()
+    if a.index_only:
+        idx = write_index(a.out); print(f"  목록: 도시 {len(idx['cities'])}곳 → {pathlib.Path(a.out) / INDEX_NAME}", flush=True)
+        return
+    if None in (a.catalog, a.feeds, a.renfe, a.cities):
+        ap.error("catalog, feeds, renfe, cities가 필요합니다(목록만 만들려면 --index-only)")
     cat = json.load(open(a.catalog, encoding="utf-8")); cities = {c["id"]: c for c in json.load(gzip.open(a.cities, "rt", encoding="utf-8"))}
     out_dir = pathlib.Path(a.out); out_dir.mkdir(parents=True, exist_ok=True)
     for q, words in FEED_CITY_WORDS.items():
@@ -94,6 +121,7 @@ def main():
         with gzip.open(p, "wt", encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
         print(f"  {c['n'].get('ko') or q}: 정류장 {len(out['stops']):,}, 노선 {len(out['routes'])}, 요금 {len(out['fares'])}, 피드 {len(out['feeds'])} → {p.stat().st_size / 1e3:.0f}KB", flush=True)
+    idx = write_index(out_dir); print(f"  목록: 도시 {len(idx['cities'])}곳 → {out_dir / INDEX_NAME}", flush=True)
 
 
 if __name__ == "__main__":

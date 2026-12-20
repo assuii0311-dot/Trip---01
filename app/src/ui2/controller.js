@@ -9,7 +9,7 @@
 // 알림은 문자열 대신 {text, undo, id}를 쓴다(문서 04 5절: 되돌릴 수 있는 동작에는 "되돌리기" 단추). 1판의 문자열 알림은 notify로 바꿨다.
 import { useEffect, useMemo, useRef, useState } from "../lib.js";
 import { generate, regenerateEdit, moveBlock, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
-import { makeIntraIndex, makeTransitIndex, cityLeg, intercityLeg, makeIslandIndex } from "../engines/e3.js";
+import { makeIntraIndex, makeTransitIndex, transitCities, cityLeg, intercityLeg, makeIslandIndex } from "../engines/e3.js";
 import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections } from "../state/plan.js";
 import { estimateCost } from "../engines/e6.js";
 import { profile, placeAlternatives, knownCount, defaultDays, daysToNights, tripAlternatives, popularity } from "../engines/e2.js";
@@ -238,8 +238,9 @@ export function useTripController(data, loader, opts = {}) {
   async function travelFor(destId, muniIds = null) {
     const dest = cityById(destId); const island = dest?.kind === "island";
     const ids = island ? (muniIds || []).filter((m) => dest.members.includes(m)) : [destId];
-    // 대중교통 파일은 피드가 있는 지자체만 시도한다(섬은 소속 지자체의 피드 목록 기준)
-    const parts = await Promise.all(ids.map((m) => muniTravel(m, !island || (cityById(m)?.transit_feeds || []).length > 0)));
+    // 대중교통 파일은 파일 목록(transit/index.json)에 있는 지자체만 요청한다(E3 4절 3항, T-106). 목록을 읽지 못하면 요청하지 않는다
+    const withTransit = transitCities(await loader.load("transit/index.json").catch(() => null));
+    const parts = await Promise.all(ids.map((m) => muniTravel(m, withTransit.has(m))));
     const inter = await loader.load("travel/intercity.json.gz").catch(() => null);
     const intra = parts.some((x) => x.intra) ? { lookup: (a, b) => { for (const x of parts) { const r = x.intra && x.intra.lookup(a, b); if (r) return r; } return null; } } : null;
     const islFile = island && (dest.members || []).length > 1 ? await loader.load(`travel/island_${destId}.json.gz`).catch(() => null) : null; // 섬 안 지자체 간 차량 행렬(T-048). 없으면 직선 추정

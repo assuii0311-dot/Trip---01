@@ -53,6 +53,15 @@ export function walkTime(a, b, intra) {
   return (intra && intra.lookup(a.id, b.id)) || straightWalk(a, b);
 }
 
+/**
+ * 대중교통 파일이 있는 도시의 집합(4절 3항, T-106). file은 transit/index.json({format: "trip01-transit-index", cities: [도시 번호...]}).
+ * 앱은 이 집합에 있는 도시만 transit/<도시>.json.gz를 요청한다. 파일이 없거나 형식이 다르면 빈 집합(대중교통 파일을 요청하지 않는다)
+ */
+export function transitCities(file) {
+  if (!file || file.format !== "trip01-transit-index" || !Array.isArray(file.cities)) return new Set();
+  return new Set(file.cities.filter((id) => typeof id === "string" && id));
+}
+
 /** 대중교통 B 추정(E3 4절 3항): 두 지점 400m 안 정류장을 지나는 공통 노선(직통) 또는 1회 환승 */
 export function makeTransitIndex(file) {
   if (!file) return null;

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { straightWalk, makeIntraIndex, walkTime, makeTransitIndex, transitEstimate, cityLeg, intercityLeg, nearestPaxAirport, PARAMS, makeIslandIndex, islandCar, perDayKo, TRAIN_NOTE, TIMETABLE_LINK_LABEL, gmapsCityQuery, gmapsTransitCities } from "../../app/src/engines/e3.js";
+import { straightWalk, makeIntraIndex, walkTime, makeTransitIndex, transitCities, transitEstimate, cityLeg, intercityLeg, nearestPaxAirport, PARAMS, makeIslandIndex, islandCar, perDayKo, TRAIN_NOTE, TIMETABLE_LINK_LABEL, gmapsCityQuery, gmapsTransitCities } from "../../app/src/engines/e3.js";
 
 const A = { id: "a", lat: 40.4138, lon: -3.6921 }, B = { id: "b", lat: 40.4154, lon: -3.7074 }, C = { id: "c", lat: 40.4300, lon: -3.7100 };
 test("직선 추정: 우회 1.24, 4.5km/h", () => { const w = straightWalk(A, B); assert.ok(w.m > 1500 && w.m < 1800); assert.ok(w.min >= 20 && w.min <= 24); assert.equal(w.confidence, "estimate"); });
@@ -17,6 +17,14 @@ test("대중교통 B 추정: 직통과 1회 환승", () => {
   const direct = transitEstimate(A, B, t); assert.equal(direct.transfers, 0); assert.equal(direct.legs[0].route, "1"); assert.ok(direct.min > 5 && direct.min < 40);
   const x = transitEstimate(A, C, t); assert.equal(x.transfers, 1); assert.equal(x.legs.length, 2);
   assert.equal(transitEstimate(A, { lat: 41, lon: -3 }, t), null);
+});
+test("transitCities: 대중교통 파일 목록의 도시만 집합에 든다. 목록이 없거나 형식이 다르면 빈 집합(T-106)", () => {
+  const set = transitCities({ format: "trip01-transit-index", version: 1, cities: ["Q2807", "Q8717", "", 7] });
+  assert.deepEqual([...set], ["Q2807", "Q8717"]); assert.ok(set.has("Q8717")); assert.ok(!set.has("Q5836"));
+  for (const bad of [null, undefined, {}, { format: "trip01-transit-index" }, { format: "other", cities: ["Q2807"] }, { format: "trip01-transit-index", cities: "Q2807" }]) assert.equal(transitCities(bad).size, 0);
+  // 저장소의 목록 파일: 형식이 맞고, 파일이 있는 세비야(도시 기록의 transit_feeds는 비어 있다)가 들어 있다
+  const repo = JSON.parse(readFileSync(new URL("../../data/transit/index.json", import.meta.url), "utf8"));
+  assert.ok(transitCities(repo).has("Q8717")); assert.equal(transitCities(repo).size, repo.cities.length);
 });
 test("cityLeg: 1.5km 이하는 도보 우선, 대안 2개, 택시 요금", () => {
   const near = { id: "n", lat: 40.4140, lon: -3.6950 };

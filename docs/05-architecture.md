@@ -44,7 +44,7 @@ Trip---01/                       앱 저장소 (공개, GitHub Pages)
 │  ├─ regions.json.gz cities.json.gz categories.json.gz attribution.json
 │  ├─ places_tier1.json.gz  places_tier2/<city_id>.json.gz
 │  ├─ travel/intercity.json.gz  travel/<city_id>.json.gz (도보 2km 쌍, 차량)
-│  ├─ transit/<city_id>.json.gz (노선·정류장 요약, 1회권 요금)
+│  ├─ transit/<city_id>.json.gz (노선·정류장 요약, 1회권 요금)  transit/index.json(파일이 있는 도시 목록)
 │  └─ descriptions/<shard>.json.gz (E5 생성본, 순서대로 채움)
 ├─ pipeline/                     Python. e1/ e3/ e5/ 와 tests/
 ├─ poc/                          2단계 PoC (유지)
