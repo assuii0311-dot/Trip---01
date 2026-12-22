@@ -344,7 +344,10 @@ test("generate: 예약 시각을 정한 장소는 시작 시각에 마감을 적
 // D-089(T-089): 날 고르기에 하루에 들어가는 양과 점수를 쓴다. 저녁은 18:00~22:00 범위에서 그날 일정과 가장 잘 맞는 자리에 둔다
 // 고정 입력 madrid12·barcelona20: 실제 데이터의 추천 목록과 E2 인기 점수. 중립 검증(2026-12-13)에서 하루가 비는데 대표 명소가 빠진 입력이다
 const fxOf = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), "utf8"));
-const legT = (a, b) => cityLeg(a, b, {}).best; // 앱과 같은 E3 도시 안 이동(걷기·대중교통 색인 없이: 1.5km까지 걷기, 그 위는 택시 추정)
+// E3 도시 안 이동(걷기·대중교통 색인 없이: 걷는 길 1.5km까지 걷기, 그 위는 택시 추정). 이동 시간은 E4의 입력이라 고정 입력과 함께 묶어 둔다:
+// 아래 고정 출력은 도보 한계가 1.5km일 때(D-023) 만든 것이고, 앱의 한계는 2.5km로 올랐다(D-103, E3 4절 7항. 한계 자체는 e3.test.js가 본다)
+const FX_WALK_M = 1500;
+const legT = (a, b) => { const o = cityLeg(a, b, {}).options; return o[0].m <= FX_WALK_M ? o[0] : [...o].sort((x, y) => x.min - y.min)[0]; };
 const dayList = (fx) => Array.from({ length: fx.days }, (_, i) => ({ date: `2027-05-${String(i + 1).padStart(2, "0")}`, cityId: fx.cityId, origin: fx.origin }));
 const gen89 = (fx, extra = {}) => { const all = new Map(fx.places.map((p) => [p.id, p])); return { all, r: generate({ days: dayList(fx), placesByCity: { [fx.cityId]: fx.places, __all: all }, travelFor: () => legT, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", scoreOf: (p) => p.score, ...extra }) }; };
 const dinners = (d) => d.items.filter((i) => i.kind === "meal" && i.meal === "dinner"); // 저녁 칸(저녁이 된 식당은 세지 않는다, D-100)

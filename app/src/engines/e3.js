@@ -3,7 +3,8 @@ import { hav } from "../data/places.js";
 
 export const PARAMS = {
   walkSpeedKmh: 4.5, walkDetour: 1.24, carDetour: 1.27, cityCarKmh: 22, // 도시 안 차량 속도는 사전 계산 표본 중앙값으로 바꾼다(미측정. 추정 22km/h)
-  walkCorrection: 1.12, carCorrection: 1.23, walkPreferM: 1500, // D-025 (c)(e)
+  walkCorrection: 1.12, carCorrection: 1.23, // D-025 (c)
+  walkPreferM: 2500, // 도시 안 구간의 도보 한계(4절 7항): 걷는 길이 이 값 이하면 도보가 최적안. 처음 값 1500(D-023 (e))을 2500으로 올림(D-103, 추정)
   stopRadiusM: 400, waitMin: { 1: 5, 0: 6, 3: 8, 2: 8, 7: 6 }, speedKmh: { 1: 30, 0: 18, 3: 14, 2: 40, 7: 12 }, transferMin: 6, // D-025 (d)
   taxiWaitMin: 2, flightKmh: 700, flightProcMin: 120, ferryKmh: 35, ferryProcMin: 60, // D-025 (f)
   // 도시 간 수단 판정(4절 6·7항, D-097. 250km와 80km/h는 전부터 쓰던 값, 나머지는 추정): 본토 구간의 비행기는 직선 250km 초과일 때만, 공항은 연 이용객 10만 명 이상,
@@ -115,7 +116,7 @@ export function gmapsCityQuery(c) {
 /** 도시 간 이동의 실제 시간표 확인 링크(D-058, D-060). 이름으로 넘겨 구글맵에 도시 이름으로 뜨게 한다 */
 export function gmapsTransitCities(a, b) { return `https://www.google.com/maps/dir/?api=1&origin=${gmapsCityQuery(a)}&destination=${gmapsCityQuery(b)}&travelmode=transit`; }
 
-/** 도시 안 구간의 수단별 선택지와 최적안(E3 4절 7항) */
+/** 도시 안 구간의 수단별 선택지와 최적안(E3 4절 7항): 걷는 길이 도보 한계(walkPreferM, D-103) 이하면 도보, 넘으면 가장 빠른 수단. 대안은 나머지 가운데 시간 순 2개 */
 export function cityLeg(a, b, { intra, tidx, taxi, island } = {}) {
   const w = walkTime(a, b, intra);
   const options = [{ mode: "walk", min: w.min, m: w.m, confidence: w.confidence }];
