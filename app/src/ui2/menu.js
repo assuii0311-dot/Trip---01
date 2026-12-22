@@ -8,10 +8,20 @@
 import { html, useEffect, useRef, useState } from "../lib.js";
 import { Fold, Tag } from "./components.js";
 import { Icon } from "./icons.js";
-import { GROUP_INFO, menuGroups, menuAccess, roleText, proposalNote, syncStatus, shareUrl, dataDate, sourceRows, v1CityName, exportView, limitText, MYMAPS_NOTE, dayLinkRows, proposalRows, noteRows, subError, repoButtons, versionView, rateText, resultText, APP_NAME, ROLE_HELP } from "./menumodel.js";
+import { GROUP_INFO, menuGroups, menuAccess, roleText, proposalNote, syncStatus, shareUrl, dataDate, sourceRows, v1CityName, exportView, limitText, MYMAPS_NOTE, dayLinkRows, sheetDoc, proposalRows, noteRows, subError, repoButtons, versionView, rateText, resultText, APP_NAME, ROLE_HELP } from "./menumodel.js";
 import { exportPlanJson, importPlanJson, fileName } from "../engines/export.js";
 import { placeName } from "../data/places.js";
 import { destName } from "../data/dest.js";
+import { copySheet } from "./sheetdoc.js";
+
+/**
+ * 일정표에 보일 값(T-111, D-104. menumodel.sheetDoc)을 지금 계획으로 만든다. 일정이 없으면 null. 메뉴의 "글로 복사"와 일정표 화면(app2.js)이 같이 쓴다.
+ * t: controller, data: 기준 데이터(출처 표기)
+ */
+export function sheetDocOf(t, data) {
+  const cityName = (id) => { const c = t.cityById(id); return c ? destName(c) : id; };
+  return sheetDoc({ plan: t.plan, getPlace: t.getPlace, cityName, cityOf: t.cityById, sources: sourceRows(data && data.attribution).map((s) => s.text || s.name).filter(Boolean) });
+}
 
 /** 파일 내려받기(1판 S7 download에서 복사): 기기 안에서 만든 글을 파일로 저장한다(외부 요청 없음) */
 function download(name, text, type) {
@@ -34,7 +44,7 @@ const Msg = ({ msg }) => (msg ? (msg.ok ? html`<p class="u2-mnote" role="status"
 /**
  * 메뉴 시트. t: controller, data: 기준 데이터(출처 표기, 도시), open: 펼친 묶음 키(없으면 null), setOpen, ask: 확인 시트, headRef: 제목(열릴 때 초점)
  */
-export function MenuPanel({ t, data, open, setOpen, ask, headRef, onClose = null }) {
+export function MenuPanel({ t, data, open, setOpen, ask, headRef, onClose = null, onSheet = null }) {
   const st = t.sync || {};
   const role = t.role, connected = !!st.connected;
   const acc = menuAccess({ role, connected });
@@ -88,7 +98,7 @@ export function MenuPanel({ t, data, open, setOpen, ask, headRef, onClose = null
         <${Icon} name="chevDown" cls="u2-mg-chev" size=${18} />
       </button>
       <${Fold} open=${open === k} cls="u2-ex u2-mgfold"><div class="u2-mg-body" id=${"u2-mg-" + k}>
-        ${k === "share" ? html`<${ShareBody} t=${t} data=${data} acc=${acc} setOpen=${setOpen} />`
+        ${k === "share" ? html`<${ShareBody} t=${t} data=${data} acc=${acc} setOpen=${setOpen} onSheet=${onSheet} />`
           : k === "repo" ? html`<${RepoBody} t=${t} acc=${acc} ask=${ask} />`
           : k === "subs" ? html`<${SubsBody} t=${t} />`
           : k === "data" ? html`<${DataBody} data=${data} e5Index=${t.e5Index} />`
@@ -99,19 +109,28 @@ export function MenuPanel({ t, data, open, setOpen, ask, headRef, onClose = null
 }
 
 // ── 공유(1판 S7) ──
-function ShareBody({ t, data, acc, setOpen }) {
+function ShareBody({ t, data, acc, setOpen, onSheet = null }) {
   const plan = t.plan;
   const [scope, setScope] = useState("itinerary");
   const [copy, setCopy] = useState(null);
+  const [sheetMsg, setSheetMsg] = useState(null); // 일정표 글 복사의 결과
+  const hasItin = !!(plan.itinerary && (plan.itinerary.days || []).length);
+  const catName = (id) => ((data.categories || []).find((c) => c.id === id) || {}).ko || id; // 내보내는 파일의 설명 칸에 쓰는 범주 이름(D-104)
+  const period = plan.trip || {}; // KML·CSV 파일 이름에 넣는 여행 기간(D-104)
   const file = useRun();
   const url = shareUrl(t.cfg, typeof location !== "undefined" ? location : null);
   const cityName = v1CityName(data.cities);
-  const ex = exportView({ plan, getPlace: t.getPlace, cityName, scope });
+  const ex = exportView({ plan, getPlace: t.getPlace, cityName, catName, scope });
   const lim = limitText(ex.lim);
   const days = dayLinkRows({ plan, getPlace: t.getPlace, cityName: (id) => { const c = t.cityById(id); return c ? destName(c) : id; } });
   const doCopy = async () => {
     try { await navigator.clipboard.writeText(url); setCopy({ ok: true, text: "링크를 복사했습니다." }); }
     catch { setCopy({ ok: false, text: "복사하지 못했습니다. 위 칸의 링크를 직접 골라 복사하세요." }); }
+  };
+  /** 일정표를 글로 복사(D-104). 복사하지 못하면 일정표 화면에서 글을 골라 복사하게 알린다 */
+  const doCopySheet = async () => {
+    const doc = sheetDocOf(t, data);
+    setSheetMsg(doc && (await copySheet(doc)) ? { ok: true, text: "일정표를 글로 복사했습니다. 메신저에 붙여 넣으세요." } : { ok: false, text: "복사하지 못했습니다. \"일정표 보기\"를 열어 글을 직접 골라 복사하세요." });
   };
   /** 계획 파일 가져오기(1판 S7 onFile): 형식을 검사하고 지금 계획을 바꾼다. 2판: 되돌리기 알림 */
   const onFile = async (e) => {
@@ -125,6 +144,14 @@ function ShareBody({ t, data, acc, setOpen }) {
     input.value = "";
   };
   return html`
+    <h3 class="u2-mh3">일정표</h3>
+    <p class="u2-mnote">${hasItin ? "날짜별 시각, 이동, 영업시간, 구글맵 링크를 한 장에 모읍니다. 인쇄하거나 PDF로 저장하고, 글로 복사해 메신저에 붙일 수 있습니다." : "일정을 만들면 일정표를 내보낼 수 있습니다."}</p>
+    <div class="u2-mbtns">
+      <button type="button" class="u2-btn is-quiet is-sm" disabled=${!hasItin || !onSheet} onClick=${onSheet}><${Icon} name="calendar" size=${16} />일정표 보기</button>
+      <button type="button" class="u2-btn is-quiet is-sm" disabled=${!hasItin} onClick=${doCopySheet}><${Icon} name="link" size=${16} />글로 복사</button>
+    </div>
+    <${Msg} msg=${sheetMsg} />
+
     <h3 class="u2-mh3">공유 링크</h3>
     ${url ? html`<p class="u2-mnote">받는 사람은 이 링크를 열고 Key를 따로 입력합니다. Key는 링크에 넣지 않습니다.</p>
       <div class="u2-linkrow"><input class="u2-input u2-linkin" readonly value=${url} aria-label="공유 링크" onFocus=${(e) => e.currentTarget.select()} />
@@ -144,13 +171,13 @@ function ShareBody({ t, data, acc, setOpen }) {
     <p class="u2-mnote">${MYMAPS_NOTE}</p>
     <p class=${"u2-mlim" + (lim.ok ? "" : " is-warn")}><${Icon} name=${lim.ok ? "check" : "alert"} size=${15} />${lim.text}</p>
     <div class="u2-mbtns">
-      <button type="button" class="u2-btn is-quiet is-sm" disabled=${!ex.places.length || !ex.lim.kmlOk} onClick=${() => download(fileName("kml"), ex.kml, "application/vnd.google-earth.kml+xml")}><${Icon} name="download" size=${16} />KML 내려받기</button>
-      <button type="button" class="u2-btn is-quiet is-sm" disabled=${!ex.places.length || !ex.lim.rowsOk} onClick=${() => download(fileName("csv"), ex.csv(), "text/csv")}><${Icon} name="download" size=${16} />CSV 내려받기</button>
+      <button type="button" class="u2-btn is-quiet is-sm" disabled=${!ex.places.length || !ex.lim.kmlOk} onClick=${() => download(fileName("kml", period), ex.kml, "application/vnd.google-earth.kml+xml")}><${Icon} name="download" size=${16} />KML 내려받기</button>
+      <button type="button" class="u2-btn is-quiet is-sm" disabled=${!ex.places.length || !ex.lim.rowsOk} onClick=${() => download(fileName("csv", period), ex.csv(), "text/csv")}><${Icon} name="download" size=${16} />CSV 내려받기</button>
     </div>
 
     <h3 class="u2-mh3">하루 경유지 링크</h3>
-    ${!plan.itinerary ? html`<p class="u2-mnote">일정을 만들면 날짜별 구글맵 경로 링크가 생깁니다. 경유지는 모바일 구글맵에 맞춰 3곳씩 나눕니다.</p>`
-      : html`<p class="u2-mnote">숙소(일정의 출발점)에서 그날 장소를 차례로 잇는 도보 경로입니다. 경유지는 3곳씩 나눕니다.</p>
+    ${!plan.itinerary ? html`<p class="u2-mnote">일정을 만들면 날짜별 구글맵 경로 링크가 생깁니다. 구간의 수단을 따르고 경유지는 모바일 구글맵에 맞춰 3곳까지 묶습니다.</p>`
+      : html`<p class="u2-mnote">숙소(일정의 출발점)에서 그날 장소를 차례로 잇는 구글맵 경로입니다. 구간의 수단(도보, 대중교통, 운전)을 따르고, 수단이 같은 구간은 경유지 3곳까지 묶습니다.</p>
         <ul class="u2-dlinks">${days.map((d) => html`<li key=${d.date}><p class="u2-dl-hd"><b>${d.n}일째</b> ${d.dateText} · ${d.city}</p>
           ${d.links.length === 0 ? html`<p class="u2-mnote">장소 없음</p>` : d.links.map((l) => html`<a class="u2-dlink" href=${l.url} target="_blank" rel="noopener" aria-label=${`${d.n}일째 ${l.label}: ${l.route}, 구글맵에서 열기`}>
             <span class="u2-dl-k">${l.label}</span><span class="u2-dl-r">${l.route}</span><${Icon} name="chevRight" size=${16} /></a>`)}</li>`)}</ul>`}

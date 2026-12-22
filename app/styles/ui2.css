@@ -1164,3 +1164,67 @@ a { color: #1E63D6; }
 @keyframes u2-slidel { from { opacity: 0; transform: translateX(32px); } }
 @keyframes u2-slider { from { opacity: 0; transform: translateX(-32px); } }
 @keyframes u2-twinkle { 0% { opacity: 0; transform: scale(0) rotate(-90deg); } 35% { opacity: 1; transform: scale(1.15) rotate(0); } 70% { opacity: 1; transform: scale(.9) rotate(12deg); } 100% { opacity: 0; transform: scale(.3) rotate(40deg); } }
+
+/* ── 일정표(T-111, D-104. 문서 03 4.6절, sheetdoc.js): 화면 전체를 덮는 일정표 한 장. 작은 시트(z 15)보다 위에 둔다 ── */
+.ui2 .u2-doc { position: absolute; inset: 0; z-index: 16; display: flex; flex-direction: column; background: var(--cream); color: var(--ink); outline: none; animation: u2-fade .25s ease-out both; }
+.ui2 .u2-doc-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: calc(8px + env(safe-area-inset-top, 0px)) var(--gut) 8px; border-bottom: 1px solid var(--line); }
+.ui2 .u2-doc-ttl { flex: 1 1 auto; min-width: 0; font-size: var(--fs-name); line-height: 24px; font-weight: 700; letter-spacing: -.01em; }
+/* 좁은 화면: 제목과 닫기가 첫 줄, 단추 둘이 둘째 줄. 600px부터 한 줄 */
+.ui2 .u2-doc-acts { order: 3; flex: 1 1 100%; display: flex; gap: 8px; }
+.ui2 .u2-doc-acts .u2-btn { flex: 1 1 0; min-width: 0; }
+@media (min-width: 600px) {
+  .ui2 .u2-doc-acts { order: 0; flex: none; }
+  .ui2 .u2-doc-acts .u2-btn { flex: none; }
+}
+.ui2 .u2-doc-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px var(--gut) calc(24px + env(safe-area-inset-bottom, 0px)); }
+.ui2 .u2-doc-msg { max-width: 720px; margin: 0 auto 8px; }
+.ui2 .u2-doc-raw { display: block; width: 100%; max-width: 720px; margin: 0 auto 12px; font-size: var(--fs-tag); font-weight: 400; line-height: 1.5; resize: vertical; }
+.ui2 .u2-doc-page { max-width: 720px; margin: 0 auto; padding: 20px 18px 22px; background: #fff; border: 1px solid var(--line); border-radius: var(--r-card); }
+.ui2 .u2-doc-h1 { font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: -.01em; }
+.ui2 .u2-doc-sub { margin-top: 2px; font-size: var(--fs-sub); line-height: 20px; color: var(--ink-2); }
+.ui2 .u2-doc-day { margin-top: 18px; padding-top: 14px; border-top: 1.5px solid var(--line-2); }
+.ui2 .u2-doc-h2 { font-size: var(--fs-name); line-height: 24px; font-weight: 700; }
+.ui2 .u2-doc-stat { font-size: var(--fs-tag); line-height: 20px; color: var(--ink-2); }
+.ui2 .u2-doc-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.ui2 .u2-doc-row { display: grid; grid-template-columns: 92px minmax(0, 1fr); column-gap: 10px; padding: 3px 0; }
+.ui2 .u2-doc-row.is-place, .ui2 .u2-doc-row.is-meal, .ui2 .u2-doc-row.is-move { padding: 7px 0; border-top: 1px dashed var(--line); }
+.ui2 .u2-doc-t { font-size: var(--fs-sub); line-height: 22px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--blue); }
+.ui2 .u2-doc-b { min-width: 0; font-size: var(--fs-sub); line-height: 22px; }
+.ui2 .u2-doc-row.is-leg .u2-doc-b, .ui2 .u2-doc-row.is-gap .u2-doc-b, .ui2 .u2-doc-row.is-start .u2-doc-b { font-size: var(--fs-tag); color: var(--ink-2); }
+.ui2 .u2-doc-row .u2-tag { margin-left: 4px; }
+.ui2 .u2-doc-nm { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; font-size: var(--fs-body); line-height: 22px; }
+.ui2 .u2-doc-no { flex: none; align-self: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: var(--blue); color: var(--on-blue); font-size: var(--fs-label); line-height: 20px; font-weight: 700; text-align: center; }
+.ui2 .u2-doc-lo { font-size: var(--fs-tag); color: var(--ink-2); }
+.ui2 .u2-doc-dw { display: block; font-size: var(--fs-tag); line-height: 18px; font-weight: 400; color: var(--ink-2); }
+.ui2 .u2-doc-mk { font-size: var(--fs-tag); line-height: 20px; font-weight: 700; color: var(--gold-ink); }
+.ui2 .u2-doc-x { font-size: var(--fs-tag); line-height: 20px; color: var(--ink-2); }
+.ui2 .u2-doc-ck { display: flex; align-items: flex-start; gap: 4px; font-size: var(--fs-tag); line-height: 20px; color: var(--warn); }
+.ui2 .u2-doc-ck .u2-ic { flex: none; margin-top: 3px; }
+.ui2 .u2-doc-links { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: var(--fs-tag); line-height: 20px; }
+.ui2 .u2-doc-links span { color: var(--ink-2); font-weight: 700; }
+.ui2 .u2-doc-links a, .ui2 .u2-doc-x a { min-height: 24px; display: inline-flex; align-items: center; }
+.ui2 .u2-doc-foot { margin-top: 18px; padding-top: 12px; border-top: 1.5px solid var(--line-2); font-size: var(--fs-label); line-height: 1.6; color: var(--ink-2); }
+.ui2 .u2-doc-foot p + p { margin-top: 4px; }
+.ui2 .u2-doc-out { font-size: var(--fs-tag); color: var(--ink); }
+
+/* 일정표 인쇄(D-104): 일정표 화면이 열려 있을 때만(<html class="is-docprint">, sheetdoc.js) 일정표 말고는 모두 숨기고 흰 바탕 검은 글자로 찍는다.
+   앱 틀은 화면에 붙어 있어(position: fixed, 높이 100%) 그대로 두면 첫 쪽만 나온다. 틀과 일정표를 보통 흐름으로 풀어 여러 쪽으로 나뉘게 한다 */
+@page { margin: 14mm 12mm; }
+@media print {
+  html.is-docprint, html.is-docprint body, html.is-docprint #app { height: auto !important; overflow: visible !important; background: #fff !important; display: block !important; }
+  html.is-docprint .ui2 { position: static !important; inset: auto !important; height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  html.is-docprint .ui2 > :not(.u2-doc) { display: none !important; }
+  html.is-docprint .ui2 .u2-doc { position: static !important; display: block !important; background: #fff !important; animation: none !important; }
+  html.is-docprint .ui2 .u2-doc-bar, html.is-docprint .ui2 .u2-doc-msg, html.is-docprint .ui2 .u2-doc-raw { display: none !important; }
+  html.is-docprint .ui2 .u2-doc-scroll { overflow: visible !important; padding: 0 !important; }
+  html.is-docprint .ui2 .u2-doc-page { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; }
+  html.is-docprint .ui2 .u2-doc-page, html.is-docprint .ui2 .u2-doc-page * { color: #000 !important; }
+  html.is-docprint .ui2 .u2-doc-no { background: #fff !important; box-shadow: inset 0 0 0 1.2px #000; }
+  html.is-docprint .ui2 .u2-tag { background: #fff !important; box-shadow: inset 0 0 0 1px #666; }
+  html.is-docprint .ui2 .u2-doc-day, html.is-docprint .ui2 .u2-doc-foot { border-top-color: #000; }
+  html.is-docprint .ui2 .u2-doc-row.is-place, html.is-docprint .ui2 .u2-doc-row.is-meal, html.is-docprint .ui2 .u2-doc-row.is-move, html.is-docprint .ui2 .u2-doc-links { border-top-color: #999; }
+  /* 장소 한 곳·끼니 칸·도시 사이 이동은 쪽 사이에서 갈리지 않게, 날 머리와 이동 줄은 다음 줄과 떨어지지 않게 한다 */
+  html.is-docprint .ui2 .u2-doc-row.is-place, html.is-docprint .ui2 .u2-doc-row.is-meal, html.is-docprint .ui2 .u2-doc-row.is-move, html.is-docprint .ui2 .u2-doc-foot { break-inside: avoid; page-break-inside: avoid; }
+  html.is-docprint .ui2 .u2-doc-h2, html.is-docprint .ui2 .u2-doc-stat, html.is-docprint .ui2 .u2-doc-row.is-leg, html.is-docprint .ui2 .u2-doc-row.is-start, html.is-docprint .ui2 .u2-doc-row.is-gap { break-after: avoid; page-break-after: avoid; }
+  html.is-docprint .ui2 .u2-doc a { text-decoration: underline; }
+}

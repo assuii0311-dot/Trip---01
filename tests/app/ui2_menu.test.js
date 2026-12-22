@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GROUP_INFO, menuGroups, roleText, menuAccess, proposalNote, syncStatus, shareUrl, dataDate, stampText, sourceRows, v1CityName, exportView, limitText, MYMAPS_NOTE, dayLinkRows, proposalRows, noteRows, subError, repoButtons, versionView, rateText, resultText, APP_NAME, ROLE_HELP, DEV_TEXT } from "../../app/src/ui2/menumodel.js";
-import { toKML, toCSV } from "../../app/src/engines/export.js";
+import { GROUP_INFO, menuGroups, roleText, menuAccess, proposalNote, syncStatus, shareUrl, dataDate, stampText, sourceRows, v1CityName, exportView, limitText, MYMAPS_NOTE, dayLinkRows, CSV_COLS, dayHoursText, sheetDoc, SHEET_NOTES, proposalRows, noteRows, subError, repoButtons, versionView, rateText, resultText, APP_NAME, ROLE_HELP, DEV_TEXT } from "../../app/src/ui2/menumodel.js";
+import { toKML, toCSV, sheetText } from "../../app/src/engines/export.js";
 import { makeProposal, decideProposal } from "../../app/src/engines/e7/proposals.js";
 import { GitHubError } from "../../app/src/engines/e7/github.js";
 
@@ -93,7 +93,7 @@ test("메뉴: 데이터 기준일, 시각 표기(24시간제), 출처 표기 전
   assert.deepEqual(sourceRows(null), []);
 });
 
-test("메뉴: 구글맵 파일(KML·CSV)은 1판과 같은 내용, 범위와 한도", () => {
+test("메뉴: 구글맵 파일(KML·CSV)의 내용, 범위와 한도. CSV에는 일정 열이 붙는다(D-104)", () => {
   const cityName = v1CityName(CITIES);
   assert.equal(cityName("Q2807"), "마드리드"); assert.equal(cityName("Q5836"), "Toledo"); assert.equal(cityName("Q9"), "Q9"); // 1판: ko → en → es
   const ex = exportView({ plan: PLAN, getPlace, cityName, scope: "itinerary" });
@@ -102,13 +102,23 @@ test("메뉴: 구글맵 파일(KML·CSV)은 1판과 같은 내용, 범위와 한
   const v1desc = { Q160112: "museum / 마드리드 / 2027-05-01", Q427163: "square / 마드리드 / 2027-05-01", Q171517: "heritage / 마드리드 / 2027-05-01", Q5836x: "religious / Toledo / 2027-05-02" };
   const places = ["Q160112", "Q427163", "Q171517", "Q5836x"].map(getPlace);
   assert.equal(ex.kml, toKML(places, { name: "Trip01 2027-05-01", descOf: (p) => v1desc[p.id] }));
-  assert.equal(ex.csv(), toCSV(places, { descOf: (p) => v1desc[p.id] }));
+  // CSV: 앞의 네 열은 1판과 같고 그 뒤에 날짜·순서·시작·끝·이동 수단(D-104). 이 고정 입력의 일정에는 시각과 이동이 없어 그 칸은 비어 있다
+  assert.deepEqual(CSV_COLS, ["날짜", "순서", "시작", "끝", "이동 수단"]);
+  const csv = ex.csv().trim().split("\n"), v1csv = toCSV(places, { descOf: (p) => v1desc[p.id] }).trim().split("\n");
+  assert.equal(csv[0], "name,description,latitude,longitude,날짜,순서,시작,끝,이동 수단");
+  assert.deepEqual(csv.slice(1), [`${v1csv[1]},2027-05-01,1,,,`, `${v1csv[2]},2027-05-01,2,,,`, `${v1csv[3]},2027-05-01,3,,,`, `${v1csv[4]},2027-05-02,1,,,`]);
+  // 범주 이름을 주면 설명 칸의 범주가 한국어다(KML과 CSV가 같은 설명을 쓴다). 이름을 모르는 범주는 ID 그대로
+  const catName = (id) => ({ museum: "박물관·미술관", square: "광장·거리", heritage: "역사 유적" })[id] || id;
+  const ko = exportView({ plan: PLAN, getPlace, cityName, catName, scope: "itinerary" });
+  assert.match(ko.csv(), /^프라도 미술관,박물관·미술관 \/ 마드리드 \/ 2027-05-01,/m); assert.match(ko.csv(), /^톨레도 대성당,religious \/ Toledo \/ 2027-05-02,/m);
+  assert.ok(ko.kml.includes("<description>박물관·미술관 / 마드리드 / 2027-05-01</description>"));
   assert.deepEqual({ rows: ex.lim.rows, rowsOk: ex.lim.rowsOk, kmlOk: ex.lim.kmlOk }, { rows: 4, rowsOk: true, kmlOk: true });
   // 고른 장소 전체: 일정에 없는 장소도 들고, 날짜가 있는 장소는 날짜가 붙는다(1판과 같다)
   const plan2 = { ...PLAN, selection: [...PLAN.selection, "Q999"], itinerary: { days: [PLAN.itinerary.days[0]] } };
   const sel = exportView({ plan: plan2, getPlace, cityName, scope: "selection" });
   assert.equal(sel.places.length, 4); assert.match(sel.csv(), /Catedral de Toledo|톨레도 대성당/);
   assert.match(sel.csv(), /religious \/ Toledo\n|religious \/ Toledo,/);
+  assert.match(sel.csv(), /^톨레도 대성당,religious \/ Toledo,39\.856944,-4\.023889,,,,,$/m); // 일정에 없는 장소의 일정 칸은 빈칸
   // 일정이 없으면 "일정 장소"를 골라도 고른 장소 전체
   const none = exportView({ plan: { ...PLAN, itinerary: null }, getPlace, cityName, scope: "itinerary" });
   assert.equal(none.dayCount, 0); assert.equal(none.places.length, 4);
@@ -127,6 +137,122 @@ test("메뉴: 하루 경유지 링크(숙소에서 출발, 경유지 3곳씩, 1�
   assert.match(rows[0].links[0].url, /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&origin=40\.417256,-3\.704452&destination=40\.416740,-3\.713622&waypoints=.+&travelmode=walking$/);
   assert.deepEqual(rows[1].links, []); // 숙소(출발점)가 없고 장소가 하나면 경로가 없다(1판: "장소 없음")
   assert.deepEqual(dayLinkRows({ plan: { ...PLAN, itinerary: null }, getPlace }), []);
+});
+
+// ── 일정표(T-111, D-104. docs/03-screen-flow.md 4.6절) ──
+// 고정 입력: 시각과 이동이 든 이틀 일정. 5/1(토) 마드리드, 5/2(일)은 톨레도로 옮기는 날. 영업시간 글은 OSM opening_hours 꼴
+const PLACES_T = {
+  ...PLACES,
+  Q160112: { ...PLACES.Q160112, hrs: "Mo-Sa 10:00-20:00; Su,PH 10:00-19:00" },
+  Q171517: { ...PLACES.Q171517, hrs: "미사 시간에는 관람할 수 없음" },
+  R1: { id: "R1", city: "Q2807", cat: ["restaurant"], lat: 40.4142, lon: -3.7081, n: { ko: "보틴 (식당)", local: "Sobrino de Botín" }, ver: false },
+  Q5836x: { ...PLACES.Q5836x, hrs: "Tu-Su 10:00-18:00; Mo off" },
+  Q460889: { id: "Q460889", city: "Q2807", cat: ["museum"], lat: 40.408, lon: -3.694, n: { ko: "소피아 왕비 미술관", local: "Museo Reina Sofía" } },
+};
+const getPlaceT = (id) => PLACES_T[id];
+const PLAN_T = {
+  trip: { start: "2027-05-01", end: "2027-05-02", people: 2, cities: ["Q2807", "Q5836"] },
+  selection: ["Q160112", "R1", "Q171517", "Q5836x", "Q460889"], days: {}, lodging: {}, custom: {},
+  fixed: { R1: "13:00" }, reservations: { R1: "required", Q160112: "recommended", Q171517: "none" },
+  itinerary: { overflow: [{ id: "Q460889", reason: "시간 부족" }], days: [
+    { date: "2027-05-01", cityId: "Q2807", origin: { lat: 40.417256, lon: -3.704452, name: "솔" }, summary: { places: 3, travelMin: 62, start: 540, end: 1260 }, items: [
+      { kind: "place", id: "Q160112", start: 558, end: 738, dwell: 180, travel: { mode: "walk", min: 18, m: 1331, confidence: "estimate" }, flag: null },
+      { kind: "place", id: "R1", start: 780, end: 870, dwell: 90, travel: { mode: "walk", min: 27, m: 2011, confidence: "computed" }, flag: "no_hours", meal: "lunch" },
+      { kind: "place", id: "Q171517", start: 932, end: 1022, dwell: 90, travel: { mode: "taxi", min: 17, m: 5330, confidence: "estimate" }, flag: null },
+      { kind: "meal", meal: "dinner", start: 1170, end: 1260 },
+    ] },
+    { date: "2027-05-02", cityId: "Q5836", origin: { lat: 39.8581, lon: -4.0226, name: "톨레도" }, move: { start: 540, end: 630, mode: "train", min: 30, allow: 60 }, intercity: { from: "Q2807", to: "Q5836" },
+      summary: { places: 1, travelMin: 20, start: 630, end: 740 }, items: [{ kind: "place", id: "Q5836x", start: 650, end: 740, dwell: 90, travel: { mode: "walk", min: 20, m: 1500, confidence: "computed" }, flag: null }] },
+  ] },
+};
+const cityKo = (id) => ({ Q2807: "마드리드", Q5836: "톨레도" })[id] || id;
+const cityOf = (id) => CITIES.find((c) => c.id === id) || null;
+
+test("일정표: 그날 영업시간 한 줄(D-104). 읽은 값, 휴무, 계절 표시, 읽지 못한 글은 원문 60자, 글이 없으면 정보 없음", () => {
+  assert.equal(dayHoursText({ hrs: "Mo-Sa 10:00-20:00; Su,PH 10:00-19:00" }, "2027-05-01"), "그날 영업 10:00~20:00"); // 토
+  assert.equal(dayHoursText({ hrs: "Mo-Sa 10:00-20:00; Su,PH 10:00-19:00" }, "2027-05-02"), "그날 영업 10:00~19:00"); // 일
+  assert.equal(dayHoursText({ hrs: "Tu-Su 10:00-18:00" }, "2027-05-03"), "그날 휴무로 읽힘"); // 월: 요일을 적은 글에 없는 요일
+  assert.equal(dayHoursText({ hrs: "Mo-Su 13:00-16:00,20:00-23:30" }, "2027-05-01"), "그날 영업 13:00~16:00, 20:00~23:30");
+  assert.equal(dayHoursText({ hrs: "summer: 10:00-21:00; winter: 10:00-18:00" }, "2027-05-01"), "그날 영업 10:00~18:00 (계절에 따라 다름)");
+  assert.equal(dayHoursText({ hrs: "미사 시간에는 관람할 수 없음" }, "2027-05-01"), "영업시간(원문) 미사 시간에는 관람할 수 없음");
+  assert.equal(dayHoursText({ hrs: "가".repeat(61) }, "2027-05-01"), `영업시간(원문) ${"가".repeat(60)}…`);
+  assert.equal(dayHoursText({ hrs: "가".repeat(60) }, "2027-05-01"), `영업시간(원문) ${"가".repeat(60)}`);
+  assert.equal(dayHoursText({ hrs: "  " }, "2027-05-01"), "영업시간 정보 없음"); assert.equal(dayHoursText({}, "2027-05-01"), "영업시간 정보 없음"); assert.equal(dayHoursText(null, null), "영업시간 정보 없음");
+});
+
+test("일정표: 날 머리와 시간 순서의 줄(출발, 이동, 장소, 빈 시간, 끼니 칸, 도시 사이 이동), 표시와 링크(D-104)", () => {
+  const doc = sheetDoc({ plan: PLAN_T, getPlace: getPlaceT, cityName: cityKo, cityOf, sources: ["© OpenStreetMap contributors", "Wikidata"] });
+  assert.equal(doc.title, "마드리드 외 1곳 · 2일");
+  assert.equal(doc.sub, "5월 1일(토) – 2일(일) · 2027년 · 1박 2일 · 2명 · 도시 2곳");
+  assert.deepEqual(doc.days.map((d) => [d.n, d.date, d.head, d.stat]), [
+    [1, "2027-05-01", "1일째 · 5월 1일(토) · 마드리드", "09:00–21:00 · 장소 3곳 · 이동 1시간 2분"],
+    [2, "2027-05-02", "2일째 · 5월 2일(일) · 톨레도", "09:00–12:20 · 장소 1곳 · 이동 20분"], // 이동일의 시작은 이동 블록의 출발 시각
+  ]);
+  const r = doc.days[0].rows;
+  assert.deepEqual(r.map((x) => x.type), ["start", "leg", "place", "leg", "gap", "place", "leg", "gap", "place", "gap", "meal"]);
+  assert.deepEqual(r[0], { type: "start", time: "09:00", text: "솔에서 출발" });
+  assert.deepEqual(r[1], { type: "leg", text: "도보 18분 · 1.3km", tag: "추정" });
+  assert.deepEqual(r[2], { type: "place", no: 1, id: "Q160112", time: "09:18–12:18", name: "프라도 미술관", local: "Museo del Prado", dwell: "3시간", marks: ["예약 권장"],
+    hours: "그날 영업 10:00~20:00", checks: [], link: "https://www.google.com/maps/search/?api=1&query=Museo%20del%20Prado%2C%20Madrid" });
+  assert.deepEqual(r[3], { type: "leg", text: "도보 27분 · 2.0km", tag: "계산" });
+  assert.deepEqual(r[4], { type: "gap", text: "빈 시간 15분" }); // 12:18에 떠나 12:45 도착, 예약 시각 13:00까지. 15분부터 적는다(하루 화면과 같은 기준)
+  // 끼니가 된 식당: 끼니 표시, 예약 시각, 예약 필요. 이름 끝의 괄호는 뗀다. 확인 필요 이유(영업시간, 검증)
+  assert.deepEqual({ ...r[5], link: null }, { type: "place", no: 2, id: "R1", time: "13:00–14:30", name: "보틴", local: "Sobrino de Botín", dwell: "1시간 30분", marks: ["점심 식사", "예약 13:00", "예약 필요"],
+    hours: "영업시간 정보 없음", checks: ["영업시간 정보 없음", "검증되지 않은 장소"], link: null });
+  assert.equal(r[5].link, "https://www.google.com/maps/search/?api=1&query=Sobrino%20de%20Bot%C3%ADn%2C%20Madrid");
+  assert.deepEqual(r[6], { type: "leg", text: "택시 17분 · 5.3km", tag: "추정" });
+  assert.deepEqual(r[7], { type: "gap", text: "빈 시간 45분" }); // 14:30 + 17분 = 14:47, 15:32 시작
+  assert.equal(r[8].name, "마드리드 왕궁"); assert.equal(r[8].hours, "영업시간(원문) 미사 시간에는 관람할 수 없음"); assert.deepEqual(r[8].marks, []); // 예약 "불필요"는 적지 않는다
+  assert.equal(r[8].link, "https://www.google.com/maps/search/?api=1&query=Palacio%20Real%20de%20Madrid"); // 이름에 도시가 들어 있으면 도시를 다시 붙이지 않는다
+  assert.deepEqual(r[9], { type: "gap", text: "빈 시간 2시간 28분" }); // 17:02에 끝나 저녁 칸 19:30까지
+  assert.deepEqual(r[10], { type: "meal", time: "19:30–21:00", text: "저녁", note: "장소는 정하지 않음" });
+  // 그날의 구글맵 경로 링크: 수단을 따른다(도보 두 구간을 묶고 택시 구간은 따로)
+  assert.deepEqual(doc.days[0].links.map((l) => [l.label, l.mode, l.route]), [["구간 1 · 도보", "도보", "솔 → 프라도 미술관 → 보틴 (식당)"], ["구간 2 · 택시", "택시", "보틴 (식당) → 마드리드 왕궁"]]);
+  assert.ok(doc.days[0].links[0].url.endsWith("&travelmode=walking")); assert.ok(doc.days[0].links[1].url.endsWith("&travelmode=driving"));
+  // 이동일: 맨 앞에 도시 사이 이동, 그 뒤 도착한 도시의 출발 줄
+  const m = doc.days[1].rows;
+  assert.deepEqual(m.map((x) => x.type), ["move", "start", "leg", "place"]);
+  assert.deepEqual(m[0], { type: "move", time: "09:00–10:30", text: "마드리드 → 톨레도", note: "기차 30분 + 역을 오가는 여유 1시간", tag: "추정" });
+  assert.deepEqual(m[1], { type: "start", time: "10:30", text: "톨레도에서 출발" });
+  assert.equal(m[3].hours, "그날 영업 10:00~18:00"); assert.equal(m[3].link, "https://www.google.com/maps/search/?api=1&query=Catedral%20de%20Toledo");
+  assert.equal(doc.out, "일정에 넣지 못한 곳 1곳: 소피아 왕비 미술관");
+  assert.equal(doc.notes, SHEET_NOTES); assert.equal(doc.notes.length, 2); assert.match(doc.notes[0], /실제 시간표가 아닙니다/); assert.match(doc.notes[1], /영업시간은 참고값/);
+  assert.equal(doc.sources, "출처: © OpenStreetMap contributors · Wikidata");
+  // 글로 옮기면 같은 내용이 그대로 든다(export.js sheetText)
+  const text = sheetText(doc);
+  for (const line of ["■ 1일째 · 5월 1일(토) · 마드리드", "09:00 솔에서 출발", "  ↓ 도보 18분 · 1.3km (추정)", "1. 09:18–12:18 프라도 미술관 (Museo del Prado) · 3시간", "   점심 식사 · 예약 13:00 · 예약 필요",
+    "   확인 필요: 영업시간 정보 없음, 검증되지 않은 장소", "  빈 시간 45분", "19:30–21:00 저녁 (장소는 정하지 않음)", "09:00–10:30 마드리드 → 톨레도 · 기차 30분 + 역을 오가는 여유 1시간 (추정)", "일정에 넣지 못한 곳 1곳: 소피아 왕비 미술관"])
+    assert.ok(text.split("\n").includes(line), line);
+  assert.ok(!text.includes("travelmode")); // 날의 경로 링크는 글에 넣지 않는다
+});
+
+test("일정표: 일정이 없으면 없다. 시각이 없는 일정·읽지 못한 장소·붙인 여행 이름도 다룬다(D-104)", () => {
+  assert.equal(sheetDoc({ plan: { ...PLAN_T, itinerary: null }, getPlace: getPlaceT }), null);
+  assert.equal(sheetDoc({ plan: { ...PLAN_T, itinerary: { days: [] } }, getPlace: getPlaceT }), null);
+  // 장소가 없는 날은 "장소 없음", 넣지 못한 곳과 출처가 없으면 빈 글
+  const empty = sheetDoc({ plan: { ...PLAN_T, trip: { ...PLAN_T.trip, name: "  봄 여행 " }, itinerary: { days: [{ date: "2027-05-01", cityId: "Q2807", origin: null, items: [] }] } }, getPlace: getPlaceT, cityName: cityKo });
+  assert.equal(empty.title, "봄 여행"); assert.deepEqual(empty.days[0].rows, []); assert.equal(empty.days[0].stat, "장소 없음"); assert.deepEqual(empty.days[0].links, []);
+  assert.equal(empty.out, ""); assert.equal(empty.sources, "");
+  // 장소가 없는 이동일에도 도시 사이 이동은 적는다(차량은 오가는 여유가 없다)
+  const moveOnly = sheetDoc({ plan: { ...PLAN_T, itinerary: { days: [{ date: "2027-05-02", cityId: "Q5836", origin: null, move: { start: 540, end: 604, mode: "car", min: 64, allow: 0 }, intercity: { from: "Q2807", to: "Q5836" }, items: [] }] } }, getPlace: getPlaceT, cityName: cityKo });
+  assert.deepEqual(moveOnly.days[0].rows, [{ type: "move", time: "09:00–10:04", text: "마드리드 → 톨레도", note: "차량 1시간 4분", tag: "추정" }]);
+  assert.equal(moveOnly.days[0].stat, "장소 없음");
+  // 읽지 못한 장소(데이터에 없는 ID)는 ID를 이름으로 적고 링크·영업시간이 없다
+  const lostPlan = { ...PLAN_T, itinerary: { days: [{ date: "2027-05-01", cityId: "Q2807", origin: null, items: [{ kind: "place", id: "Q0", start: 600, end: 660 }] }] } };
+  const lost = sheetDoc({ plan: lostPlan, getPlace: getPlaceT, cityName: cityKo }).days[0].rows;
+  assert.deepEqual(lost, [{ type: "place", no: 1, id: "Q0", time: "10:00–11:00", name: "Q0", local: "", dwell: "1시간", marks: [], hours: "", checks: [], link: null }]);
+});
+
+test("메뉴: 하루 경유지 링크의 이름에 수단을 붙인다(D-104). 수단을 모르는 구간은 번호만", () => {
+  const rows = dayLinkRows({ plan: PLAN_T, getPlace: getPlaceT, cityName: cityKo });
+  assert.deepEqual(rows[0].links.map((l) => l.label), ["구간 1 · 도보", "구간 2 · 택시"]);
+  assert.deepEqual(rows[1].links.map((l) => [l.label, l.route]), [["구간 1 · 도보", "톨레도 → 톨레도 대성당"]]);
+  assert.deepEqual(dayLinkRows({ plan: PLAN, getPlace }).map((d) => d.links.map((l) => [l.label, l.mode])), [[["구간 1", ""]], []]);
+  // CSV의 일정 칸: 날짜, 그날의 순서, 시작·끝, 앞에서 오는 수단과 분
+  const csv = exportView({ plan: PLAN_T, getPlace: getPlaceT, cityName: cityKo, catName: () => "범주" }).csv().trim().split("\n");
+  assert.equal(csv[1], "프라도 미술관,범주 / 마드리드 / 2027-05-01,40.413889,-3.692222,2027-05-01,1,09:18,12:18,도보 18분");
+  assert.equal(csv[3], "마드리드 왕궁,범주 / 마드리드 / 2027-05-01,40.416740,-3.713622,2027-05-01,3,15:32,17:02,택시 17분");
+  assert.equal(csv[4], "톨레도 대성당,범주 / 톨레도 / 2027-05-02,39.856944,-4.023889,2027-05-02,1,10:50,12:20,도보 20분");
 });
 
 test("메뉴: 제안 목록(메인은 전부, 서브는 자기 것만, 대기 먼저·최근 것이 위)과 승인된 메모", () => {
@@ -190,7 +316,7 @@ test("메뉴: 개발용 문구(설계 문서 번호, 묶음 번호, 엔진 이�
   assert.equal(APP_NAME, "Trip01"); // 앱 정보는 이름만(판 번호는 근거가 없어 보이지 않는다, D-078 E12)
   // menu.js·menumodel.js의 화면 글(주석을 뺀 소스)에 개발용 표시와 데이터 통계(장소 수·1등급 수·도시 수)가 없다
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").split("\n").filter((l) => !/^\s*\/\//.test(l)).map((l) => l.replace(/\s\/\/ .*$/, "")).join("\n");
-  for (const f of ["menu.js", "menumodel.js"]) {
+  for (const f of ["menu.js", "menumodel.js", "sheetdoc.js"]) { // sheetdoc.js: 일정표 화면(T-111)
     const src = strip(readFileSync(new URL(`../../app/src/ui2/${f}`, import.meta.url), "utf8")).replace(/const DEV_TEXT = .*$/m, "");
     assert.doesNotMatch(src, DEV_TEXT, f);
     assert.doesNotMatch(src, /counts\.|1등급|tier1\.length/, f);
