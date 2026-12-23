@@ -8,11 +8,11 @@
 //   고른 장소 한꺼번에 지우기·저장 충돌의 덮어쓰기(T-078 8단계). 주지 않으면 묻지 않고 그만둔다(되돌릴 수 없는 동작을 확인 없이 하지 않는다).
 // 알림은 문자열 대신 {text, undo, id}를 쓴다(문서 04 5절: 되돌릴 수 있는 동작에는 "되돌리기" 단추). 1판의 문자열 알림은 notify로 바꿨다.
 import { useEffect, useMemo, useRef, useState } from "../lib.js";
-import { generate, regenerateEdit, moveBlock, toMin, toHHMM, spreadOverDays } from "../engines/e4.js";
+import { generate, regenerateEdit, moveBlock, spreadOverDays } from "../engines/e4.js";
 import { makeIntraIndex, makeTransitIndex, transitCities, cityLeg, intercityLeg, makeIslandIndex } from "../engines/e3.js";
 import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections } from "../state/plan.js";
 import { estimateCost } from "../engines/e6.js";
-import { profile, placeAlternatives, knownCount, defaultDays, daysToNights, tripAlternatives, popularity, recommendForDestination } from "../engines/e2.js";
+import { profile, placeAlternatives, knownCount, defaultDays, daysToNights, tripAlternatives, popularity, recommendForDestination, pvTop10Of } from "../engines/e2.js";
 import { tripDays } from "../state/store.js";
 import { makeGitHub } from "../engines/e7/github.js";
 import { makeSync, parseRepo } from "../engines/e7/sync.js";
@@ -24,6 +24,7 @@ import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews } from "../util/destinations.js";
 import { itineraryDaysDrift, itineraryZoneDrift } from "./staymodel.js";
 import { reorderPinned, mergeDay } from "./ordermodel.js";
+import { dayEdge } from "./daymodel.js";
 import { josa, offersRecs, offerText, offerDoneText } from "./tripmodel.js";
 
 // 1판 app.js에서 복사(T-078): 기기 저장 키와 상수. 1판과 같은 키를 써서 두 판이 같은 여행·설정을 본다
@@ -148,7 +149,7 @@ export function useTripController(data, loader, opts = {}) {
     return tripAlternatives({ order: tripOrder, totalDays, picked: pickedBy, known: knownBy, tasteKnown: tasteKnownBy, fixed: fixedDays, tastes: prof.tastes, leg, dayCapacity: DAY_CAPACITY, destinations: data.cities, cityOf });
   }, [inter, tripOrder.join(","), totalDays, JSON.stringify(pickedBy), JSON.stringify(fixedDays), destStats, prof.tastes.join(",")]);
   /**
-   * 두 여행지 사이의 이동(2판 추가: 개요 지도의 이동 시간 이름표, 문서 04 6절). 위 tripAlts의 leg와 같은 계산(E3 intercityLeg의 가장 빠른 수단)이다.
+   * 두 여행지 사이의 이동(2판 추가: 개요 지도의 이동 시간 이름표, 문서 04 6절). 위 tripAlts의 leg와 같은 계산(E3 intercityLeg의 최적안. 가장 빠른 수단과 다를 수 있다, D-097)이다.
    * 돌려주는 값 {mode, min, km, perDay, confidence("computed" 계산 | "estimate" 추정)}. 도시 간 자료를 읽는 중이면 undefined, 계산할 수 없으면 null
    */
   const interLeg = (a, b) => {
@@ -165,6 +166,13 @@ export function useTripController(data, loader, opts = {}) {
     return pl.selection.filter((id) => { const p = byId.get(id) || data.tier2cache.get(id) || pl.custom[id]; if (!p) return false; return destId ? !!one && inDest(p, one) : !dests.some((c) => inDest(p, c)); }); };
   const loaderWithCache = { ...loader, tier2: async (c) => { const ids = memberIds(cityById(c)).filter((m) => (cityById(m)?.places?.tier2 ?? 1) > 0); /* 2등급이 없는 지자체는 파일도 없다 */ const rows = (await Promise.all(ids.map((m) => loader.tier2(m)))).flat(); rows.forEach((p) => data.tier2cache.set(p.id, p)); return rows; } };
   const cityPlacesOf = (cityId) => data.tier1.filter((p) => p.city === cityId);
+  /**
+   * 예약 권장 규칙의 조회수 경계값(E2 4절 7항, D-112): 그 장소가 속한 여행지(섬에 속한 지자체면 그 섬, 아니면 그 지자체)의 1등급 장소로 계산한다.
+   * 여행 구성과 상관없이 같은 값이 나오게 데이터의 소속으로 정하고, 여행지마다 한 번만 계산한다
+   */
+  const pvTopMemo = useMemo(() => new Map(), [data.tier1, data.cities]);
+  const pvTopOf = (p) => { if (!p || !p.city) return 0; const c = data.cities.find((x) => x.members && x.members.includes(p.city)) || cityById(p.city); if (!c) return 0;
+    if (!pvTopMemo.has(c.id)) pvTopMemo.set(c.id, pvTop10Of(data.tier1.filter((q) => inDest(q, c)))); return pvTopMemo.get(c.id); };
   /**
    * 여행지 빼기. 2판에서 바뀐 것(T-078 7단계, 문서 03 2판 4.3): 브라우저 confirm 대신 확인 시트(opts.confirm)로 묻고, 고른 장소가 없어도 숙박 설정(박 수·숙박 구역)이 있으면 묻는다.
    * 뺀 뒤 "되돌리기" 알림(문서 04 5절)을 띄운다. 돌려주는 값: 뺐으면 참(그만두었거나 권한이 없으면 거짓)
@@ -268,16 +276,14 @@ export function useTripController(data, loader, opts = {}) {
     for (let i = 0; i < dates.length; i++) {
       const cid = cityOrder[Math.min(ci, cityOrder.length - 1)]; const c = data.cities.find((x) => x.id === cid); const l = plan0.lodging[cid] || {};
       const origin = l.zoneLat ? { lat: l.zoneLat, lon: l.zoneLon, name: l.zoneName } : { lat: c?.lat, lon: c?.lon, name: c ? destName(c) : cid };
-      const d = { date: dates[i], cityId: cid, origin };
-      if (i === 0 && plan0.trip.timeIn) { d.edge = "arrive"; d.arriveAt = toHHMM(toMin(plan0.trip.timeIn) + 60); }  // 입국 절차 60분(추정)
-      if (i === dates.length - 1 && plan0.trip.timeOut) { d.edge = "depart"; d.departAt = plan0.trip.timeOut; d.departMode = "flight"; }
+      const d = { date: dates[i], cityId: cid, origin, ...dayEdge(plan0.trip, i, dates.length) }; // 첫날은 입국 + 60분부터, 마지막 날은 출국 기준. 하루 여행은 둘 다(D-111)
       if (i > 0 && out[i - 1].cityId !== cid) d.intercityFrom = out[i - 1].cityId;
       out.push(d); left--; if (left <= 0 && ci < cityOrder.length - 1) { ci++; left = nightsOf0(cityOrder[ci]); }
     }
     return out;
   }
   /**
-   * 날짜 배분의 이동일에 이동 블록을 붙인다(E4 4절 3항, D-096). 앞날과 여행지가 다른 날(intercityFrom)마다 E3 도시 간 구간의 가장 빠른 수단으로
+   * 날짜 배분의 이동일에 이동 블록을 붙인다(E4 4절 3항, D-096). 앞날과 여행지가 다른 날(intercityFrom)마다 E3 도시 간 구간의 최적안(D-097)으로
    * 이동 블록(d.move = {mode, min, allow})을 넣는다. 일정 생성, 하루 안 순서 바꾸기, 수정 뒤 다시 계산이 같은 값을 쓰도록 한 곳에서 한다.
    * 돌려주는 값: {날짜: {from, to, leg}}(일정의 그날에 붙이는 도시 사이 이동 카드의 값). 도시 간 파일이나 도시를 읽지 못한 날은 이동 블록 없이 둔다
    */
@@ -580,7 +586,7 @@ export function useTripController(data, loader, opts = {}) {
     plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift, zoneDrift,
     // 계산값
     prof, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, dViews, tripAlts, pickedBy, interLeg,
-    getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
+    getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, pvTopOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
     getPlan: () => planRef.current, // 2판 추가(T-078 3단계): 기다리는 동작이 끝난 뒤 다시 그리기 전의 최신 계획을 읽는다(알림 글)
     // 2판 추가(T-078 4단계): 장소 설명 펼침이 쓰는 기준 데이터(범주 이름, E5 색인)와 제안 대상(1판 app.js의 placeTarget, 메모 제안)
     categories: data.categories, e5Index: data.e5Index, placeTarget,

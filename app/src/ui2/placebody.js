@@ -11,7 +11,7 @@ import { md5 } from "../util/hash.js";
 import { makeSpeaker } from "../util/speech.js";
 import { hasPlaceKoShard, norecNote } from "../data/places.js";
 import { reservationHint } from "../engines/e2.js";
-import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows } from "./placemodel.js";
+import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows, unfoldNames } from "./placemodel.js";
 
 /** 파이프라인과 같은 샤드 키: md5(id)의 앞 두 자리(1판 s6_detail.js md5Prefix와 같다) */
 const shardOf = (id) => md5(String(id)).slice(0, 2);
@@ -60,9 +60,10 @@ function OrigText({ text, long, label }) {
  * head: 이름 머리를 보일까(블록 아래 펼침은 블록이 이름을 보이므로 false, 블록 밖에서 펼칠 때 true).
  * flag: 그 일정 항목의 영업시간 표시(no_hours, closed_or_short, closed_day) — 영업시간 줄에 흙빛 확인 필요로 붙인다.
  * inBlock: 블록 바로 아래에서 펼친다(블록이 이미 "확인 필요 · 검증되지 않은 장소"를 보이므로 위쪽 확인 줄을 뺀다).
+ * names: 블록에서 이름이나 원어 이름이 잘렸다(머리가 없을 때만 쓴다). 맨 위에 온전한 이름과 원어 이름을 줄바꿈해 보인다(T-116).
  * onOpen(id): 대안 장소를 누를 때(그 장소를 펼친다). children: 장소 모드의 추가 단추처럼 부르는 쪽이 붙일 동작(출처 줄 위)
  */
-export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, onOpen = null, children = null }) {
+export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, names = false, onOpen = null, children = null }) {
   const p = t.getPlace(id);
   const { ko, src } = usePlaceText(t, p);
   // 듣기(R-17, D-033: 기기 내장 한국어 음성만). 다른 장소로 바꾸거나 접으면 멈춘다(1판과 같다)
@@ -75,7 +76,8 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
 
   const nv = nameView(p), cat = categoryView(p, t.categories), ver = verifyView(p);
   // 원어 줄: 머리가 있으면 1판과 같은 병기(원어 / 영어). 블록 아래에서는 블록의 원어 줄에 없는 것만 — 한국어 이름이 없는 장소는 블록에서 잘릴 수 있는 원래 이름을 다시 보인다
-  const altLine = head ? nv.alt : nv.local ? nv.extra : [nv.title, nv.alt].filter(Boolean).join(" / ");
+  const un = head ? null : unfoldNames(nv, names);
+  const altLine = head ? nv.alt : un.alt, fullLine = head ? nv.full : un.full;
   const checks = inBlock ? [] : topChecks(p);
   const nr = norecNote(p); // 추천 제외 표의 장소(D-090): 사유 한 줄. 블록 아래에서도 보인다(블록은 짧은 말만 보인다)
   const d = descView(ko), fb = ko === null && src ? fallbackView(p, src) : null;
@@ -84,7 +86,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
   const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const hv = hoursView(p, flag, hoursDate(t.plan.itinerary, id, t.plan.trip && t.plan.trip.start, today)), pv = priceView(p);
   const confirmed = (t.plan.reservations || {})[id] || null;
-  const rv = reserveView(reservationHint(p), confirmed);
+  const rv = reserveView(reservationHint(p, { pvTop10: t.pvTopOf ? t.pvTopOf(p) : 0 }), confirmed); // 조회수 조건: 그 여행지의 상위 10% 경계값(D-112)
   const links = mapLinks(p, cityQueryName(t.cityById(p.city)));
   const alts = altRows(t.placeAltsOf(id));
   const notes = (t.plan.notes || []).filter((n) => n.placeId === id);
@@ -107,13 +109,14 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, o
   const showReserve = nr ? !!rv.confirmed : !minimal || rv.level !== "none" || !!rv.confirmed || t.canEdit;
 
   return html`<div class="u2-pb">
+    ${un && un.name && html`<p class="u2-pb-names"><b>${un.name}</b>${un.loc && html`<span class="u2-loc" lang="es">${un.loc}</span>`}</p>`}
     <div class="u2-pb-top">
       ${head ? html`<h3 class="u2-pb-nm">${nv.title}${nv.generated && html` <${Tag} kind="est">한글 표기 생성</${Tag}>`}</h3>` : catLine}
       ${canSpeak && html`<button type="button" class="u2-pb-speak" aria-pressed=${speaking ? "true" : "false"} aria-label=${speaking ? "듣기 멈춤" : `${nv.title} 설명 듣기`} onClick=${toggleSpeak}><span><${Icon} name=${speaking ? "close" : "sound"} size=${17} />${speaking ? "멈춤" : "듣기"}</span></button>`}
     </div>
     ${head && catLine}
-    ${(nv.full || altLine || (!head && nv.generated)) && html`<p class="u2-pb-alt">
-      ${nv.full && html`<span class="u2-pb-full">${nv.full}</span>`}
+    ${(fullLine || altLine || (!head && nv.generated)) && html`<p class="u2-pb-alt">
+      ${fullLine && html`<span class="u2-pb-full">${fullLine}</span>`}
       ${altLine && html`<span class="u2-loc" lang="es">${altLine}</span>`}
       ${!head && nv.generated && html`<${Tag} kind="est">한글 표기 생성</${Tag}>`}</p>`}
     ${nr && html`<p class="u2-pb-check u2-pb-norec"><${Icon} name="alert" size=${15} /><span>${nr}</span></p>`}

@@ -10,6 +10,8 @@ import { nightsText } from "./model.js";
 
 /** 박 수의 범위. 1판 S4 숙박 일수 입력과 같다(min 0, max 30) */
 export const NIGHTS_MIN = 0, NIGHTS_MAX = 30;
+/** 박 수 단추가 듣지 않는 이유(T-116): 줄이기(dir -1)는 당일(0박)에서, 늘리기(dir 1)는 30박에서 멈춘다. 멈추지 않으면 "" */
+export const nightsStop = (n, dir) => (dir < 0 && Number(n) <= NIGHTS_MIN ? "당일(0박)이라 더 줄일 수 없습니다." : dir > 0 && Number(n) >= NIGHTS_MAX ? `한 여행지는 ${NIGHTS_MAX}박까지 정할 수 있습니다.` : "");
 /** 추천 기준 이름(1판 trip_alts.js의 BALANCE_KO) */
 export const BALANCE_KO = { landmark: "대표 명소 중심", balance: "균형", other: "취향 중심" };
 /** 대안의 추정 시간 안내(1판 trip_alts.js의 ESTIMATE_NOTE를 2판 태그 표기에 맞춤. 문서 03 4절: 대안에도 적는다) */

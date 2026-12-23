@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { profile, popularity, diversify, recommend, cityAlternatives, placeAlternatives, lodgingZones, reservationHint, BUNDLE_SHARE } from "../../app/src/engines/e2.js";
+import { profile, popularity, diversify, recommend, cityAlternatives, placeAlternatives, lodgingZones, reservationHint, pvTop10Of, PV_TOP_MIN_COUNT, BUNDLE_SHARE } from "../../app/src/engines/e2.js";
 
 const CATS = [{ id: "museum", ko: "박물관·미술관" }, { id: "heritage", ko: "유적·기념물" }, { id: "cafe", ko: "카페·바" }, { id: "park", ko: "공원·정원" }];
 const mk = (id, cat, sl, en, es, her = [], extra = {}) => ({ id, cat: [cat], her, lat: 40.41 + Math.random() * 0, lon: -3.7, pop: { sl, pv: { en, es }, en_share: en + es ? en / (en + es) : null }, ...extra });
@@ -273,4 +273,21 @@ test("recommend: 취향 추천은 한국어 이름·설명이 있고 검증된 �
   assert.ok(by.get("r-pop-noline") > by.get("r-ready-b"));
   // 취향을 고르지 않으면 취향 추천 묶음이 없어 순서 규칙도 쓰이지 않는다
   assert.ok(recommend(PL, { tastes: [], dayCapacity: 6, days: 1 }).every((x) => x.bundle === "top"));
+});
+
+test("pvTop10Of·reservationHint: 조회수 상위 10% 경계값을 넘기면 유산 지정이 없는 유료 박물관도 예약 권장이 된다(D-112)", () => {
+  const pv = (en, es = 0) => ({ pop: { pv: { en, es } } });
+  // 조회수가 있는 곳이 10곳 미만이면 0(조건을 쓰지 않는다). 조회수가 없는 곳은 세지 않는다
+  assert.equal(PV_TOP_MIN_COUNT, 10);
+  assert.equal(pvTop10Of([]), 0); assert.equal(pvTop10Of(Array.from({ length: 9 }, (_, i) => pv(100 + i))), 0);
+  assert.equal(pvTop10Of([...Array.from({ length: 9 }, (_, i) => pv(100 + i)), pv(0), { pop: {} }, {}]), 0);
+  // 10곳: 1곳(가장 높은 값). 25곳: 2곳(두 번째 값). 영어와 스페인어 조회수를 더한다
+  assert.equal(pvTop10Of(Array.from({ length: 10 }, (_, i) => pv(100 * (i + 1)))), 1000);
+  assert.equal(pvTop10Of(Array.from({ length: 25 }, (_, i) => pv(10 * (i + 1), 5))), 245);
+  // 유료 박물관, 유산 지정 없음: 경계값이 없으면 불필요(추정), 경계값 이상이면 예약 권장. 무료이거나 범주가 다르면 해당 없음
+  const mus = { cat: ["museum"], price: { eur: 13 }, pop: { pv: { en: 5000, es: 1613 } } };
+  assert.equal(reservationHint(mus).level, "none"); assert.equal(reservationHint(mus, { pvTop10: 0 }).level, "none");
+  assert.equal(reservationHint(mus, { pvTop10: 6613 }).level, "recommended"); assert.equal(reservationHint(mus, { pvTop10: 6614 }).level, "none");
+  assert.equal(reservationHint({ ...mus, price: { free: true } }, { pvTop10: 100 }).level, "none");
+  assert.equal(reservationHint({ ...mus, cat: ["park"] }, { pvTop10: 100 }).level, "none");
 });

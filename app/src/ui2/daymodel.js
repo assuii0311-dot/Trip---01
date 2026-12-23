@@ -130,13 +130,39 @@ export function dayStats(day) {
   };
 }
 /**
- * 그날 일정의 끝 시각(분): 일정 생성이 쓴 하루 끝(trip.dayEnd, 기본 22:00). 떠나는 날은 출발 시각에서 공항·역 여유를 뺀 값(e4 generate와 같은 계산).
+ * 그날 일정의 끝 시각(분): 일정 생성이 쓴 하루 끝(trip.dayEnd, 기본 22:00). 떠나는 날은 출발 시각에서 공항·역 여유를 뺀 값과 하루 끝 가운데 이른 쪽(e4 generate와 같은 계산, D-111).
  * bd: 날짜 배분(controller.buildDays)의 그날({edge, departAt, departMode})
  */
 export function dayEndMin(bd, trip = {}) {
   const start = toMin(trip.dayStart || "09:00"), end = toMin(trip.dayEnd || "22:00");
-  if (bd && bd.edge === "depart" && bd.departAt) return Math.max(start, toMin(bd.departAt) - (EDGE_BUFFER_MIN[bd.departMode] ?? 60));
+  if (bd && (bd.edge === "depart" || bd.edge === "both") && bd.departAt) return Math.max(start, Math.min(end, toMin(bd.departAt) - (EDGE_BUFFER_MIN[bd.departMode] ?? 60)));
   return end;
+}
+/**
+ * 이동 구간의 둘째 줄들(T-116): 첫 이동의 "…에서 출발"과 노선·대안을 따로 줄로 둔다(한 줄에 이으면 폭 390px 화면에서 잘렸다).
+ * v: legView의 결과({route, alts}), originName: 그날 첫 이동의 출발지 이름(아니면 ""). 반환: 줄 글의 배열(0~2개)
+ */
+export function legSubLines(v, originName = "") {
+  const rest = [v && v.route, v && v.alts ? `대안 ${v.alts}` : ""].filter(Boolean).join(" · ");
+  return [originName ? `${originName}에서 출발` : "", rest].filter(Boolean);
+}
+/** 이동 구간의 글이 들어갈 최소 높이(px): 한 줄 28, 둘째 줄이 있거나 첫 이동이면 46, 셋째 줄까지면 64. 구글맵 링크가 있으면 50 이상 */
+export function legMinPx(v, lines = 0, first = false) {
+  const base = lines >= 2 ? 64 : lines === 1 || first ? 46 : 28;
+  return v && v.link ? Math.max(50, base) : base;
+}
+export const ARRIVE_ALLOW_MIN = 60; // 입국 시각에 더하는 입국 절차 시간(분, 추정. E4 4절 3항, D-111)
+/**
+ * 첫날·마지막 날에 일정 생성으로 넘기는 도착·출발 값(E4 4절 3항, D-111). i: 날짜 번호(0부터), n: 날 수.
+ * 첫날은 입국 시각 + 60분부터다. 그 값이 자정을 넘으면 23:59로 넘겨 첫날을 비운다(되감겨 00시대가 되면 도착 시각이 무시된다).
+ * 마지막 날은 출국 시각(비행기 기준. 화면은 공항만 받는다). 기간이 하루면 둘 다 적용하고 edge는 "both"다.
+ * 반환: {edge?: "arrive"|"depart"|"both", arriveAt?, departAt?, departMode?}(해당이 없으면 빈 객체)
+ */
+export function dayEdge(trip = {}, i, n) {
+  const out = {};
+  if (i === 0 && trip.timeIn) { out.edge = "arrive"; out.arriveAt = toHHMM(Math.min(toMin(trip.timeIn) + ARRIVE_ALLOW_MIN, 23 * 60 + 59)); }
+  if (i === n - 1 && trip.timeOut) { out.edge = out.edge ? "both" : "depart"; out.departAt = trip.timeOut; out.departMode = "flight"; }
+  return out;
 }
 
 // ── 타임라인 구간 ──

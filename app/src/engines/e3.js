@@ -108,7 +108,7 @@ export function transitEstimate(a, b, tidx) {
 
 export function gmapsTransit(a, b) { return `https://www.google.com/maps/dir/?api=1&origin=${a.lat.toFixed(6)},${a.lon.toFixed(6)}&destination=${b.lat.toFixed(6)},${b.lon.toFixed(6)}&travelmode=transit`; }
 
-/** 구글맵에 넘길 여행지 이름(E3 4절 5항, D-060): "스페인어 이름, España". 없으면 현지 이름, 위키백과 제목 순이고 모두 없으면 좌표 */
+/** 구글맵에 넘길 여행지 이름(E3 4절 5항, D-060): "스페인어 이름, España". 없으면 현지 이름, 위키백과 제목, 영어 이름 순이고 모두 없으면 좌표 */
 export function gmapsCityQuery(c) {
   const name = c?.n?.es || c?.n?.local || c?.wiki?.es || c?.n?.en;
   return name ? encodeURIComponent(`${name}, España`) : `${c.lat.toFixed(6)},${c.lon.toFixed(6)}`;

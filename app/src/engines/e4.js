@@ -14,7 +14,7 @@ export const toMin = (hhmm) => { const [h, m] = hhmm.split(":").map(Number); ret
 export const toHHMM = (min) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(Math.round(min % 60)).padStart(2, "0")}`;
 
 /**
- * 이동일의 이동 블록(4절 3항, D-096). leg: E3 도시 간 구간의 수단 하나({mode, min}. 보통 가장 빠른 수단).
+ * 이동일의 이동 블록(4절 3항, D-096). leg: E3 도시 간 구간의 수단 하나({mode, min}. 보통 E3 도시 간 최적안, D-097).
  * 반환 {mode, min, allow}: 이동 시간과 수단별 여유(분). generate의 days[].move로 넘긴다. 시간을 읽지 못하면 null
  */
 export function moveBlock(leg) {
@@ -370,7 +370,7 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
 }
 
 /**
- * 전체 일정 생성(E4 4절). days: [{date, cityId, origin, edge?, arriveAt?, departAt?, departMode?, lockedOrder?:[id...], move?:{mode, min, allow}}]
+ * 전체 일정 생성(E4 4절). days: [{date, cityId, origin, edge?: "arrive"|"depart"|"both"(하루 여행, D-111), arriveAt?, departAt?, departMode?, lockedOrder?:[id...], move?:{mode, min, allow}}]
  * move가 있는 날(이동일, 4절 3항·D-096)은 그날의 시작 시각에 떠나 이동 블록(min + allow분)이 끝난 뒤에 일정을 시작한다. 시작이 마감보다 늦으면 그날에는 장소를 넣지 않는다.
  * assigned: 날짜별로 사용자가 배치한 장소 id 목록(그 날에 둔다). 나머지 도시 장소(자동 배정 장소)는 좌표로 묶어 날짜에 나눈 뒤 하루 배치를 해 보며 날을 고른다(4절 4·8항, D-089):
  * 넘치는 날의 장소를 가까운 날로 옮기고 → 점수가 낮은 것부터 빼고 → 뺀 곳을 점수가 높은 것부터 다시 넣고 → 빠진 곳보다 점수가 낮은 곳과 맞바꾼다.
@@ -397,8 +397,9 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   const rank = (a, b) => score(b) - score(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // 점수가 높은 것 먼저, 같으면 ID 순(4절 10항)
   const win = days.map((d) => { // 그날의 시작·마감
     let start = dayStart, end = dayEnd, move = null;
-    if (d.edge === "arrive" && d.arriveAt) start = toHHMM(Math.max(toMin(dayStart), toMin(d.arriveAt)));
-    if (d.edge === "depart" && d.departAt) end = toHHMM(Math.max(toMin(dayStart), toMin(d.departAt) - (EDGE_BUFFER_MIN[d.departMode] ?? 60)));
+    // 첫날·마지막 날(4절 3항, D-025 (c), D-111): edge "both"는 기간이 하루인 여행(도착과 출발을 모두 적용). 출발 기준 마감은 하루 마감보다 늦어지지 않는다. 시작이 마감보다 늦으면 그날은 빈다
+    if ((d.edge === "arrive" || d.edge === "both") && d.arriveAt) start = toHHMM(Math.max(toMin(dayStart), toMin(d.arriveAt)));
+    if ((d.edge === "depart" || d.edge === "both") && d.departAt) end = toHHMM(Math.max(toMin(dayStart), Math.min(toMin(dayEnd), toMin(d.departAt) - (EDGE_BUFFER_MIN[d.departMode] ?? 60))));
     // 이동일(4절 3항, D-096): 그날의 시작 시각에 떠나 이동 블록이 끝난 뒤에 시작한다. 시작이 마감보다 늦으면 마감에 맞춰 그날을 비운다
     const mm = d.move ? Math.round(Number(d.move.min)) : NaN;
     if (Number.isFinite(mm) && mm > 0) {

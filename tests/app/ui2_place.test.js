@@ -1,7 +1,7 @@
 // 2판 장소 설명 펼침의 순수 함수(T-078 4단계): 명칭 병기, 분류, 검증, 영업시간·가격, 예약 제안, 원문 대체, 출처 표기(1판과 같은 문구), 구글맵 링크, 대안 장소
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows } from "../../app/src/ui2/placemodel.js";
+import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows, unfoldNames } from "../../app/src/ui2/placemodel.js";
 import { reservationHint } from "../../app/src/engines/e2.js";
 
 // 고정 입력: data/places_tier1.json.gz·places_tier2/Q2807.json.gz(2026-11-25 기준)와 data/e5/places(2026-11-15 생성)에서 옮겼다. 필요한 칸만 남겼다
@@ -188,4 +188,21 @@ test("ui2 place: 구글맵 링크 2개(1판과 같은 형식)와 대안 장소(�
     { id: "Q1140249", title: "데보드 신전", local: "Templo de Debod", icon: "museum", dist: "1.8km" },
     { id: "Q140645274", title: "Txakolina Cava Baja", local: "", icon: "restaurant", dist: "640m" },
   ]);
+});
+
+test("펼친 블록의 이름 줄: 블록에서 잘렸으면 온전한 이름과 원어 이름을 맨 위에, 아니면 전과 같다(T-116)", () => {
+  const prado = nameView(PRADO); // 한국어 이름 + 원어 이름
+  assert.deepEqual(unfoldNames(prado, false), { name: "", loc: "", full: "", alt: "" });
+  assert.deepEqual(unfoldNames(prado, true), { name: "프라도 미술관", loc: "Museo del Prado", full: "", alt: "" });
+  // 줄인 이름과 온전한 이름이 다른 곳: 잘렸으면 온전한 이름이 맨 위로 가고 원어 줄 앞에서는 뺀다
+  const rs = nameView({ id: "Q460889", n: { local: "Museo Nacional Centro de Arte Reina Sofía", ko: "국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)" } });
+  assert.equal(unfoldNames(rs, false).full, rs.full); assert.ok(rs.full);
+  assert.deepEqual(unfoldNames(rs, true), { name: rs.full, loc: "Museo Nacional Centro de Arte Reina Sofía", full: "", alt: "" });
+  // 원어와 영어 이름을 함께 적는 곳: 이름 줄이 병기를 모두 보이고 원어 줄은 비운다(같은 글을 두 번 보이지 않는다)
+  const sf = nameView({ id: "Q48435", n: { ko: "사그라다 파밀리아", local: "Sagrada Família", ca: "Sagrada Família", es: "Sagrada Familia", en: "Sagrada Família" } });
+  assert.deepEqual(unfoldNames(sf, true), { name: "사그라다 파밀리아", loc: sf.alt, full: "", alt: "" }); assert.ok(sf.alt.includes("Sagrada Familia"));
+  // 한국어 이름이 없는 곳: 이름이 곧 원래 이름이라 원어 줄에서 이름을 되풀이하지 않는다
+  const sv = nameView(SERVANDO);
+  assert.equal(unfoldNames(sv, true).name, sv.title); assert.equal(unfoldNames(sv, true).loc, sv.alt); assert.equal(unfoldNames(sv, true).alt, "");
+  assert.equal(unfoldNames(sv, false).alt, [sv.title, sv.alt].filter(Boolean).join(" / "));
 });

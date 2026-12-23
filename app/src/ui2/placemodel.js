@@ -22,6 +22,17 @@ export function nameView(p) {
   return { title, full: full !== title ? full : "", local, alt, extra: alt && alt !== local ? alt : "", generated: !!(p.n && p.n.ko_src === "generated") };
 }
 
+/**
+ * 블록 아래 펼침의 이름 줄(T-116). 블록은 높이가 시간에 묶여 있어 긴 이름과 원어 이름을 말줄임표로 자른다.
+ * cut(블록에서 잘렸다)이면 맨 위에 온전한 이름(name)과 원어·영어 이름(loc: 병기가 있으면 병기, 없으면 원어 이름)을 줄바꿈해 보이고, 겹치는 원어 줄(full, alt)은 비운다.
+ * 잘리지 않았으면 전과 같다: 원어 줄에 블록에 없는 것만(한국어 이름이 없는 장소는 원래 이름을 다시).
+ * nv: nameView의 결과. 반환: {name, loc, full: 원어 줄 앞의 온전한 이름, alt: 원어 줄}
+ */
+export function unfoldNames(nv, cut = false) {
+  if (!cut) return { name: "", loc: "", full: nv.full, alt: nv.local ? nv.extra : [nv.title, nv.alt].filter(Boolean).join(" / ") };
+  return { name: nv.full || nv.title, loc: nv.alt || nv.local, full: "", alt: "" };
+}
+
 // ── 분류 ──
 /**
  * 분류 줄(1판 상세의 칩: 해외 대표 명소, 범주, 유산 지정). categories: 앱 데이터의 범주 목록({id, ko}).

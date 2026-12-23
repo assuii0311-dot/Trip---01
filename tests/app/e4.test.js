@@ -1139,3 +1139,22 @@ test("generate: 영업이 끝난 뒤에만 닿는 곳은 초과분이 되고 이
   assert.equal(a.landed, true); assert.deepEqual(a.itinerary.days[1].items.filter((it) => it.id === "mus").map((it) => it.flag), ["closed_then"]);
   assert.deepEqual(a.itinerary.days[0], r.days[0]); assert.deepEqual(a.itinerary.overflow.filter((o) => o.id === "mus"), []);
 });
+
+// T-116 단계 4(D-111): 첫날·마지막 날의 시간(E4 4절 3항). 고정 입력: 마드리드 중심의 네 곳, 하루 09:00~22:00, 끼니 보통
+test("generate: 출발 기준 마감은 하루 마감보다 늦어지지 않고, 하루 여행은 도착과 출발을 모두 적용한다(D-111)", () => {
+  const l = [FX.sol, FX.mayor, FX.palacio, FX.debod]; const all = new Map(l.map((p) => [p.id, p]));
+  const gen = (days, extra = {}) => generate({ days: days.map((d, i) => ({ date: `2027-06-0${5 + i}`, cityId: "M", origin: HOME, ...d })), placesByCity: { __all: all, M: l }, travelFor: () => travel, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", ...extra });
+  const ends = (d) => Math.max(...d.items.map((it) => it.end));
+  // 하루 마감 18:00에 23:30 출국: 전에는 그날 마감이 20:30으로 늘어 저녁 칸(18:00~19:30)이 놓였다
+  const late = gen([{}, { edge: "depart", departAt: "23:30", departMode: "flight" }], { dayEnd: "18:00" });
+  assert.ok(ends(late.days[1]) <= toMin("18:00")); assert.ok(!late.days[1].items.some((it) => it.kind === "meal" && it.meal === "dinner"));
+  // 출국이 이르면 전과 같이 출발 3시간 전에 끝난다
+  const early = gen([{}, { edge: "depart", departAt: "17:00", departMode: "flight" }]); assert.ok(ends(early.days[1]) <= toMin("14:00"));
+  // 하루 여행: 14:00부터(도착), 20:00까지(23:00 출국 3시간 전). 전에는 edge가 "depart"로 덮여 09:00부터 놓였다
+  const one = gen([{ edge: "both", arriveAt: "14:00", departAt: "23:00", departMode: "flight" }]);
+  assert.ok(Math.min(...one.days[0].items.map((it) => it.start)) >= toMin("14:00")); assert.ok(ends(one.days[0]) <= toMin("20:00")); assert.ok(one.days[0].items.some((it) => it.kind === "place"));
+  assert.deepEqual([...one.days.flatMap(placeIds), ...one.overflow.map((o) => o.id)].sort(), [...all.keys()].sort());
+  // 도착이 하루 마감보다 늦으면(23:59) 첫날은 비고 고른 곳은 다음 날에 든다
+  const empty = gen([{ edge: "arrive", arriveAt: "23:59" }, {}]); assert.deepEqual(empty.days[0].items, []); assert.equal(placeIds(empty.days[1]).length, 4);
+});
+
