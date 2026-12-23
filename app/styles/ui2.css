@@ -404,6 +404,14 @@ a { color: #1E63D6; }
 .ui2 .u2-toast-text { padding: 11px 6px 11px 0; }
 .ui2 .u2-toast-undo { flex: none; display: flex; align-items: center; gap: 4px; height: var(--tap); padding: 0 8px; font-size: var(--fs-sub); font-weight: 700; color: var(--gold-tint); white-space: nowrap; }
 .ui2 .u2-toast-x { flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center; color: var(--on-blue-2); }
+/* 묻는 알림(문서 03 4.7절, D-105): 글은 윗줄 전체, 단추는 아랫줄 오른쪽 */
+.ui2 .u2-toast.is-ask { flex-wrap: wrap; justify-content: flex-end; }
+.ui2 .u2-toast.is-ask .u2-toast-text { flex: 1 1 100%; padding: 11px 14px 0 0; }
+.ui2 .u2-toast-act { flex: none; height: 34px; margin-right: 4px; padding: 0 14px; border-radius: 999px; background: #fff; color: var(--ink); font-size: var(--fs-sub); font-weight: 700; white-space: nowrap; }
+/* 달력 아래 안내 줄과 "기간 다시 고르기"(문서 03 4.7절, D-105) */
+.ui2 .u2-calnote { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 8px 0 10px; }
+.ui2 .u2-calnote p { margin: 0; flex: 1 1 auto; min-width: 0; font-size: var(--fs-label); line-height: 1.5; color: var(--ink-2); }
+.ui2 .u2-calnote .u2-btn { flex: none; }
 
 /* 앱 틀은 밀리지 않는다(T-078 3단계): 시트 아래 크림 바탕(.u2-sheet::after)이 틀 밖으로 나가 있어, 작은 시트의 단추·입력 상자로 초점이 가면
    브라우저가 틀(overflow: hidden은 스크립트로는 밀린다)을 밀어 올려 화면 아래가 비었다. clip은 밀 수 없게 자른다(iOS 16+, 문서 05의 대상 iOS 17+) */

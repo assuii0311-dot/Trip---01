@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DAYS, BUDGET, MEALS, addDays, dayDiff, weekStart, localToday, calendarWeeks, weekIndexOf, rowMonthDay, monthCaption, dateLabel, pickDay, nightsDays, periodText, josa,
-  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT } from "../../app/src/ui2/tripmodel.js";
+  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT,
+  periodChangeText, calendarNote, calendarLabel, CAL_NOTE, longPeriodText, periodHint, PERIOD_HINT, offersRecs, offerText, offerDoneText } from "../../app/src/ui2/tripmodel.js";
 import { pickScene, PICK_FRAME_M } from "../../app/src/ui2/mapmodel.js";
 import { destinationList, filterDestinations, searchOthers, tasteRanking, destViews, tasteReasons } from "../../app/src/util/destinations.js";
 import { emptyTrip, validateTrip } from "../../app/src/state/store.js";
@@ -63,14 +64,81 @@ test("달 표시: 줄에서 달이 시작하면 그 달, 올해가 아니면 연
   assert.equal(dateLabel("2027-05-01"), "2027년 5월 1일 토요일");
 });
 
-test("두 번 눌러 범위: 첫 누름은 첫날(계획에 안 적음), 둘째가 범위, 앞날을 누르면 새 첫날, 30일 넘으면 막음", () => {
-  assert.deepEqual(pickDay({}, "2027-05-01"), { pending: "2027-05-01", range: null, error: null });
-  assert.deepEqual(pickDay({ pending: "2027-05-01" }, "2027-05-10"), { pending: "", range: { start: "2027-05-01", end: "2027-05-10" }, error: null });
+test("두 번 눌러 범위(기간이 없을 때): 첫 누름은 첫날(계획에 안 적음), 둘째가 범위, 앞날을 누르면 새 첫날, 30일 넘으면 막음", () => {
+  assert.deepEqual(pickDay({}, "2027-05-01"), { pending: "2027-05-01", range: null, error: null, moved: null });
+  assert.deepEqual(pickDay({ pending: "2027-05-01" }, "2027-05-10"), { pending: "", range: { start: "2027-05-01", end: "2027-05-10" }, error: null, moved: "both" });
   assert.deepEqual(pickDay({ pending: "2027-05-01" }, "2027-05-01").range, { start: "2027-05-01", end: "2027-05-01" }); // 같은 날이면 당일
-  assert.deepEqual(pickDay({ pending: "2027-05-10" }, "2027-05-03"), { pending: "2027-05-03", range: null, error: null });
+  assert.deepEqual(pickDay({ pending: "2027-05-10" }, "2027-05-03"), { pending: "2027-05-03", range: null, error: null, moved: null });
   assert.deepEqual(pickDay({ pending: "2027-05-01" }, "2027-05-30").range, { start: "2027-05-01", end: "2027-05-30" }); // 30일
-  assert.deepEqual(pickDay({ pending: "2027-05-01" }, "2027-05-31"), { pending: "2027-05-01", range: null, error: "long" });
+  assert.deepEqual(pickDay({ pending: "2027-05-01" }, "2027-05-31"), { pending: "2027-05-01", range: null, error: "long", moved: null });
   assert.equal(pickDay({ pending: "2027-05-01" }, "bad").pending, "2027-05-01");
+  // 기간이 거꾸로이거나 한쪽만 있으면 기간이 없는 것으로 본다
+  assert.equal(pickDay({ start: "2027-05-10", end: "2027-05-01" }, "2027-05-05").pending, "2027-05-05");
+  assert.equal(pickDay({ start: "2027-05-10" }, "2027-05-12").pending, "2027-05-12");
+});
+
+test("한 번 눌러 끝 옮기기(기간이 있을 때, D-105): 앞은 첫날, 뒤는 끝날, 안은 가까운 쪽(같으면 끝날). 다시 고르기는 첫날부터", () => {
+  const P = { start: "2027-06-05", end: "2027-06-12" }; // 토 ~ 토(8일)
+  const one = (iso, sel = P) => pickDay(sel, iso);
+  // 기간 밖: 그쪽 끝이 그 날까지 늘어난다
+  assert.deepEqual(one("2027-06-15"), { pending: "", range: { start: "2027-06-05", end: "2027-06-15" }, error: null, moved: "end" });
+  assert.deepEqual(one("2027-06-01"), { pending: "", range: { start: "2027-06-01", end: "2027-06-12" }, error: null, moved: "start" });
+  // 기간 안: 가까운 쪽 끝. 첫날에서 2일·끝날에서 5일이면 첫날, 4일·3일이면 끝날
+  assert.deepEqual(one("2027-06-07"), { pending: "", range: { start: "2027-06-07", end: "2027-06-12" }, error: null, moved: "start" });
+  assert.deepEqual(one("2027-06-09"), { pending: "", range: { start: "2027-06-05", end: "2027-06-09" }, error: null, moved: "end" });
+  // 거리가 같으면 끝날(6월 5일 ~ 11일의 가운데 8일)
+  assert.deepEqual(pickDay({ start: "2027-06-05", end: "2027-06-11" }, "2027-06-08").range, { start: "2027-06-05", end: "2027-06-08" });
+  assert.equal(pickDay({ start: "2027-06-05", end: "2027-06-11" }, "2027-06-08").moved, "end");
+  // 첫날이나 끝날 자체를 누르면 바뀌지 않는다(알림도 없다)
+  assert.deepEqual(one("2027-06-05"), { pending: "", range: null, error: null, moved: null });
+  assert.deepEqual(one("2027-06-12"), { pending: "", range: null, error: null, moved: null });
+  assert.deepEqual(pickDay({ start: "2027-06-05", end: "2027-06-05" }, "2027-06-05"), { pending: "", range: null, error: null, moved: null });
+  // 당일 여행에서 다음 날을 누르면 끝날이 늘어난다
+  assert.deepEqual(pickDay({ start: "2027-06-05", end: "2027-06-05" }, "2027-06-06").range, { start: "2027-06-05", end: "2027-06-06" });
+  // 30일을 넘으면 바꾸지 않는다(6월 5일 + 29일 = 7월 4일까지)
+  assert.deepEqual(one("2027-07-04").range, { start: "2027-06-05", end: "2027-07-04" });
+  assert.deepEqual(one("2027-07-05"), { pending: "", range: null, error: "long", moved: null });
+  assert.deepEqual(one("2027-05-13"), { pending: "", range: null, error: "long", moved: null });
+  assert.deepEqual(one("bad"), { pending: "", range: null, error: null, moved: null });
+  // "기간 다시 고르기": 기간이 있어도 첫 누름은 첫날, 둘째 누름이 범위("both")
+  assert.deepEqual(pickDay({ ...P, again: true }, "2027-06-09"), { pending: "2027-06-09", range: null, error: null, moved: null });
+  assert.deepEqual(pickDay({ ...P, again: true, pending: "2027-06-09" }, "2027-06-10"), { pending: "", range: { start: "2027-06-09", end: "2027-06-10" }, error: null, moved: "both" });
+  // 알림 글: 옮긴 끝과 새 기간의 길이
+  assert.equal(periodChangeText({ start: "2027-06-05", end: "2027-06-09" }, "end"), "끝날을 바꿨습니다: 6월 9일(수) · 4박 5일");
+  assert.equal(periodChangeText({ start: "2027-06-04", end: "2027-06-07" }, "start"), "첫날을 바꿨습니다: 6월 4일(금) · 3박 4일");
+  assert.equal(periodChangeText({ start: "2027-06-09", end: "2027-06-12" }, "both"), "기간을 바꿨습니다: 6월 9일(수) – 12일(토) · 3박 4일");
+  assert.equal(periodChangeText({ start: "2027-06-09", end: "2027-06-09" }), "기간을 바꿨습니다: 6월 9일(수) · 당일");
+  assert.equal(periodChangeText({}), "");
+});
+
+test("달력 아래 안내와 맨 아래 단추 막기(D-105): 기간이 있을 때만 안내, 첫날만 고른 동안은 이유를 보인다", () => {
+  const P = { start: "2027-06-05", end: "2027-06-12" };
+  assert.equal(calendarNote(P), CAL_NOTE.move);
+  assert.equal(calendarNote({ ...P, again: true }), CAL_NOTE.again);
+  assert.equal(calendarNote({}), "");
+  assert.equal(calendarNote({ start: "2027-06-05" }), "");
+  assert.match(CAL_NOTE.move, /가까운 쪽/);
+  assert.match(CAL_NOTE.again, /첫날과 끝날을 차례로/);
+  assert.match(calendarLabel(P), /가까운 쪽이 그 날로 바뀝니다$/);
+  assert.match(calendarLabel({ ...P, again: true }), /첫날과 끝날을 차례로 누릅니다$/);
+  assert.match(calendarLabel({ ...P, pending: "2027-06-09" }), /차례로 누릅니다$/);
+  assert.match(calendarLabel({}), /차례로 누릅니다$/);
+  assert.equal(periodHint({ pending: "2027-06-09" }), PERIOD_HINT);
+  assert.equal(periodHint({ pending: "" }), "");
+  assert.equal(periodHint(), "");
+  assert.match(PERIOD_HINT, /끝날을 고르면/);
+  assert.equal(longPeriodText(true), "기간은 30일까지입니다. 첫날에서 30일 안의 날을 끝날로 고르세요.");
+  assert.match(longPeriodText(false), /기간 다시 고르기/);
+});
+
+test("여행지를 넣은 뒤 추천 담기를 묻는 조건과 글(D-105): 고른 장소나 일정이 있는 여행에서만", () => {
+  assert.equal(offersRecs({ selectionCount: 0, hasItinerary: false }), false); // 새 여행은 "장소 고르러 가기"가 안내한다
+  assert.equal(offersRecs({ selectionCount: 3, hasItinerary: false }), true);
+  assert.equal(offersRecs({ selectionCount: 0, hasItinerary: true }), true);
+  assert.equal(offersRecs(), false);
+  assert.equal(offerText("2번째 여행지로 고름 · 톨레도", 6), "2번째 여행지로 고름 · 톨레도. 추천 6곳을 담을까요?");
+  assert.equal(offerDoneText("톨레도", 6, true), "톨레도 추천 6곳을 담았습니다. \"일정 다시 만들기\"를 누르면 일정에 들어갑니다.");
+  assert.equal(offerDoneText("톨레도", 6, false), "톨레도 추천 6곳을 담았습니다.");
 });
 
 test("기간 글: 범위, 첫날만, 없음. 박·일 표기", () => {
@@ -80,6 +148,10 @@ test("기간 글: 범위, 첫날만, 없음. 박·일 표기", () => {
   assert.deepEqual(periodText({ start: "2027-05-01", end: "2027-05-10" }), { title: "5월 1일(토) – 10일(월)", sub: "9박 10일" });
   assert.deepEqual(periodText({ start: "2027-05-01", end: "2027-05-10", pending: "2027-06-03" }), { title: "6월 3일(목) –", sub: "끝날을 고르세요" });
   assert.deepEqual(periodText({}), { title: "", sub: "첫날과 끝날을 고르세요" });
+  // "기간 다시 고르기"를 누른 뒤(D-105): 첫날을 누르기 전에는 예전 기간과 "새 첫날을 고르세요", 누른 뒤에는 그 첫날과 "끝날을 고르세요"
+  assert.deepEqual(periodText({ start: "2027-05-01", end: "2027-05-10", again: true }), { title: "5월 1일(토) – 10일(월)", sub: "새 첫날을 고르세요" });
+  assert.deepEqual(periodText({ start: "2027-05-01", end: "2027-05-10", again: true, pending: "2027-06-03" }), { title: "6월 3일(목) –", sub: "끝날을 고르세요" });
+  assert.deepEqual(periodText({ again: true }), { title: "", sub: "첫날과 끝날을 고르세요" });
 });
 
 test("조사: 받침에 맞게, 한글이 아니면 둘 다", () => {

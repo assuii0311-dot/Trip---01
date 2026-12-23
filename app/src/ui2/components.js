@@ -277,13 +277,15 @@ export function StoryHead({ eyebrow, title, small = null, sub = null, aside = nu
 
 // ── 알림 줄 ──
 /**
- * 아래에서 잠깐 올라오는 알림(문서 04 5절). notice: {text, undo, id}. 되돌릴 수 있는 동작에는 "되돌리기" 단추.
+ * 아래에서 잠깐 올라오는 알림(문서 04 5절). notice: {text, undo, action, id}. 되돌릴 수 있는 동작에는 "되돌리기" 단추.
+ * 묻는 알림(action: {label, aria, run}. 문서 03 4.7절, D-105)은 그 단추를 "되돌리기" 앞에 두고, 글이 길어 단추를 아랫줄로 내린다.
  * 읽기 프로그램이 알림을 읽도록 감싸개는 늘 있고 내용만 바뀐다
  */
 export function Toast({ notice, onClose }) {
   return html`<div class="u2-toastwrap" role="status" aria-live="polite">
-    ${notice && html`<div class="u2-toast" key=${notice.id}>
+    ${notice && html`<div class=${"u2-toast" + (notice.action ? " is-ask" : "")} key=${notice.id}>
       <span class="u2-toast-text">${notice.text}</span>
+      ${notice.action && html`<button type="button" class="u2-toast-act" aria-label=${notice.action.aria || notice.action.label} onClick=${() => notice.action.run()}>${notice.action.label}</button>`}
       ${notice.undo && html`<button type="button" class="u2-toast-undo" onClick=${() => notice.undo()}><${Icon} name="undo" size=${15} />되돌리기</button>`}
       <button type="button" class="u2-toast-x" aria-label="알림 닫기" onClick=${onClose}><${Icon} name="close" size=${15} /></button>
     </div>`}

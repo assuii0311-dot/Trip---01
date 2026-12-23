@@ -84,17 +84,69 @@ export function monthCaption(iso, today) {
 }
 
 /**
- * 달력 날짜 누르기(시안 B2: 두 번 눌러 범위). sel: {start, end, pending}(pending은 첫날만 고른 상태, 계획에는 아직 쓰지 않는다).
- * 첫 누름은 pending(첫날), 둘째 누름이 첫날과 같거나 뒤면 범위를 정한다(같은 날이면 당일). 첫날보다 앞을 누르면 그 날이 새 첫날이다.
- * 범위가 max일을 넘으면 정하지 않고 error "long"(첫날은 그대로 둔다).
- * 돌려주는 값: {pending, range: {start, end} | null, error: null | "long"}
+ * 달력 날짜 누르기(문서 03 4.7절, D-105. 그 전에는 시안 B2대로 늘 두 번 눌러 범위를 골랐다).
+ * sel: {start, end, pending, again}. start·end는 계획의 기간, pending은 첫날만 고른 상태(계획에는 아직 쓰지 않는다), again은 "기간 다시 고르기"를 누른 상태.
+ * - 첫날만 고른 동안: 첫날과 같거나 뒤를 누르면 범위를 정한다(같은 날이면 당일). 첫날보다 앞을 누르면 그 날이 새 첫날이다.
+ * - 기간이 있고 다시 고르는 중이 아니면: 한 번 눌러 가까운 쪽 끝을 그 날로 옮긴다. 기간 앞은 첫날, 뒤는 끝날이 늘어나고,
+ *   기간 안은 가까운 쪽 끝(거리가 같으면 끝날)이 옮겨진다. 첫날이나 끝날 자체를 누르면 바뀌지 않는다(range null, moved null).
+ * - 기간이 없거나 다시 고르는 중이면: 첫 누름은 pending(첫날).
+ * 범위가 max일을 넘으면 정하지 않고 error "long"(고르던 것은 그대로 둔다).
+ * 돌려주는 값: {pending, range: {start, end} | null, error: null | "long", moved: null | "start" | "end" | "both"}(moved: 한 번 눌러 옮긴 끝. 차례로 골라 정한 범위는 "both")
  */
 export function pickDay(sel = {}, iso, max = MAX_DAYS) {
-  if (!dateParts(iso)) return { pending: sel.pending || "", range: null, error: null };
   const p = sel.pending || "";
-  if (!p || iso < p) return { pending: iso, range: null, error: null };
-  if (dayDiff(p, iso) + 1 > max) return { pending: p, range: null, error: "long" };
-  return { pending: "", range: { start: p, end: iso }, error: null };
+  if (!dateParts(iso)) return { pending: p, range: null, error: null, moved: null };
+  if (p) {
+    if (iso < p) return { pending: iso, range: null, error: null, moved: null };
+    if (dayDiff(p, iso) + 1 > max) return { pending: p, range: null, error: "long", moved: null };
+    return { pending: "", range: { start: p, end: iso }, error: null, moved: "both" };
+  }
+  const s = sel.start || "", e = sel.end || "";
+  if (sel.again || !dateParts(s) || !dateParts(e) || e < s) return { pending: iso, range: null, error: null, moved: null };
+  const moved = iso < s ? "start" : iso > e ? "end" : dayDiff(s, iso) < dayDiff(iso, e) ? "start" : "end";
+  const range = moved === "start" ? { start: iso, end: e } : { start: s, end: iso };
+  if (range.start === s && range.end === e) return { pending: "", range: null, error: null, moved: null };
+  if (dayDiff(range.start, range.end) + 1 > max) return { pending: "", range: null, error: "long", moved: null };
+  return { pending: "", range, error: null, moved };
+}
+/** 기간이 바뀐 뒤의 알림 글(문서 03 4.7절): "끝날을 바꿨습니다: 6월 9일(수) · 4박 5일". moved: pickDay의 값(차례로 골라 정했으면 "both") */
+export function periodChangeText(range = {}, moved = "both") {
+  const nd = nightsDays(range.start, range.end);
+  if (!nd) return "";
+  if (moved === "start" || moved === "end") return `${moved === "start" ? "첫날" : "끝날"}을 바꿨습니다: ${periodTitle(range[moved], range[moved])} · ${nd}`;
+  return `기간을 바꿨습니다: ${periodTitle(range.start, range.end)} · ${nd}`;
+}
+/** 달력 아래 안내 줄(문서 03 4.7절): 기간이 있을 때의 한 번 누르기 안내, 다시 고르는 중의 안내. 기간이 없으면 빈 문자열 */
+export const CAL_NOTE = { move: "날짜를 누르면 첫날과 끝날 가운데 가까운 쪽이 그 날로 바뀝니다.", again: "\"기간 다시 고르기\"를 눌렀습니다. 첫날과 끝날을 차례로 누르세요." };
+export function calendarNote({ start = "", end = "", again = false } = {}) {
+  if (!(dateParts(start) && dateParts(end) && end >= start)) return "";
+  return again ? CAL_NOTE.again : CAL_NOTE.move;
+}
+/** 달력의 읽는 이름(읽기 프로그램): 기간이 있고 다시 고르는 중이 아니면 한 번 누르기 안내 */
+export function calendarLabel({ start = "", end = "", again = false, pending = "" } = {}) {
+  const one = !again && !pending && dateParts(start) && dateParts(end) && end >= start;
+  return `달력, 위아래로 밀어 다른 주. ${one ? "날짜를 누르면 첫날과 끝날 가운데 가까운 쪽이 그 날로 바뀝니다" : "첫날과 끝날을 차례로 누릅니다"}`;
+}
+/** 기간이 30일을 넘을 때의 안내(달력 아래). first: 첫날만 고른 상태에서 넘쳤는가 */
+export function longPeriodText(first = true, max = MAX_DAYS) {
+  return first ? `기간은 ${max}일까지입니다. 첫날에서 ${max}일 안의 날을 끝날로 고르세요.` : `기간은 ${max}일까지입니다. 더 가까운 날을 누르거나 "기간 다시 고르기"로 첫날부터 다시 고르세요.`;
+}
+/** 여행지를 넣은 뒤 그 여행지의 추천을 담을지 묻는가(문서 03 4.7절, D-105): 고른 장소나 일정이 있는 여행에서만. 새 여행은 맨 아래 "장소 고르러 가기"가 안내한다 */
+export function offersRecs({ selectionCount = 0, hasItinerary = false } = {}) {
+  return selectionCount > 0 || !!hasItinerary;
+}
+/** 묻는 알림의 글: 방금 띄운 "N번째 여행지로 고름 · 톨레도" 뒤에 붙인다 */
+export function offerText(base, n) {
+  return `${base}. 추천 ${n}곳을 담을까요?`;
+}
+/** 추천을 담은 뒤의 알림 글. 일정이 있으면 다시 만들어야 들어간다는 것을 알린다 */
+export function offerDoneText(name, n, hasItinerary = false) {
+  return `${name} 추천 ${n}곳을 담았습니다.${hasItinerary ? " \"일정 다시 만들기\"를 누르면 일정에 들어갑니다." : ""}`;
+}
+/** 첫날만 고른 동안 맨 아래 단추를 막는 이유(문서 03 4.3·4.7절, D-105. 막을 때는 이유를 보인다: D-083 2) */
+export const PERIOD_HINT = "달력에서 끝날을 고르면 누를 수 있습니다.";
+export function periodHint({ pending = "" } = {}) {
+  return pending ? PERIOD_HINT : "";
 }
 
 /** "9박 10일"(하루면 "당일"). 기간이 없거나 거꾸로면 "" */
@@ -106,11 +158,12 @@ export function nightsDays(start, end) {
 
 /**
  * 기간 줄의 글(시안 B2 "5월 1일(토) – 10일(월) 9박 10일"). 첫날만 골랐으면 "5월 3일(월) –"과 "끝날을 고르세요",
- * 아무것도 없으면 제목 없이 "첫날과 끝날을 고르세요". 돌려주는 값: {title, sub}
+ * 아무것도 없으면 제목 없이 "첫날과 끝날을 고르세요". "기간 다시 고르기"를 누른 뒤 첫날을 누르기 전이면 예전 기간과 "새 첫날을 고르세요"(D-105).
+ * 돌려주는 값: {title, sub}
  */
-export function periodText({ start = "", end = "", pending = "" } = {}) {
+export function periodText({ start = "", end = "", pending = "", again = false } = {}) {
   if (pending && dateParts(pending)) return { title: `${periodTitle(pending, pending)} –`, sub: "끝날을 고르세요" };
-  if (dateParts(start) && dateParts(end) && end >= start) return { title: periodTitle(start, end), sub: nightsDays(start, end) };
+  if (dateParts(start) && dateParts(end) && end >= start) return { title: periodTitle(start, end), sub: again ? "새 첫날을 고르세요" : nightsDays(start, end) };
   return { title: "", sub: "첫날과 끝날을 고르세요" };
 }
 

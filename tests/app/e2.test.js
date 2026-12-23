@@ -235,3 +235,42 @@ test("recommend: 식당은 식당 취향을 골랐을 때만 추천한다. 범�
   const sc = (r) => Object.fromEntries(r.map((x) => [x.p.id, x.score])); const a = sc(none), b = sc(eat); for (const id of Object.keys(a)) assert.equal(a[id], b[id], id);
   assert.deepEqual(recommend(all, { days: 2 }), none); // 결정적
 });
+
+import { readyForTaste } from "../../app/src/engines/e2.js";
+test("recommend: 취향 추천은 한국어 이름·설명이 있고 검증된 곳을 먼저 채우고, 모자랄 때만 나머지를 채운다. 점수와 대표 명소는 그대로다 (D-105)", () => {
+  // 고정 입력: 유적 2곳(대표 명소 자리)과 식당 6곳. 식당 가운데 인기 점수가 높은 둘은 한국어 이름이나 설명이 없고, 인기 점수가 0인 2등급 둘은 검증되지 않았다
+  const ko = (name, line) => ({ n: { local: name, ...(line === null ? {} : { ko: name + "(한)" }) }, ...(line ? { line } : {}) });
+  const PL = [
+    { ...mk("h1", "heritage", 90, 9000, 9000), ...ko("H1", "유적 하나") },
+    { ...mk("h2", "heritage", 80, 8000, 8000), ...ko("H2", "유적 둘") },
+    { ...mk("r-pop-noko", "restaurant", 30, 3000, 3000), n: { local: "Sin Nombre" }, line: "한 줄은 있지만 한국어 이름이 없다" },
+    { ...mk("r-pop-noline", "restaurant", 25, 2500, 2500), n: { local: "Sin Texto", ko: "신 텍스토" } },
+    { ...mk("r-ready-a", "restaurant", 5, 50, 50), ...ko("Bodeguita", "타파스 집") },
+    { ...mk("r-ready-b", "restaurant", 0, 0, 0), ...ko("Habanita", "쿠바 음식점") },
+    { ...mk("r-ready-wd", "restaurant", 0, 0, 0), n: { local: "Casa", ko: "카사" }, desc: [{ src: "wikidata", lang: "ko", text: "세비야의 식당" }] },
+    { ...mk("osm:1", "restaurant", 0, 0, 0), ...ko("Chain", "설명"), tier: 2, ver: false },
+    { ...mk("osm:2", "restaurant", 0, 0, 0), n: { local: "Vips" }, tier: 2, ver: false },
+    { ...mk("r-en", "restaurant", 0, 0, 0), n: { local: "Only English", ko: "온리" }, desc: [{ src: "wikidata", lang: "en", text: "restaurant" }] },
+  ];
+  // 준비된 곳의 판정: 한국어 이름, 한국어 설명(한 줄 설명 또는 Wikidata 한국어 설명), 검증의 세 가지가 모두 있어야 한다
+  assert.deepEqual(PL.filter(readyForTaste).map((p) => p.id), ["h1", "h2", "r-ready-a", "r-ready-b", "r-ready-wd"]);
+  assert.equal(readyForTaste(null), false);
+  // 하루 6곳 × 1일, 균형: 대표 명소 3자리(인기순), 취향 추천 3자리(준비된 식당 3곳이 인기 점수가 더 높은 식당보다 먼저)
+  const r = recommend(PL, { tastes: ["restaurant"], balance: "balance", dayCapacity: 6, days: 1 });
+  assert.deepEqual(r.filter((x) => x.bundle === "top").map((x) => x.p.id), ["h1", "h2", "r-pop-noko"]);
+  assert.deepEqual(r.filter((x) => x.bundle === "taste").map((x) => x.p.id), ["r-ready-a", "r-ready-b", "r-ready-wd"]);
+  // 취향 중심(대표 명소 2자리, 취향 추천 4자리): 준비된 3곳을 다 쓴 뒤 남는 한 자리는 나머지 가운데 인기 점수가 가장 높은 곳
+  const r1 = recommend(PL, { tastes: ["restaurant"], balance: "other", dayCapacity: 6, days: 1 });
+  assert.deepEqual(r1.filter((x) => x.bundle === "top").map((x) => x.p.id), ["h1", "h2"]);
+  assert.deepEqual(r1.filter((x) => x.bundle === "taste").map((x) => x.p.id), ["r-ready-a", "r-ready-b", "r-ready-wd", "r-pop-noko"]);
+  // 자리가 더 많으면(2일, 대표 명소 3자리와 취향 추천 7자리) 준비된 곳 뒤에 나머지가 인기 점수순, 같은 점수는 ID 순으로 온다
+  const r2 = recommend(PL, { tastes: ["restaurant"], balance: "other", dayCapacity: 6, days: 2 });
+  assert.deepEqual(r2.filter((x) => x.bundle === "top").map((x) => x.p.id), ["h1", "h2", "r-pop-noko"]);
+  assert.deepEqual(r2.filter((x) => x.bundle === "taste").map((x) => x.p.id), ["r-ready-a", "r-ready-b", "r-ready-wd", "r-pop-noline", "osm:1", "osm:2", "r-en"]);
+  // 점수는 순서 규칙과 무관하다(준비된 곳이라고 점수가 오르지 않는다)
+  const by = new Map(r2.map((x) => [x.p.id, x.score]));
+  assert.equal(by.get("r-ready-b"), 0);
+  assert.ok(by.get("r-pop-noline") > by.get("r-ready-b"));
+  // 취향을 고르지 않으면 취향 추천 묶음이 없어 순서 규칙도 쓰이지 않는다
+  assert.ok(recommend(PL, { tastes: [], dayCapacity: 6, days: 1 }).every((x) => x.bundle === "top"));
+});

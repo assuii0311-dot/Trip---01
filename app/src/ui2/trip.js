@@ -13,7 +13,7 @@ import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { Fold, Sparks, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon } from "./icons.js";
 import { pickScene } from "./mapmodel.js";
-import { MAX_DAYS, BUDGET, MEALS, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
+import { BUDGET, MEALS, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
 import { cityIntro } from "./placesmodel.js";
 import { localName, tripLabel, TRIP_NAME_MAX } from "./model.js";
 import { driftState } from "./staymodel.js";
@@ -26,7 +26,8 @@ const ROW_H = 44; // 달력 한 줄(주)의 높이(px). CSS .u2-cal-row와 같�
 /**
  * 여행 시트의 값(시트·지도·맨 아래 단추가 같이 쓴다). app2가 늘 부르고(훅 차례), active일 때만 지도 장면을 만든다.
  * t: controller, cities: 기준 데이터의 도시(data.cities), active: 시트가 열려 있는가.
- * 돌려주는 값: {active, ro, ranking, topIds, scene, more, setMore, find, setFind, showErr, errors, edited, toggleCity, addCity, onPick, upd, check}
+ * 돌려주는 값: {active, ro, ranking, topIds, scene, more, setMore, find, setFind, showErr, errors, edited, toggleCity, addCity, onPick, upd, check,
+ *   pending, setPending, again, setAgain, setPeriod}(달력의 고르는 중 상태와 기간 바꾸기. 문서 03 4.7절, D-105)
  */
 export function useTripView({ t, cities = [], active = false }) {
   const trip = t.plan.trip;
@@ -41,19 +42,36 @@ export function useTripView({ t, cities = [], active = false }) {
   const [more, setMore] = useState(false);
   const [find, setFind] = useState(false);
   const [showErr, setShowErr] = useState(false);
+  // 달력에서 고르는 중인 상태(문서 03 4.7절, D-105): pending은 첫날만 고른 날(계획에는 아직 쓰지 않는다), again은 "기간 다시 고르기"를 누른 상태.
+  // 맨 아래 단추가 고르다 만 기간으로 일정을 만들지 않게 막아야 해서 달력 밖(여기)에 둔다
+  const [pending, setPending] = useState("");
+  const [again, setAgain] = useState(false);
   const edited = useRef(false); // 이 시트에서 사용자가 무엇이든 바꿨는가(새 여행을 만드는 중인지, 저장소에서 계획을 읽어 왔는지 가른다)
-  useEffect(() => { if (!active) { setMore(false); setFind(false); setShowErr(false); } }, [active]);
+  useEffect(() => { if (!active) { setMore(false); setFind(false); setShowErr(false); setPending(""); setAgain(false); } }, [active]);
   const scene = active ? pickScene({ cands, selected: sel, taste: topIds, readOnly: ro }) : null;
 
   /** 여행 입력 바꾸기(1판 S1의 upd). 보기만 하는 역할이면 막는다(controller.setPlan이 알림을 띄운다) */
   const upd = (patch) => { if (ro) { t.deny(); return; } edited.current = true; t.setPlan((p) => ({ ...p, trip: { ...p.trip, ...patch } })); };
-  /** 여행지 고르기(1판 S1 toggleCity의 넣기): 고른 순서 끝에 붙이고 "되돌리기" 알림 */
+  /**
+   * 기간 바꾸기(달력). 예전 기간이 있었으면 바뀐 내용과 "되돌리기"를 알린다(문서 03 4.7절, D-105). 새 여행에서 처음 고를 때는 알림이 없다.
+   * moved: tripmodel.pickDay의 값(한 번 눌러 옮긴 끝, 차례로 골랐으면 "both")
+   */
+  const setPeriod = (range, moved = "both") => {
+    if (ro) { t.deny(); return; }
+    const cur = t.getPlan().trip;
+    if (cur.start === range.start && cur.end === range.end) return;
+    const apply = () => t.setPlan((p) => ({ ...p, trip: { ...p.trip, start: range.start, end: range.end } }));
+    edited.current = true;
+    if (cur.start && cur.end) t.withUndo(periodChangeText(range, moved), apply); else apply();
+  };
+  /** 여행지 고르기(1판 S1 toggleCity의 넣기): 고른 순서 끝에 붙이고 "되돌리기" 알림. 고른 장소나 일정이 있는 여행이면 그 여행지의 추천을 담을지 묻는다(controller.offerRecs, D-105) */
   const addCity = (id) => {
     if (ro) { t.deny(); return; }
     const cur = t.getPlan().trip.cities || []; if (cur.includes(id)) return;
     const c = t.cityById(id), name = c ? destName(c) : id;
     edited.current = true;
-    t.withUndo(`${cur.length + 1}번째 여행지로 고름 · ${name}`, () => t.setPlan((p) => ({ ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
+    const n0 = t.withUndo(`${cur.length + 1}번째 여행지로 고름 · ${name}`, () => t.setPlan((p) => ({ ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
+    if (n0) t.offerRecs(id, n0);
   };
   /** 고르기·빼기. 빼기는 controller.removeDest(그 여행지의 고른 장소·날짜 배치·숙박 설정도 빼고, 있으면 확인 시트) */
   const toggleCity = (id) => {
@@ -67,10 +85,11 @@ export function useTripView({ t, cities = [], active = false }) {
    */
   const check = () => {
     const e = tripErrors(t.getPlan().trip);
-    const keys = ["period", "people", "cities", "day"].filter((k) => e[k]);
+    // 달력에서 첫날만 고른 동안은 만들지 않는다(단추도 막혀 있다. 문서 03 4.7절, D-105): 기간 줄로 옮겨 "끝날을 고르세요"를 보게 한다
+    const keys = pending ? ["period"] : ["period", "people", "cities", "day"].filter((k) => e[k]);
     if (!keys.length) { setShowErr(false); return true; }
-    setShowErr(true);
-    if (e.day) setMore(true);
+    if (!pending) setShowErr(true);
+    if (!pending && e.day) setMore(true);
     setTimeout(() => {
       const el = typeof document !== "undefined" && document.querySelector(`.ui2 [data-row="${keys[0]}"]`); if (!el) return;
       const sc = el.closest(".u2-scroll"); if (!sc) return;
@@ -78,18 +97,20 @@ export function useTripView({ t, cities = [], active = false }) {
     }, 80);
     return false;
   };
-  return { active, ro, ranking, topIds, scene, more, setMore, find, setFind, showErr, errors: tripErrors(trip), edited, toggleCity, addCity, onPick: toggleCity, upd, check };
+  return { active, ro, ranking, topIds, scene, more, setMore, find, setFind, showErr, errors: tripErrors(trip), edited, toggleCity, addCity, onPick: toggleCity, upd, check, pending, setPending, again, setAgain, setPeriod };
 }
 
 /**
  * 시트 맨 아래 단추(문서 03 4.3): 일정이 있으면 "일정 다시 만들기"(바뀐 내용이 있으면 점), 없으면 "일정 만들기",
- * 고른 장소도 없으면 "장소 고르러 가기"(D-078 E8). onMake는 app2가 준다(입력 확인 → 일정 모드 개요, 또는 장소 모드로)
+ * 고른 장소도 없으면 "장소 고르러 가기"(D-078 E8). onMake는 app2가 준다(입력 확인 → 일정 모드 개요, 또는 장소 모드로).
+ * v: useTripView의 값. 달력에서 첫날만 고른 동안은 누를 수 없고 단추 위에 그 이유를 보인다(문서 03 4.7절, D-105)
  */
-export function TripFooter({ t, onMake }) {
+export function TripFooter({ t, v = null, onMake }) {
   const act = tripAction({ hasItinerary: !!t.plan.itinerary, selectionCount: t.plan.selection.length });
   const regen = act === "regen", drift = driftState(t).any; // 고른 장소·날짜별 여행지·숙박 구역(D-078 E11)이 바뀌었다
   const label = ACTION_LABEL[act];
-  return html`<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy} aria-label=${`${label}${regen && drift ? ", 일정을 만든 뒤 바뀐 내용 있음" : ""}`} onClick=${onMake}>
+  const hint = periodHint({ pending: v ? v.pending : "" });
+  return html`${hint && html`<p class="u2-sfoot-note" id="u2-per-hint">${hint}</p>`}<button type="button" class="u2-btn is-primary u2-btn-wide" disabled=${t.genBusy || !!hint} aria-describedby=${hint ? "u2-per-hint" : undefined} aria-label=${`${label}${regen && drift ? ", 일정을 만든 뒤 바뀐 내용 있음" : ""}`} onClick=${onMake}>
     ${regen && !t.genBusy && html`<${Icon} name="redo" size=${18} />`}${t.genBusy ? "만드는 중…" : label}${regen && drift && !t.genBusy && html`<span class="u2-btn-dot" aria-hidden="true"></span>`}</button>`;
 }
 
@@ -112,7 +133,7 @@ export function TripSheet({ t, v, airports = [], cities = [], regions = [], newT
   const orphan = !newTrip && !ro ? t.picksOf(null).length : 0;
   return html`<h1 class="u2-vh">${newTrip ? "새 여행 만들기" : "여행 고치기"}</h1>
     ${ro && html`<p class="u2-small-note u2-rolenote">${t.role === "sub" ? "서브 수립자는 여행을 볼 수만 있습니다. 메인 수립자만 기간·여행지·취향을 고칠 수 있습니다." : "열람만 할 수 있습니다. 메인 수립자만 여행을 고칠 수 있습니다."}</p>`}
-    <${Calendar} trip=${trip} ro=${ro} onRange=${(r) => v.upd(r)} />
+    <${Calendar} trip=${trip} ro=${ro} v=${v} onRange=${v.setPeriod} />
     ${showErr && err.period && html`<p class="u2-warnline u2-ferr"><${Icon} name="alert" size=${16} /><span>${err.period}</span></p>`}
     <div class="u2-frow" data-row="people"><span class="u2-lb">인원</span>
       <span class="u2-step u2-fstep">
@@ -159,15 +180,18 @@ function goFinder(v) {
 
 // ── 기간: 달력 띠 ──
 /**
- * 달력 띠(문서 03 2판, 시안 B2): 요일 머리, 주 줄을 위아래로 민다(세 줄이 보이고 줄마다 멈춘다). 두 번 눌러 범위를 고른다(첫날 → 끝날, tripmodel.pickDay).
- * 첫날만 고른 동안은 계획에 적지 않고, 끝날을 고르면 계획의 기간을 바꾸고 끝날에 반짝임(문서 04 7절). 기간 줄 왼쪽 작은 글은 지금 보이는 주의 달.
+ * 달력 띠(문서 03 2판, 시안 B2): 요일 머리, 주 줄을 위아래로 민다(세 줄이 보이고 줄마다 멈춘다).
+ * 누르기(문서 03 4.7절, D-105. tripmodel.pickDay): 기간이 없으면 두 번 눌러 범위를 고르고(첫날 → 끝날), 기간이 있으면 한 번 눌러 가까운 쪽 끝을 옮긴다.
+ * 달력 아래 "기간 다시 고르기"를 누르면 기간이 있어도 첫날부터 차례로 고른다("그만두기"로 예전 기간에 머문다).
+ * 첫날만 고른 동안은 계획에 적지 않고(v.pending. 맨 아래 단추가 막힌다), 기간이 정해지면 계획을 바꾸고 옮긴 끝에 반짝임(문서 04 7절). 기간 줄 왼쪽 작은 글은 지금 보이는 주의 달.
  * 키보드: 한 칸만 Tab으로 들어가고 화살표(←→ 하루, ↑↓ 한 주)로 옮긴다
  */
-function Calendar({ trip, ro, onRange }) {
+function Calendar({ trip, ro, v, onRange }) {
   const today = useMemo(() => localToday(), []);
-  const [pending, setPending] = useState("");
+  const { pending, setPending, again, setAgain } = v;
   const [warn, setWarn] = useState(null);
   const [flash, setFlash] = useState(0);
+  const [flashAt, setFlashAt] = useState("end"); // 반짝임을 보일 끝(한 번 눌러 첫날을 옮겼으면 첫날)
   const [focusDay, setFocusDay] = useState("");
   const [topRow, setTopRow] = useState(0);
   // 달력의 첫 주는 처음 열 때 정한다(오늘과 여행 첫날 가운데 이른 날). 고르는 동안 줄이 밀리지 않게 한다
@@ -181,13 +205,16 @@ function Calendar({ trip, ro, onRange }) {
   const onScroll = (e) => { const i = Math.round(e.currentTarget.scrollTop / ROW_H); if (i !== topRow) setTopRow(i); };
   const pick = (iso) => {
     if (ro) return;
-    const r = pickDay({ pending }, iso);
-    setWarn(r.error === "long" ? `기간은 ${MAX_DAYS}일까지입니다. 첫날에서 ${MAX_DAYS}일 안의 날을 끝날로 고르세요.` : null);
+    const r = pickDay({ start: trip.start, end: trip.end, pending, again }, iso);
+    setWarn(r.error === "long" ? longPeriodText(!!pending) : null);
     setPending(r.pending); setFocusDay(iso);
-    if (r.range) { onRange(r.range); setFlash((f) => f + 1); }
+    if (r.range) { onRange(r.range, r.moved); setFlashAt(r.moved === "start" ? "start" : "end"); setFlash((f) => f + 1); setAgain(false); }
   };
+  /** "기간 다시 고르기"와 "그만두기": 고르던 첫날을 지우고 상태만 바꾼다(계획의 기간은 끝날을 고를 때까지 그대로다) */
+  const redo = (on) => { setAgain(on); setPending(""); setWarn(null); };
   const start = pending || trip.start || "", end = pending ? "" : trip.end || "";
-  const p = periodText({ start: trip.start, end: trip.end, pending });
+  const p = periodText({ start: trip.start, end: trip.end, pending, again });
+  const note = ro ? "" : calendarNote({ start: trip.start, end: trip.end, again });
   const tabDay = focusDay || anchor;
   const onKey = (e) => {
     const d = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]; if (!d) return;
@@ -203,15 +230,17 @@ function Calendar({ trip, ro, onRange }) {
     const cls = "u2-dy" + (inR ? " is-in" : "") + (isS ? " is-s" : "") + (isE ? " is-e" : "") + (iso === today ? " is-today" : "") + (iso < today ? " is-past" : "");
     return html`<button type="button" class=${cls} key=${iso} data-day=${iso} tabindex=${iso === tabDay ? 0 : -1} disabled=${ro} aria-pressed=${isS || isE ? "true" : "false"}
       aria-label=${`${dateLabel(iso)}${isS && isE ? ", 당일 여행" : isS ? ", 첫날" : isE ? ", 끝날" : ""}${iso === today ? ", 오늘" : ""}`} onClick=${() => pick(iso)}>
-      <span class="u2-dn">${d}${(d === 1 || (w === 0 && k === 0)) && html`<small>${m}월</small>`}</span>${isE && flash > 0 && html`<${Sparks} play=${flash} />`}</button>`;
-  })}</div>`), [weeks, start, end, today, tabDay, ro, flash, pending]);
+      <span class="u2-dn">${d}${(d === 1 || (w === 0 && k === 0)) && html`<small>${m}월</small>`}</span>${(flashAt === "start" ? isS : isE) && flash > 0 && html`<${Sparks} play=${flash} />`}</button>`;
+  })}</div>`), [weeks, start, end, today, tabDay, ro, flash, flashAt, pending, again]); // 칸의 누르기(pick)가 고르는 중 상태(pending, again)를 읽으므로 바뀌면 다시 그린다
   const capIso = rowMonthDay(weeks[Math.min(weeks.length - 1, Math.max(0, topRow))]);
   return html`<div class="u2-frow u2-per" data-row="period"><span class="u2-lb">기간<small>${capIso ? monthCaption(capIso, today) : ""}</small></span>
       <span class="u2-fv" aria-live="polite">${p.title && html`<b>${p.title}</b>`}<span class=${"u2-mu" + (p.title ? "" : " is-ph")}>${p.sub}</span></span></div>
     <div class="u2-cal">
       <div class="u2-cal-wk" aria-hidden="true">${[..."일월화수목금토"].map((x) => html`<span key=${x}>${x}</span>`)}</div>
-      <div class="u2-cal-body" ref=${body} role="group" aria-label="달력, 위아래로 밀어 다른 주. 첫날과 끝날을 차례로 누릅니다" onScroll=${onScroll} onKeyDown=${onKey}>${grid}</div>
+      <div class="u2-cal-body" ref=${body} role="group" aria-label=${calendarLabel({ start: trip.start, end: trip.end, again, pending })} onScroll=${onScroll} onKeyDown=${onKey}>${grid}</div>
     </div>
+    ${note && html`<div class="u2-calnote"><p>${note}</p>
+      <button type="button" class="u2-btn is-quiet is-sm" onClick=${() => redo(!again)}>${again ? "그만두기" : "기간 다시 고르기"}</button></div>`}
     ${warn && html`<p class="u2-warnline u2-ferr"><${Icon} name="alert" size=${16} /><span>${warn}</span></p>`}`;
 }
 

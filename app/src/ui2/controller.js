@@ -12,7 +12,7 @@ import { generate, regenerateEdit, moveBlock, toMin, toHHMM, spreadOverDays } fr
 import { makeIntraIndex, makeTransitIndex, transitCities, cityLeg, intercityLeg, makeIslandIndex } from "../engines/e3.js";
 import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections } from "../state/plan.js";
 import { estimateCost } from "../engines/e6.js";
-import { profile, placeAlternatives, knownCount, defaultDays, daysToNights, tripAlternatives, popularity } from "../engines/e2.js";
+import { profile, placeAlternatives, knownCount, defaultDays, daysToNights, tripAlternatives, popularity, recommendForDestination } from "../engines/e2.js";
 import { tripDays } from "../state/store.js";
 import { makeGitHub } from "../engines/e7/github.js";
 import { makeSync, parseRepo } from "../engines/e7/sync.js";
@@ -24,7 +24,7 @@ import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews } from "../util/destinations.js";
 import { itineraryDaysDrift, itineraryZoneDrift } from "./staymodel.js";
 import { reorderPinned, mergeDay } from "./ordermodel.js";
-import { josa } from "./tripmodel.js";
+import { josa, offersRecs, offerText, offerDoneText } from "./tripmodel.js";
 
 // 1판 app.js에서 복사(T-078): 기기 저장 키와 상수. 1판과 같은 키를 써서 두 판이 같은 여행·설정을 본다
 const CFG_KEY = "trip01.sync.v1";
@@ -34,6 +34,7 @@ export const DAY_CAPACITY = 6; // E4 (e) 하루 수용 6곳(D-098. 머무는 시
 const AUTOSAVE_MS = 120000; // E7 (g) 유휴 2분
 const NOTICE_MS = 6000; // 1판과 같은 알림 표시 시간
 const NOTICE_UNDO_MS = 8000; // 되돌리기 단추가 있는 알림은 조금 더 둔다(추정: 누를 시간)
+const NOTICE_ASK_MS = 12000; // 묻는 알림(단추가 하나 더 있다)은 읽고 고를 시간을 더 둔다(추정. 문서 03 4.7절)
 
 /**
  * 여행 계획 상태와 동작. data는 main.js가 읽은 기준 데이터, loader는 데이터 로더(makeLoader).
@@ -65,11 +66,22 @@ export function useTripController(data, loader, opts = {}) {
   const propCache = useRef(null); const accountCache = useRef({});
   const gh = useRef(makeGitHub()).current; const syncer = useRef(makeSync(gh)).current;
 
-  /** 알림. undo를 주면 "되돌리기" 단추가 붙는다. 같은 글을 다시 알려도 새 알림으로 본다(id) */
+  /**
+   * 알림. undo를 주면 "되돌리기" 단추가 붙는다. 같은 글을 다시 알려도 새 알림으로 본다(id).
+   * action({label, aria, run})을 주면 묻는 알림이 되어 그 단추가 하나 더 붙는다(문서 03 4.7절, D-105). 돌려주는 값: 띄운 알림(없으면 null)
+   */
   const noticeSeq = useRef(0);
-  const notify = (text, undo = null) => { if (!text) { setNoticeState(null); return; } noticeSeq.current += 1; setNoticeState({ text: String(text), undo: typeof undo === "function" ? undo : null, id: noticeSeq.current }); };
-  const setNotice = (text) => notify(text); // 1판의 setNotice(문자열)와 같은 쓰임
-  const clearNotice = () => setNoticeState(null);
+  const noticeRef = useRef(null); // 지금 떠 있는 알림(그리기 전에도 바로 읽는다: offerRecs가 그 사이에 알림이 바뀌었는지 본다)
+  const putNotice = (n) => { noticeRef.current = n; setNoticeState(n); };
+  const notify = (text, undo = null, action = null) => {
+    if (!text) { putNotice(null); return null; }
+    noticeSeq.current += 1;
+    const n = { text: String(text), undo: typeof undo === "function" ? undo : null, action: action && typeof action.run === "function" ? action : null, id: noticeSeq.current };
+    putNotice(n);
+    return n;
+  };
+  const setNotice = (text) => { notify(text); }; // 1판의 setNotice(문자열)와 같은 쓰임
+  const clearNotice = () => putNotice(null);
 
   // 역할(E7 4절 2항): 토큰의 계정을 본문의 역할 목록과 대조한다. 연결 전에는 기기 안에서 자유롭게 편집한다
   const role = resolveRole({ connected: sync.connected, hasToken: !!cfg.token, account: sync.account, roles: sync.roles });
@@ -90,7 +102,7 @@ export function useTripController(data, loader, opts = {}) {
   const withUndo = (text, fn) => {
     const before = planRef.current;
     fn();
-    if (can(roleRef.current, "edit") && planRef.current !== before) notify(text, () => { setPlan(before); clearNotice(); });
+    return can(roleRef.current, "edit") && planRef.current !== before ? notify(text, () => { setPlan(before); clearNotice(); }) : null; // 띄운 알림(offerRecs가 묻는 글로 바꿀 때 쓴다)
   };
   /**
    * 되돌릴 수 있는 비동기 편집(2판 추가, T-078 3단계: 일정 다시 만들기·다른 날로 옮기기·빼기). fn(일정 생성처럼 기다리는 동작)이 끝난 뒤
@@ -285,6 +297,34 @@ export function useTripController(data, loader, opts = {}) {
   const days = buildDays(plan);
   // 추천 수는 하루 수용 × 그 여행지의 일수다(E2 4절 4항, D-049). 일수는 일정이 쓰는 날짜 배분에서 센다
   const recDays = {}; for (const d of days) recDays[d.cityId] = (recDays[d.cityId] || 0) + 1;
+  const liveRef = useRef({}); liveRef.current = { recDays, nights, prof }; // 기다린 뒤(도시 파일 읽기)에도 지금 계획의 값을 읽는다(offerRecs)
+  /**
+   * 여행지를 넣은 뒤 그 여행지의 추천을 담을지 묻는다(문서 03 4.7절, D-105). n0: 방금 띄운 "N번째 여행지로 고름" 알림(withUndo의 값). 그 알림을 묻는 글로 바꾼다.
+   * 고른 장소나 일정이 있는 여행에서만 묻는다(tripmodel.offersRecs). 추천은 장소 모드의 "추천"과 같은 계산이다(places.js usePlacesView:
+   * 그 여행지의 1등급 + 도시 파일의 2등급, 하루 수용 × 그 여행지의 일수, 여행의 추천 기준). 아직 고르지 않은 곳만 센다.
+   * 도시 파일을 읽는 동안 알림이 바뀌거나 닫히면, 또는 그 여행지가 빠지면 묻지 않는다
+   */
+  const offerRecs = async (destId, n0) => {
+    const pl0 = planRef.current, c = cityById(destId);
+    if (!c || !n0 || !can(roleRef.current, "edit") || !offersRecs({ selectionCount: pl0.selection.length, hasItinerary: !!pl0.itinerary })) return;
+    let rows2 = []; try { rows2 = await loaderWithCache.tier2(destId); } catch {}
+    await new Promise((r) => setTimeout(r, 0)); // 여행지를 넣은 계획으로 한 번 그린 뒤에 읽는다(그 여행지의 일수가 그때 정해진다)
+    const pl = planRef.current, live = liveRef.current;
+    if (noticeRef.current !== n0 || !pl.trip.cities.includes(destId)) return;
+    const all = data.tier1.filter((p) => inDest(p, c)).concat(Array.isArray(rows2) ? rows2 : []);
+    const dayN = live.recDays[destId] || live.nights[destId] || 1;
+    const picked = new Set(pl.selection);
+    const ids = recommendForDestination(all, { tastes: live.prof.tastes, dayCapacity: live.prof.dayCapacity, days: dayN, balance: pl.trip.foreignBalance || "balance" }).map((r) => r.p.id).filter((id) => !picked.has(id));
+    if (!ids.length) return;
+    const name = destName(c);
+    const run = () => {
+      const before = planRef.current, fresh = ids.filter((id) => !before.selection.includes(id));
+      if (!fresh.length || !before.trip.cities.includes(destId)) { clearNotice(); return; }
+      setPlan((p) => addSelections(p, fresh));
+      if (planRef.current !== before) notify(offerDoneText(name, fresh.length, !!planRef.current.itinerary), () => { setPlan(before); clearNotice(); });
+    };
+    notify(offerText(n0.text, ids.length), n0.undo, { label: "담기", aria: `${name} 추천 ${ids.length}곳 담기`, run });
+  };
   /** 일정 생성. onlyDate를 주면 그날만 다시 만들고 다른 날의 순서는 그대로 둔다 */
   async function runGenerate(onlyDate = null) {
     if (!can(roleRef.current, "edit")) { deny(); return; }
@@ -526,7 +566,7 @@ export function useTripController(data, loader, opts = {}) {
     };
     document.addEventListener("visibilitychange", onVis); return () => document.removeEventListener("visibilitychange", onVis);
   }, [cfg.repo, cfg.token]);
-  useEffect(() => { if (!notice) return; const t = setTimeout(() => setNoticeState((n) => (n && n.id === notice.id ? null : n)), notice.undo ? NOTICE_UNDO_MS : NOTICE_MS); return () => clearTimeout(t); }, [notice]);
+  useEffect(() => { if (!notice) return; const t = setTimeout(() => { if (noticeRef.current && noticeRef.current.id === notice.id) putNotice(null); }, notice.action ? NOTICE_ASK_MS : notice.undo ? NOTICE_UNDO_MS : NOTICE_MS); return () => clearTimeout(t); }, [notice]);
   const pendingCount = proposals.list.filter((x) => x.status === "pending").length;
   const drift = itineraryDrift(plan);
   // 2판 추가(T-078 6단계, 문서 03 4.1): 일정을 만든 뒤 박 수·여행지 순서·기간이 바뀌어 날짜별 여행지가 달라졌는가. 1판 itineraryDrift는 고른 장소만 본다(1판 함수는 고치지 않는다)
@@ -544,7 +584,7 @@ export function useTripController(data, loader, opts = {}) {
     // 2판 추가(T-078 4단계): 장소 설명 펼침이 쓰는 기준 데이터(범주 이름, E5 색인)와 제안 대상(1판 app.js의 placeTarget, 메모 제안)
     categories: data.categories, e5Index: data.e5Index, placeTarget,
     // 계획 편집
-    setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest,
+    setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest, offerRecs,
     moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,
     // 일정 생성
     runGenerate, reorderDay, applyEdit, // reorderDay: 2판 추가(T-078 9단계), applyEdit: 수정 뒤 걸린 날만 다시 계산(T-097)
