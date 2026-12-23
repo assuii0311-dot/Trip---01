@@ -10,7 +10,7 @@ import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_K
 import { modeKo } from "../engines/e3.js";
 import { openOn, openingOf, windowsKo } from "../engines/hours.js";
 import { longDate, periodTitle, tripSubline, tripLabel } from "./model.js";
-import { hhmm, dur, daySegments, dayStats, legView, moveView, moveOf, mealMark, checkReasons, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, daySegments, dayStats, legView, moveView, moveOf, mealMark, checkReasons, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
 import { mapLinks, cityQueryName } from "./placemodel.js";
 
 /** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
@@ -206,7 +206,7 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
   if (!days.length) return null;
   const trip = plan.trip || {}, cities = trip.cities || [];
   const linkRows = dayLinkRows({ plan, getPlace, cityName });
-  const span = (a, b) => `${hhmm(a)}–${hhmm(b)}`;
+  const span = (a, b) => `${hhmm(a)}–${hhmmEnd(b)}`; // 끝이 자정을 넘으면 "다음 날 00:15"(D-109)
   const outDays = days.map((d, i) => {
     const st = dayStats(d), rows = [];
     // 이동일의 도시 사이 이동은 맨 앞에 둔다. 그날 둔 장소가 없어도 적는다(daySegments는 항목이 없는 날에 구간을 내지 않는다)

@@ -3,6 +3,7 @@
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_day.test.js
 import { toHHMM, toMin, EDGE_BUFFER_MIN } from "../engines/e4.js";
 import { modeKo, perDayKo, gmapsTransitCities } from "../engines/e3.js";
+import { timeKo } from "../engines/hours.js";
 import { fmtDistance, fmtMinutes } from "../util/format.js";
 import { sortByProminence, placeName, norecShort } from "../data/places.js";
 import { needsCheck, shortName } from "./mapmodel.js";
@@ -10,6 +11,8 @@ import { needsCheck, shortName } from "./mapmodel.js";
 // ── 표기(문서 04 9절) ──
 /** 시각 "09:15". 24시를 넘으면 엔진(toHHMM)과 같이 0시부터 다시 센다 */
 export const hhmm = (min) => toHHMM(Math.max(0, Math.round(min)));
+/** 끝 시각 "12:15". 자정은 "24:00", 자정을 넘으면 "다음 날 00:15"(예약 시각을 정한 곳이 밤늦게 끝날 때, E4 4절 2항·D-109) */
+export const hhmmEnd = (min) => timeKo(Math.max(0, Math.round(min)));
 /** 걸리는 시간 "12분", "1시간 20분", "2시간" */
 export const dur = (min) => fmtMinutes(Math.max(0, Math.round(min)));
 /** 거리 "850m", "1.2km" */
@@ -22,9 +25,17 @@ export const eurRange = (a, b) => (Math.round(a) === Math.round(b) ? eur(a) : `$
 // ── 확인 필요(문서 03 4절, D-021 ①⑤) ──
 /**
  * 일정 생성의 영업시간 표시(flag)가 뜻하는 이유. 1판 S5의 FLAG 문구("영업시간 확인 필요(정보 없음)", "(참고값과 불일치)")를 블록 한 줄에 드는 짧은 이유로 옮겼다.
- * closed_or_short는 E4가 머무는 시간을 그날의 참고 영업시간 안에 다 넣지 못했을 때, closed_day는 사용자가 둔 날이 참고 영업시간의 쉬는 날일 때 붙인다(e4 placeDay, E4 4절 6항·D-099)
+ * closed_or_short는 E4가 머무는 시간을 그날의 참고 영업시간 안에 다 넣지 못했을 때, closed_day는 사용자가 둔 날이 참고 영업시간의 쉬는 날일 때 붙인다(e4 placeDay, E4 4절 6항·D-099).
+ * closed_then은 놓인 시각에 참고 영업시간이 닫혀 있을 때다: 예약 시각을 정한 곳(D-109)과 사용자가 그날에 둔 곳(D-110)에만 붙는다(자동 배정 장소는 그런 자리에 놓이지 않는다)
  */
-export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_short: "마감을 넘길 수 있음", closed_day: "쉬는 날일 수 있음" };
+export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_short: "마감을 넘길 수 있음", closed_then: "그 시간에는 닫혀 있음", closed_day: "쉬는 날일 수 있음" };
+/** 예약 시각을 정한 곳의 확인 필요 이유(E4 4절 2·7항, D-109): 예약 시각보다 늦게 시작(lateMin분), 끝이 하루 마감을 넘김(overMin분). 없으면 빈 목록 */
+export function fixedReasons(item) {
+  const out = [];
+  if (item && item.lateMin > 0) out.push(`예약 시각보다 ${fmtMinutes(Math.round(item.lateMin))} 늦음`);
+  if (item && item.overMin > 0) out.push("하루 마감을 넘김");
+  return out;
+}
 /** 끼니가 된 식당(E4 4절 2·6항, D-100)의 블록 표시 글: 일정 항목의 meal이 "lunch"면 "점심 식사", "dinner"면 "저녁 식사". 끼니 칸(kind가 "meal")과 다른 장소는 빈 문자열 */
 export const MEAL_MARK = { lunch: "점심 식사", dinner: "저녁 식사" };
 export const mealMark = (item) => (item && item.kind === "place" && MEAL_MARK[item.meal]) || "";
@@ -34,6 +45,7 @@ export function checkReasons(item, place) {
   const out = [];
   if (norecShort(place)) out.push(norecShort(place)); // 추천 제외 표의 장소(D-090): 직접 담아 일정에 든 곳에 먼저 알린다
   if (item && item.flag) out.push(FLAG_REASON[item.flag] || "영업시간 확인 필요");
+  out.push(...fixedReasons(item));
   if (place && place.ver === false) out.push("검증되지 않은 장소");
   return out;
 }

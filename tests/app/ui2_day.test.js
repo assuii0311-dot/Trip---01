@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary } from "../../app/src/ui2/daymodel.js";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -239,4 +239,16 @@ test("ui2 day: 끼니가 된 식당의 블록 표시(D-100)", () => {
   const segs = daySegments(day, { end: 1320 });
   assert.deepEqual(segs.filter((g) => g.type === "place").map((g) => [g.id, g.no, mealMark(g.item)]), [["a", 1, ""], ["r", 2, "점심 식사"]]);
   assert.deepEqual(segs.filter((g) => g.type === "meal").map((g) => g.meal), ["dinner"]);
+});
+
+test("확인 필요 이유: 예약 시각보다 늦음, 하루 마감을 넘김, 그 시간에는 닫혀 있음(D-109, D-110)", () => {
+  const p = { id: "x", ver: true };
+  assert.equal(FLAG_REASON.closed_then, "그 시간에는 닫혀 있음");
+  assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: "closed_then", fixed: true }, p), ["그 시간에는 닫혀 있음"]);
+  assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: null, fixed: true, lateMin: 66 }, p), ["예약 시각보다 1시간 6분 늦음"]);
+  assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: "no_hours", fixed: true, lateMin: 20, overMin: 135 }, p), ["영업시간 정보 없음", "예약 시각보다 20분 늦음", "하루 마감을 넘김"]);
+  assert.deepEqual(fixedReasons({ kind: "place", id: "x" }), []); assert.deepEqual(fixedReasons(null), []);
+  assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: null }, p), []);
+  // 끝 시각: 자정을 넘으면 "다음 날", 자정은 24:00. 그 밖에는 hhmm과 같다
+  assert.equal(hhmmEnd(1455), "다음 날 00:15"); assert.equal(hhmmEnd(1440), "24:00"); assert.equal(hhmmEnd(735), "12:15"); assert.equal(hhmmEnd(735), hhmm(735));
 });

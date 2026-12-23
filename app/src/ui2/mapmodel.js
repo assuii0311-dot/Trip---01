@@ -226,9 +226,12 @@ export function shortName(name) {
   const t = s.replace(/\s*\([^()]*\)\s*$/, "").trim();
   return t || s;
 }
-/** 확인 필요(문서 03 4절, D-021 ①⑤): 영업시간을 확인하지 못했거나 참고값과 맞지 않는 항목(일정 생성의 flag), 검증되지 않은 장소, 추천 제외 표의 장소(D-090) */
+/**
+ * 확인 필요(문서 03 4절, D-021 ①⑤): 영업시간을 확인하지 못했거나 참고값과 맞지 않는 항목(일정 생성의 flag), 검증되지 않은 장소, 추천 제외 표의 장소(D-090),
+ * 예약 시각을 정한 곳이 그 시각보다 늦게 시작하거나(lateMin) 끝이 하루 마감을 넘는 항목(overMin. E4 4절 2·7항, D-109)
+ */
 export function needsCheck(item, place) {
-  return !!(item && item.flag) || !!(place && place.ver === false) || !!(place && place.norec);
+  return !!(item && (item.flag || item.lateMin > 0 || item.overMin > 0)) || !!(place && place.ver === false) || !!(place && place.norec);
 }
 /**
  * 그날 일정의 번호 핀(일정 순서). day: 일정 생성 결과의 하루({items}). getPlace(id): 장소 레코드.
