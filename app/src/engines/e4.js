@@ -212,6 +212,8 @@ export const BALANCE_GAP_MIN = 120; // 날 사이 고르기(4절 4항 (바), D-1
 export const BALANCE_TRAVEL_MAX = 20; // 고르기에서 한 번 옮길 때 두 날의 이동 시간 합이 늘어도 되는 한도(분, 추정)
 export const isEatery = (p) => !!p && Array.isArray(p.cat) && p.cat.includes("restaurant");
 export const REASON_NO_DAY = "여행지에 날짜 없음"; // 초과분의 이유(4절 8항, D-108): 날짜를 하나도 받지 못한 여행지의 고른 곳
+export const REASON_HOURS = "영업시간에 맞는 자리 없음"; // 초과분의 이유(4절 6·8항, D-110): 그날 영업이 끝난 뒤에 닿아 빠졌고 다른 열린 날에도 들지 못한 곳
+export const HOURS_PULL_MAX = 3; // 영업이 끝난 뒤에 닿는 곳을 한 날에 앞자리로 옮겨 보는 횟수의 상한(4절 6항, D-110. 추정)
 
 /** 그날에 둘 수 있는 끼니 칸(4절 2항): 점심은 점심 시간대 안에 시작해 마감 전에 끝낼 수 있을 때, 저녁은 저녁 범위와 마감 안에 들 때. start·end는 HHMM */
 export function mealRoom({ start, end, meals = [] }) {
@@ -230,7 +232,9 @@ export function mealRoom({ start, end, meals = [] }) {
  * @param {object} opt {start, end(HHMM), date?("YYYY-MM-DD"), places:[{p, dwell, fixedAt?, keep?}], origin:{lat,lon,name}, travel(a,b)→{min, mode...}, meals:[], hoursOf?(p)→그날의 영업시간, order?:[places의 인덱스]}
  * 예약 시각을 정한 장소(7항, D-109): 순서는 예약 시각을 정하지 않은 장소로 만들고, 예약 시각을 정한 장소를 예약 시각이 이른 것부터 하나씩 고르는 기준이 가장 좋은 자리에 끼운다(순서가 고정된 날은 그 순서).
  * 닿은 시각과 예약 시각 가운데 늦은 쪽에 시작하고 영업시간에 맞춰 옮기지 않는다. 그 시각에 열려 있지 않으면 closed_then, 늦게 시작하면 항목에 lateMin(분), 끝이 하루 마감을 넘으면 overMin(분)을 적는다.
- * 반환 {items:[...], overflow:[placeIds], summary}. items[].flag: null | "no_hours" | "closed_or_short" | "closed_then" | "closed_day". 끼니가 된 식당 항목에는 meal이 붙는다
+ * 영업이 끝난 뒤에 닿는 곳(6항, D-110): 놓이는 시각에 그날의 영업이 이미 끝났으면 keep이 아닌 장소(자동 배정)는 놓지 않고, 그 곳을 순서의 앞자리로 옮겨 본다(고르는 기준이 나아질 때만, HOURS_PULL_MAX번까지.
+ * 순서가 고정된 날에는 하지 않는다). 그래도 들지 못하면 그날에 들지 못한 장소로 돌려주고 afterHours에도 적는다. keep인 장소는 놓고 closed_then을 붙인다.
+ * 반환 {items:[...], overflow:[placeIds], afterHours:[overflow 가운데 영업이 끝난 뒤에 닿아 들지 못한 곳], summary}. items[].flag: null | "no_hours" | "closed_or_short" | "closed_then" | "closed_day". 끼니가 된 식당 항목에는 meal이 붙는다
  */
 export function placeDay({ start, end, date = null, places, origin, travel, meals = [], hoursOf = (p) => openOn(p, date), order }) {
   const s0 = toMin(start), e0 = toMin(end);
@@ -255,7 +259,7 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
      * slack: 점심 칸 앞에서 기다려도 되는 시간(뒤에 장소가 남은 자리). 끼니를 그 자리에 둘 수 없으면 null
      */
     const sim = (L, D, lj, dk, tb = null, slack = LUNCH_WAIT_MAX) => {
-      const used = new Set(); const items = []; const overflow = [];
+      const used = new Set(); const items = []; const overflow = []; const after = []; // after: 놓이는 시각에 그날 영업이 끝나 있던 곳(places의 인덱스. 식당과 예약 시각을 정한 곳은 뺀다)
       let t = s0, cur = origin, travelTotal = 0, walkM = 0, idle = 0, closed = 0, fixedOut = 0, fixedLate = 0, placed = 0, eatOut = 0, lunchLate = 0, lunchWait = 0, waited = 0, dStart = null, lunchDone = false, dinnerDone = false;
       /** 장소 하나를 놓는다. role: 끼니가 되는 식당이면 "lunch" | "dinner". 마감을 넘기거나 끼니 시간에 맞지 않으면 놓지 않고 false */
       const put = (i, role) => {
@@ -266,9 +270,9 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
         let flag = null;
         if (!h) flag = "no_hours"; else if (h.closed) flag = "closed_day";
         else if (fixedAt != null) { if (!openAt(h, st)) flag = "closed_then"; else if (!h.windows.some(([o, c]) => st >= o && st + dwell <= c)) flag = "closed_or_short"; } // 예약 시각을 정한 곳은 영업시간에 맞춰 옮기지 않는다(7항, D-109)
-        else { const f = fitWindow(h.windows, st, dwell); st = f.start; if (!f.fits) flag = "closed_or_short"; }
-        // 식당은 끼니를 시작하는 시각에 열려 있어야 그 끼니가 된다(사용자가 그날에 둔 식당과 예약 시각을 정한 식당은 둔다)
-        if (role && flag === "closed_or_short" && fixedAt == null && !places[i].keep && !h.windows.some(([o, c]) => st >= o && st < c)) return false;
+        else { const f = fitWindow(h.windows, st, dwell); st = f.start; if (!f.fits) flag = openAt(h, st) ? "closed_or_short" : "closed_then"; } // 온전히 들지 않는다: 열려 있으면 마감을 넘기는 것이고, 닫혀 있으면 그날 영업이 끝난 뒤다(fitWindow는 뒤에 남은 시간대가 있으면 그 여는 시각으로 옮긴다)
+        // 그날 영업이 끝난 뒤에 닿는 곳(6항, D-110): 자동 배정 장소는 놓지 않는다. 식당도 끼니를 시작하는 시각에 열려 있어야 그 끼니가 된다(D-100). 사용자가 그날에 둔 곳과 예약 시각을 정한 곳은 표시와 함께 둔다
+        if (flag === "closed_then" && fixedAt == null) { if (!role) after.push(i); if (!places[i].keep) return false; }
         if ((fixedAt != null ? st : st + dwell) > e0) return false; // 마감은 끝 시각 기준(고정 항목은 시작 시각 기준, D-084)
         if (role === "lunch" && fixedAt == null) { if (st > lun.to + LUNCH_LATE_MAX) return false; lunchLate = Math.max(0, st - lun.to); }
         waited = st - arrive; idle += waited; if (flag === "closed_or_short" || flag === "closed_then") closed++;
@@ -313,7 +317,7 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
       // → 끼니가 되지 못한 식당이 적다 → 들지 못한 장소가 적다 → 영업 마감을 넘기는 장소가 적다 → 빈 시간과 이동 시간의 합이 적다 → 점심을 기다리는 시간이 짧다 → 이동 시간이 짧다
       // → 저녁 시작이 선호 시각에 가깝다 → 점심이 앞자리 → 저녁이 앞자리
       const key = [fixedOut, fixedLate, placed ? 0 : 1, lunchDay && !lunchDone ? 1 : 0, dinnerDay && !dinnerDone ? 1 : 0, lunchLate, eatOut, overflow.length, closed, idle + travelTotal, lunchWait, travelTotal, dStart == null ? 0 : Math.abs(dStart - din.prefer), lj < 0 ? n + 1 : lj, dk < 0 ? n + 1 : dk];
-      return { items, overflow, t, travelTotal, walkM, placed, key };
+      return { items, overflow, t, travelTotal, walkM, placed, key, after };
     };
     /** 살펴보는 점심 자리(4절 6항): 끼니 없이 놓았을 때 닿는 시각(tb)이 점심 시간대보다 이른 마지막 자리부터 시간대의 끝을 처음 넘기는 자리까지 */
     const lunchSpots = (tb) => { let a = 0, b = n; for (let j = 0; j <= n; j++) if (tb[j] < lFrom) a = j; for (let j = a; j <= n; j++) if (tb[j] > lun.to) { b = j; break; } const spots = []; for (let j = a; j <= b; j++) spots.push(j); return spots; };
@@ -347,12 +351,22 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
   let best = null;
   for (const f of fx) { let bs = null, br = null; for (let j = 0; j <= seq.length; j++) { const sq = seq.slice(0, j).concat([f], seq.slice(j)); const r = solve(sq); if (!br || less(r.key, br.key)) { br = r; bs = sq; } } seq = bs; best = br; }
   if (!best) best = solve(seq);
+  // 영업이 끝난 뒤에 닿는 곳을 순서의 앞자리로 옮겨 본다(6항, D-110): 고르는 기준이 나아지는 자리가 있을 때만, 그 가운데 가장 좋은 자리로(같으면 먼저 살핀 것). 순서가 고정된 날에는 하지 않는다
+  if (!order) for (let guard = HOURS_PULL_MAX; guard > 0 && best.after.length; guard--) {
+    let bs = null, br = null;
+    for (const idx of best.after) {
+      const pos = seq.indexOf(idx); if (pos <= 0) continue; const rest = seq.filter((q) => q !== idx);
+      for (let j = 0; j < pos; j++) { const sq = rest.slice(0, j).concat([idx], rest.slice(j)); const r = solve(sq); if (less(r.key, (br || best).key)) { br = r; bs = sq; } }
+    }
+    if (!br) break; seq = bs; best = br;
+  }
   let { items, t } = best; const { overflow, travelTotal, walkM, placed } = best;
   if (!placed && items.length) { items = []; t = s0; } // 장소가 없는 날에는 끼니 칸을 두지 않는다
   // 안전장치(T-081, E4 4절 9항): 고정된 순서(order)에 들지 않은 장소는 버리지 않고 초과분으로 돌린다
   if (order) { const inOrder = new Set(order); places.forEach((x, i) => { if (!inOrder.has(i)) overflow.push(x.p.id); }); }
   const dayLen = Math.max(1, e0 - s0);
-  return { items, overflow, summary: { places: placed, travelMin: travelTotal, walkM, start: s0, end: t, travelShare: Math.round(travelTotal / dayLen * 100) / 100, warn: travelTotal / dayLen > TRAVEL_SHARE_MAX } };
+  const afterHours = best.after.filter((i) => !places[i].keep).map((i) => places[i].p.id);
+  return { items, overflow, afterHours, summary: { places: placed, travelMin: travelTotal, walkM, start: s0, end: t, travelShare: Math.round(travelTotal / dayLen * 100) / 100, warn: travelTotal / dayLen > TRAVEL_SHARE_MAX } };
 }
 
 /**
@@ -368,6 +382,8 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
  * 사용자가 그날에 둔 장소는 쉬는 날이어도 그대로 둔다(항목의 flag가 closed_day).
  * 식당(4절 4항, D-100): 날마다 식당이 끼니 칸보다 많으면 자동 배정 식당을 점수가 낮은 것부터 끼니 칸이 빈 가장 가까운 열린 날로 옮긴다. 하루 배치에서 끼니가 되지 못한 식당은
  * 다른 장소를 비키게 하지 않고 그 식당을 뺀다. 끝내 들지 못한 식당의 이유는 그 여행지의 열린 날에 빈 끼니 칸이 없으면 "끼니 칸이 모자람", 있으면 "시간 부족"이다.
+ * 영업이 끝난 뒤에 닿는 곳(4절 6항, D-110): 하루 배치가 놓지 않고 들지 못한 장소로 돌려주므로 시간이 모자란 곳과 같이 위의 날 고르기를 거친다. 끝내 들지 못한 곳은, 마지막 일정의 어느 열린 날에 더해도
+ * 그날 영업이 끝난 뒤에 닿으면 이유가 "영업시간에 맞는 자리 없음"이고 아니면 "시간 부족"이다.
  * 날짜를 받지 못한 여행지(4절 8항, D-108): placesByCity에는 있는데 days에 그 여행지의 날이 하나도 없으면, 사용자가 다른 날에 두지 않은 그 여행지의 곳은 모두 초과분("여행지에 날짜 없음")이 된다.
  * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary, move?:{start, end(분), mode, min, allow}}], overflow:[{id, reason}]}
  */
@@ -504,15 +520,17 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
       rest = fillAll(rest); // 가벼워진 날에 들어갈 수 있는 초과분을 한 번 더 넣어 본다
     }
     const shutAll = (p) => open.length > 0 && open.every((di) => shutDay(p, days[di].date)); // 그 여행지의 열린 날 모두가 쉬는 날이다
+    // 영업시간에 맞는 자리 없음(6·8항, D-110): 마지막 일정의 어느 열린 날에 더해도 그 곳이 그날 영업이 끝난 뒤에 닿는다(쉬는 날은 건너뛴다). 식당은 끼니 규칙의 이유를 따른다
+    const lateAll = (p) => !isEatery(p) && open.length > 0 && open.every((di) => shutDay(p, days[di].date) || run(di, listOf(di).concat([p])).afterHours.includes(p.id));
     const mealFree = open.some((di) => slotsOf(di) > res[di].items.filter((it) => it.kind === "place" && it.meal).length); // 식당이 차지하지 않은 끼니 칸이 남은 열린 날이 있다
-    overflow.push(...rest.sort(rank).map((p) => ({ id: p.id, reason: shutAll(p) ? "쉬는 날" : isEatery(p) && open.length > 0 && !mealFree ? "끼니 칸이 모자람" : "시간 부족" })));
+    overflow.push(...rest.sort(rank).map((p) => ({ id: p.id, reason: shutAll(p) ? "쉬는 날" : isEatery(p) && open.length > 0 && !mealFree ? "끼니 칸이 모자람" : lateAll(p) ? REASON_HOURS : "시간 부족" })));
   }
   // 날짜를 받지 못한 여행지의 고른 곳(4절 8항, D-108): 놓을 날이 없으므로 초과분에 이유와 함께 남긴다. 날이 있는 여행지의 초과분 뒤에, 입력의 여행지 순서대로, 여행지 안에서는 점수가 높은 순
   for (const [cityId, list] of Object.entries(placesByCity)) {
     if (cityId === "__all" || byCityDays[cityId] || !Array.isArray(list)) continue;
     overflow.push(...list.filter((p) => !planned.has(p.id)).sort(rank).map((p) => ({ id: p.id, reason: REASON_NO_DAY })));
   }
-  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); return { date: d.date, cityId: d.cityId, origin: d.origin, ...res[di], overflow: first[di].filter((id) => !now.has(id)), ...(win[di].move ? { move: win[di].move } : {}) }; });
+  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); const { afterHours: _a, ...r0 } = res[di]; return { date: d.date, cityId: d.cityId, origin: d.origin, ...r0, overflow: first[di].filter((id) => !now.has(id)), ...(win[di].move ? { move: win[di].move } : {}) }; });
   return { days: out, overflow };
 }
 
@@ -529,7 +547,7 @@ const KEEP_TRIES = 64; // 머무는 시간을 늘려 넘친 날에서 뺄 곳의
  *  - entered: 지난 초과분에서 날짜에 든 곳, moved: 다른 날로 옮겨진 곳, lost: 날짜에 있다가 초과분으로 간 곳. 셋 다 수정한 곳 자신은 뺀다
  *  - landed: 옮기기에서는 옮긴 곳이 받는 날에 들었는가. 머무는 시간·예약 시각에서는 바꾼 곳이 그 날에 남았는가(들지 못해 초과분으로 가면 false). 빼기와 날짜에 없던 곳은 null
  * 머무는 시간은 그 날의 순서를 지킨다. 늘려서 넘치면 바꾼 곳을 두고 자동 배정된 다른 곳을 가장 적게, 점수가 낮은 것부터 뺀다(D-095, 아래 keepOrder)
- * 새로 빠진 곳의 이유는 "시간 부족"이고, 걸린 날의 끼니 칸이 모자라 들지 못한 식당만 "끼니 칸이 모자람"이다(D-100)
+ * 새로 빠진 곳의 이유는 "시간 부족"이고, 걸린 날의 끼니 칸이 모자라 들지 못한 식당만 "끼니 칸이 모자람"(D-100), 걸린 날에서 영업이 끝난 뒤에 닿아 들지 못한 곳만 "영업시간에 맞는 자리 없음"이다(D-110)
  */
 export function regenerateEdit(edit, { prev, days, selection, assigned = {}, getPlace, destOf = (p) => p.city, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0 }) {
   const x = edit.id, sel = new Set(selection);
@@ -577,7 +595,8 @@ export function regenerateEdit(edit, { prev, days, selection, assigned = {}, get
   };
   const replaced = new Map(); let landed = null;
   const full = new Set(); // 걸린 날의 끼니 칸이 모자라 그 날에 들지 못한 식당(4절 8·9항, D-100). 그 날에 있던 곳과 수정한 곳만 본다(빈 시간에 넣어 본 후보는 있던 날의 이유를 따른다)
-  const put = (date, res) => { replaced.set(date, res.day); const mine = new Set(idsOf(prevDay(date)).concat([x])); for (const o of res.why) if (o.reason === "끼니 칸이 모자람" && mine.has(o.id)) full.add(o.id); };
+  const late = new Set(); // 걸린 날에서 그날 영업이 끝난 뒤에 닿아 들지 못한 곳(4절 6·8항, D-110). full과 같은 범위만 본다
+  const put = (date, res) => { replaced.set(date, res.day); const mine = new Set(idsOf(prevDay(date)).concat([x])); for (const o of res.why) { if (!mine.has(o.id)) continue; if (o.reason === "끼니 칸이 모자람") full.add(o.id); else if (o.reason === REASON_HOURS) late.add(o.id); } };
   if (edit.kind === "remove") { if (s) put(s, refill(s, members(s), candOf(prevOver, cityOf(s)))); }
   else if (edit.kind === "dwell") { if (s) put(s, keepOrder(s, idsOf(src).filter((id) => sel.has(id)))); }
   else if (edit.kind === "fixed") { if (s) { const mem = idsOf(src).filter((id) => sel.has(id)); put(s, runDay(s, mem, { pins: (assigned[s] || []).filter((id) => mem.includes(id)) })); } }
@@ -603,7 +622,7 @@ export function regenerateEdit(edit, { prev, days, selection, assigned = {}, get
   over.sort((a, b) => keys.get(a).c - keys.get(b).c || keys.get(b).v - keys.get(a).v || (a < b ? -1 : a > b ? 1 : 0));
   const reason = new Map((prev.overflow || []).map((o) => [o.id, o.reason]));
   return {
-    itinerary: { ...prev, days: newDays, overflow: over.map((id) => ({ id, reason: reason.get(id) || (full.has(id) ? "끼니 칸이 모자람" : "시간 부족") })) },
+    itinerary: { ...prev, days: newDays, overflow: over.map((id) => ({ id, reason: reason.get(id) || (full.has(id) ? "끼니 칸이 모자람" : late.has(id) ? REASON_HOURS : "시간 부족") })) },
     changed: [...replaced.keys()],
     entered: [...now].filter(([id]) => id !== x && !was.has(id)).map(([id, date]) => ({ id, date })),
     moved: [...now].filter(([id, date]) => id !== x && was.has(id) && was.get(id) !== date).map(([id, date]) => ({ id, from: was.get(id), to: date })),

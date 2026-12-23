@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
+import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM, REASON_HOURS } from "../../app/src/engines/e4.js";
 import { cityLeg } from "../../app/src/engines/e3.js";
 import { applyStay } from "../../app/src/data/places.js";
 
@@ -803,9 +803,9 @@ test("placeDay 식당: 끼니 칸의 자리에만 놓이고 그 끼니가 된다
   assert.equal(mealLine(pd100([...base, { p: eatery("noon", "13:00-16:00"), dwell: 90 }])), "sol@09:00 mayor@10:06 noon=lunch@13:00 dinner@18:00");
   const morn = { p: eatery("morn", "08:00-11:00"), dwell: 90 };
   const shutAtMeal = pd100([...base, morn]); assert.equal(mealLine(shutAtMeal), "sol@09:00 mayor@10:06 lunch@12:30 dinner@18:00"); assert.deepEqual(shutAtMeal.overflow, ["morn"]);
-  // 사용자가 그날에 둔 식당(keep)은 닫힌 시각이어도 두고 표시를 붙인다(다른 장소와 같다, D-099)
+  // 사용자가 그날에 둔 식당(keep)은 닫힌 시각이어도 두고 표시를 붙인다(다른 장소와 같다, D-099). 표시는 "그 시간에는 닫혀 있음"이다(D-110)
   const kept = pd100([...base, { ...morn, keep: true }]); assert.deepEqual(kept.overflow, []);
-  assert.deepEqual(kept.items.filter((i) => i.id === "morn").map((i) => [i.meal, i.flag]), [["lunch", "closed_or_short"]]);
+  assert.deepEqual(kept.items.filter((i) => i.id === "morn").map((i) => [i.meal, i.flag]), [["lunch", "closed_then"]]);
   // 열려 있지만 머무는 시간이 마감을 넘기면 놓고 표시를 붙인다
   const short = pd100([...base, { p: eatery("short", "13:00-14:00"), dwell: 90 }]); assert.deepEqual(short.items.filter((i) => i.id === "short").map((i) => [i.meal, toHHMM(i.start), i.flag]), [["lunch", "13:00", "closed_or_short"]]);
   // 예약 시각: 16:15보다 이르면 점심, 아니면 저녁이 된다. 예약 시각에 늦지 않는 자리에 놓는다(오전 예약은 앞자리)
@@ -879,8 +879,8 @@ test("regenerateEdit 식당: 걸린 날에도 끼니 규칙을 쓴다. 그 날�
   const a = regenerateEdit({ kind: "move", id: "Q5681555", date: "2027-05-02" }, { ...base, prev: r, assigned: { "2027-05-02": ["Q5681555"] } });
   assert.equal(a.landed, true); assert.deepEqual(a.lost, ["Q3237508"]); assert.equal(why(a.itinerary, "Q3237508"), "끼니 칸이 모자람"); assert.deepEqual(a.changed, ["2027-05-02"]);
   mealsOk(a.itinerary.days[1], "La Bola를 2일째로"); otherDaysSame(r, a.itinerary, ["2027-05-02"], "다른 날은 그대로");
-  // 2027-05-02는 일요일이고 La Bola는 일요일 저녁에 닫는다. 사용자가 둔 곳이므로 두고 표시를 붙인다(D-099)
-  assert.deepEqual(a.itinerary.days[1].items.filter((i) => i.id === "Q5681555").map((i) => [i.meal, i.flag]), [["dinner", "closed_or_short"]]);
+  // 2027-05-02는 일요일이고 La Bola는 일요일 저녁에 닫는다. 사용자가 둔 곳이므로 두고 표시를 붙인다(D-099, 표시는 D-110의 "그 시간에는 닫혀 있음")
+  assert.deepEqual(a.itinerary.days[1].items.filter((i) => i.id === "Q5681555").map((i) => [i.meal, i.flag]), [["dinner", "closed_then"]]);
   // Casa Mingo(3일째 저녁)를 1일째로 옮기면 점심이 되고, 자리가 모자라 빠지는 Casa Lucio의 이유는 "시간 부족"이다(1일째의 저녁 칸은 비어 있다)
   const m = regenerateEdit({ kind: "move", id: "Q5754349", date: "2027-05-01" }, { ...base, prev: r, assigned: { "2027-05-01": ["Q5754349"] } });
   assert.equal(m.landed, true); assert.deepEqual(m.lost, ["Q5754310"]); assert.equal(why(m.itinerary, "Q5754310"), "시간 부족");
@@ -1093,4 +1093,49 @@ test("generate: 예약 시각을 정한 곳이 있어도 고른 곳은 모두 �
   const placed = r.days.flatMap((d) => d.items.filter((it) => it.kind === "place"));
   assert.deepEqual([...placed.map((it) => it.id), ...r.overflow.map((o) => o.id)].sort(), [...all.keys()].sort());
   const pal = placed.find((it) => it.id === "palacio"); assert.equal(toHHMM(pal.start), "16:00"); assert.equal(pal.lateMin, undefined);
+});
+
+// T-116 단계 3(D-110): 그날 영업이 끝난 뒤에 닿는 자동 배정 장소가 그 자리에 놓이던 결함(E4 4절 6항).
+// 고정 입력: 마드리드 중심의 네 곳과 동쪽의 박물관 하나(동선의 마지막 자리). 2027-06-05는 토요일
+const HB = [{ p: FX.sol, dwell: 45 }, { p: FX.mayor, dwell: 45 }, { p: FX.palacio, dwell: 120 }, { p: FX.debod, dwell: 60 }];
+const mus = (hrs) => mk("mus", 40.4150, -3.6840, "museum", hrs);
+const hLine = (r) => r.items.map((it) => `${it.kind === "place" ? it.id : it.meal}@${toHHMM(it.start)}${it.flag && it.flag !== "no_hours" ? ":" + it.flag : ""}`).join(" ");
+test("placeDay: 영업이 끝난 뒤에 닿는 자동 배정 장소는 앞자리로 옮기고, 옮길 자리가 없으면 그날에 놓지 않는다(D-110)", () => {
+  // 10:00~14:00에 여는 박물관: 전에는 동선의 마지막 자리(16:04)에 "마감을 넘길 수 있음"으로 놓였다. 이제 열린 시간 안의 앞자리로 간다
+  const pulled = fxDay([...HB, { p: mus("10:00-14:00"), dwell: 90 }]);
+  assert.equal(hLine(pulled), "sol@09:00 mus@10:12 mayor@12:15 lunch@13:00 palacio@14:26 debod@16:38 dinner@18:00"); assert.deepEqual(pulled.overflow, []); assert.deepEqual(pulled.afterHours, []);
+  assert.equal(pulled.items.find((it) => it.id === "mus").flag, null);
+  // 하루 시작 전에 닫는 곳: 어느 자리에서도 닫혀 있으므로 놓지 않고 들지 못한 장소와 afterHours로 돌려준다. 다른 곳의 배치는 그 곳이 없을 때와 같다
+  const out = fxDay([...HB, { p: mus("07:00-08:30"), dwell: 90 }]);
+  assert.equal(hLine(out), "sol@09:00 mayor@09:51 palacio@10:47 lunch@12:47 debod@14:14 dinner@18:00"); assert.deepEqual(out.overflow, ["mus"]); assert.deepEqual(out.afterHours, ["mus"]);
+  assert.equal(hLine(out), hLine(fxDay(HB)));
+  // 사용자가 그날에 둔 곳(keep)은 놓고 "그 시간에는 닫혀 있음"을 붙인다. afterHours에는 적지 않는다
+  const kept = fxDay([...HB, { p: mus("07:00-08:30"), dwell: 90, keep: true }]);
+  assert.equal(hLine(kept), "sol@09:00 mayor@09:51 palacio@10:47 lunch@12:47 debod@14:14 mus@16:04:closed_then dinner@18:00"); assert.deepEqual(kept.overflow, []); assert.deepEqual(kept.afterHours, []);
+  // 순서가 고정된 날에는 옮기지 않는다: 사용자가 둔 곳은 표시와 함께 그 자리에, 자동 배정이면 놓지 않는다
+  const locked = fxDay([...HB, { p: mus("10:00-14:00"), dwell: 90, keep: true }], { order: [0, 1, 2, 3, 4] });
+  assert.equal(hLine(locked), "sol@09:00 mayor@09:51 palacio@10:47 lunch@12:47 debod@14:14 mus@16:04:closed_then dinner@18:00");
+  assert.deepEqual(fxDay([...HB, { p: mus("10:00-14:00"), dwell: 90 }], { order: [0, 1, 2, 3, 4] }).afterHours, ["mus"]);
+  // 영업시간 참고값이 없는 곳은 전과 같이 마지막 자리에 놓인다
+  assert.equal(hLine(fxDay([...HB, { p: mus(null), dwell: 90 }])), "sol@09:00 mayor@09:51 palacio@10:47 lunch@12:47 debod@14:14 mus@16:04 dinner@18:00");
+});
+const genH = (hrs, extra = {}) => { const l = [FX.sol, FX.mayor, FX.palacio, FX.debod, mus(hrs)]; const all = new Map(l.map((p) => [p.id, p])); const days = [{ date: "2027-06-05", cityId: "M", origin: HOME }, { date: "2027-06-06", cityId: "M", origin: HOME }];
+  return { all, days, r: generate({ days, placesByCity: { __all: all, M: l }, travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "22:00", ...extra }) }; };
+test("generate: 영업이 끝난 뒤에만 닿는 곳은 초과분이 되고 이유는 \"영업시간에 맞는 자리 없음\"이다. 사용자가 날짜에 두면 표시와 함께 놓인다(D-110)", () => {
+  // 어느 날에도 하루 시작 전에 닫는 박물관
+  const { r, all, days } = genH("07:00-08:30");
+  assert.deepEqual(r.overflow, [{ id: "mus", reason: REASON_HOURS }]); assert.equal(REASON_HOURS, "영업시간에 맞는 자리 없음");
+  const flags = r.days.flatMap((d) => d.items.filter((it) => it.kind === "place").map((it) => it.flag));
+  assert.ok(!flags.includes("closed_then") && !flags.includes("closed_or_short")); assert.ok(r.days.every((d) => !("afterHours" in d)), "하루 결과에 afterHours를 남기지 않는다");
+  assert.deepEqual([...r.days.flatMap(placeIds), ...r.overflow.map((o) => o.id)].sort(), [...all.keys()].sort());
+  // 열린 시간에 닿을 수 있는 박물관은 그 시간 안에 놓인다(초과분 없음)
+  const ok = genH("10:00-14:00").r; assert.deepEqual(ok.overflow, []);
+  const m = ok.days.flatMap((d) => d.items).find((it) => it.id === "mus"); assert.equal(m.flag, null); assert.ok(m.start >= toMin("10:00") && m.end <= toMin("14:00"));
+  // 사용자가 날짜에 둔 곳은 닫힌 시각이어도 놓고 "그 시간에는 닫혀 있음"을 붙인다
+  const pin = genH("07:00-08:30", { assigned: { "2027-06-06": ["mus"] } }).r; assert.deepEqual(pin.overflow, []);
+  assert.deepEqual(pin.days[1].items.filter((it) => it.id === "mus").map((it) => it.flag), ["closed_then"]);
+  // 부분 다시 계산: 초과분의 그 곳을 날짜로 옮기면 사용자가 둔 곳이 되어 표시와 함께 놓이고, 다른 날은 그대로다
+  const a = regenerateEdit({ kind: "move", id: "mus", date: "2027-06-06" }, { days, getPlace: (id) => all.get(id), destOf: () => "M", travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "22:00", prev: r, selection: [...all.keys()], assigned: { "2027-06-06": ["mus"] } });
+  assert.equal(a.landed, true); assert.deepEqual(a.itinerary.days[1].items.filter((it) => it.id === "mus").map((it) => it.flag), ["closed_then"]);
+  assert.deepEqual(a.itinerary.days[0], r.days[0]); assert.deepEqual(a.itinerary.overflow.filter((o) => o.id === "mus"), []);
 });
