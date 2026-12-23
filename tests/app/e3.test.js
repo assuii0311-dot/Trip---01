@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { straightWalk, makeIntraIndex, walkTime, makeTransitIndex, transitEstimate, cityLeg, intercityLeg, nearestPaxAirport, PARAMS, makeIslandIndex, islandCar, perDayKo, TRAIN_NOTE, TIMETABLE_LINK_LABEL, gmapsCityQuery, gmapsTransitCities } from "../../app/src/engines/e3.js";
+import { straightWalk, makeIntraIndex, walkTime, makeTransitIndex, transitCities, transitEstimate, cityLeg, intercityLeg, nearestPaxAirport, PARAMS, makeIslandIndex, islandCar, perDayKo, TRAIN_NOTE, TIMETABLE_LINK_LABEL, gmapsCityQuery, gmapsTransitCities } from "../../app/src/engines/e3.js";
 
 const A = { id: "a", lat: 40.4138, lon: -3.6921 }, B = { id: "b", lat: 40.4154, lon: -3.7074 }, C = { id: "c", lat: 40.4300, lon: -3.7100 };
 test("직선 추정: 우회 1.24, 4.5km/h", () => { const w = straightWalk(A, B); assert.ok(w.m > 1500 && w.m < 1800); assert.ok(w.min >= 20 && w.min <= 24); assert.equal(w.confidence, "estimate"); });
@@ -18,11 +18,38 @@ test("대중교통 B 추정: 직통과 1회 환승", () => {
   const x = transitEstimate(A, C, t); assert.equal(x.transfers, 1); assert.equal(x.legs.length, 2);
   assert.equal(transitEstimate(A, { lat: 41, lon: -3 }, t), null);
 });
-test("cityLeg: 1.5km 이하는 도보 우선, 대안 2개, 택시 요금", () => {
+test("transitCities: 대중교통 파일 목록의 도시만 집합에 든다. 목록이 없거나 형식이 다르면 빈 집합(T-106)", () => {
+  const set = transitCities({ format: "trip01-transit-index", version: 1, cities: ["Q2807", "Q8717", "", 7] });
+  assert.deepEqual([...set], ["Q2807", "Q8717"]); assert.ok(set.has("Q8717")); assert.ok(!set.has("Q5836"));
+  for (const bad of [null, undefined, {}, { format: "trip01-transit-index" }, { format: "other", cities: ["Q2807"] }, { format: "trip01-transit-index", cities: "Q2807" }]) assert.equal(transitCities(bad).size, 0);
+  // 저장소의 목록 파일: 형식이 맞고, 파일이 있는 세비야(도시 기록의 transit_feeds는 비어 있다)가 들어 있다
+  const repo = JSON.parse(readFileSync(new URL("../../data/transit/index.json", import.meta.url), "utf8"));
+  assert.ok(transitCities(repo).has("Q8717")); assert.equal(transitCities(repo).size, repo.cities.length);
+});
+test("cityLeg: 걷는 길 2.5km 이하는 도보 우선(D-103), 대안 2개, 택시 요금", () => {
+  assert.equal(PARAMS.walkPreferM, 2500);
   const near = { id: "n", lat: 40.4140, lon: -3.6950 };
   const r = cityLeg(A, near, { taxi: { base_eur: 2.8, per_km_eur: 1.35, min_eur: 8 } });
   assert.equal(r.best.mode, "walk"); assert.ok(r.alternatives.length <= 2); assert.equal(r.options.find((o) => o.mode === "taxi").fare, 8);
-  const far = cityLeg(A, C, {}); assert.notEqual(far.best.mode, "walk");
+  // A–B는 걷는 길 1.6km(전의 한계 1.5km로는 택시였다): 도보가 최적안이고 택시가 대안이다
+  const mid = cityLeg(A, B, {}); assert.equal(mid.best.mode, "walk"); assert.ok(mid.best.m > 1500 && mid.best.m <= 2500); assert.deepEqual(mid.alternatives.map((o) => o.mode), ["taxi"]); assert.ok(mid.alternatives[0].min < mid.best.min);
+  // A–C는 걷는 길 2.9km: 가장 빠른 수단(택시)이 최적안이고, 걷는 시간이 대안으로 붙는다
+  const far = cityLeg(A, C, {}); assert.equal(far.best.mode, "taxi"); assert.ok(far.options[0].m > 2500); assert.deepEqual(far.alternatives.map((o) => o.mode), ["walk"]); assert.equal(far.alternatives[0].min, straightWalk(A, C).min);
+});
+test("cityLeg 도보 한계의 경계(D-103): 걷는 길이 2,500m 이하면 도보, 넘으면 가장 빠른 수단. 사전 계산값이 있으면 그 길이로 가른다", () => {
+  // 같은 경도에서 위도만 다른 두 점: 직선 × 1.24가 2,500m 바로 아래와 바로 위
+  const P = { id: "p", lat: 40, lon: -3 }, under = { id: "u", lat: 40.0181, lon: -3 }, over = { id: "o", lat: 40.0182, lon: -3 };
+  assert.ok(straightWalk(P, under).m <= 2500 && straightWalk(P, under).m > 2480); assert.ok(straightWalk(P, over).m > 2500 && straightWalk(P, over).m < 2520);
+  assert.equal(cityLeg(P, under, {}).best.mode, "walk"); assert.equal(cityLeg(P, over, {}).best.mode, "taxi");
+  // 사전 계산 조회: 직선으로는 한계 아래인 쌍도 계산한 길이 2,501m면 도보가 아니고, 2,500m면 도보다(계산값 표시가 남는다)
+  const idx = (m) => makeIntraIndex({ ids: ["p", "u"], pairs: [[0, 1, 31.2, m]] });
+  const at = cityLeg(P, under, { intra: idx(2500) }); assert.deepEqual(at.best, { mode: "walk", min: 31, m: 2500, confidence: "computed" });
+  const past = cityLeg(P, under, { intra: idx(2501) }); assert.equal(past.best.mode, "taxi"); assert.deepEqual(past.alternatives[0], { mode: "walk", min: 31, m: 2501, confidence: "computed" });
+  // 대중교통 추정까지 세 수단이 있을 때: 대안은 최적안이 아닌 둘을 시간이 짧은 순으로(4절 7항). 한계를 넘는 A–C는 택시 10분에 대중교통 27분·도보 39분이 붙고, 한계 안의 A–B는 도보 22분에 택시 7분·대중교통 9분이 붙는다
+  const tidx = makeTransitIndex({ stops: [[40.4139, -3.6922, "S0"], [40.4155, -3.7075, "S1"], [40.4200, -3.7000, "S2"], [40.4301, -3.7101, "S3"]], routes: [{ id: "L1", name: "1", type: 1, seq: [[0, 2, 1]] }, { id: "L2", name: "27", type: 3, seq: [[2, 3]] }], fares: [] });
+  const pair = (r) => [[r.best.mode, r.best.min], ...r.alternatives.map((o) => [o.mode, o.min])];
+  assert.deepEqual(pair(cityLeg(A, C, { tidx })), [["taxi", 10], ["transit", 27], ["walk", 39]]);
+  assert.deepEqual(pair(cityLeg(A, B, { tidx })), [["walk", 22], ["taxi", 7], ["transit", 9]]);
 });
 test("intercityLeg: 행렬·기차·섬은 비행기·배 추정", () => {
   const inter = { cities: [{ id: "m", lat: 40.4, lon: -3.7 }, { id: "b", lat: 41.4, lon: 2.2 }, { id: "p", kind: "island", lat: 39.6, lon: 2.65 }], car_min: [[0, 333, null], [333, 0, null], [null, null, 0]], car_km: [[0, 620, null], [620, 0, null], [null, null, 0]], train_min: [[null, 150, null], [150, null, null], [null, null, null]], trains_per_day: [[0, 20, 0], [20, 0, 0], [0, 0, 0]] };

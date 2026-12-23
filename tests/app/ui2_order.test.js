@@ -1,7 +1,7 @@
 // 2판 하루 안 순서 바꾸기·끌어 놓기의 순수 함수(T-078 9단계). 1판 S4의 위로·아래로(state/plan.js moveInDay)와 결과 계획을 견준다
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moveItem, stepTarget, dropIndex, dropAction, reorderPinned, mergeDay, pinnedDate, unpinView, editNotice } from "../../app/src/ui2/ordermodel.js";
+import { moveItem, stepTarget, dropIndex, dropAction, reorderPinned, mergeDay, pinnedDate, unpinView, editNotice, outWhy } from "../../app/src/ui2/ordermodel.js";
 import { moveInDay, assignDay } from "../../app/src/state/plan.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행(T-078 2단계 plan.json)의 2일차 장소 ID
@@ -126,4 +126,16 @@ test("ui2 order: 수정 뒤 알림 글에 들어온 곳, 옮겨진 곳, 빠진 �
   assert.equal(editNotice("바꿨습니다.", { ...none, landed: true }, { ...o, ifOut: "그 날에 들지 못했습니다." }), "바꿨습니다.");
   // 들어온 곳이 두 날에 걸치면 날마다 한 문장
   assert.equal(editNotice("옮겼습니다.", { ...none, entered: [{ id: A, date: "2027-05-01" }, { id: B, date: "2027-05-02" }, { id: C, date: "2027-05-01" }] }, o), "옮겼습니다. 1일째의 빈 시간에 데보드 신전, 베르나베우가 들어왔습니다. 2일째의 빈 시간에 몽클로아 궁이 들어왔습니다.");
+});
+
+test("ui2 order: 끼니 칸이 모자라 빠진 식당은 알림 글에 그 이유로 적는다(D-100)", () => {
+  assert.equal(outWhy("끼니 칸이 모자람"), "그날의 끼니 칸이 차서"); assert.equal(outWhy("시간 부족"), "시간이 모자라"); assert.equal(outWhy(""), "시간이 모자라"); assert.equal(outWhy(undefined), "시간이 모자라");
+  const NAME = { R1: "보틴", R2: "카사 루시오", P1: "데보드 신전" }; const WHY = { R1: "끼니 칸이 모자람", R2: "끼니 칸이 모자람", P1: "시간 부족" };
+  const o = { nameOf: (id) => NAME[id] || id, dayNo: (date) => Number(date.slice(-2)), whyOf: (id) => WHY[id] || "" };
+  const none = { entered: [], moved: [], lost: [], landed: true };
+  assert.equal(editNotice("옮겼습니다.", { ...none, lost: ["R1"] }, o), "옮겼습니다. 보틴은 그날의 끼니 칸이 차서 날짜에 들지 못한 장소로 갔습니다.");
+  // 이유가 다른 곳은 이유마다 한 문장(빠진 순서대로)
+  assert.equal(editNotice("옮겼습니다.", { ...none, lost: ["P1", "R1", "R2"] }, o), "옮겼습니다. 데보드 신전은 시간이 모자라 날짜에 들지 못한 장소로 갔습니다. 보틴, 카사 루시오는 그날의 끼니 칸이 차서 날짜에 들지 못한 장소로 갔습니다.");
+  // whyOf를 주지 않으면 전과 같다
+  assert.equal(editNotice("옮겼습니다.", { ...none, lost: ["R1"] }, { nameOf: o.nameOf, dayNo: o.dayNo }), "옮겼습니다. 보틴은 시간이 모자라 날짜에 들지 못한 장소로 갔습니다.");
 });

@@ -41,7 +41,8 @@ import { tripAction, ACTION_LABEL } from "./tripmodel.js";
 import { destName } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { KIND_LABEL, MEMO_MAX } from "../engines/e7/proposals.js";
-import { MenuPanel } from "./menu.js";
+import { MenuPanel, sheetDocOf } from "./menu.js";
+import { SheetDoc } from "./sheetdoc.js";
 import { syncStatus, stampText } from "./menumodel.js";
 
 /** 키보드 초점을 받을 수 있는 것(메뉴 판의 Tab 돌기) */
@@ -75,6 +76,7 @@ function ConflictDialog({ t }) {
 export function App2({ data, loader }) {
   const goRef = useRef(null);
   const [menuGroup, setMenuGroup] = useState(null); // 메뉴에서 펼친 묶음(T-078 8단계). 메뉴를 닫으면 접는다
+  const [docOpen, setDocOpen] = useState(false); // 일정표 화면(T-111, D-104. sheetdoc.js). 메뉴의 "일정표 보기"로 열고, 주소는 바꾸지 않는다
   // 확인 시트(T-078 3단계: 브라우저 confirm·alert 대신). ask()는 질문을 띄우고 고른 답(참·거짓)을 돌려준다
   // alt를 주면 세 번째 선택지(답은 "alt", T-078 6단계 대안 적용의 "배치 풀고 적용")
   const [dialog, setDialog] = useState(null);
@@ -309,7 +311,7 @@ export function App2({ data, loader }) {
     // 여행 만들기·고치기(T-078 7단계): 시트는 62%, "더 정하기"를 펼치거나 "목록에서 찾기"를 누르면 82%(문서 04 4절, 펼침 최대 82%. T-086: "목록에서 찾기"는 맨 아래 "모든 여행지"로 내려간다)
     sheetLabel = newTrip ? "새 여행 만들기" : "여행 고치기"; frac = tv.more || tv.find ? SHEET_RULE.open : SHEET_RULE.base;
     body = html`<${TripSheet} t=${t} v=${tv} airports=${data.airports || []} cities=${data.cities} regions=${data.regions || []} newTrip=${newTrip} ask=${ask} />`;
-    if (t.canEdit) footer = html`<${TripFooter} t=${t} onMake=${makeTrip} />`;
+    if (t.canEdit) footer = html`<${TripFooter} t=${t} v=${tv} onMake=${makeTrip} />`;
   } else if (nav.mode === "plan" && day) {
     // 하루 일정은 내용에 맞추되 최대 66%, 장소를 펼치면 내용에 맞추되 최대 82%(문서 04 4절). 접으면 66%로 돌아간다
     frac = nav.place ? SHEET_RULE.open : SHEET_RULE.day; fit = true; sheetLabel = `${day}일째 일정`;
@@ -343,7 +345,7 @@ export function App2({ data, loader }) {
   const prevOverlay = useRef(overlay);
   useEffect(() => {
     if (overlay === "menu" && menuHead.current) menuHead.current.focus({ preventScroll: true });
-    if (prevOverlay.current === "menu" && overlay !== "menu") setMenuGroup(null); // 닫힐 때만(열면서 고른 묶음은 지우지 않는다: Key가 없을 때의 여행 저장소)
+    if (prevOverlay.current === "menu" && overlay !== "menu") { setMenuGroup(null); setDocOpen(false); } // 닫힐 때만(열면서 고른 묶음은 지우지 않는다: Key가 없을 때의 여행 저장소). 메뉴에서 연 일정표도 같이 닫는다(뒤로 가기)
     // 덮개를 닫으면 초점을 연 단추로 돌려준다(T-078 9단계, 문서 04 10절). 닫힌 덮개 안에 있던 초점은 사라져 문서 맨 앞으로 갔다
     const lost = typeof document !== "undefined" && (!document.activeElement || document.activeElement === document.body || !document.activeElement.isConnected);
     if (lost && prevOverlay.current && prevOverlay.current !== overlay) {
@@ -365,6 +367,7 @@ export function App2({ data, loader }) {
       : html`<${StaySide} t=${t} sv=${sv} ask=${ask} cityName=${cityName} />`}
     <${CostCard} t=${t} />
   </aside>`;
+  const sheetDocNow = docOpen ? sheetDocOf(t, data) : null; // 일정이 없어지면 null이 되어 화면도 사라진다
   const rootCls = "ui2" + (overlay === "menu" ? " is-menu" : "") + (layout === "two" ? " is-w2" : layout === "three" ? " is-w3" : "") + (slots.trip ? " is-tripwide" : "") + (footer ? " has-foot" : "") + (slots.dates === "left" && hasTrip ? " has-ldates" : "");
 
   // 차례(키보드 Tab과 읽기 프로그램): 위 단추 → 모드 구분 → 시트 → 오른쪽 열 → 날짜 띠(3열) → 지도. 지도는 핀이 많아 맨 뒤에 둔다(T-078 9단계).
@@ -396,7 +399,8 @@ export function App2({ data, loader }) {
     </div>
 
     ${overlay === "menu" && html`<div class="u2-scrim" onClick=${closeOverlay}></div>
-      <${MenuPanel} t=${t} data=${data} open=${menuGroup} setOpen=${setMenuGroup} ask=${ask} headRef=${menuHead} onClose=${closeOverlay} />`}
+      <${MenuPanel} t=${t} data=${data} open=${menuGroup} setOpen=${setMenuGroup} ask=${ask} headRef=${menuHead} onClose=${closeOverlay} onSheet=${() => setDocOpen(true)} />`}
+    ${sheetDocNow && html`<${SheetDoc} doc=${sheetDocNow} onClose=${() => setDocOpen(false)} />`}
 
     ${t.conflict && html`<${ConflictDialog} t=${t} />`}
 

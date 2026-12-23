@@ -1,0 +1,1813 @@
+{
+"note": "고정 입력(T-107, D-099): 2026-12-20 기준 데이터에서 여행지 111곳의 기본 추천(3일, 하루 6곳, 겹침 뺌) 1,975곳 가운데 영업시간 글(hrs)이 있는 360곳의 글. 출처는 장소 레코드의 hrs_src(Wikivoyage CC BY-SA 4.0, OpenStreetMap ODbL). 읽기 엔진(app/src/engines/hours.js)의 회귀 확인용. expect: 2026-12-20에 잰 값(읽은 글, 읽지 않은 글, 기간 규칙이 있는 글, 2027-06-07 월요일이 쉬는 날인 글, 토요일과 일요일이 다른 글, 토요일 시간대가 둘 이상인 글)",
+"expect": {
+"read": 341,
+"none": 19,
+"seasonal": 94,
+"monShut": 135,
+"sunDiff": 163,
+"split": 117
+},
+"texts": [
+{
+"id": "Q1024943",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 08:30-13:30 18:00-19:30, Sat 08:30-13:30 18:00-20:30, Sun 07:30-14:00 16:30-20:00"
+},
+{
+"id": "Q1031982",
+"src": "wikivoyage",
+"hrs": "Lunes a sábado de 9:30 a 18:00 horas, domingos y días festivos de 10:00 a 13:50 horas"
+},
+{
+"id": "Q1042740",
+"src": "wikivoyage",
+"hrs": "24/7"
+},
+{
+"id": "Q1046529",
+"src": "wikivoyage",
+"hrs": "Nov-Mar: daily 09:00-18:00, Apr-Oct: daily 09:00-19:00"
+},
+{
+"id": "Q1048676",
+"src": "wikivoyage",
+"hrs": "Daily Apr-Oct 10:00-20:00, Nov-Mar 09:00-17:00"
+},
+{
+"id": "Q1049197",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 09:30-19:00, closed on Mondays"
+},
+{
+"id": "Q1049248",
+"src": "wikivoyage",
+"hrs": "Closed"
+},
+{
+"id": "Q105693451",
+"src": "osm",
+"hrs": "Tu-Sa 10:00-14:00; Tu-Sa 17:00-20:00; Su 10:00-14:30"
+},
+{
+"id": "Q105884543",
+"src": "osm",
+"hrs": "Mo-Su 10:00-21:00"
+},
+{
+"id": "Q106328153",
+"src": "wikivoyage",
+"hrs": "Shows: Tue Thu-Sat dinner+show 20:30, show+drink 21:30, show 22:00-00:30; ticket office: Mon 10:00-20:00, Tue-Sat 10:00-22:00"
+},
+{
+"id": "Q1107398",
+"src": "osm",
+"hrs": "Tu-Sa 10:00-14:00,16:00-18:00; Su 09:00-15:00"
+},
+{
+"id": "Q113253855",
+"src": "wikivoyage",
+"hrs": "Winter: daily 09:00-20:00; summer: daily 09:00-21:00"
+},
+{
+"id": "Q1140249",
+"src": "wikivoyage",
+"hrs": "Oct-Mar: Tue-Fri 10:00-14:00 16:00-18:00, Sat Sun and holidays 09:30-20:00; Apr-Sep: Tue-Fri 10:00-14:00 18:00-20:00, Sat Sun and holidays 09:30-20:00; last admission 15 min before closing"
+},
+{
+"id": "Q1143722",
+"src": "wikivoyage",
+"hrs": "Timed entrances: Sep-Jun 10:30-16:30, Jul Aug 09:00-19:15"
+},
+{
+"id": "Q11681904",
+"src": "wikivoyage",
+"hrs": "Apr-Sep daily 10:00-20:00, Oct 10:00-18:00, Feb Mar Nov Tue-Sun 10:00-14:00"
+},
+{
+"id": "Q11694542",
+"src": "osm",
+"hrs": "Mo-Sa 10:00-17:00; Su 11:00-14:00"
+},
+{
+"id": "Q11694558",
+"src": "wikivoyage",
+"hrs": "Tue-Thu 10:00-18:00, Fri-Sun 10:00-14:00"
+},
+{
+"id": "Q11694568",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 09:00-21:00, Sun 09:00-15:00"
+},
+{
+"id": "Q11918551",
+"src": "wikivoyage",
+"hrs": "visits by appointment"
+},
+{
+"id": "Q11936530",
+"src": "wikivoyage",
+"hrs": "Lunes a sábado de 7:30 a 14:00"
+},
+{
+"id": "Q11938068",
+"src": "wikivoyage",
+"hrs": "Sat Sun 10:00-14:00"
+},
+{
+"id": "Q12184921",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 10:00-14:00 & 16:00-20:00 Sat 10:00-14:00 (Afternoon session is one hour later June-September)"
+},
+{
+"id": "Q12385925",
+"src": "osm",
+"hrs": "Th-Sa 11:30-13:30,17:00-19:00; Su 11:30-13:30"
+},
+{
+"id": "Q12393763",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-14:00, 16:30-19:30"
+},
+{
+"id": "Q12393769",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-13:30,16:00-20:30, Sun 10:00-15:00"
+},
+{
+"id": "Q12399468",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-14:00, 16:30-19:30"
+},
+{
+"id": "Q1246842",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-14:30"
+},
+{
+"id": "Q127064",
+"src": "wikivoyage",
+"hrs": "Mon Wed-Sat 10:00-20:00; Sun and public holidays 10:00-15:00; Tue closed. 1 Jan and 25 December: closed"
+},
+{
+"id": "Q1298819",
+"src": "wikivoyage",
+"hrs": "April to November: Mon-Fri 10:00-17:15, Sat 10:00-14.15; December to March Mon-Fri 10:00-15:15, Sat 10:00-14:15"
+},
+{
+"id": "Q1310820",
+"src": "wikivoyage",
+"hrs": "09:00-13:30, 16:00-18:00"
+},
+{
+"id": "Q1322403",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-15:00; open holidays; closed for the month of Aug"
+},
+{
+"id": "Q1324080",
+"src": "osm",
+"hrs": "Oct 16-Feb 28: Mo-Fr 10:00-14:00,15:30-17:45; Sa-Su 10:00-17:45; Mar 01-Oct 15: Mo-Fr 10:00-14:00,15:30-18:45; Sa-Su 10:00-18:45"
+},
+{
+"id": "Q133575",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 09:30-18:00, Sun 09:30-15:00"
+},
+{
+"id": "Q1338875",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:30-14:30, 16:00-20:00"
+},
+{
+"id": "Q13422111",
+"src": "wikivoyage",
+"hrs": "10:00-18:00"
+},
+{
+"id": "Q1352282",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 09:30-20:00, Sun and holidays 09:30-15:00"
+},
+{
+"id": "Q1354033",
+"src": "wikivoyage",
+"hrs": "Check website as opening hours vary during the year."
+},
+{
+"id": "Q1361548",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-19:00"
+},
+{
+"id": "Q136482139",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-13:00, 16:30-19:30"
+},
+{
+"id": "Q1368396",
+"src": "wikivoyage",
+"hrs": "Jul-Aug: daily 10:00-20:00; Mar-Jun Sep-Oct: daily 10:00-19:00; Nov-Dec: daily 10:00-18:00"
+},
+{
+"id": "Q1368571",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-19:00 (last admission at 18:00)"
+},
+{
+"id": "Q1394017",
+"src": "wikivoyage",
+"hrs": "Jun-Sep Tue-Sun 11:00-14:00, 16:30-20:30, Oct-May Tue-Thu 10:00-14:00, 16:00-19:00, Sat Sun 11:00-14:30, 17:00-20:00"
+},
+{
+"id": "Q1402296",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-18:00, Sun 12:30-18:00"
+},
+{
+"id": "Q1451968",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 09:00-20:00, Sun Mon 10:00-17:00"
+},
+{
+"id": "Q14635236",
+"src": "osm",
+"hrs": "Mo-Su 13:00-16:30, 20:00-23:00"
+},
+{
+"id": "Q1466926",
+"src": "wikivoyage",
+"hrs": "Nov-Mar: Mon-Sat 10:00-17:30; Apr-Oct: Mon-Sat 10:00-18:30, Sun 14:00-18:30; last admission 45 min before closing"
+},
+{
+"id": "Q1499912",
+"src": "wikivoyage",
+"hrs": "Nov-Mar 09:00-17:30, Apr-Oct 09:00-21:30"
+},
+{
+"id": "Q1512868",
+"src": "wikivoyage",
+"hrs": "May-Oct Mon-Fri 08:30-19:30, Sat Sun 08:30-14:00"
+},
+{
+"id": "Q1534288",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-13:00, 16:00-17:00"
+},
+{
+"id": "Q1539949",
+"src": "wikivoyage",
+"hrs": "De martes a sábado Mañana: 10:00-14:00, Tardes: 16:00-18:30. Domingos y festivos 10:30 - 15:00. Cerrado todos los lunes y los días 1, 6 de enero; 7 de abril; 16, 29 de junio y 24, 31 de diciembre."
+},
+{
+"id": "Q1568115",
+"src": "osm",
+"hrs": "Oct 16-Feb 28 10:00-17:45; Mar 01-Oct 15 10:00-18:45"
+},
+{
+"id": "Q1581475",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00, 16:00-19:30, Sun 10:00-14:00"
+},
+{
+"id": "Q1582758",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 10:00-20:00, Sat 10:00-18:00, Sun 14:00-18:00"
+},
+{
+"id": "Q1588443",
+"src": "wikivoyage",
+"hrs": "Sat Sun 10:00-14:00, daily in summer"
+},
+{
+"id": "Q1589509",
+"src": "wikivoyage",
+"hrs": "Winter: Mon-Sat 10:00-14:00, 16:00-19:00, Sun 10:00-14:00; summer: daily 10:00-14:00, 16:00-19:00"
+},
+{
+"id": "Q160112",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-20:00, Sun 10:00-19:00; closed/shortened hrs on some holidays; extended hrs for special exhibits; last admission 30 min before closing"
+},
+{
+"id": "Q1609022",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-13:00, 16:00-19:00"
+},
+{
+"id": "Q16544675",
+"src": "osm",
+"hrs": "Mo-Fr 09:00-16:00; Sa-Su 09:00-15:00"
+},
+{
+"id": "Q16609889",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00 15:00-18:00, Sun and holidays 10:00-14:00"
+},
+{
+"id": "Q1683458",
+"src": "osm",
+"hrs": "Apr 01-Sep 30: Tu-Su 09:30-20:30; Oct 01-Mar 31: Tu-Su 09:30-17:30; Dec 25,Jan 01 off"
+},
+{
+"id": "Q16869062",
+"src": "wikivoyage",
+"hrs": "Tue-Fri 18:30-20:00, Sat 11:00-14:00 and 18:00-20:00, Sun and public holidays 11:00-14:00. Public holidays when closed: 1 and 6 January, Good Fri, 1 May, 24 June, 27 July, 15 August, 11 September, and 25 and 26 December."
+},
+{
+"id": "Q17043720",
+"src": "wikivoyage",
+"hrs": "Daily by appointment"
+},
+{
+"id": "Q17043801",
+"src": "osm",
+"hrs": "Jan 01-Jun 24,Sep 09-Dec 31 Tu-Fr 10:30-18:00, Sa 10:30-19:00; Jun 25-Jul 31 Mo-Su 10:30-19:00; Aug 01-Sep 08 Mo-Su 10:30-19:30; PH off; Jan 01 off; Dec 25 off; Dec 26 off"
+},
+{
+"id": "Q171517",
+"src": "wikivoyage",
+"hrs": "Oct-Mar daily 10:00-18:00, Apr-Sep daily 10:00-20:00; last admission 1 hr before closing; closed occasionally for official ceremonies"
+},
+{
+"id": "Q1742828",
+"src": "wikivoyage",
+"hrs": "Tue Wed Fri-Sun 10:00-13:30, 16:00-18:00, Mon Thu 10:00-16:00"
+},
+{
+"id": "Q1748404",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-20:00; closed 1 Jan and 25 Dec"
+},
+{
+"id": "Q17516893",
+"src": "osm",
+"hrs": "Jan-Mar,Nov,Dec Mo-Su 07:45-19:00; Apr,Oct Mo-Su 07:45-20:00; May,Jun,Aug,Sep Mo-Su 07:45-21:00, Jul Mo-Su 07:45-22:00"
+},
+{
+"id": "Q175874",
+"src": "osm",
+"hrs": "Mo-Sa 09:30-13:30; Su 09:30-11:30"
+},
+{
+"id": "Q17595733",
+"src": "osm",
+"hrs": "Mo-Fr 16:00-22:00; PH off"
+},
+{
+"id": "Q17615552",
+"src": "wikivoyage",
+"hrs": "summer daily 11:00–13:30, 17:00–20:30;  winter: Mon–Fri 10:00–13:30, 17:00–19:00; weekends & holidays 11:00–13:30, Sat 17:00–20:00, Sun afternoon closed."
+},
+{
+"id": "Q176251",
+"src": "wikivoyage",
+"hrs": "Permanent collection and Francisco Bores: Tue-Sun 10:00-19:00, Mon 12:00-16:00; Bulgari and Rome collections: Tue-Fri 10:00-19:00, Sat 10:00-21:00, Sun 10:00-19:00"
+},
+{
+"id": "Q1772649",
+"src": "wikivoyage",
+"hrs": "24/7"
+},
+{
+"id": "Q1775925",
+"src": "wikivoyage",
+"hrs": "Easter–Sep: Tue–Sun 10:00–13:30 16:00–18:30, Mon closed except Aug. Oct–Easter: Tue–Sat 10:00–13:00 15:30–17:30 Sun 10:00–13:00, Mon closed"
+},
+{
+"id": "Q179199",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00 to 20:00; Jul and Aug: daily 10:00 to 20:00. Closed Jan 1 and Dec 25"
+},
+{
+"id": "Q18008290",
+"src": "osm",
+"hrs": "We,Th,Su,Mo 13:00-16:00; Fr,Sa 20:00-23:00"
+},
+{
+"id": "Q18015670",
+"src": "osm",
+"hrs": "Mo-Su 08:00-21:00"
+},
+{
+"id": "Q18047912",
+"src": "osm",
+"hrs": "Jan-Apr: Tu-Fr 10:00-13:30,15:00-19:00+; Jan-Apr: Sa,Su,PH 10:00-14:00,16:00-19:00+; May-Jun: Mo-Fr 10:00-13:30,15:00-19:00+; May-Jun: Sa,Su,PH 10:00-14:00,16:00-19:00; Jul-Aug: Mo-Su,PH 10:00-21:00+"
+},
+{
+"id": "Q18327587",
+"src": "wikivoyage",
+"hrs": "Tue-Fri 10:00-20:00, Sat 10:00-14:00, 16:30-20:00, Sun 10:00-14:00"
+},
+{
+"id": "Q18395817",
+"src": "osm",
+"hrs": "Mo-Su 09:30-13:30,17:00-21:00"
+},
+{
+"id": "Q1866881",
+"src": "osm",
+"hrs": "Apr-Oct 10:30-13:30,16:00-21:00; Nov-Mar 10:30-13:30,16:00-19:00; Dec 24,Dec 31 10:30-13:30; Dec 25,Jan 01 off"
+},
+{
+"id": "Q1870391",
+"src": "wikivoyage",
+"hrs": "Daily 09:00-17:30 (last entrance at 16:00)"
+},
+{
+"id": "Q1878948",
+"src": "wikivoyage",
+"hrs": "Museum daily 11:00-18:00, castillo to 23:00"
+},
+{
+"id": "Q1954226",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-18:00, Sun/holidays 10:00-15:00"
+},
+{
+"id": "Q1955435",
+"src": "wikivoyage",
+"hrs": "Summer: Daily 10:00-13:30 and 16:00-19:30; Winter: Mon-Sat 10:00-13:30 and 15:00-18:30"
+},
+{
+"id": "Q1972356",
+"src": "wikivoyage",
+"hrs": "Daily 09:00-15:00"
+},
+{
+"id": "Q1997245",
+"src": "wikivoyage",
+"hrs": "Wed-Sat 10:00-14:00, 16:00-18:00, Sun 10:00-14:00"
+},
+{
+"id": "Q20021662",
+"src": "osm",
+"hrs": "Mo-Fr 09:00-14:00"
+},
+{
+"id": "Q205136",
+"src": "wikivoyage",
+"hrs": "Daily 07:00-21:00"
+},
+{
+"id": "Q20547833",
+"src": "osm",
+"hrs": "Jun-Sep 08:00-23:00; Oct-May 08:00-21:00"
+},
+{
+"id": "Q207870",
+"src": "wikivoyage",
+"hrs": "09:00-20:30"
+},
+{
+"id": "Q2104074",
+"src": "wikivoyage",
+"hrs": "Jun-Sep: Tue-Fri 11:00-14:00, 17:00-20:00, Sat Sun 11:00-15:00; Oct-May: Tue-Sun 11:00-14:00, 17:00-20:00"
+},
+{
+"id": "Q21089475",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 17:00-20:00, Sun 11:00-14:00"
+},
+{
+"id": "Q211250",
+"src": "wikivoyage",
+"hrs": "Box office: Mon-Fri and Sat with performance 09:15-20:00, Sun and holidays 2 hrs before performance"
+},
+{
+"id": "Q2117586",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-14:00, 16:00-19:00, Sun 10:00-14:00; Summer: daily 10:00-14:00, 16:00-20:00. Video mapping: 10.15; 11.00; 12.00; 12.45; 13.30; 16.15; 17.00; 17.45; 18.30."
+},
+{
+"id": "Q212625",
+"src": "wikivoyage",
+"hrs": "Tue-Fri 08:30-19:30, Sat 09:30-16:30, Sun 09:30-14:30"
+},
+{
+"id": "Q212867",
+"src": "wikivoyage",
+"hrs": "Oct 25-Mar: 08:30-18:15; Mar Sep7-Oct24: 08:00-20:00; May-Sep 6: 08:00-21:30; (last entry 30-45 min earlier)"
+},
+{
+"id": "Q2160663",
+"src": "wikivoyage",
+"hrs": "see Visitor Service Centre hours"
+},
+{
+"id": "Q2163496",
+"src": "wikivoyage",
+"hrs": "1 Sep – 31 Jul: Tue-Sat 09:00-21:00, Sun and holidays 09:00-15:00; 1-31 Aug: Tue-Sat 09:00-15:30"
+},
+{
+"id": "Q2196869",
+"src": "wikivoyage",
+"hrs": "summer: 10:00-21:00, winter: 10:00-18:30"
+},
+{
+"id": "Q2197068",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 07:00-15:00"
+},
+{
+"id": "Q2261322",
+"src": "wikivoyage",
+"hrs": "Nov-Mar: Mon-Sat 10:00-16:30, Sun 12:00-16:30; Apr May Sep Oct: to 18:00; Jun-Aug to 19:00"
+},
+{
+"id": "Q2263744",
+"src": "wikivoyage",
+"hrs": "Daily 13:00-16:00 20:00-24:00"
+},
+{
+"id": "Q2274061",
+"src": "wikivoyage",
+"hrs": "Nov-Apr 09:30-19:00, May and Oct 09:30-20:00, Jun-Sep 09:30-23:00; on bull fighting days 09:30-15:00"
+},
+{
+"id": "Q22893601",
+"src": "wikivoyage",
+"hrs": "Mon-Thu 9:30-12:30, Sat 18:30-20:00, Sun 9:30-13:00"
+},
+{
+"id": "Q2294240",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 11:00-13:00, 18:00-20:00; Sun:18:00-20:00"
+},
+{
+"id": "Q231606",
+"src": "wikivoyage",
+"hrs": "Jul-Aug: Mon 09:30-14:30, Tue-Sat 09:30-14:00, Sun 14:30-18:00; Sep-Jun: Mon 11:00-15:30, Tue-Sat 11:00-17:00, Sun 14:30-18:00"
+},
+{
+"id": "Q2329546",
+"src": "wikivoyage",
+"hrs": "Nov-Mar; Mon-Fri 10:00-15:00, Sat Sun 10;00-17:00; Apr-Jun mid-Sep-Oct: daily 10:00-18:00;  Jul-mid-Sep: daily 09:00-17:00; closed: Dec 24-26 and 31, Jan 1 5 and 6, Feb 17 18"
+},
+{
+"id": "Q2343754",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 09:30-19:00, Sun and holidays 09:30-15:00"
+},
+{
+"id": "Q2364085",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-14:00, 17:00-19:30"
+},
+{
+"id": "Q2365820",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 08:00-14:00 & 16:00-20:30, Sat Sun 09:00-13:00 & 18:00-20:30"
+},
+{
+"id": "Q2380092",
+"src": "wikivoyage",
+"hrs": "Lunes a viernes de 10 a 14:00 y de 16:00 a 19:00. Sábados de 10:00 a 19:00. Domingos de 15:00 a 18:00"
+},
+{
+"id": "Q2397861",
+"src": "osm",
+"hrs": "Mo-Su 10:00-22:00"
+},
+{
+"id": "Q239935",
+"src": "wikivoyage",
+"hrs": "Call centre: Mon-Fri 09:00-20:00, Sat 10:00-20:00, Sun 10:00-15:00"
+},
+{
+"id": "Q24023548",
+"src": "osm",
+"hrs": "Tu-Su 09:00-14:00,17:00-23:00"
+},
+{
+"id": "Q24024872",
+"src": "wikivoyage",
+"hrs": "09:00-15:00 and 19:00-22:00 (summer), 09:00-18:00 (winter)"
+},
+{
+"id": "Q2414727",
+"src": "wikivoyage",
+"hrs": "24/7"
+},
+{
+"id": "Q245151",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-16:00"
+},
+{
+"id": "Q2455157",
+"src": "wikivoyage",
+"hrs": "Winter Tue-Sun 10:00-18:00, summer Tue-Sun 10:00-19:00; last admission ½ hr before closing"
+},
+{
+"id": "Q2455550",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 09:30-19:00, Sun and holidays 09:30-15:00"
+},
+{
+"id": "Q2462558",
+"src": "wikivoyage",
+"hrs": "Nov-Mar 10:00-18:00, Apr-Oct 09:00-21:00"
+},
+{
+"id": "Q2478458",
+"src": "osm",
+"hrs": "closed"
+},
+{
+"id": "Q2509421",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-13:00, 16:00-19:00"
+},
+{
+"id": "Q2542555",
+"src": "wikivoyage",
+"hrs": "During term time only: Mon-Fri 10:00-20:00, Sat 10:00-14:00"
+},
+{
+"id": "Q2547508",
+"src": "osm",
+"hrs": "Th,Su,Mo 10:00-19:00; We 15:00-19:00; Fr,Sa 10:00-20:00; Tu off"
+},
+{
+"id": "Q2551859",
+"src": "wikivoyage",
+"hrs": "Daily 09:30-18:30"
+},
+{
+"id": "Q2572709",
+"src": "wikivoyage",
+"hrs": "By appointment. Easter–Sep: Tue–Sun 09:55–13:25 15:55–18:25, Mon closed. Oct–Easter: Tue–Sun 09:55–13:25 15:55–17:25, Mon closed"
+},
+{
+"id": "Q25934187",
+"src": "wikivoyage",
+"hrs": "Mon-Thu 10:00-14:00"
+},
+{
+"id": "Q261707",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:0-18:00, Sun 10:00-15:00"
+},
+{
+"id": "Q26266052",
+"src": "wikivoyage",
+"hrs": "Sun 10:00-14:00; Tue-Sat 10:00-14:00 plus (Oct-Jun) 16:00-19:00 and (Jul-Sep) 17:00-20:00"
+},
+{
+"id": "Q2629538",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 09:00-20:00, Sun 9:30-14:30"
+},
+{
+"id": "Q2643179",
+"src": "osm",
+"hrs": "Tu-Su 09:00-15:30"
+},
+{
+"id": "Q2713406",
+"src": "wikivoyage",
+"hrs": "Daylight hours"
+},
+{
+"id": "Q2722123",
+"src": "wikivoyage",
+"hrs": "Horario de Misas: Domingos y Solemnidades: 10.45 horas Misa Capitular cantada Misa a las 13:30 y 18:00 horas. Laborales y Sábados a las 18:00 horas."
+},
+{
+"id": "Q2746482",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 09:00-18:00, Sun 9:30-14:00"
+},
+{
+"id": "Q2837755",
+"src": "osm",
+"hrs": "Tu-Sa 10:00-14:00,17:00-20:00; PH,Su 10:00-14:00"
+},
+{
+"id": "Q28471",
+"src": "wikivoyage",
+"hrs": "Oct-March Tue-Sun 10:00-18:00; Apr-Sept Tue-Sun 10:00-19:00"
+},
+{
+"id": "Q2877543",
+"src": "osm",
+"hrs": "Mo-Th,Su 11:00-24:00; Fr-Sa 11:00-02:00"
+},
+{
+"id": "Q2887123",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00, 16:00-19:00, Sun 16:00-19:00"
+},
+{
+"id": "Q28887202",
+"src": "osm",
+"hrs": "24/7"
+},
+{
+"id": "Q2890383",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 09:30-15:00"
+},
+{
+"id": "Q2892716",
+"src": "wikivoyage",
+"hrs": "Winter: Tue-Sat 10:00-18:00, Sun 10:00-14:00; Summer: Tue-Sat 10:00-20:00, Sun 10:00-14:00; closed 25 Dec and 1 Jan"
+},
+{
+"id": "Q2942557",
+"src": "wikivoyage",
+"hrs": "Sep-Jun: Tue-Sun 10:00-14:00, 17:00-20:00; Jul-Aug: Tue-Sun 10:00-14:00, 18:00-21:00"
+},
+{
+"id": "Q2942592",
+"src": "wikivoyage",
+"hrs": "Museum Tue-Sat 10:30-14:00, 18:15-21:00"
+},
+{
+"id": "Q2942688",
+"src": "wikivoyage",
+"hrs": "M-Sa 10:00-20:00, Su 13:00-20:00"
+},
+{
+"id": "Q2942708",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 09:30-18:30"
+},
+{
+"id": "Q2942858",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 09:30-13:00, Sat Sun 09:30-13:00, 18:00-20:30"
+},
+{
+"id": "Q2942864",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-16:00, 17:00-19:00"
+},
+{
+"id": "Q2961287",
+"src": "wikivoyage",
+"hrs": "Winter: Daily 10:00-13:00 and 15:00-18:00; Summer: Daily 10:00-13:00 and 16:00-20:00"
+},
+{
+"id": "Q2970221",
+"src": "wikivoyage",
+"hrs": "16 Oct - Palm Sun: daily 10:30-17:30; Palm Sun - 15 Oct: daily 09:30-21:30"
+},
+{
+"id": "Q3036438",
+"src": "wikivoyage",
+"hrs": "closed Mon"
+},
+{
+"id": "Q3079841",
+"src": "wikivoyage",
+"hrs": "2nd Sun of month by reservation"
+},
+{
+"id": "Q3087671",
+"src": "wikivoyage",
+"hrs": "daily 09:30-23:30"
+},
+{
+"id": "Q3100116",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 10:00-19:00, Sat Sun 10:00-15:00"
+},
+{
+"id": "Q3121589",
+"src": "osm",
+"hrs": "Apr-Sep,Jan-Mar: 09:00-14:30; May-Dec: Mo-Sa 09:00-20:30; May-Dec: Su 09:00-14:30"
+},
+{
+"id": "Q3127243",
+"src": "wikivoyage",
+"hrs": "Apr-Oct: daily 09:00-20:00; Nov-Mar: daily 09:00-18:00"
+},
+{
+"id": "Q3139146",
+"src": "osm",
+"hrs": "Oct 16-Feb 28 10:00-17:45; Mar 01-Oct 15 10:00-18:45"
+},
+{
+"id": "Q3176377",
+"src": "wikivoyage",
+"hrs": "April to September: Tue-Sun 10:00-19:00; October to March Tue-Sun 10:00-18:00"
+},
+{
+"id": "Q327940",
+"src": "osm",
+"hrs": "Mo-Su 09:00-15:30"
+},
+{
+"id": "Q3285202",
+"src": "osm",
+"hrs": "09:00-21:00"
+},
+{
+"id": "Q3329346",
+"src": "wikivoyage",
+"hrs": "10:00-19:00 Tue-Sun"
+},
+{
+"id": "Q3329471",
+"src": "wikivoyage",
+"hrs": "16 Sep-15 June: Tue-Sat 09:00-19:30, Sun & holidays 09:00-15:30; 16 June-15 Sep: Tue-Sun 09:00-15:30"
+},
+{
+"id": "Q3329490",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 11:00-19:00, Sun 11:00-15:00."
+},
+{
+"id": "Q3329927",
+"src": "wikivoyage",
+"hrs": "Oct-Mar: Tue-Sun 09:30-15:30; Apr-Jun: daily 10:00-14:00 16:00-20:00; Jul-Sep: daily 10:00-14:00 17:00-21:00"
+},
+{
+"id": "Q336246",
+"src": "wikivoyage",
+"hrs": "Light show Fri-Sun 19:00-23:00"
+},
+{
+"id": "Q3393246",
+"src": "osm",
+"hrs": "Mo-Th,Su 07:30-02:00; Fr-Sa 07:30-03:00"
+},
+{
+"id": "Q3395689",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 11:00-14:30, 17:00-21:00, Sun 11:00-14:30"
+},
+{
+"id": "Q3397844",
+"src": "wikivoyage",
+"hrs": "Tue–Sun 11:00–20:00; closed Mon"
+},
+{
+"id": "Q3398340",
+"src": "wikivoyage",
+"hrs": "Mon-Thu 09:00-20:00, Fri 09:00-15:00"
+},
+{
+"id": "Q3399276",
+"src": "wikivoyage",
+"hrs": "Tue-Fri, Sun 10:00-14:00, Sat 17:00-20:00"
+},
+{
+"id": "Q3410548",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-19:00"
+},
+{
+"id": "Q34485",
+"src": "osm",
+"hrs": "Mo 15:00-19:30; Tu-Su 07:30-19:30"
+},
+{
+"id": "Q34562",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 08:00-18:00, Sun 08:00-14:00"
+},
+{
+"id": "Q3555926",
+"src": "wikivoyage",
+"hrs": "Winter: Tue-Sat 10:00-14:00 16:00-18:00, Sun 10:00-14:00; Summer: Mon-Sat 09:00-12:00 19:00-22:00, Sun 09:00-12:00"
+},
+{
+"id": "Q3585406",
+"src": "wikivoyage",
+"hrs": "Winter: Mon-Sat 10:00-14:00, 16:00-19:00, Sun 10:00-14:00; Summer Mon-Sun 10:00-14:00, 16:00-19:00."
+},
+{
+"id": "Q3699202",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 09:30-19:00; Sun holidays 11:00-18:30"
+},
+{
+"id": "Q3750900",
+"src": "osm",
+"hrs": "Horario de Taquilla: Mo-Tu,Sa-Su 11:30-14:00,17:00-19:00; We-Fr 11:30-14:00,17:00-20:00"
+},
+{
+"id": "Q3751737",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-18:00, Sun/holidays 10:00-15:00"
+},
+{
+"id": "Q3773707",
+"src": "osm",
+"hrs": "Sep-Jun: Tu-Fr 10:30-14:00,16:30-20:30; Sep-Jun: Sa 11:30-14:00,17:00-20:00; Sep-Jun: Su,PH 11:30-14:30; Jul-Aug: Tu-Sa 10:30-14:00,16:00-20:00; Jul-Aug: Su,PH 10:30-14:30"
+},
+{
+"id": "Q3780261",
+"src": "osm",
+"hrs": "Mo-Sa 10:00-20:00; Su 11:00-14:00"
+},
+{
+"id": "Q3780332",
+"src": "osm",
+"hrs": "Tu-Sa 11:30-13:30,17:00-20:00; Su 12:00-14:00"
+},
+{
+"id": "Q3816087",
+"src": "wikivoyage",
+"hrs": "Tue-Fri 10:00-14:30, 16:30-20:00; Sat 10:00-20:00; Sun 10:00-15:00"
+},
+{
+"id": "Q3821843",
+"src": "osm",
+"hrs": "Tu-Sa 10:00-14:00,17:00-20:00; Su 10:00-14:00; Aug Tu-Su 10:00-14:00; PH 10:00-14:00; Jan 1 off; Jan 6 off; May 1 off; Jun 24 off; Aug 15 off; Sep 11 off; Dec 25 off; Dec 26 off; easter -2 days off"
+},
+{
+"id": "Q383659",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00, 17:00-19:00, Sun 10:00-14:00"
+},
+{
+"id": "Q3848124",
+"src": "osm",
+"hrs": "Tu-Sa 09:30-18:30; Su 10:00-15:00"
+},
+{
+"id": "Q3896297",
+"src": "wikivoyage",
+"hrs": "Winter: Tue-Sat 10:00-18:00, Sun 10:00-14:00; Summer: Tue-Sat 10:00-20:00, Sun 10:00-14:00; closed 25 Dec and 1 Jan"
+},
+{
+"id": "Q3896772",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 10:30-16:00, Sat 10:00-14:00, Sun mass 12:00-13:00"
+},
+{
+"id": "Q3896939",
+"src": "wikivoyage",
+"hrs": "Feb-Jul, Sep-Oct: Mon 11:00-14:00, Tue-Sun 11:00-14:00 16:30-19:30; Nov-Jan: Mon 11:00-14:00, Tue-Sun 11:00-14:00 16:30-18:30; Aug, Semana Santa and holidays: daily 10:00-14:00 16:00-20:00"
+},
+{
+"id": "Q389930",
+"src": "wikivoyage",
+"hrs": "Sat-Tue 12:00-13:30"
+},
+{
+"id": "Q40551020",
+"src": "wikivoyage",
+"hrs": "Tue Thu 10:00-14:00, Wed Fri 16:00-18:30, Sat 10:30-14:00, Sun and holidays 11:00-14:00; closed 25 Dec - 01 Jan and during the Moros i Cristians festival"
+},
+{
+"id": "Q4099435",
+"src": "wikivoyage",
+"hrs": "11:00-14:00 y 17:00-23:00 todos los días"
+},
+{
+"id": "Q41097834",
+"src": "wikivoyage",
+"hrs": "Sep-Jul: Tue-Sat 10:00-14:00 16:00-19:00, Sun and holidays 11:00-14:00; Aug: Tue-Sat 10:00-14:00, Sun and holidays 11:00-14:00; closed 22, 25, 26 Dec and 1, 5, and 6 Jan"
+},
+{
+"id": "Q4115057",
+"src": "osm",
+"hrs": "Mo-Sa 11:00-14:00, 17:30-20:30; Su 11:00-14:00"
+},
+{
+"id": "Q41171687",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 10:00-14:00 16:00-18:00, Sat 10:00-14:00, Sun and holidays 11:00-14:00"
+},
+{
+"id": "Q41774730",
+"src": "wikivoyage",
+"hrs": "Daily 08:00-22:00"
+},
+{
+"id": "Q422192",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 12:30-21:30"
+},
+{
+"id": "Q4267570",
+"src": "osm",
+"hrs": "24/7"
+},
+{
+"id": "Q4276495",
+"src": "osm",
+"hrs": "Su 09:00-15:00; Tu-Sa 09:00-21:00"
+},
+{
+"id": "Q429192",
+"src": "wikivoyage",
+"hrs": "Autumn-Winter: Mon-Sat 10:15-13.30 and 15:30-18:30, Sun and holidays 11:00-13:30 and 15:30-18:30h; Spring-Summer: Mon-Sat 10:15-13:30 and 16:00-19:30, Sun and holidays 11:00-13:30 and 16:00-19:30"
+},
+{
+"id": "Q429431",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-17:00"
+},
+{
+"id": "Q429562",
+"src": "wikivoyage",
+"hrs": "Oct-Mar daily 10:00-20:00, Apr-Jun daily 10:00-22:00, Jul Aug daily 10:00-24:00, Sep daily 10:00-22:00"
+},
+{
+"id": "Q43156300",
+"src": "osm",
+"hrs": "Mo-Fr 10:00-19:30; Sa,Su 09:30-13:00,16:30-19:30"
+},
+{
+"id": "Q43166621",
+"src": "wikivoyage",
+"hrs": "08:00-18:30 (último fin de semana de octubre al 28 de febrero); 08:00-19:00 (primera quincena de marzo); 08:00-19:30 (del 16 al último fin de semana de marzo); 08:00-20:30 (del último fin de semana de marzo al 15 de junio); 08:00-21:30 (del 16 de junio al 15 de agosto); 08:00-20:30 (del 16 de agosto al 30 de septiembre); 08:00-19:30 (del 1 al último fin de semana de octubre)"
+},
+{
+"id": "Q43166829",
+"src": "wikivoyage",
+"hrs": "08:00-18:30 (último fin de semana de octubre al 28 de febrero); 08:00-19:00 (primera quincena de marzo); 08:00-19:30 (del 16 al último fin de semana de marzo); 08:00-20:30 (del último fin de semana de marzo al 15 de junio); 08:00-21:30 (del 16 de junio al 15 de agosto); 08:00-20:30 (del 16 de agosto al 30 de septiembre); 08:00-19:30 (del 1 al último fin de semana de octubre)"
+},
+{
+"id": "Q447952",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-17:30"
+},
+{
+"id": "Q460889",
+"src": "wikivoyage",
+"hrs": "Mon Wed-Sat 10:00-21:00, Sun 10:00-19:00"
+},
+{
+"id": "Q461371",
+"src": "wikivoyage",
+"hrs": "09:00-22:00 Last entry 20:45"
+},
+{
+"id": "Q4674175",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-17:00, Sun 09:00-14:00"
+},
+{
+"id": "Q4725678",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-14:30, 16:00-20:00"
+},
+{
+"id": "Q477051",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 09:30-17:00 (last entry: 16:30); Sun and public holidays 10:00-14:00 (last entry: 13:30); Mon closed"
+},
+{
+"id": "Q4785394",
+"src": "wikivoyage",
+"hrs": "Wed-Fri 09:30-20:00; Sat 09:30-14:00, 17:00-20:00; Sun 09:30-15:00"
+},
+{
+"id": "Q48435",
+"src": "wikivoyage",
+"hrs": "Daily: Nov-Mar 09:00-18:00; Oct Mar 09:00-19:00; Apr-Sep 09:00-20:00"
+},
+{
+"id": "Q4868434",
+"src": "osm",
+"hrs": "Fr-Su,PH 11:15-14:00"
+},
+{
+"id": "Q4889360",
+"src": "wikivoyage",
+"hrs": "24 hrs"
+},
+{
+"id": "Q4890691",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-13:00, 16:00-19:00; Sun 11:00-14:00"
+},
+{
+"id": "Q4892904",
+"src": "wikivoyage",
+"hrs": "Archaeological site and interpretation centre: Tue-Sun 10:00-20:00 (ticket ofc closes at 18:00); Museum: Tue-Sat 10:00-18:00"
+},
+{
+"id": "Q4893109",
+"src": "wikivoyage",
+"hrs": "Guided tours in English, every Sat at 18:00"
+},
+{
+"id": "Q4893794",
+"src": "wikivoyage",
+"hrs": "as Cau Ferrat Museum"
+},
+{
+"id": "Q4894543",
+"src": "wikivoyage",
+"hrs": "Closed"
+},
+{
+"id": "Q4894835",
+"src": "wikivoyage",
+"hrs": "Apr-Oct: Tue-Sun 10:00-19:00; Nov-Mar: Tue-Sun 10:00-17:00"
+},
+{
+"id": "Q498261",
+"src": "wikivoyage",
+"hrs": "Apr-Sep: daily 09:30-19:00; Oct-Mar: daily 09:30-17:00"
+},
+{
+"id": "Q5043601",
+"src": "wikivoyage",
+"hrs": "Tue-Thu 10:00-20:00, Fri Sat 10:00-21:00, Sun and holidays 10:00-20:00 (open Mon and closed Sun in summer)"
+},
+{
+"id": "Q5050417",
+"src": "wikivoyage",
+"hrs": "Daily 10:30-14:00, 17:00-20:00"
+},
+{
+"id": "Q5050446",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:30-14:00, 17:00-20:00"
+},
+{
+"id": "Q507282",
+"src": "wikivoyage",
+"hrs": "Nov-Mar: Mon-Sat 10:00–16:30, Sun 10:00–14:30; Apr-Oct: Mon-Sat 10:00–18:30, Sun 10:00–14:30"
+},
+{
+"id": "Q5112147",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-14:00, 18:00-20:00"
+},
+{
+"id": "Q5117110",
+"src": "wikivoyage",
+"hrs": "M-Sa 11:00-14:00, Su 08:30-22:30"
+},
+{
+"id": "Q5117175",
+"src": "wikivoyage",
+"hrs": "M 10:00-13:00, 17:30-20:00, Tu-Sa 07:30-21:00, Su 10:30-12:30, 19:30-21:30"
+},
+{
+"id": "Q5120741",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-18:00, Sun 10:00-14:00"
+},
+{
+"id": "Q513893",
+"src": "wikivoyage",
+"hrs": "Winter: Mon-Sat 11:00-14:00 16:00-19:00; summer: Mon-Sat 11:00-14:00 16:00-20:00"
+},
+{
+"id": "Q523311",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 10:00-13:00 and 17:00-20:00, closed Sat Sun and holidays"
+},
+{
+"id": "Q530129",
+"src": "wikivoyage",
+"hrs": "10:00-18:00 (invierno), 10:00-20:00 (verano), lunes cerrado"
+},
+{
+"id": "Q5378201",
+"src": "osm",
+"hrs": "Tu-Su 09:00-14:00; PH 09:00-14:00"
+},
+{
+"id": "Q5402606",
+"src": "wikivoyage",
+"hrs": "Tue-Fri 10:00-14:00, 16:00-20:00, Sat Sun 10:00-20:00"
+},
+{
+"id": "Q5419362",
+"src": "wikivoyage",
+"hrs": "March–August: Mon-Sat 10:45-13:30 and 16:00-20:00, Sun and holidays 16:00-20:00; September–February: Mon-Sat 10:45-13:30 and 16:00-19:00, Sun 16:00-19:00"
+},
+{
+"id": "Q549063",
+"src": "wikivoyage",
+"hrs": "Nov-Mar: Mon-Sat 10:00-13:30 15:00-18:30, Sun and holidays 10:00-13:30; Apr-Oct: Mon-Sat 10:00-13:30 16:00-19:30, Sun and holidays 10:00-13:30"
+},
+{
+"id": "Q55236611",
+"src": "wikivoyage",
+"hrs": "Thu-Sat 17:00-20:00, Sat Sun 11:00-14:00"
+},
+{
+"id": "Q55659035",
+"src": "osm",
+"hrs": "Tu-Sa 10:00-14:00, 16:00-19:00; Su 10:00-14:00; Mo Off"
+},
+{
+"id": "Q557337",
+"src": "wikivoyage",
+"hrs": "Daily Apr-Oct 10:00-20:00, Nov-Mar 10:00-18:00"
+},
+{
+"id": "Q5574972",
+"src": "wikivoyage",
+"hrs": "Open every day from 08:00-12:00 and from 14:00-20:00"
+},
+{
+"id": "Q5593984",
+"src": "osm",
+"hrs": "Mo-Su 14:00-04:00"
+},
+{
+"id": "Q5646329",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00 16:00-20:00, Sun 10:00-14:00"
+},
+{
+"id": "Q56753706",
+"src": "osm",
+"hrs": "24/7"
+},
+{
+"id": "Q5690257",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 09:30-14:30, 16:00-18:00; Sun 11:30-15:00, 16:00-19:00"
+},
+{
+"id": "Q5692199",
+"src": "wikivoyage",
+"hrs": "Wed-Sat 10:00-14:00, 16:00-18:00, Sun 10:00-14:00"
+},
+{
+"id": "Q5755218",
+"src": "wikivoyage",
+"hrs": "Tue–Sun 11:00–14:00 17:00–20:30"
+},
+{
+"id": "Q5755441",
+"src": "wikivoyage",
+"hrs": "No visitable"
+},
+{
+"id": "Q5755509",
+"src": "wikivoyage",
+"hrs": "10:00-18:00 (invierno), 10:00-20:00 (verano), lunes cerrado"
+},
+{
+"id": "Q5757278",
+"src": "wikivoyage",
+"hrs": "Open daily: Nov-Mar 10:00-18:00, Apr-May 10:00-19:00, Jun 10:00-21:00, Jul-15 Sep 10:00-20:30, 16-30 Sep 10:00-20:00, Oct 10:00-18:30"
+},
+{
+"id": "Q5803923",
+"src": "wikivoyage",
+"hrs": "Mo-Fr 09:00-14:30"
+},
+{
+"id": "Q5810251",
+"src": "wikivoyage",
+"hrs": "Mon–Sat 12:00–14:00 & 17:00–20:30"
+},
+{
+"id": "Q5814115",
+"src": "wikivoyage",
+"hrs": "Daily 09:00-18:00"
+},
+{
+"id": "Q583459",
+"src": "osm",
+"hrs": "Tu-Sa 10:00-14:00,17:00-21:00; Su 10:00-14:30"
+},
+{
+"id": "Q5836093",
+"src": "wikivoyage",
+"hrs": "May-Sep: daily 10:00-13:00, 16:00-19:00; Oct-Apr: daily 10:00-13:00, 15:00-18:00"
+},
+{
+"id": "Q5839387",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-18:00, Sun 10:00-14:00"
+},
+{
+"id": "Q588009",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 09:30-19:00, Sun and holidays 09:30-15:00"
+},
+{
+"id": "Q5903116",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 07:30-14:00, 15:30-22:00; Sat Sun 10:00-14:00, 17:00-22:00"
+},
+{
+"id": "Q5904202",
+"src": "wikivoyage",
+"hrs": "Museum: October–March, Tue-Sun 10:00-12:30 and 16:00-18:30; April–May and June–September Tue-Sun 10:00-12:30 and 17:00-19:30; July–August Tue-Sun 10:00-14:30. Park: daily 8:00-1:00"
+},
+{
+"id": "Q5904244",
+"src": "wikivoyage",
+"hrs": "Daily; hrs vary, see details [https://www.huertodelcura.com/visits/ here]"
+},
+{
+"id": "Q5909053",
+"src": "osm",
+"hrs": "Mo,Tu,We,Fr 10:00-13:30,16:00-17:30; Th 16:00-17:30; Sa 10:00-13:30; Su off"
+},
+{
+"id": "Q5910087",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00, 17:00-20:00; Sun 10:00-14:00"
+},
+{
+"id": "Q5910248",
+"src": "wikivoyage",
+"hrs": "de martes a sábado 10:00-14:00 / 16:00-19:00.  Domingo 10:00-14:00. Lunes cerrado."
+},
+{
+"id": "Q5910522",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-14:00, 17:00-20:00, Sun 10:00-14:00"
+},
+{
+"id": "Q5911045",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 11:00-13:00, 18:00-20:00; Sun 11:00-13:00"
+},
+{
+"id": "Q5911123",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-14:00 16:00-20:00"
+},
+{
+"id": "Q5911218",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00, 17:00-19:00, Sun 10:00-14:00"
+},
+{
+"id": "Q5911960",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-19:00; Sun 10:00-12:30, 14:00-19:00"
+},
+{
+"id": "Q5912161",
+"src": "wikivoyage",
+"hrs": "Daily 08:15–13:15 18:30–19:00"
+},
+{
+"id": "Q5912781",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-14:00"
+},
+{
+"id": "Q5912858",
+"src": "osm",
+"hrs": "Mo-Sa 10:15-17:30; Su 14:30-19:00"
+},
+{
+"id": "Q5912902",
+"src": "wikivoyage",
+"hrs": "24 hours"
+},
+{
+"id": "Q5926442",
+"src": "wikivoyage",
+"hrs": "May-Sep 09:00-19:00; Jan-Apr 09:00-18:00 p.m."
+},
+{
+"id": "Q5963998",
+"src": "osm",
+"hrs": "Tu-Su 09:00-18:00"
+},
+{
+"id": "Q5968885",
+"src": "wikivoyage",
+"hrs": "10:00–19:00 (closes 18:00 in winter)"
+},
+{
+"id": "Q597051",
+"src": "wikivoyage",
+"hrs": "Tue-Sun: Apr-Oct 10:00-20:00; Nov-Mar 10:00-17:30"
+},
+{
+"id": "Q5978226",
+"src": "osm",
+"hrs": "Tu-Su 09:30-13:30; Mo off"
+},
+{
+"id": "Q5991759",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 07:00-13:00, 15:30-19:30, Sun 09:30-11:00"
+},
+{
+"id": "Q6017982",
+"src": "osm",
+"hrs": "09:00-22:30"
+},
+{
+"id": "Q6033143",
+"src": "wikivoyage",
+"hrs": "Winter: Tue-Sat 10:00-18:00, Sun 10:00-14:00; Summer: Tue-Sat 10:00-20:00, Sun 10:00-14:00; closed 25 Dec and 1 Jan"
+},
+{
+"id": "Q6033351",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00, 17:30-20:00; Sun 10:00-14:00"
+},
+{
+"id": "Q6033809",
+"src": "osm",
+"hrs": "Mo-Fr 10:30-13:00,16:00-17:00; Sa,Su 10:30-13:00,16:00-19:00"
+},
+{
+"id": "Q6033887",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-13:00, 17:30-21:00, Sun 11:00-13:30"
+},
+{
+"id": "Q6034083",
+"src": "wikivoyage",
+"hrs": "Tue–Sat 10:00–14:00 16:00–21:00 Sun 10:00–14:00"
+},
+{
+"id": "Q6034088",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00, 17:00-20:00, Sun 10:00-14:00"
+},
+{
+"id": "Q6034145",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00, 16:00-19:00, Sun 10:00-14:00"
+},
+{
+"id": "Q6034460",
+"src": "wikivoyage",
+"hrs": "Tue 10:00-14:00, Wed-Sat 10:00-14:00 16:30-20:30, Sun 10:00-13:00"
+},
+{
+"id": "Q6034477",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00 15:00-18:00, Sun/holidays 10:00-14:00"
+},
+{
+"id": "Q6034547",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:30-13:00 16:00-19:00, Sun 10:30-13:00"
+},
+{
+"id": "Q6058120",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 10:00-19:00, Sat Sun 10:00-15:00"
+},
+{
+"id": "Q6058532",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-20:00, Sun Mon 10:00-14:00"
+},
+{
+"id": "Q6062835",
+"src": "osm",
+"hrs": "Apr 01-Sep 30 07:00-24:00; Oct 01-Mar 31 08:00-21:00"
+},
+{
+"id": "Q6102071",
+"src": "wikivoyage",
+"hrs": "Sep-Jun daily 10:30-14:00, 15:30-19:30, July Aug daily 10:30-21:00"
+},
+{
+"id": "Q6121476",
+"src": "osm",
+"hrs": "Tu-Su 10:00-17:00"
+},
+{
+"id": "Q6142693",
+"src": "osm",
+"hrs": "Tu-Fr 09:30-14:00, 17:00-19:30; Sa-Mo 10:00-14:00, 17:00-19:30"
+},
+{
+"id": "Q6150536",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00 15:00-18:00, Sun/holidays 10:00-14:00"
+},
+{
+"id": "Q6150557",
+"src": "wikivoyage",
+"hrs": "24/7"
+},
+{
+"id": "Q6150660",
+"src": "wikivoyage",
+"hrs": "24 hrs"
+},
+{
+"id": "Q6171795",
+"src": "wikivoyage",
+"hrs": "Daily 09:30 to sunset"
+},
+{
+"id": "Q619588",
+"src": "wikivoyage",
+"hrs": "09:30-18:00 daily except 1 Jan and 25 Dec"
+},
+{
+"id": "Q62118390",
+"src": "wikivoyage",
+"hrs": "08:00-18:30 (último fin de semana de octubre al 28 de febrero); 08:00-19:00 (primera quincena de marzo); 08:00-19:30 (del 16 al último fin de semana de marzo); 08:00-20:30 (del último fin de semana de marzo al 15 de junio); 08:00-21:30 (del 16 de junio al 15 de agosto); 08:00-20:30 (del 16 de agosto al 30 de septiembre); 08:00-19:30 (del 1 al último fin de semana de octubre)"
+},
+{
+"id": "Q623448",
+"src": "wikivoyage",
+"hrs": "24 hr"
+},
+{
+"id": "Q63368",
+"src": "wikivoyage",
+"hrs": "Mon-Thu 08:00-13:00 16:00-20:45, Fri 08:00-21:00, Sat 08:00-13:00 16:00-20:45, Sun 08:00-21:00"
+},
+{
+"id": "Q636891",
+"src": "wikivoyage",
+"hrs": "Tue-Fri 10:00-19:00, Sat 10:00-20:30, Sun and holidays 10:00-14:00"
+},
+{
+"id": "Q63869344",
+"src": "osm",
+"hrs": "Tu-Sa 11:00-14:00, 17:00-20:00; Su 11:00-14:00"
+},
+{
+"id": "Q650007",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-21:00, Sun 13:30-21:00"
+},
+{
+"id": "Q6940733",
+"src": "wikivoyage",
+"hrs": "Lunes cerrado. De martes a sábado de 9 a 21 horas. Domingos de 9 a 15:00"
+},
+{
+"id": "Q7080173",
+"src": "osm",
+"hrs": "Tu-Sa 10:00-13:00"
+},
+{
+"id": "Q7126325",
+"src": "wikivoyage",
+"hrs": "Apr-Sep: Mon-Sat 10:00-20:00; Oct-Mar: Mon-Sat 10:00-18:00"
+},
+{
+"id": "Q730526",
+"src": "wikivoyage",
+"hrs": "Daily 10:30-13:30, 16:00-19:00"
+},
+{
+"id": "Q7414234",
+"src": "wikivoyage",
+"hrs": "Daily 09:00-13:00, 17:00-20:00"
+},
+{
+"id": "Q744420",
+"src": "wikivoyage",
+"hrs": "Daily 09:30-18:30"
+},
+{
+"id": "Q746333",
+"src": "wikivoyage",
+"hrs": "Mon 10:00-15:00, last admission 13:40, Tue-Sun 10:00-19:00, last admission 17:40"
+},
+{
+"id": "Q7944202",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 08:00-20:00; Sat 10:00-14:00, 16:00-20:30; Sun 10:00-14:00"
+},
+{
+"id": "Q807915",
+"src": "wikivoyage",
+"hrs": "Every day from 10.00 to 20.00"
+},
+{
+"id": "Q8187792",
+"src": "wikivoyage",
+"hrs": "Daily 10:30-18:30"
+},
+{
+"id": "Q8196155",
+"src": "wikivoyage",
+"hrs": "Winter (16 Sep - 14 Jun): Tue-Fri 10:00-14:00 16:00-18:00, Sat Sun 10:00-14:00; summer (15 Jun - 15 Sep): Tue-Fri 09:30-14:30, Sat Sun 10:00-14:00"
+},
+{
+"id": "Q8203738",
+"src": "wikivoyage",
+"hrs": "De martes a sábados, 11:00-13:50 y 17:00-21:00. Domingos 11:00-13:50. Lunes cerrado"
+},
+{
+"id": "Q8243745",
+"src": "wikivoyage",
+"hrs": "Tower: Oct-May daily 10:30-15:00, Jun-Sep daily 11:00-19:00"
+},
+{
+"id": "Q8245078",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-18:00, Sun 10:00-14:00"
+},
+{
+"id": "Q8254482",
+"src": "wikivoyage",
+"hrs": "9 a 21:00 de lunes a domingo"
+},
+{
+"id": "Q8341724",
+"src": "wikivoyage",
+"hrs": "Abierto 24 horas al día"
+},
+{
+"id": "Q8342114",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 09:00-19:00"
+},
+{
+"id": "Q8342133",
+"src": "wikivoyage",
+"hrs": "Se debe concertar cita previa"
+},
+{
+"id": "Q8342152",
+"src": "osm",
+"hrs": "Tu-Sa 10:00-13:00,16:00-19:00; Su 11:00-14:00"
+},
+{
+"id": "Q8342539",
+"src": "wikivoyage",
+"hrs": "Dawn to dusk"
+},
+{
+"id": "Q8347673",
+"src": "wikivoyage",
+"hrs": "Mo-Sa 08:30-12:00; Mo-Sa 18:00-20:00; Su 10:00-13:00; Su 18:00-20:00"
+},
+{
+"id": "Q8951408",
+"src": "wikivoyage",
+"hrs": "Fri Sat 10:30-13:30, 17:00-19:00, Sun 10:30-13:30"
+},
+{
+"id": "Q899513",
+"src": "wikivoyage",
+"hrs": "Daily 10:00-17:00"
+},
+{
+"id": "Q9006992",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 10:30-12:30"
+},
+{
+"id": "Q9007068",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-18:00, Sun 13:00-18:00"
+},
+{
+"id": "Q9007252",
+"src": "wikivoyage",
+"hrs": "Oct-Jun: Tue-Fri 10:30-19:00, Sat 10:30-18:30, Sun 13:00-20:00; Jul-Sep: Tue-Fri 10:30-21:00, Sat 10:30-19:30, Sun 11:30-21:00"
+},
+{
+"id": "Q9034357",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 08:30-20:00"
+},
+{
+"id": "Q9046855",
+"src": "osm",
+"hrs": "Tu-Su 09:30-14:00,17:00-19:30"
+},
+{
+"id": "Q9046913",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-21:00, Sun 11:00-14:00"
+},
+{
+"id": "Q9046914",
+"src": "wikivoyage",
+"hrs": "Tue-Fri and holidays 10:00-14:00 16:00-19:00, Sat Sun 10:00-14:00"
+},
+{
+"id": "Q9046987",
+"src": "wikivoyage",
+"hrs": "Tue-Fri 10:00-14:00, 17:00-20:00, Sat Sun 10:00-14:00"
+},
+{
+"id": "Q9046991",
+"src": "osm",
+"hrs": "We-Sa 09:30-13:30, 17:00-19:00; Su 10:00-14:00"
+},
+{
+"id": "Q9086260",
+"src": "wikivoyage",
+"hrs": "Open daily; hours vary by season, see [http://benidorm.terranatura.com/en/terranatura/5-calendario.html website] for details"
+},
+{
+"id": "Q908802",
+"src": "wikivoyage",
+"hrs": "Lun a Sab 10:00 a 18:00 horas, Dom 13:30 a 17:00 horas"
+},
+{
+"id": "Q9088855",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 18:00-20:30"
+},
+{
+"id": "Q922172",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-13:00, 16:00-19:30, Sun 10:00-13:00, 17:00-21:00"
+},
+{
+"id": "Q940833",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-19:00"
+},
+{
+"id": "Q943873",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 09:30-18:45, Sat Sun 10:30-18:45; holidays closed"
+},
+{
+"id": "Q949576",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 10:00-18:00, Sun 10:00-15:00"
+},
+{
+"id": "Q954839",
+"src": "wikivoyage",
+"hrs": "Entrance viewable anytime, courtyard open Mon-Fri 9:00-19:00, Sat-Sun 10:00-14:00"
+},
+{
+"id": "Q961912",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-19:30, Sun 10:00-14:30"
+},
+{
+"id": "Q964773",
+"src": "wikivoyage",
+"hrs": "Mon-Fri 09:00-14:00, Sat Sun and holidays 11:00-14:00; closed 25 Dec - 01 Jan and during the Moros i Cristians festival"
+},
+{
+"id": "Q974716",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:30-14:00, 16:00-18:00, Sun 14:00-19:00"
+},
+{
+"id": "Q97603021",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-14:00"
+},
+{
+"id": "Q97604504",
+"src": "wikivoyage",
+"hrs": "Mon–Sat 10–13 and 16–19, Sun 16–19"
+},
+{
+"id": "Q97616477",
+"src": "wikivoyage",
+"hrs": "M 12:30-17:30, Tu-F 10:00-17:30, Sa 14:30-17:30"
+},
+{
+"id": "Q97625199",
+"src": "osm",
+"hrs": "Oct-Apr: Mo-Su 10:00-19:00; May-Sep: 10:00-14:00,16:30-20:30"
+},
+{
+"id": "Q97625616",
+"src": "osm",
+"hrs": "Tu-Fr 08:30-20:45; Sa 08:30-16:30; Su 08:30-14:30"
+},
+{
+"id": "Q977148",
+"src": "wikivoyage",
+"hrs": "Sat 16:00-19:00, daily on summer 16:00-19:00"
+},
+{
+"id": "osm:n11298112523",
+"src": "wikivoyage",
+"hrs": "Summer: daily 12:00-18:00"
+},
+{
+"id": "osm:n12331988701",
+"src": "wikivoyage",
+"hrs": "Daily 12:00-24:00"
+},
+{
+"id": "osm:n1543956717",
+"src": "wikivoyage",
+"hrs": "Tue-Sat 10:00-13:00, 16:30-19:30"
+},
+{
+"id": "osm:n2428260189",
+"src": "wikivoyage",
+"hrs": "Tue-Sun 13:00-16:00 19:00-24:00"
+},
+{
+"id": "osm:n2428260513",
+"src": "wikivoyage",
+"hrs": "S Mon Wed 11:30-17:00, Thu-Sat 11:30-17:00 19:00-23:00"
+},
+{
+"id": "osm:n2921651780",
+"src": "wikivoyage",
+"hrs": "Mon-Thu 19:30-23:00"
+},
+{
+"id": "osm:n6926514185",
+"src": "wikivoyage",
+"hrs": "Mon-Sat 10:00-21:00"
+}
+]
+}

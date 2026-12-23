@@ -5,6 +5,7 @@
 import { placeName, altNames, isForeignLandmark, firstSentences } from "../data/places.js";
 import { gmapsCoord, gmapsPlace } from "../util/format.js";
 import { placeLocal, placeTitle, dist, FLAG_REASON } from "./daymodel.js";
+import { openingOf, weekKo } from "../engines/hours.js";
 
 /** 원문이 이 글자 수보다 길면 두 줄로 접고 "원문 전체" 단추를 둔다. 추정: 폰 펼침 폭(약 280px)의 14px 글자 두 줄 */
 export const ORIG_LONG = 90;
@@ -54,16 +55,27 @@ export function topChecks(p) {
 // ── 영업시간·가격(문서 04 5절, 9절: 데이터 기재 시점이 불명한 값에는 "참고") ──
 const SRC_NAME = { wikivoyage: "Wikivoyage", osm: "OpenStreetMap" };
 /**
- * 영업시간 줄. 한국어 옮김 데이터가 없으므로 원문을 그대로 작게 보인다(docs/09-ux-review.md 5절).
- * flag: 그 일정 항목의 영업시간 표시(no_hours, closed_or_short). 정보가 없거나 flag가 있으면 check에 흙빛 확인 필요 이유를 둔다(1판: "정보 없음 · 확인 필요").
- * 돌려주는 값: {none, text, src, long, check}
+ * 영업시간 줄. 원문을 그대로 작게 보이고, 일정 엔진이 읽은 요일별 시간을 한국어 한 줄로 그 위에 둔다(E4 4절 6항 "영업시간 읽기", D-099. hours.js weekKo).
+ * flag: 그 일정 항목의 영업시간 표시(no_hours, closed_or_short, closed_day). 정보가 없거나 flag가 있으면 check에 흙빛 확인 필요 이유를 둔다(1판: "정보 없음 · 확인 필요").
+ * date: 요약의 기준 날짜("YYYY-MM-DD". hoursDate). 그날부터 7일의 요일을 계산한다. 없거나 글을 읽지 못하면 요약이 없다(ko가 "").
+ * 돌려주는 값: {none, text, src, long, check, ko, note}. ko: "월 휴무 · 화~일 10:00~20:00", note: "6월 기준", "계절에 따라 다름"
  */
-export function hoursView(p, flag = null) {
+export function hoursView(p, flag = null, date = null) {
   const hrs = p && typeof p.hrs === "string" ? p.hrs.trim() : "";
-  if (!hrs) return { none: true, text: "", src: "", long: false, check: flag === "closed_or_short" ? FLAG_REASON.closed_or_short : "정보 없음" };
-  // 원문은 있지만 일정 생성이 시각을 읽지 못한 경우(e4 parseHours: "24/7"처럼 시각 범위가 없는 글)는 no_hours가 붙는다
-  const check = flag === "closed_or_short" ? FLAG_REASON.closed_or_short : flag === "no_hours" ? "일정 시각에 반영하지 못함" : flag ? "영업시간 확인 필요" : "";
-  return { none: false, text: hrs, src: SRC_NAME[p.hrs_src] || "", long: hrs.length > ORIG_LONG, check };
+  if (!hrs) return { none: true, text: "", src: "", long: false, check: flag === "closed_or_short" ? FLAG_REASON.closed_or_short : "정보 없음", ko: "", note: "" };
+  // 원문은 있지만 일정 엔진이 그날의 시각을 읽지 못한 경우(매표소·공연 시간만 적은 글, 시각 하나만 적은 글, 요일만 적은 글)는 no_hours가 붙는다
+  const check = FLAG_REASON[flag] && flag !== "no_hours" ? FLAG_REASON[flag] : flag === "no_hours" ? "일정 시각에 반영하지 못함" : flag ? "영업시간 확인 필요" : "";
+  const wk = date ? weekKo(openingOf(p), date) : null;
+  return { none: false, text: hrs, src: SRC_NAME[p.hrs_src] || "", long: hrs.length > ORIG_LONG, check, ko: wk ? wk.text : "", note: wk ? wk.note : "" };
+}
+/**
+ * 영업시간 요약의 기준 날짜: 그 장소가 일정에 놓인 날, 없으면 여행 첫날, 그것도 없으면 오늘(today).
+ * itinerary: 일정 생성 결과(없어도 된다), id: 장소 ID, tripStart·today: "YYYY-MM-DD"
+ */
+export function hoursDate(itinerary, id, tripStart, today) {
+  const d = ((itinerary && itinerary.days) || []).find((x) => (x.items || []).some((it) => it && it.kind === "place" && it.id === id));
+  const ok = (v) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : null);
+  return (d && ok(d.date)) || ok(tripStart) || ok(today);
 }
 /** 유로 값: 정수면 "€15", 소수가 있으면 "€7.50"(원문 값을 반올림해 바꾸지 않는다) */
 export function eurValue(v) {

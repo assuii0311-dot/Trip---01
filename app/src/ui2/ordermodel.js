@@ -84,13 +84,17 @@ export function mergeDay(itinerary, date, newDay) {
   return { ...itinerary, days, overflow: over };
 }
 
+/** 날짜에 들지 못한 이유(E4 4절 8항)를 알림 글의 앞말로: "끼니 칸이 모자람"(식당이 그날의 끼니 칸보다 많다, D-100)은 "그날의 끼니 칸이 차서", 그 밖에는 "시간이 모자라" */
+export const outWhy = (reason) => (reason === "끼니 칸이 모자람" ? "그날의 끼니 칸이 차서" : "시간이 모자라");
+
 /**
  * 수정 뒤 알림 글(T-097, D-094. 문서 03 2판 4.3: 알림에 수정으로 들어온 곳, 옮겨진 곳, 빠진 곳의 이름을 적는다).
  * head: 한 일(예: "…을(를) 일정에서 뺐습니다."), r: controller.applyEdit이 돌려준 값 {entered: [{id, date}], moved: [{id, from, to}], lost: [id], landed}(없으면 head만),
- * nameOf(id), dayNo(date), ifOut: 수정한 곳 자신이 날짜에 들지 못했을 때(landed가 false) 덧붙일 글.
+ * nameOf(id), dayNo(date), ifOut: 수정한 곳 자신이 날짜에 들지 못했을 때(landed가 false) 덧붙일 글,
+ * whyOf(id): 빠진 곳이 날짜에 들지 못한 이유(일정의 overflow[].reason. 없으면 시간 부족으로 적는다, D-100).
  * 이름은 두 곳까지 적고 나머지는 "외 N곳"으로 줄인다
  */
-export function editNotice(head, r, { nameOf = (id) => id, dayNo = () => 0, ifOut = "" } = {}) {
+export function editNotice(head, r, { nameOf = (id) => id, dayNo = () => 0, ifOut = "", whyOf = () => "" } = {}) {
   if (!r) return head;
   const names = (ids) => { const a = ids.map(nameOf); return a.length > 2 ? `${a.slice(0, 2).join(", ")} 외 ${a.length - 2}곳` : a.join(", "); };
   const group = (rows, key) => { const m = new Map(); for (const x of rows || []) { const k = x[key]; if (!m.has(k)) m.set(k, []); m.get(k).push(x.id); } return [...m]; };
@@ -98,6 +102,6 @@ export function editNotice(head, r, { nameOf = (id) => id, dayNo = () => 0, ifOu
   if (r.landed === false && ifOut) out.push(ifOut);
   for (const [date, ids] of group(r.entered, "date")) out.push(`${dayNo(date)}일째의 빈 시간에 ${josa(names(ids), ["이", "가"])} 들어왔습니다.`);
   for (const [date, ids] of group(r.moved, "to")) out.push(`${josa(names(ids), ["은", "는"])} ${dayNo(date)}일째로 옮겨졌습니다.`);
-  if ((r.lost || []).length) out.push(`${josa(names(r.lost), ["은", "는"])} 시간이 모자라 날짜에 들지 못한 장소로 갔습니다.`);
+  for (const [why, ids] of group((r.lost || []).map((id) => ({ id, why: outWhy(whyOf(id)) })), "why")) out.push(`${josa(names(ids), ["은", "는"])} ${why} 날짜에 들지 못한 장소로 갔습니다.`);
   return out.join(" ");
 }

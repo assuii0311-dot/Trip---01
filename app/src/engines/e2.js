@@ -1,6 +1,6 @@
 // E2 추천 엔진(docs/engines/E2-recommendation.md, 설계 동의 D-025. 인기 점수와 추천의 두 묶음은 D-049).
 // 순수 함수만 둔다. 입력은 E1 기준 데이터와 여행 입력, 출력은 설계 문서 3절의 구조.
-import { hav, isForeignLandmark } from "../data/places.js";
+import { hav, isForeignLandmark, placeLine } from "../data/places.js";
 
 export const W_SELECTED = 1.0, W_UNSELECTED = 0.3; // D-025 (f). 화면의 선호 표시에만 쓴다(D-049)
 export const LANDMARK_TH = { share: 0.5, sitelinks: 10 }; // D-025 (d)
@@ -47,22 +47,37 @@ export function diversify(sorted, n, runMax = RUN_MAX) {
 }
 
 /**
+ * 취향 추천에서 먼저 채우는 곳(E2 4절 4항, D-105): 한국어 이름과 한국어 설명이 있고 검증된 곳.
+ * 한국어 이름은 기준 데이터나 E5 생성 이름(n.ko), 한국어 설명은 목록 줄에 한국어로 보이는 글(placeLine: E5 한 줄 설명이나 Wikidata 한국어 설명), 검증은 E1의 ver(거짓이 아님)
+ */
+export function readyForTaste(p) {
+  if (!p || !(p.n && p.n.ko) || p.ver === false) return false;
+  const ln = placeLine(p);
+  return !!ln && ln.lang === "ko";
+}
+
+/**
  * 추천 목록(R-06, E2 4절 4항, D-049): 대표 명소 묶음(취향과 무관, 인기 점수순)과 취향 추천 묶음(고른 취향 범주, 인기 점수순).
  * 수는 dayCapacity×days. 대표 명소의 몫은 BUNDLE_SHARE[balance](올림), 취향을 고르지 않았으면 전부 대표 명소.
  * 묶음에 드는 곳은 점수로 정하고, 같은 범주가 이어지지 않게 하는 제한(diversify)은 묶음 안의 순서에만 쓴다.
  * 돌려주는 배열은 대표 명소가 앞, 취향 추천이 뒤다. 각 항목: { p, score, bundle: "top"|"taste", reasons, match, her, landmark }
  * 추천 제외 표의 장소(p.norec, D-090)는 후보에서 뺀다. 인기 점수의 기준은 빼기 전의 후보로 구해 다른 장소의 점수가 달라지지 않게 한다.
+ * 식당(범주에 식당이 든 곳)은 식당 취향을 골랐을 때만 후보다(4절 4항, D-100). 일정에서 식당은 끼니 칸에만 놓이므로 고르지 않은 식당이 끼니를 차지하지 않게 한다.
+ * 취향 추천 묶음은 한국어 이름·설명이 있고 검증된 곳(readyForTaste)을 인기 점수순으로 먼저 채우고, 모자랄 때만 나머지를 인기 점수순으로 채운다(D-105). 점수와 다른 묶음은 그대로다.
  */
 export function recommend(places, { tastes = [], balance = "balance", dayCapacity = 6, days = 1, limit } = {}) {
   const pop = popularity(places), sel = new Set(tastes);
-  const scored = places.filter((p) => !p.norec).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
+  const eats = sel.has("restaurant");
+  const scored = places.filter((p) => !p.norec && (eats || !p.cat.includes("restaurant"))).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
     .sort((a, b) => b.raw - a.raw || String(a.p.id).localeCompare(String(b.p.id)));
   const n = Math.min(scored.length, limit ?? dayCapacity * Math.max(1, days));
   const nTop = sel.size ? Math.ceil(n * (BUNDLE_SHARE[balance] ?? BUNDLE_SHARE.balance)) : n;
   // 묶음에 드는 곳은 인기 점수로 정하고, 다양성 제한은 묶음 안의 순서에만 쓴다(덜 알려진 곳이 범주가 다르다는 이유로 끼어들지 않게)
   const top = diversify(scored.slice(0, nTop), nTop);
   const used = new Set(top.map((s) => s.p.id));
-  const taste = diversify(scored.filter((s) => s.match && !used.has(s.p.id)).slice(0, n - top.length), n - top.length);
+  // 취향 추천: 이름과 설명을 읽고 고를 수 있는 곳을 먼저 채운다(D-105). 두 무리 안의 순서는 인기 점수순 그대로다
+  const cands = scored.filter((s) => s.match && !used.has(s.p.id)).map((s) => ({ ...s, ready: readyForTaste(s.p) }));
+  const taste = diversify([...cands.filter((s) => s.ready), ...cands.filter((s) => !s.ready)].slice(0, n - top.length), n - top.length);
   for (const s of taste) used.add(s.p.id);
   const fill = top.length + taste.length < n ? scored.filter((s) => !used.has(s.p.id)).slice(0, n - top.length - taste.length) : []; // 취향에 맞는 곳이 모자라면 인기순으로 채운다
   const item = (bundle) => ({ p, raw, match, her, landmark }) => ({ p, score: Math.round(raw * 1000) / 1000, bundle, match, her, landmark,

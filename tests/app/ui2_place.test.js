@@ -1,7 +1,7 @@
 // 2판 장소 설명 펼침의 순수 함수(T-078 4단계): 명칭 병기, 분류, 검증, 영업시간·가격, 예약 제안, 원문 대체, 출처 표기(1판과 같은 문구), 구글맵 링크, 대안 장소
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows } from "../../app/src/ui2/placemodel.js";
+import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows } from "../../app/src/ui2/placemodel.js";
 import { reservationHint } from "../../app/src/engines/e2.js";
 
 // 고정 입력: data/places_tier1.json.gz·places_tier2/Q2807.json.gz(2026-11-25 기준)와 data/e5/places(2026-11-15 생성)에서 옮겼다. 필요한 칸만 남겼다
@@ -74,8 +74,24 @@ test("ui2 place: 영업시간(원문, 참고, 확인 필요)", () => {
   assert.equal(h.none, false); assert.equal(h.src, "Wikivoyage"); assert.equal(h.long, PRADO.hrs.length > ORIG_LONG); assert.equal(h.long, true); assert.equal(h.check, "");
   assert.equal(hoursView(PRADO, "closed_or_short").check, "마감을 넘길 수 있음");
   assert.equal(hoursView({ hrs: "24/7", hrs_src: "osm" }, "no_hours").check, "일정 시각에 반영하지 못함"); // 원문은 있지만 시각을 읽지 못했다
-  assert.deepEqual(hoursView(SERVANDO), { none: true, text: "", src: "", long: false, check: "정보 없음" }); // 1판: 정보 없음 · 확인 필요
+  assert.deepEqual(hoursView(SERVANDO), { none: true, text: "", src: "", long: false, check: "정보 없음", ko: "", note: "" }); // 1판: 정보 없음 · 확인 필요
   assert.equal(hoursView(DEBOD).long, false);
+});
+
+test("ui2 place: 영업시간의 한국어 요약 — 요일별 시간, 기준 달, 쉬는 날 표시(D-099)", () => {
+  // 날짜가 없으면 요약이 없다. 날짜가 있으면 그날부터 7일을 요일마다 읽는다(2027-06-01은 화요일)
+  assert.equal(hoursView(PRADO).ko, ""); assert.equal(hoursView(PRADO, null, "2027-06-01").ko, "월~토 10:00~20:00 · 일 10:00~19:00"); assert.equal(hoursView(PRADO, null, "2027-06-01").note, "");
+  const shut = { hrs: "Tue-Sun 10:00-20:00", hrs_src: "wikivoyage" };
+  const v = hoursView(shut, "closed_day", "2027-06-07"); assert.equal(v.ko, "월 휴무 · 화~일 10:00~20:00"); assert.equal(v.check, "쉬는 날일 수 있음"); assert.equal(v.text, shut.hrs);
+  const season = hoursView({ hrs: "Apr-Sep: 10:00-20:00; Oct-Mar: 10:00-18:00" }, null, "2027-01-11"); assert.equal(season.ko, "매일 10:00~18:00"); assert.equal(season.note, "1월 기준");
+  assert.equal(hoursView({ hrs: "Summer: daily 10:00-21:00; winter: daily 10:00-18:00" }, null, "2027-06-01").note, "계절에 따라 다름");
+  // 읽지 못한 글은 요약 없이 원문만 보인다
+  const box = hoursView({ hrs: "Box office: Tue-Sat 17:30-20:30" }, "no_hours", "2027-06-01"); assert.equal(box.ko, ""); assert.equal(box.check, "일정 시각에 반영하지 못함"); assert.equal(box.none, false);
+  assert.equal(hoursView({ hrs: "Thu mornings" }, "no_hours", "2027-06-01").ko, "월~수 휴무 · 목 여는 날(시간 정보 없음) · 금~일 휴무");
+  // 기준 날짜: 일정에 놓인 날 → 여행 첫날 → 오늘
+  const it = { days: [{ date: "2027-06-05", items: [{ kind: "meal", meal: "lunch" }, { kind: "place", id: "a" }] }, { date: "2027-06-06", items: [{ kind: "place", id: "b" }] }] };
+  assert.equal(hoursDate(it, "b", "2027-06-05", "2026-12-20"), "2027-06-06"); assert.equal(hoursDate(it, "zz", "2027-06-05", "2026-12-20"), "2027-06-05");
+  assert.equal(hoursDate(null, "a", "", "2026-12-20"), "2026-12-20"); assert.equal(hoursDate(null, "a", null, null), null); assert.equal(hoursDate(it, "a", "6월", "2026-12-20"), "2027-06-05");
 });
 
 test("ui2 place: 가격(무료, €값, 원문, OSM 태그는 보이지 않음)", () => {
