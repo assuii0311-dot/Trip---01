@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
+import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM } from "../../app/src/engines/e4.js";
 import { cityLeg } from "../../app/src/engines/e3.js";
 import { applyStay } from "../../app/src/data/places.js";
 
@@ -1007,4 +1007,44 @@ test("generate 고르기: 바르셀로나 18곳·3일의 고정 출력(좌표로
   assert.deepEqual(load, [476, 469, 491]); assert.deepEqual(r.days.map((d) => d.summary.travelMin), [56, 49, 51]);
   assert.ok(Math.max(...load) - Math.min(...load) < BALANCE_GAP_MIN);
   for (const d of r.days) { const lunch = d.items.find((i) => i.meal === "lunch"); assert.ok(lunch.start >= 750 && lunch.start <= 870); assert.equal(d.items.filter((i) => i.meal === "dinner").length, 1); }
+});
+
+// T-116 단계 1(D-108): 날짜를 받지 못한 여행지의 고른 곳이 일정에도 초과분에도 남지 않던 결함(E4 4절 8항).
+// 고정 입력: 모의 검증(T-115)의 재현과 같은 꼴(날은 A·B 여행지에만 있고 C·D 여행지는 날이 없다)
+test("generate: 날짜를 받지 못한 여행지의 고른 곳은 초과분에 \"여행지에 날짜 없음\"으로 남는다(D-108)", () => {
+  const A = [mk("a1", 40.41, -3.70, "square"), mk("a2", 40.42, -3.71, "square")], B = [mk("b1", 39.47, -0.37, "square")];
+  const C = [mk("c1", 37.17, -3.59, "heritage"), mk("c2", 37.18, -3.59, "square"), mk("c3", 37.18, -3.60, "square")], D = [mk("d1", 36.72, -4.42, "square")];
+  const all = new Map([...A, ...B, ...C, ...D].map((p) => [p.id, p]));
+  const days = [{ date: "2027-03-20", cityId: "A", origin: { lat: 40.41, lon: -3.70, name: "A" } }, { date: "2027-03-21", cityId: "B", origin: { lat: 39.47, lon: -0.37, name: "B" } }];
+  const scoreOf = (p) => ({ c2: 0.9, c1: 0.5, c3: 0.5 })[p.id] || 0;
+  const run = (assigned = {}) => generate({ days, placesByCity: { __all: all, A, B, C, D }, assigned, travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "22:00", scoreOf });
+  const r = run();
+  const placed = r.days.flatMap((d) => d.items.filter((it) => it.kind === "place").map((it) => it.id));
+  assert.deepEqual(placed.slice().sort(), ["a1", "a2", "b1"]);
+  // 날이 없는 여행지의 곳: 입력의 여행지 순서(C, D), 여행지 안에서는 점수가 높은 순(같으면 ID 순)
+  assert.deepEqual(r.overflow, [{ id: "c2", reason: REASON_NO_DAY }, { id: "c1", reason: REASON_NO_DAY }, { id: "c3", reason: REASON_NO_DAY }, { id: "d1", reason: REASON_NO_DAY }]);
+  assert.equal(REASON_NO_DAY, "여행지에 날짜 없음");
+  // 고른 곳은 모두 일정이나 초과분에 있다
+  assert.deepEqual([...new Set(placed.concat(r.overflow.map((o) => o.id)))].sort(), [...all.keys()].sort());
+  // 사용자가 다른 여행지의 날에 둔 곳은 그 날에서 다루고 "날짜 없음"에는 넣지 않는다(가까운 곳이면 그 날에 놓이고, 너무 멀어 들지 못하면 그 날의 이유로 초과분이 된다)
+  const near = mk("c4", 39.48, -0.37, "square"); all.set("c4", near);
+  const r2 = generate({ days, placesByCity: { __all: all, A, B, C: [...C, near], D }, assigned: { "2027-03-21": ["c4", "c1"] }, travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "22:00", scoreOf });
+  assert.ok(r2.days[1].items.some((it) => it.id === "c4"));
+  assert.deepEqual(r2.overflow, [{ id: "c1", reason: "시간 부족" }, { id: "c2", reason: REASON_NO_DAY }, { id: "c3", reason: REASON_NO_DAY }, { id: "d1", reason: REASON_NO_DAY }]);
+  all.delete("c4");
+  // 모든 여행지에 날이 있으면 전과 같다(이유에 "날짜 없음"이 없다)
+  const r3 = generate({ days, placesByCity: { __all: all, A, B }, travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "22:00" });
+  assert.deepEqual(r3.overflow, []);
+});
+
+test("regenerateEdit: 날짜를 받지 못한 여행지의 초과분은 다른 날을 고쳐도 이유와 함께 남는다(D-108)", () => {
+  const A = [mk("a1", 40.41, -3.70, "square"), mk("a2", 40.42, -3.71, "square")], C = [mk("c1", 37.17, -3.59, "heritage")];
+  const all = new Map([...A, ...C].map((p) => [p.id, p]));
+  const days = [{ date: "2027-03-20", cityId: "A", origin: { lat: 40.41, lon: -3.70, name: "A" } }];
+  const common = { travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "22:00" };
+  const prev = generate({ days, placesByCity: { __all: all, A, C }, ...common });
+  assert.deepEqual(prev.overflow, [{ id: "c1", reason: REASON_NO_DAY }]);
+  const r = regenerateEdit({ kind: "remove", id: "a2" }, { prev, days, selection: ["a1", "c1"], getPlace: (id) => all.get(id), destOf: (p) => (p.id.startsWith("c") ? "C" : "A"), ...common });
+  assert.deepEqual(r.itinerary.days[0].items.filter((it) => it.kind === "place").map((it) => it.id), ["a1"]); // 다른 여행지의 곳을 빈 시간에 끌어오지 않는다
+  assert.deepEqual(r.itinerary.overflow, [{ id: "c1", reason: REASON_NO_DAY }]);
 });

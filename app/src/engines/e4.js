@@ -211,6 +211,7 @@ const EAT_TRY = { free: 2, locked: 4 }; // 끼니가 될 수 있는지 살피는
 export const BALANCE_GAP_MIN = 120; // 날 사이 고르기(4절 4항 (바), D-101): 두 날의 남는 시간 차이가 이 값 이상일 때만 옮겨 본다(분, 추정)
 export const BALANCE_TRAVEL_MAX = 20; // 고르기에서 한 번 옮길 때 두 날의 이동 시간 합이 늘어도 되는 한도(분, 추정)
 export const isEatery = (p) => !!p && Array.isArray(p.cat) && p.cat.includes("restaurant");
+export const REASON_NO_DAY = "여행지에 날짜 없음"; // 초과분의 이유(4절 8항, D-108): 날짜를 하나도 받지 못한 여행지의 고른 곳
 
 /** 그날에 둘 수 있는 끼니 칸(4절 2항): 점심은 점심 시간대 안에 시작해 마감 전에 끝낼 수 있을 때, 저녁은 저녁 범위와 마감 안에 들 때. start·end는 HHMM */
 export function mealRoom({ start, end, meals = [] }) {
@@ -349,6 +350,7 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
  * 사용자가 그날에 둔 장소는 쉬는 날이어도 그대로 둔다(항목의 flag가 closed_day).
  * 식당(4절 4항, D-100): 날마다 식당이 끼니 칸보다 많으면 자동 배정 식당을 점수가 낮은 것부터 끼니 칸이 빈 가장 가까운 열린 날로 옮긴다. 하루 배치에서 끼니가 되지 못한 식당은
  * 다른 장소를 비키게 하지 않고 그 식당을 뺀다. 끝내 들지 못한 식당의 이유는 그 여행지의 열린 날에 빈 끼니 칸이 없으면 "끼니 칸이 모자람", 있으면 "시간 부족"이다.
+ * 날짜를 받지 못한 여행지(4절 8항, D-108): placesByCity에는 있는데 days에 그 여행지의 날이 하나도 없으면, 사용자가 다른 날에 두지 않은 그 여행지의 곳은 모두 초과분("여행지에 날짜 없음")이 된다.
  * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary, move?:{start, end(분), mode, min, allow}}], overflow:[{id, reason}]}
  */
 export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0 }) {
@@ -486,6 +488,11 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
     const shutAll = (p) => open.length > 0 && open.every((di) => shutDay(p, days[di].date)); // 그 여행지의 열린 날 모두가 쉬는 날이다
     const mealFree = open.some((di) => slotsOf(di) > res[di].items.filter((it) => it.kind === "place" && it.meal).length); // 식당이 차지하지 않은 끼니 칸이 남은 열린 날이 있다
     overflow.push(...rest.sort(rank).map((p) => ({ id: p.id, reason: shutAll(p) ? "쉬는 날" : isEatery(p) && open.length > 0 && !mealFree ? "끼니 칸이 모자람" : "시간 부족" })));
+  }
+  // 날짜를 받지 못한 여행지의 고른 곳(4절 8항, D-108): 놓을 날이 없으므로 초과분에 이유와 함께 남긴다. 날이 있는 여행지의 초과분 뒤에, 입력의 여행지 순서대로, 여행지 안에서는 점수가 높은 순
+  for (const [cityId, list] of Object.entries(placesByCity)) {
+    if (cityId === "__all" || byCityDays[cityId] || !Array.isArray(list)) continue;
+    overflow.push(...list.filter((p) => !planned.has(p.id)).sort(rank).map((p) => ({ id: p.id, reason: REASON_NO_DAY })));
   }
   const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); return { date: d.date, cityId: d.cityId, origin: d.origin, ...res[di], overflow: first[di].filter((id) => !now.has(id)), ...(win[di].move ? { move: win[di].move } : {}) }; });
   return { days: out, overflow };

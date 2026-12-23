@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DAYS, BUDGET, MEALS, addDays, dayDiff, weekStart, localToday, calendarWeeks, weekIndexOf, rowMonthDay, monthCaption, dateLabel, pickDay, nightsDays, periodText, josa,
-  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT,
+  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT, noDayHint,
   periodChangeText, calendarNote, calendarLabel, CAL_NOTE, longPeriodText, periodHint, PERIOD_HINT, offersRecs, offerText, offerDoneText } from "../../app/src/ui2/tripmodel.js";
 import { pickScene, PICK_FRAME_M } from "../../app/src/ui2/mapmodel.js";
 import { destinationList, filterDestinations, searchOthers, tasteRanking, destViews, tasteReasons } from "../../app/src/util/destinations.js";
@@ -334,4 +334,16 @@ test("여행지 설명의 대표 명소: 추천 제외 장소는 보이지 않�
   const get = (id) => places.get(id) || null;
   assert.deepEqual(destDetail(santiago, get).highlights, ["산티아고 순례길", "산티아고데콤포스텔라 대성당", "레예스 카톨리코스 병원"]); // 표를 붙이기 전
   assert.deepEqual(destDetail(applyNorecHl([santiago], file)[0], get).highlights, ["산티아고데콤포스텔라 대성당", "레예스 카톨리코스 병원", "몬테 도 고소"]);
+});
+
+test("맨 아래 안내 줄: 날짜를 받지 못한 여행지에서 고른 곳이 있으면 여행지 이름과 곳 수를 알린다(D-108)", () => {
+  // 고정 입력: 모의 검증(T-115)의 라이브 재현과 같은 꼴(3일에 여행지 4곳, 6곳씩 고름. 넷째 여행지는 날이 없다)
+  const rows = [{ name: "발렌시아", days: 1, picked: 6 }, { name: "알리칸테", days: 1, picked: 6 }, { name: "무르시아", days: 1, picked: 6 }, { name: "그라나다", days: 0, picked: 6 }];
+  assert.equal(noDayHint(rows), "날짜가 없는 여행지: 그라나다. 여기서 고른 6곳은 일정에 들지 않습니다. 숙박에서 박 수를 나누거나 기간을 늘리세요.");
+  // 날이 없어도 고른 곳이 없으면 알리지 않는다. 모든 여행지에 날이 있으면 빈 글
+  assert.equal(noDayHint([{ name: "발렌시아", days: 2, picked: 6 }, { name: "그라나다", days: 0, picked: 0 }]), "");
+  assert.equal(noDayHint(rows.slice(0, 3)), ""); assert.equal(noDayHint(), ""); assert.equal(noDayHint([null]), "");
+  // 둘이면 둘 다, 셋 이상이면 첫 곳과 수. 곳 수는 합
+  assert.match(noDayHint([{ name: "가", days: 1, picked: 1 }, { name: "나", days: 0, picked: 2 }, { name: "다", days: 0, picked: 3 }]), /^날짜가 없는 여행지: 나, 다\. 여기서 고른 5곳은/);
+  assert.match(noDayHint([{ name: "나", days: 0, picked: 2 }, { name: "다", days: 0, picked: 3 }, { name: "라", picked: 1 }]), /^날짜가 없는 여행지: 나 등 3곳\. 여기서 고른 6곳은/);
 });

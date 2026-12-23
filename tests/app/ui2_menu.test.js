@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GROUP_INFO, menuGroups, roleText, menuAccess, proposalNote, syncStatus, shareUrl, dataDate, stampText, sourceRows, v1CityName, exportView, limitText, MYMAPS_NOTE, dayLinkRows, CSV_COLS, dayHoursText, sheetDoc, SHEET_NOTES, proposalRows, noteRows, subError, repoButtons, versionView, rateText, resultText, APP_NAME, ROLE_HELP, DEV_TEXT } from "../../app/src/ui2/menumodel.js";
+import { GROUP_INFO, menuGroups, roleText, menuAccess, proposalNote, syncStatus, shareUrl, dataDate, stampText, sourceRows, v1CityName, exportView, limitText, MYMAPS_NOTE, dayLinkRows, CSV_COLS, dayHoursText, sheetDoc, lostLine, SHEET_NOTES, proposalRows, noteRows, subError, repoButtons, versionView, rateText, resultText, APP_NAME, ROLE_HELP, DEV_TEXT } from "../../app/src/ui2/menumodel.js";
 import { toKML, toCSV, sheetText } from "../../app/src/engines/export.js";
 import { makeProposal, decideProposal } from "../../app/src/engines/e7/proposals.js";
 import { GitHubError } from "../../app/src/engines/e7/github.js";
@@ -215,13 +215,13 @@ test("일정표: 날 머리와 시간 순서의 줄(출발, 이동, 장소, 빈 
   assert.deepEqual(m[0], { type: "move", time: "09:00–10:30", text: "마드리드 → 톨레도", note: "기차 30분 + 역을 오가는 여유 1시간", tag: "추정" });
   assert.deepEqual(m[1], { type: "start", time: "10:30", text: "톨레도에서 출발" });
   assert.equal(m[3].hours, "그날 영업 10:00~18:00"); assert.equal(m[3].link, "https://www.google.com/maps/search/?api=1&query=Catedral%20de%20Toledo");
-  assert.equal(doc.out, "일정에 넣지 못한 곳 1곳: 소피아 왕비 미술관");
+  assert.equal(doc.out, "일정에 넣지 못한 곳 1곳: 시간 부족(소피아 왕비 미술관)"); // 이유별로 묶는다(D-108)
   assert.equal(doc.notes, SHEET_NOTES); assert.equal(doc.notes.length, 2); assert.match(doc.notes[0], /실제 시간표가 아닙니다/); assert.match(doc.notes[1], /영업시간은 참고값/);
   assert.equal(doc.sources, "출처: © OpenStreetMap contributors · Wikidata");
   // 글로 옮기면 같은 내용이 그대로 든다(export.js sheetText)
   const text = sheetText(doc);
   for (const line of ["■ 1일째 · 5월 1일(토) · 마드리드", "09:00 솔에서 출발", "  ↓ 도보 18분 · 1.3km (추정)", "1. 09:18–12:18 프라도 미술관 (Museo del Prado) · 3시간", "   점심 식사 · 예약 13:00 · 예약 필요",
-    "   확인 필요: 영업시간 정보 없음, 검증되지 않은 장소", "  빈 시간 45분", "19:30–21:00 저녁 (장소는 정하지 않음)", "09:00–10:30 마드리드 → 톨레도 · 기차 30분 + 역을 오가는 여유 1시간 (추정)", "일정에 넣지 못한 곳 1곳: 소피아 왕비 미술관"])
+    "   확인 필요: 영업시간 정보 없음, 검증되지 않은 장소", "  빈 시간 45분", "19:30–21:00 저녁 (장소는 정하지 않음)", "09:00–10:30 마드리드 → 톨레도 · 기차 30분 + 역을 오가는 여유 1시간 (추정)", "일정에 넣지 못한 곳 1곳: 시간 부족(소피아 왕비 미술관)"])
     assert.ok(text.split("\n").includes(line), line);
   assert.ok(!text.includes("travelmode")); // 날의 경로 링크는 글에 넣지 않는다
 });
@@ -321,4 +321,14 @@ test("메뉴: 개발용 문구(설계 문서 번호, 묶음 번호, 엔진 이�
     assert.doesNotMatch(src, DEV_TEXT, f);
     assert.doesNotMatch(src, /counts\.|1등급|tier1\.length/, f);
   }
+});
+
+test("일정표 글의 넣지 못한 곳 줄: 이유별로 묶고, 이유는 처음 나온 순서, 이름은 초과분의 순서(D-108)", () => {
+  const names = { a: "프라도 미술관", b: "알람브라", c: "헤네랄리페", d: "보틴 (식당)" };
+  const nameOf = (id) => names[id] || "";
+  assert.equal(lostLine([{ id: "a", reason: "시간 부족" }, { id: "b", reason: "여행지에 날짜 없음" }, { id: "d", reason: "끼니 칸이 모자람" }, { id: "c", reason: "여행지에 날짜 없음" }], nameOf),
+    "일정에 넣지 못한 곳 4곳: 시간 부족(프라도 미술관), 여행지에 날짜 없음(알람브라, 헤네랄리페), 끼니 칸이 모자람(보틴 (식당))");
+  // 이유가 없는 옛 항목은 이름만, 이름을 모르는 곳은 세지 않는다. 없으면 빈 글
+  assert.equal(lostLine([{ id: "a" }, { id: "zz", reason: "시간 부족" }, { id: "b", reason: "" }], nameOf), "일정에 넣지 못한 곳 2곳: 프라도 미술관, 알람브라");
+  assert.equal(lostLine([], nameOf), ""); assert.equal(lostLine(undefined, nameOf), ""); assert.equal(lostLine([{ id: "zz", reason: "시간 부족" }], nameOf), "");
 });

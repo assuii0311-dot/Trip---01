@@ -333,6 +333,7 @@ export function useTripController(data, loader, opts = {}) {
       const plan0 = planRef.current; const days0 = buildDays(plan0);
       const legs = await withMoves(days0); // 이동일의 이동 블록(E4 4절 3항, D-096)
       const all = new Map(); const byCity = { __all: all };
+      for (const cid of plan0.trip.cities) byCity[cid] = []; // 여행 순서대로 둔다: 날짜를 받지 못한 여행지의 고른 곳이 초과분에 이 순서로 남는다(E4 4절 8항, D-108)
       const destOf = makeDestOf(data.cities, plan0.trip.cities); // 장소의 지자체 → 여행지(섬 포함)
       for (const id of plan0.selection) { const p = getPlace(id); if (!p) continue; all.set(id, p); (byCity[destOf(p) || p.city || days0[0]?.cityId] ||= []).push(p); }
       const travelFns = {}; for (const cid of new Set(days0.map((d) => d.cityId))) travelFns[cid] = await travelFor(cid, [...new Set((byCity[cid] || []).map((p) => p.city).filter(Boolean))]);
