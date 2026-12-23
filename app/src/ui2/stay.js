@@ -15,7 +15,7 @@ import { Icon, MODE_ICON } from "./icons.js";
 import { periodTitle, localName, dayRangeText, nightsText, cityRows } from "./model.js";
 import { stayScene } from "./mapmodel.js";
 import { placeTitle, TIMETABLE_NOTE } from "./daymodel.js";
-import { NIGHTS_MIN, NIGHTS_MAX, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "./staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "./staymodel.js";
 import { destName, inDest } from "../data/dest.js";
 
 // 도시 줄은 앱을 연 뒤 숙박 모드를 처음 볼 때만 차례로 올라오고, 박 수 띠는 그때만 모든 칸이 차례로 자란다(문서 04 7절: 다시 그릴 때 되풀이하지 않는다)
@@ -137,6 +137,8 @@ function StayRow({ t, sv, go, r, i, count, cityName }) {
   const zoneText = `${zl.label}${zl.name ? ` ${zl.name}` : ""}`;
   const pick = () => { sv.setPreview(null); if (!on) go({ stayCity: r.cityId }, { replace: true }); };
   const setN = (v) => { if (!t.canEdit) { t.deny(); return; } t.setLodging(r.cityId, { nights: Math.max(NIGHTS_MIN, Math.min(NIGHTS_MAX, v)) }); };
+  // 더 줄이거나 늘릴 수 없을 때(T-116): 단추를 흐리게 두되 누르면 이유를 알린다(전에는 이유 없이 눌리지 않았다)
+  const stopDown = nightsStop(n, -1), stopUp = nightsStop(n, 1);
   return html`<li class=${"u2-sr" + (on ? " is-on" : "") + (ord ? " has-ord" : "")} style=${{ "--d": `${(0.2 + i * 0.06).toFixed(2)}s` }}>
     ${ord && html`<span class="u2-sr-ord">
       <button type="button" class="u2-sr-mv" aria-label=${`${name} 순서 앞으로`} disabled=${i === 0} onClick=${() => t.moveDest(r.cityId, -1)}><${Icon} name="chevUp" size=${20} /></button>
@@ -150,9 +152,9 @@ function StayRow({ t, sv, go, r, i, count, cityName }) {
       </span>
     </button>
     ${canEdit ? html`<span class="u2-step" role="group" aria-label=${`${name} 박 수`}>
-      <button type="button" class="u2-round" aria-label=${`${name} 1박 줄이기`} disabled=${n <= NIGHTS_MIN} onClick=${() => setN(n - 1)}><${Icon} name="minus" size=${18} /></button>
+      <button type="button" class="u2-round" aria-label=${`${name} 1박 줄이기${stopDown ? `: ${stopDown}` : ""}`} aria-disabled=${stopDown ? "true" : null} title=${stopDown || null} onClick=${() => (stopDown ? t.setNotice(stopDown) : setN(n - 1))}><${Icon} name="minus" size=${18} /></button>
       <span class="u2-sr-n"><b>${nightsText(n)}</b><small>${range}</small></span>
-      <button type="button" class="u2-round" aria-label=${`${name} 1박 늘리기`} disabled=${n >= NIGHTS_MAX} onClick=${() => setN(n + 1)}><${Icon} name="plus" size=${18} /></button>
+      <button type="button" class="u2-round" aria-label=${`${name} 1박 늘리기${stopUp ? `: ${stopUp}` : ""}`} aria-disabled=${stopUp ? "true" : null} title=${stopUp || null} onClick=${() => (stopUp ? t.setNotice(stopUp) : setN(n + 1))}><${Icon} name="plus" size=${18} /></button>
     </span>` : html`<span class="u2-sr-n"><b>${nightsText(n)}</b><small>${range}</small></span>`}
     <${Fold} open=${on && n > 0} cls="u2-ex u2-zfold"><${ZonePicker} t=${t} sv=${sv} cityId=${r.cityId} name=${name} /></${Fold}>
   </li>`;

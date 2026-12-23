@@ -211,7 +211,7 @@ export function stopovers(a, b, destinations, exclude = []) {
 
 /**
  * 전체 일정 대안(R-06, E2 4절 5항, D-051). 안 하나는 기준 하나와 그 기준에 맞춘 순서·일수·추천 기준의 조합이다.
- * leg(a, b): 두 여행지 사이의 가장 빠른 이동 { mode, min, estimate }. cityOf(id): 여행지 레코드(들를 만한 곳에 쓴다).
+ * leg(a, b): 두 여행지 사이의 이동(E3 도시 간 최적안, D-097) { mode, min, estimate }. cityOf(id): 여행지 레코드(들를 만한 곳에 쓴다).
  * 돌려주는 값: [{ key, title, basis, order, days, nights, balance, legs, travelMin, estimateLegs, longLegs, overPicked, same }]. 여행지가 한 곳이면 빈 배열
  */
 export function tripAlternatives({ order, totalDays, picked = {}, known = {}, tasteKnown = {}, fixed = {}, tastes = [], leg, dayCapacity = 6, destinations = [], cityOf = () => null }) {
@@ -249,7 +249,17 @@ export function lodgingZones(city, focusPlaces) {
   return { center: { lat, lon }, zones, fallback: zones.length === 0 ? { lat: city.lat, lon: city.lon, radius: 1000, reason: "구역 데이터 없음. 도시 중심 반경 1km" } : null };
 }
 
-/** 예약 필요 여부(R-18, E2 4절 7항): 클로드 제안 규칙. 사용자가 확정한다. */
+export const PV_TOP_SHARE = 0.1; // 예약 권장 규칙의 "조회수 상위 10%"(4절 7항, D-025 (e))
+export const PV_TOP_MIN_COUNT = 10; // 조회수가 있는 곳이 이보다 적은 여행지에서는 조회수 조건을 쓰지 않는다(D-112. 추정)
+/**
+ * 예약 권장 규칙의 조회수 경계값(4절 7항, D-112): 장소들(한 여행지의 1등급) 가운데 월 조회수(영어 + 스페인어)가 있는 곳의 상위 10% 경계값.
+ * 상위 10%의 곳 수는 내림한다(10~19곳이면 1곳, 20~29곳이면 2곳). 조회수가 있는 곳이 10곳 미만이면 0(조건을 쓰지 않는다)
+ */
+export function pvTop10Of(places) {
+  const v = (places || []).map((p) => (p.pop?.pv?.en ?? 0) + (p.pop?.pv?.es ?? 0)).filter((x) => x > 0).sort((a, b) => b - a);
+  return v.length < PV_TOP_MIN_COUNT ? 0 : v[Math.floor(v.length * PV_TOP_SHARE) - 1];
+}
+/** 예약 필요 여부(R-18, E2 4절 7항): 클로드 제안 규칙. 사용자가 확정한다. pvTop10: 그 여행지의 조회수 경계값(pvTop10Of. 0이면 조회수 조건을 쓰지 않는다) */
 export function reservationHint(p, { pvTop10 = 0 } = {}) {
   const paid = p.price && !p.price.free && (p.price.eur ?? 0) > 0;
   const kind = (c) => p.cat.includes(c);

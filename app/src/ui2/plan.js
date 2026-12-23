@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, dur, dist, checkReasons, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, dist, checkReasons, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { destName, inDest } from "../data/dest.js";
@@ -273,7 +273,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
   const st = it && it.items.length ? dayStats(it) : null;
   const menuOk = t.canEdit && !!t.plan.itinerary;
   const more = menuOk && html`<button type="button" class="u2-hd-more" aria-haspopup="dialog" aria-label=${`${n}일째 메뉴: 이 날 다시 만들기, 전체 다시 만들기`} disabled=${t.genBusy} onClick=${() => pui.setMenu({ kind: "day", date })}><${Icon} name="more" size=${22} /></button>`;
-  const stats = st && html`<span class="u2-stats"><${Icon} name="clock" size=${15} /><span>${hhmm(st.start)}–${hhmm(st.end)}</span><span>· 장소 ${st.places}곳</span>${st.walkM > 0 && html`<span>· 도보 ${dist(st.walkM)} ${dur(st.walkMin)}</span>`}<span>· 이동 ${dur(st.travelMin)}</span><${Tag} kind="est" />${st.warn && html`<${Tag} kind="check">이동이 하루의 40%를 넘음</${Tag}>`}</span>`;
+  const stats = st && html`<span class="u2-stats"><${Icon} name="clock" size=${15} /><span>${hhmm(st.start)}–${hhmmEnd(st.end)}</span><span>· 장소 ${st.places}곳</span>${st.walkM > 0 && html`<span>· 도보 ${dist(st.walkM)} ${dur(st.walkMin)}</span>`}<span>· 이동 ${dur(st.travelMin)}</span><${Tag} kind="est" />${st.warn && html`<${Tag} kind="check">이동이 하루의 40%를 넘음</${Tag}>`}</span>`;
   // 펼친 블록이 시트 안에 보이게(확인 필요 칩·지도 핀으로 왔을 때). 시트가 목록 위치를 되돌린 뒤에 움직인다
   useEffect(() => {
     if (!place) return;
@@ -494,10 +494,10 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
   const segs = daySegments(it, { end: dayEndMin(bd, plan.trip) });
   const vh = typeof innerHeight === "number" && innerHeight > 0 ? innerHeight : 844;
   const k = timelineScale(segs.length ? segs[segs.length - 1].t1 - segs[0].t0 : 0, vh * 0.66 - 250);
-  // 구간마다 글이 들어갈 최소 높이(px): 블록 44px(위아래 2px 띄움 포함 48) + 확인 필요 줄 22 + 표시 줄 20, 두 줄 이동 46, 링크가 있는 이동 50
+  // 구간마다 글이 들어갈 최소 높이(px): 블록 44px(위아래 2px 띄움 포함 48) + 확인 필요 줄 22 + 표시 줄 20, 두 줄 이동 46, 세 줄 이동(첫 이동의 출발지 + 대안) 64, 링크가 있는 이동 50 이상(legMinPx)
   const size = (g) => {
     if (g.type === "place") return { min: 48 + (checkReasons(g.item, t.getPlace(g.id)).length ? 22 : 0) + (metaBits(plan, g.id, g.item).length ? 20 : 0) };
-    if (g.type === "leg") { const v = legView(g.travel); return { min: v.link ? 50 : v.alts || v.route || g.first ? 46 : 28 }; }
+    if (g.type === "leg") { const v = legView(g.travel); return { min: legMinPx(v, legSubLines(v, g.first && it.origin && it.origin.name ? it.origin.name : "").length, !!g.first) }; }
     if (g.type === "meal") return { min: 40 };
     if (g.type === "move") return { min: 64, max: 120 }; // 이동 블록(문서 04): 구간·시각 한 줄과 수단·여유 두 줄이 들어갈 높이, 긴 이동이 하루를 덮지 않게 위를 막는다(추정)
     if (g.type === "wait") return g.t1 - g.t0 >= 15 ? { min: 32, max: 120 } : { min: 0, max: 14 };
@@ -506,8 +506,8 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
   };
   const L = layoutTimeline(segs, { k, size });
   // 긴 블록은 펼친 설명을 이름 줄 바로 아래(블록 안 빈 자리)부터 보인다(시안 B1 --lift). Block이 글 아래 빈 높이를 재어 알린다
-  const [lift, setLift] = useState({ id: null, px: 0 });
-  const onLift = (id, px) => setLift((x) => (x.id === id && x.px === px ? x : { id, px }));
+  const [lift, setLift] = useState({ id: null, px: 0, cut: false });
+  const onLift = (id, px, cut = false) => setLift((x) => (x.id === id && x.px === px && x.cut === cut ? x : { id, px, cut }));
   let bi = 0, li = 0;
   const ticks = (g) => g.ticks.map((x) => html`<span class="u2-tk" key=${"k" + x.t} style=${{ top: x.y + "px" }}>${hhmm(x.t)}</span><span class="u2-hl" key=${"l" + x.t} style=${{ top: x.y + "px" }}></span>`);
   const dv = drag.view;
@@ -518,12 +518,12 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
         // 블록과 그 펼침을 장소 ID로 묶어 둔다: 순서가 바뀌어도 같은 블록(과 그 단추)이 자리만 옮긴다(T-078 9단계: 바꾼 뒤 메뉴 단추로 초점을 돌릴 수 있게)
         return html`<${Fragment} key=${"p" + g.id}><div class="u2-sg u2-sg-place" style=${st} data-block=${g.id}>${ticks(g)}<${Block} t=${t} g=${g} i=${i} open=${isOpen} onToggle=${onToggle} onLift=${inline ? onLift : null} onMenu=${menuOk ? () => pui.setMenu({ kind: "block", id: g.id, date: it.date }) : null}
             onDrag=${canMove ? (e, el) => drag.start(e, g.id, el) : null} busy=${t.genBusy} menuOrder=${canReorder && ids.length > 1} /></div>
-          ${inline && html`<${Fold} open=${isOpen} style=${lift.id === g.id && lift.px > 0 ? { "--lift": lift.px + "px" } : null}><${Unfold} t=${t} anchor=${g.id} shown=${(isOpen && shown) || g.id} flag=${g.item.flag || null} onShow=${onShow} /></${Fold}>`}</${Fragment}>`; }
+          ${inline && html`<${Fold} open=${isOpen} style=${lift.id === g.id && lift.px > 0 ? { "--lift": lift.px + "px" } : null}><${Unfold} t=${t} anchor=${g.id} shown=${(isOpen && shown) || g.id} flag=${g.item.flag || null} names=${lift.id === g.id && lift.cut} onShow=${onShow} /></${Fold}>`}</${Fragment}>`; }
       if (g.type === "leg") { const i = li++; const v = legView(g.travel), origin = g.first && it.origin && it.origin.name;
-        const second = [origin ? `${origin}에서 출발` : "", v.route, v.alts ? `대안 ${v.alts}` : ""].filter(Boolean).join(" · ");
+        const subs = legSubLines(v, origin || "");
         return html`<div class="u2-sg u2-sg-leg" style=${{ ...st, "--i": Math.min(i, 8) }} key=${"l" + gi}>${ticks(g)}<span class="u2-wb" aria-hidden="true"></span>
           <div class="u2-wl"><${Icon} name=${MODE_ICON[v.mode] || "route"} size=${15} /><span class="u2-wl-main">${v.main}</span><${Tag} kind=${v.tag === "계산" ? "calc" : "est"} />
-            ${second && html`<span class="u2-wl-sub">${second}</span>`}
+            ${subs.map((x) => html`<span class="u2-wl-sub">${x}</span>`)}
             ${v.link && html`<a class="u2-wl-link" href=${v.link} target="_blank" rel="noopener" aria-label="구글맵에서 대중교통 경로 보기">구글맵 ↗</a>`}</div></div>`; }
       if (g.type === "move") { const v = moveView(it, (id) => cityNameOf(t, id));
         return html`<div class="u2-sg u2-sg-move" style=${st} key="mv">${ticks(g)}<div class="u2-mv" role="group" aria-label=${`도시 사이 이동: ${v.route}, ${v.range}`}>
@@ -546,7 +546,10 @@ function Block({ t, g, i, open, onToggle, onLift, onMenu, onDrag = null, busy, m
     const tb = box.current, main = tb.querySelector(".u2-tb-main"); if (!main) return;
     const bottom = Math.max(...[...main.children].map((c) => c.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom));
     const free = Math.floor(tb.getBoundingClientRect().bottom - bottom - 8);
-    onLift(g.id, Number.isFinite(free) && free >= 12 ? free : 0);
+    // 블록에서 이름이나 원어 이름이 잘렸는가(짧은 블록은 원어 줄을 아예 보이지 않는다). 잘렸으면 펼친 설명이 온전한 이름을 보인다(T-116)
+    const cutOf = (el) => !el || el.offsetParent === null || el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1;
+    const cut = cutOf(main.querySelector(".u2-tb-nm")) || (!!loc && cutOf(main.querySelector(".u2-tb-loc")));
+    onLift(g.id, Number.isFinite(free) && free >= 12 ? free : 0, cut);
   }, [open, g.h]);
   const name = p ? placeTitle(p) : "장소 정보를 읽는 중";
   const loc = p ? placeLocal(p) : "";
@@ -554,7 +557,7 @@ function Block({ t, g, i, open, onToggle, onLift, onMenu, onDrag = null, busy, m
   const avail = g.h - 4 - (reasons.length ? 22 : 0) - (meta.length ? 20 : 0);
   const size = avail < 60 ? "is-sm" : avail < 96 ? "is-md" : "is-lg";
   const press = useBlockPress(onMenu && (() => !busy && onMenu()), onDrag && !busy ? onDrag : null);
-  const label = `${g.no}번 ${name}, ${hhmm(g.t0)}부터 ${hhmm(g.t1)}까지 ${dur(g.t1 - g.t0)}${reasons.length ? `, 확인 필요: ${reasons.join(", ")}` : ""}${meta.length ? `, ${meta.map((m) => m.text).join(", ")}` : ""}`;
+  const label = `${g.no}번 ${name}, ${hhmm(g.t0)}부터 ${hhmmEnd(g.t1)}까지 ${dur(g.t1 - g.t0)}${reasons.length ? `, 확인 필요: ${reasons.join(", ")}` : ""}${meta.length ? `, ${meta.map((m) => m.text).join(", ")}` : ""}`;
   const click = (e) => { if (press.consumed()) return; if (!open) sparkle(e.currentTarget.parentElement); onToggle(g.id); };
   const pressProps = onMenu || onDrag ? { onPointerDown: press.onPointerDown, onPointerMove: press.onPointerMove, onPointerUp: press.onPointerUp, onPointerCancel: press.onPointerCancel, onContextMenu: press.onContextMenu } : {};
   return html`<div class=${`u2-tb ${size}${open ? " is-open" : ""}${onMenu ? " has-more" : ""}${onDrag ? " can-drag" : ""}`} ref=${box} style=${{ "--i": Math.min(i, 8) }}>
@@ -572,15 +575,15 @@ function Block({ t, g, i, open, onToggle, onLift, onMenu, onDrag = null, busy, m
 
 /**
  * 블록 아래 펼침(T-078 4단계): 그 장소의 설명(PlaceBody). 대안 장소를 눌러 다른 장소를 보이는 중이면(shown ≠ anchor) 위에 돌아가기 단추를 두고
- * 그 장소의 이름 머리를 보인다. 영업시간 표시(flag)는 블록의 장소에만 붙인다
+ * 그 장소의 이름 머리를 보인다. 영업시간 표시(flag)는 블록의 장소에만 붙인다. names: 블록에서 이름이 잘렸다(온전한 이름 줄을 보인다, T-116)
  */
-function Unfold({ t, anchor, shown, flag, onShow }) {
+function Unfold({ t, anchor, shown, flag, names = false, onShow }) {
   const p = t.getPlace(anchor); if (!p) return null;
   const other = !!shown && shown !== anchor;
   const q = other ? t.getPlace(shown) : p;
   return html`<div class="u2-ex-in" role="region" aria-label=${`${placeTitle(q) || "장소"} 설명`}>
     ${other && html`<button type="button" class="u2-pb-back" onClick=${() => onShow && onShow(anchor)}><${Icon} name="chevLeft" size=${16} /><span>${placeTitle(p)} 설명으로 돌아가기</span></button>`}
-    <${PlaceBody} key=${other ? shown : anchor} t=${t} id=${other ? shown : anchor} head=${other} flag=${other ? null : flag} inBlock=${!other} onOpen=${onShow} />
+    <${PlaceBody} key=${other ? shown : anchor} t=${t} id=${other ? shown : anchor} head=${other} flag=${other ? null : flag} inBlock=${!other} names=${!other && names} onOpen=${onShow} />
   </div>`;
 }
 
@@ -621,7 +624,7 @@ export function PlanSide({ t, n, place, onShow, onClose, openPlace }) {
   const item = it ? it.items.find((x) => x.kind === "place" && x.id === place) : null;
   const no = it && item ? dayPlaceIds(it).indexOf(place) + 1 : 0;
   const w = whereInPlan(t, place);
-  const where = item ? `${n}일째 · ${no}번 · ${hhmm(item.start)}–${hhmm(item.end)}` : w && w.day ? `${w.day}일째 일정의 장소` : w && w.overflow ? "날짜에 들지 못한 장소" : "이 날 일정에 없는 장소";
+  const where = item ? `${n}일째 · ${no}번 · ${hhmm(item.start)}–${hhmmEnd(item.end)}` : w && w.day ? `${w.day}일째 일정의 장소` : w && w.overflow ? "날짜에 들지 못한 장소" : "이 날 일정에 없는 장소";
   const from = back.current ? t.getPlace(back.current.from) : null;
   return html`<section class="u2-card u2-rplace" aria-label=${`${placeTitle(p)} 설명`}>
     <div class="u2-rplace-in" key=${place}>
@@ -661,7 +664,7 @@ function DayMenu({ t, pui, m }) {
 function BlockMenu({ t, pui, m }) {
   const p = t.getPlace(m.id), name = placeTitle(p) || "장소";
   const it = itinDayOf(t.plan, m.date), item = it && it.items.find((x) => x.kind === "place" && x.id === m.id);
-  const n = pui.dayNo(m.date), sub = item ? `${n}일째 · ${hhmm(item.start)}–${hhmm(item.end)}` : `${n}일째`;
+  const n = pui.dayNo(m.date), sub = item ? `${n}일째 · ${hhmm(item.start)}–${hhmmEnd(item.end)}` : `${n}일째`;
   const canEdit = t.canEdit, canPropose = t.role === "sub", busy = t.genBusy;
   const view = m.view || "main", back = () => pui.setMenu({ ...m, view: "main" });
   if (view === "dwell") return html`<${DwellView} t=${t} pui=${pui} id=${m.id} name=${name} cur=${item ? item.dwell : Number((t.plan.dwell || {})[m.id]) || 60} propose=${canPropose} onBack=${back} />`;
@@ -672,7 +675,7 @@ function BlockMenu({ t, pui, m }) {
   const un = unpinView({ pinned: pinnedDate(t.plan.days, m.id), locked, propose: canPropose, busy }); // 날짜만 풀기(D-078 E19)
   return html`<${MenuSheet} title=${name} sub=${sub} label=${`${name} 메뉴`} onClose=${pui.close}>
     <${MenuRow} icon="clock" label=${canPropose ? "머무는 시간 바꾸기 제안" : "머무는 시간 바꾸기"} value=${item ? dur(item.dwell) : null} disabled=${busy} onClick=${() => pui.setMenu({ ...m, view: "dwell" })} />
-    ${canEdit && html`<${MenuRow} icon="calendar" label="예약 시각" sub="그 시각보다 일찍 시작하지 않게 합니다" value=${fixed || "없음"} disabled=${busy} onClick=${() => pui.setMenu({ ...m, view: "fixed" })} />`}
+    ${canEdit && html`<${MenuRow} icon="calendar" label="예약 시각" sub="그 시각에 시작하게 놓습니다" value=${fixed || "없음"} disabled=${busy} onClick=${() => pui.setMenu({ ...m, view: "fixed" })} />`}
     ${canEdit && html`<${MenuRow} icon="lock" label=${locked ? "잠금 풀기" : "잠그기"} sub=${locked ? "다시 만들 때 다른 날로 옮겨질 수 있습니다" : "다시 만들어도 이 날에 둡니다"} disabled=${busy} onClick=${() => pui.actions.lock(m.id)} />`}
     ${canEdit && ids.length > 1 && html`<${MenuRow} icon="chevUp" label="앞으로 옮기기" sub=${idx > 0 ? `${idx}번째로. 이 날의 시각을 다시 계산합니다` : "맨 앞입니다"} disabled=${busy || idx <= 0} onClick=${() => pui.actions.step(m.date, m.id, -1)} />
       <${MenuRow} icon="chevDown" label="뒤로 옮기기" sub=${idx >= 0 && idx < ids.length - 1 ? `${idx + 2}번째로. 이 날의 시각을 다시 계산합니다` : "맨 뒤입니다"} disabled=${busy || idx < 0 || idx >= ids.length - 1} onClick=${() => pui.actions.step(m.date, m.id, 1)} />`}
@@ -699,13 +702,13 @@ function DwellView({ t, pui, id, name, cur, propose, onBack }) {
   </${MenuSheet}>`;
 }
 
-/** 예약 시각(메인만): 시각 입력. 일정 생성은 그 시각보다 일찍 시작하지 않게 둔다(E4 fixedAt) */
+/** 예약 시각(메인만): 시각 입력. 일정 생성은 그 곳이 먼저 자리를 잡아 그 시각에 시작하게 놓는다(E4 4절 7항 fixedAt, D-109) */
 function FixedView({ t, pui, id, name, onBack }) {
   const cur = (t.plan.fixed || {})[id] || "";
   const [v, setV] = useState(cur);
   return html`<${MenuSheet} title="예약 시각" sub=${name} label=${`${name} 예약 시각`} onClose=${pui.close} onBack=${onBack}>
     <label class="u2-field"><span>시각</span><input class="u2-input" type="time" value=${v} onInput=${(e) => setV(e.target.value)} /></label>
-    <p class="u2-small-note">정하면 그 시각보다 일찍 시작하지 않게 이 날만 다시 계산합니다. 다른 날은 그대로입니다.</p>
+    <p class="u2-small-note">정하면 그 시각에 시작하게 이 날만 다시 계산합니다. 다른 날은 그대로입니다. 그 시각을 지킬 수 없으면 일정에 "확인 필요"로 알립니다.</p>
     <div class="u2-confirm-row">
       ${cur ? html`<button type="button" class="u2-btn is-quiet" disabled=${t.genBusy} onClick=${() => pui.actions.fixed(id, null)}>예약 시각 지우기</button>` : html`<button type="button" class="u2-btn is-quiet" onClick=${onBack}>뒤로</button>`}
       <button type="button" class="u2-btn is-primary" disabled=${!v || v === cur || t.genBusy} onClick=${() => pui.actions.fixed(id, v)}>정하기</button></div>

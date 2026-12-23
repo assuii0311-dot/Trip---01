@@ -332,3 +332,14 @@ export const PICK_HINT = "장소를 1곳 이상 고르면 일정을 만들 수 �
 export function pickHint({ selectionCount = 0 } = {}) {
   return selectionCount > 0 ? "" : PICK_HINT;
 }
+/**
+ * 날짜를 받지 못한 여행지에서 고른 곳이 있을 때 맨 아래 단추 위에 보이는 안내(D-108). 만들기는 막지 않는다: 그 곳들은 일정의 "날짜에 들지 못한 장소"에 "여행지에 날짜 없음"으로 남는다.
+ * rows: [{name, days(그 여행지가 받은 날 수), picked(그 여행지에서 고른 곳 수)}](여행 순서). 해당하는 여행지가 없으면 빈 문자열. 여행지가 셋 이상이면 첫 곳과 수만 적는다
+ */
+export function noDayHint(rows = []) {
+  const out = (rows || []).filter((r) => r && !(r.days > 0) && r.picked > 0);
+  if (!out.length) return "";
+  const n = out.reduce((sum, r) => sum + r.picked, 0);
+  const names = out.length <= 2 ? out.map((r) => r.name).join(", ") : `${out[0].name} 등 ${out.length}곳`;
+  return `날짜가 없는 여행지: ${names}. 여기서 고른 ${n}곳은 일정에 들지 않습니다. 숙박에서 박 수를 나누거나 기간을 늘리세요.`;
+}

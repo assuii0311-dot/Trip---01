@@ -1,7 +1,7 @@
 // 2판 숙박 모드의 순수 함수(T-078 6단계): 숙박 합계와 기간 일치, 박 수 띠, 숙박 구역, 도시 줄의 구역 글, 일정을 만든 뒤 날짜별 여행지 바뀜, 전체 일정 대안 표기, 대안 경로의 줄
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "../../app/src/ui2/staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, nightsStop } from "../../app/src/ui2/staymodel.js";
 import { lodgingCheck, setLodging, emptyPlan } from "../../app/src/state/plan.js";
 import { tripAlternatives, daysToNights, lodgingZones } from "../../app/src/engines/e2.js";
 import { cityRows } from "../../app/src/ui2/model.js";
@@ -230,4 +230,9 @@ test("숙박 모드: 머리의 보조 줄", () => {
   assert.equal(staySubline("5월 1일(토) – 10일(월)", 10), "5월 1일(토) – 10일(월) · 9박 10일");
   assert.equal(staySubline("5월 1일(토)", 1), "5월 1일(토) · 당일");
   assert.equal(staySubline("", 0), "");
+});
+
+test("박 수 단추가 듣지 않는 이유: 당일(0박)에서는 줄이기, 30박에서는 늘리기가 멈춘다(T-116)", () => {
+  assert.equal(nightsStop(0, -1), "당일(0박)이라 더 줄일 수 없습니다."); assert.equal(nightsStop(1, -1), ""); assert.equal(nightsStop(0, 1), "");
+  assert.equal(nightsStop(NIGHTS_MAX, 1), "한 여행지는 30박까지 정할 수 있습니다."); assert.equal(nightsStop(NIGHTS_MAX - 1, 1), ""); assert.equal(nightsStop(NIGHTS_MAX, -1), "");
 });

@@ -10,7 +10,7 @@ import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_K
 import { modeKo } from "../engines/e3.js";
 import { openOn, openingOf, windowsKo } from "../engines/hours.js";
 import { longDate, periodTitle, tripSubline, tripLabel } from "./model.js";
-import { hhmm, dur, daySegments, dayStats, legView, moveView, moveOf, mealMark, checkReasons, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, daySegments, dayStats, legView, moveView, moveOf, mealMark, checkReasons, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
 import { mapLinks, cityQueryName } from "./placemodel.js";
 
 /** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
@@ -181,6 +181,17 @@ export function dayHoursText(p, date) {
   return `영업시간(원문) ${cs.length > RAW_HOURS_MAX ? cs.slice(0, RAW_HOURS_MAX).join("") + "…" : raw}`;
 }
 /**
+ * 일정표 글의 "일정에 넣지 못한 곳" 줄(D-104, D-108): 초과분을 이유별로 묶어 적는다. 이유의 차례는 초과분에 처음 나온 순서, 이름의 차례는 초과분의 순서.
+ * overflow: [{id, reason}], nameOf(id): 장소 이름(없으면 "" → 그 곳은 뺀다). 예: "일정에 넣지 못한 곳 3곳: 시간 부족(A), 여행지에 날짜 없음(B, C)". 없으면 ""
+ */
+export function lostLine(overflow = [], nameOf = () => "") {
+  const groups = new Map(); let n = 0;
+  for (const o of overflow || []) { const name = o && o.id ? nameOf(o.id) : ""; if (!name) continue; const k = (o.reason || "").trim(); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(name); n++; }
+  if (!n) return "";
+  return `일정에 넣지 못한 곳 ${n}곳: ${[...groups].map(([k, names]) => (k ? `${k}(${names.join(", ")})` : names.join(", "))).join(", ")}`;
+}
+
+/**
  * 일정표에 보일 값(문서 03 4.6절). 화면(sheetdoc.js)과 글(export.js sheetText)이 같은 값을 쓴다.
  * plan: 계획(trip, itinerary, fixed, reservations), getPlace(id), cityName(id): 여행지 이름, cityOf(id): 여행지 레코드(구글맵 검색에 붙일 원어 이름), sources: 출처 문구 목록
  * 돌려주는 값: 일정이 없으면 null. 있으면
@@ -188,14 +199,14 @@ export function dayHoursText(p, date) {
  *   rows(시간 순서): {type: "move", time, text, note, tag}(이동일의 도시 사이 이동) | {type: "start", time, text: "솔에서 출발"} | {type: "leg", text: "도보 18분 · 1.3km", tag: "추정"|"계산"}
  *     | {type: "gap", text: "빈 시간 36분"}(15분 이상, 하루 화면과 같은 기준) | {type: "meal", time, text: "점심", note}
  *     | {type: "place", no(지도 핀과 같은 번호), id, time, name, local, dwell, marks: [끼니, 예약 시각, 예약 필요·권장], hours, checks: [확인 필요 이유], link(구글맵: 이름 검색, 이름이 없으면 좌표)}
- *   links: 그날의 구글맵 경로 링크(dayLinkRows의 links), out: "일정에 넣지 못한 곳 2곳: …"(없으면 ""), sources: "출처: …"(없으면 "")
+ *   links: 그날의 구글맵 경로 링크(dayLinkRows의 links), out: "일정에 넣지 못한 곳 2곳: 시간 부족(…)"(이유별로 묶는다, lostLine. 없으면 ""), sources: "출처: …"(없으면 "")
  */
 export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () => null, sources = [] }) {
   const itin = plan && plan.itinerary, days = (itin && itin.days) || [];
   if (!days.length) return null;
   const trip = plan.trip || {}, cities = trip.cities || [];
   const linkRows = dayLinkRows({ plan, getPlace, cityName });
-  const span = (a, b) => `${hhmm(a)}–${hhmm(b)}`;
+  const span = (a, b) => `${hhmm(a)}–${hhmmEnd(b)}`; // 끝이 자정을 넘으면 "다음 날 00:15"(D-109)
   const outDays = days.map((d, i) => {
     const st = dayStats(d), rows = [];
     // 이동일의 도시 사이 이동은 맨 앞에 둔다. 그날 둔 장소가 없어도 적는다(daySegments는 항목이 없는 날에 구간을 내지 않는다)
@@ -220,11 +231,10 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
     const stat = st.places ? [Number.isFinite(st.start) && Number.isFinite(st.end) ? span(st.start, st.end) : "", `장소 ${st.places}곳`, st.travelMin > 0 ? `이동 ${dur(st.travelMin)}` : ""].filter(Boolean).join(" · ") : "장소 없음"; // 이동 합계는 도시 안 이동만(dayStats)
     return { n: i + 1, date: d.date, head: [`${i + 1}일째`, longDate(d.date), cityName(d.cityId)].filter(Boolean).join(" · "), stat, rows, links: (linkRows[i] || {}).links || [] };
   });
-  const lost = ((itin && itin.overflow) || []).map((o) => getPlace(o && o.id)).filter(Boolean).map((p) => placeTitle(p));
   return {
     title: tripLabel(cities.map(cityName), days.length, trip.name),
     sub: [periodTitle(trip.start, trip.end), tripSubline({ start: trip.start, end: trip.end, people: trip.people, cityCount: cities.length })].filter(Boolean).join(" · "),
-    days: outDays, out: lost.length ? `일정에 넣지 못한 곳 ${lost.length}곳: ${lost.join(", ")}` : "",
+    days: outDays, out: lostLine((itin && itin.overflow) || [], (id) => { const p = getPlace(id); return p ? placeTitle(p) : ""; }),
     notes: SHEET_NOTES, sources: sources.length ? `출처: ${sources.join(" · ")}` : "",
   };
 }
