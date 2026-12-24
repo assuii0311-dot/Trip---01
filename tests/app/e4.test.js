@@ -1195,3 +1195,73 @@ test("dayWindow: 그날의 창은 도착 시각, 출발 여유, 이동 블록을
   const r = generate({ days: [{ date: "2027-06-05", cityId: "m", origin: HOME, move: { mode: "train", min: 182, allow: 60 } }], placesByCity: { m: [P[1]] }, travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "22:00" });
   assert.ok(r.days[0].items.find((i) => i.kind === "place").start >= 782);
 });
+
+// --- 한 덩어리 모으기(4절 4항 (사), D-121, T-121) ---
+// 날 사이 고르기와 같은 가상의 입력을 쓴다: 표가 없으면 화요일에 e1 e2 w1, 수요일에 e3 e4가 놓인다.
+// inPart(list, {안쪽 장소: 큰 장소}): 한 덩어리 검수 표를 붙인 것처럼 안쪽 장소에 part를 단다(앱에서는 applyGroup이 단다)
+const inPart = (list, map) => list.map((p) => (map[p.id] ? { ...p, part: { id: map[p.id], name: map[p.id] } } : p));
+const balOrder = (r) => r.days.map((d) => d.items.filter((i) => i.kind === "place").map((i) => i.id).join(" "));
+
+test("generate 모으기: 큰 장소와 다른 날에 놓인 안쪽 장소를 큰 장소의 날로 옮긴다(D-121)", () => {
+  assert.deepEqual(balDays(balGen([balW(), ...balE()])), ["e1 e2 w1", "e3 e4"]); // 표가 없으면 고르기까지의 결과 그대로
+  const r = balGen(inPart([balW(), ...balE()], { e1: "e3" }));
+  assert.deepEqual(balOrder(r), ["e2 w1", "e1 e3 e4"]); assert.deepEqual(r.overflow, []); // 같은 날에, 이어서 놓인다
+  assert.deepEqual(r.days.map((d) => d.overflow), [[], ["e2"]]); // 처음에 수요일에 묶였던 e1은 고르기에서 화요일로 갔다가 제자리로 돌아왔다(그날에 두려다 다른 날로 간 곳은 e2뿐)
+  assert.deepEqual(balGen(inPart([balW(), ...balE()], { e1: "e3" })), r); // 결정적
+  // 안쪽 장소가 수요일, 큰 장소가 화요일이어도 안쪽 장소가 간다. 안쪽 장소가 둘이면 둘 다 간다
+  assert.deepEqual(balDays(balGen(inPart([balW(), ...balE()], { e3: "e1" }))), ["e1 e2 e3 w1", "e4"]);
+  assert.deepEqual(balDays(balGen(inPart([balW(), ...balE()], { e1: "e3", e2: "e3" }))), ["w1", "e1 e2 e3 e4"]);
+  // 날이 셋이어도 같다(표가 없으면 e1 w1 | e2 e3 | e4)
+  const three = [...BAL_DATES, "2027-05-06"];
+  assert.deepEqual(balDays(balGen([balW(), ...balE()], {}, three)), ["e1 w1", "e2 e3", "e4"]);
+  assert.deepEqual(balDays(balGen(inPart([balW(), ...balE()], { e1: "e3" }), {}, three)), ["w1", "e1 e2 e3", "e4"]);
+  assert.deepEqual(balDays(balGen(inPart([balW(), ...balE()], { e1: "e4", e2: "e4" }), {}, three)), ["w1", "e3", "e1 e2 e4"]);
+  // 열린 날이 하나뿐이면 옮길 곳이 없다
+  assert.deepEqual(balDays(balGen(inPart([balW(), ...balE()], { e1: "e3" }), {}, BAL_DATES.slice(0, 1))), ["e1 e2 e3 e4"]);
+});
+
+test("generate 모으기: 안쪽 장소를 옮길 수 없으면 큰 장소가 가고, 둘 다 옮길 수 없으면 그대로 둔다(D-121)", () => {
+  const list = () => inPart([balW(), ...balE()], { e1: "e3" });
+  // 예약 시각을 정한 안쪽 장소(고르기 뒤 e2 e3 w1 | e1 e4)는 두고 큰 장소 e3가 수요일로 간다
+  const fx = balGen(list(), { fixed: { e1: "10:00" } });
+  assert.deepEqual(balDays(fx), ["e2 w1", "e1 e3 e4"]); assert.equal(fx.days[1].items.find((i) => i.id === "e1").start, 600);
+  // 날짜를 정한 곳은 옮기지 않는다: e1을 화요일에 두면 e3가 화요일로, e3를 수요일에 두면 e1이 수요일로, 둘 다 정했으면 그대로
+  assert.deepEqual(balDays(balGen(list(), { assigned: { "2027-05-04": ["e1"] } })), ["e1 e2 e3 w1", "e4"]);
+  assert.deepEqual(balDays(balGen(list(), { assigned: { "2027-05-05": ["e3"] } })), ["e2 w1", "e1 e3 e4"]);
+  assert.deepEqual(balDays(balGen(list(), { assigned: { "2027-05-04": ["e1"], "2027-05-05": ["e3"] } })), ["e1 e2 w1", "e3 e4"]);
+  // 받는 날이 쉬는 날이면 옮기지 않는다: e1이 수요일에 쉬면 e3가 화요일로 가고, e3도 화요일에 쉬면 그대로
+  const E = (h1, h3) => inPart([balW(), mk("e1", 40.4169, -3.6960, "heritage", h1), mk("e2", 40.4169, -3.6952), mk("e3", 40.4169, -3.6944, "heritage", h3), mk("e4", 40.4169, -3.6936)], { e1: "e3" });
+  assert.deepEqual(balDays(balGen(E("Mo-Tu 09:00-21:00", null))), ["e1 e2 e3 w1", "e4"]);
+  assert.deepEqual(balDays(balGen(E("Mo-Tu 09:00-21:00", "We-Su 09:00-21:00"))), ["e1 e2 w1", "e3 e4"]);
+  // 운영 시간 표시가 늘면 옮기지 않는다: e3가 화요일에 쉬어 e1이 가야 하는데, e1이 수요일에는 40분만 열면("확인 필요"가 붙는다) 그대로 둔다
+  assert.deepEqual(balDays(balGen(E(null, "We-Su 09:00-21:00"))), ["e2 w1", "e1 e3 e4"]);
+  const short = balGen(E("Tu 09:00-21:00; We 09:00-09:40", "We-Su 09:00-21:00"));
+  assert.deepEqual(balDays(short), ["e1 e2 w1", "e3 e4"]); assert.equal(short.days[0].items.find((i) => i.id === "e1").flag, null);
+  // 순서를 고정한 날은 그대로다
+  const lock = ["e3", "e4"];
+  assert.deepEqual(balDays(balGen(list(), { assigned: { "2027-05-05": lock }, dayExtra: { "2027-05-05": { lockedOrder: lock } } })), ["e1 e2 w1", "e3 e4"]);
+  // 식당인 안쪽 장소는 옮기지 않고(끼니 규칙을 따른다) 큰 장소가 간다(표가 없으면 e1 e3 w1 | e2 e4)
+  const eat = [balW(), ...balE(mk("e1", 40.4169, -3.6960, "restaurant"))];
+  assert.deepEqual(balDays(balGen(eat)), ["e1 e3 w1", "e2 e4"]);
+  assert.deepEqual(balDays(balGen(inPart(eat, { e1: "e2" }))), ["e1 e2 e3 w1", "e4"]);
+});
+
+test("generate 모으기: 받는 날이 차 있으면 큰 장소를 옮기거나 다른 곳과 맞바꾸고, 가벼워진 날에 초과분을 다시 넣는다(D-121)", () => {
+  const list = () => inPart([balW(), ...balE()], { e1: "e3" });
+  // e3·e4가 240분이면 수요일은 e1을 더 받지 못한다. 큰 장소 e3가 화요일로 간다
+  assert.deepEqual(balDays(balGen(list(), { dwellOverrides: { e3: 240, e4: 240 } })), ["e1 e2 e3 w1", "e4"]);
+  // 270분이면 화요일도 e3를 받지 못한다. e1을 수요일의 e4와 맞바꾼다
+  const sw = balGen(list(), { dwellOverrides: { e3: 270, e4: 270 } });
+  assert.deepEqual(balDays(sw), ["e2 e4 w1", "e1 e3"]); assert.deepEqual(sw.overflow, []);
+  // 330분이면 모으기 전에는 e4가 들지 못했다(e1 e2 w1 | e3, 초과분 e4). e1이 수요일로 가서 가벼워진 화요일에 e4가 든다
+  const fill = balGen(list(), { dwellOverrides: { e3: 330, e4: 330 } });
+  assert.deepEqual(balDays(fill), ["e2 e4 w1", "e1 e3"]); assert.deepEqual(fill.overflow, []);
+  assert.deepEqual(balGen([balW(), ...balE()], { dwellOverrides: { e3: 330, e4: 330 } }).overflow, [{ id: "e4", reason: "시간 부족" }]);
+  // 큰 장소 곁에 이미 다른 안쪽 장소가 있으면 큰 장소는 옮기지 않는다: 화요일에 둔 e2 때문에 e3가 화요일로 가면 e1과 다시 갈린다
+  assert.deepEqual(balDays(balGen(inPart([balW(), ...balE()], { e1: "e3", e2: "e3" }), { assigned: { "2027-05-04": ["e2"] } })), ["e2 w1", "e1 e3 e4"]);
+  // 맞바꿀 때 제 짝과 같은 날에 있는 곳은 내보내지 않는다(변이 시험에서 원본과 결과가 갈리는 것을 확인한 입력).
+  // 날이 셋이고 w1·e2가 e1의 안쪽 장소이면 모으기 전에는 w1 | e1 e4 | e2 e3다. e2가 먼저 수요일로 온 뒤, 270분짜리 w1을 수요일로 들이려면 한 곳을 내보내야 하는데 e1 곁의 e2(화요일에 더 가깝다)가 아니라 e4와 맞바꾼다
+  const sib = balGen(inPart([balW(), ...balE()], { w1: "e1", e2: "e1" }), { dwellOverrides: { w1: 270, e3: 270 } }, [...BAL_DATES, "2027-05-06"]);
+  assert.deepEqual(balDays(sib), ["e4", "e1 e2 w1", "e3"]); assert.deepEqual(sib.overflow, []);
+});
+
