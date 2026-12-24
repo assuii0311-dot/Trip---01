@@ -84,8 +84,12 @@ test("장소 모드: 추천 두 묶음(인기·취향)과 근거. 묶음과 수�
   // 근거는 말로: 점수·순위는 넘기지 않는다
   for (const r of [...g.pop, ...g.taste]) { assert.ok(!("score" in r)); assert.ok(r.why.every((w) => typeof w === "string" && !/\d/.test(w))); }
   // 인기 줄도 고른 취향에 들면 그 취향을 함께 적는다(1판 "대표 명소 · 취향 일치"), 유산 지정이면 "유산 지정"
-  assert.deepEqual(g.pop.map((r) => [r.id, r.why]), [["Q164027", ["인기"]], ["Q160112", ["인기", "취향: 박물관·미술관", "유산 지정"]]]);
-  assert.deepEqual(g.taste.map((r) => [r.id, r.why]), [["Q171517", ["취향: 박물관·미술관", "유산 지정"]], ["Q11993457", ["취향: 박물관·미술관"]]]);
+  // 경기장(베르나베우)은 "체험·공연" 취향을 고르지 않았으므로 추천에 없다(D-117)
+  assert.deepEqual(g.pop.map((r) => [r.id, r.why]), [["Q160112", ["인기", "취향: 박물관·미술관", "유산 지정"]], ["Q171517", ["인기", "취향: 박물관·미술관", "유산 지정"]]]);
+  assert.deepEqual(g.taste.map((r) => [r.id, r.why]), [["Q11993457", ["취향: 박물관·미술관"]], ["Q460889", ["취향: 박물관·미술관", "유산 지정"]]]);
+  // "체험·공연"을 함께 고르면 경기장이 인기 묶음의 맨 앞에 나온다
+  const gAct = recGroups(recommend(ALL, { tastes: ["museum", "activity"], dayCapacity: 4, days: 1, balance: "balance" }), { tastes: ["museum", "activity"], categories: CATS });
+  assert.deepEqual(gAct.pop.map((r) => r.id), ["Q164027", "Q160112"]);
   // 취향 중심(인기 1/4). 범주가 둘인 장소는 고른 취향을 장소의 범주 순서대로 적는다. 묶음 머리는 앱 데이터의 범주 순서
   const g2 = recGroups(recommend(ALL, { tastes: ["museum", "heritage"], dayCapacity: 4, days: 1, balance: "other" }), { tastes: ["museum", "heritage"], categories: CATS });
   assert.equal(g2.pop.length, 1); assert.equal(g2.taste.length, 3);
@@ -169,10 +173,10 @@ test("장소 모드: 추천 제외 표의 장소는 추천 묶음에 없고, 전
   assert.deepEqual(listChecks(RAE_X), ["볼거리가 아님"]);
   assert.deepEqual(listChecks(TX), ["지금은 없는 곳", "검증되지 않은 장소"]);
   assert.deepEqual(rowView(RAE_X, allWhy(RAE_X, CATS)).checks, ["볼거리가 아님"]);
-  // 추천 6곳을 요청해도 제외 장소는 나오지 않는다(후보 6곳 가운데 5곳)
+  // 추천 6곳을 요청해도 제외 장소는 나오지 않는다(후보 6곳 가운데 4곳. 경기장도 "체험·공연" 취향이 없어 빠진다, D-117)
   const recs = recommend([PRADO, REINA, PALACIO, SOL, BERNA, RAE_X], { tastes: ["museum"], limit: 6 });
   const g = recGroups(recs, { tastes: ["museum"], categories: CATS });
-  assert.equal(recs.length, 5); assert.ok(![...g.pop, ...g.taste].some((r) => r.id === RAE.id));
+  assert.equal(recs.length, 4); assert.ok(![...g.pop, ...g.taste].some((r) => r.id === RAE.id));
   // 직접 담은 제외 장소는 "그 밖에 고른 곳"으로 남는다(추천 목록에 없으므로)
   const get = (id) => [PRADO, REINA, PALACIO, SOL, BERNA, RAE_X].find((p) => p.id === id);
   assert.deepEqual(extraIds({ selection: [PRADO.id, RAE.id], listed: new Set(recs.map((r) => r.p.id)), getPlace: (id) => ({ ...get(id), city: "Q2807" }), city: MADRID }), [RAE.id]);

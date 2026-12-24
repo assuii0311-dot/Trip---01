@@ -40,7 +40,7 @@ export const STAY_DESC = [
   ["bullring", /bullring|bullfighting/], ["lighthouse", /lighthouse/], ["station", /railway station|train station|metro station/],
   ["megalith", /dolmen|megalith|menhir|tholos|talayot|\btaula\b|naveta/], ["aqueduct", /aqueduct/], ["bridge", /bridge|viaduct/], ["fountain", /fountain/],
   ["gate", /city gate|triumphal arch|\bgate\b|\barch\b/], ["statue", /statue|sculpture|memorial|obelisk/],
-  ["stadium", /stadium/], ["cathedral", /cathedral|basilica/],
+  ["stadium", /stadium|\barena\b|velodrome/], ["cathedral", /cathedral|basilica/],
   ["monastery", /monastery|convent|abbey|charterhouse|collegiate|priory/], ["mosque", /mosque|synagogue/], ["church", /church|chapel|hermitage|shrine|oratory|temple/],
   ["walls", /city walls?|town walls?|defensive walls?|\bwalls\b/], ["castle", /castle|fortress|fortification|citadel|alcazaba|\bfort\b|bastion/], ["palace", /palace|royal residence|alc[aá]zar/],
   ["museum", /museum|art gallery|art centre|art center/],

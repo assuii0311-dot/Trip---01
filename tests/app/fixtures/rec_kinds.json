@@ -1,0 +1,561 @@
+{
+ "note": "추천에서 종류로 빼는 곳과 큰 장소 안의 곳(T-119 단계 5, D-117·D-118)의 고정 입력. 2026-12-24 기준 데이터(data/places_tier1.json.gz)에서 15곳의 이름·좌표·범주·인기 지표·Wikidata 영어 설명만 옮겼다. 손으로 고치지 않는다.",
+ "places": [
+  {
+   "id": "Q164027",
+   "n": {
+    "local": "Bernabéu",
+    "es": "Estadio Santiago Bernabéu",
+    "en": "Bernabéu",
+    "ko": "에스타디오 산티아고 베르나베우"
+   },
+   "lat": 40.453,
+   "lon": -3.688265,
+   "cat": [
+    "activity"
+   ],
+   "her": [],
+   "pop": {
+    "sl": 81,
+    "pv": {
+     "en": 39635,
+     "es": 13160,
+     "ko": 367
+    },
+    "en_share": 0.751
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Real Madrid's home ground, stadium in Madrid",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q2807",
+   "ver": true
+  },
+  {
+   "id": "Q159848",
+   "n": {
+    "local": "Spotify Camp Nou",
+    "es": "Spotify Camp Nou",
+    "en": "Camp Nou",
+    "ko": "스포티파이캄프누"
+   },
+   "lat": 41.380942,
+   "lon": 2.122862,
+   "cat": [
+    "heritage"
+   ],
+   "her": [
+    "Q112668687",
+    "Q28034408"
+   ],
+   "pop": {
+    "sl": 89,
+    "pv": {
+     "en": 70054,
+     "es": 10146,
+     "ko": 221
+    },
+    "en_share": 0.873
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "football stadium in Barcelona, Catalonia, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q1492",
+   "ver": true
+  },
+  {
+   "id": "Q630630",
+   "n": {
+    "local": "Palau Sant Jordi",
+    "es": "Palau Sant Jordi",
+    "en": "Palau Sant Jordi"
+   },
+   "lat": 41.363486,
+   "lon": 2.152481,
+   "cat": [
+    "activity",
+    "heritage"
+   ],
+   "her": [
+    "Q28034408"
+   ],
+   "pop": {
+    "sl": 31,
+    "pv": {
+     "en": 2804,
+     "es": 1139,
+     "ko": 0
+    },
+    "en_share": 0.711
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "sporting arena in Barcelona, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q1492",
+   "ver": true
+  },
+  {
+   "id": "Q2238280",
+   "n": {
+    "local": "Velòdrom Municipal d'Horta, Miquel Poblet",
+    "es": "Velódromo de Horta",
+    "en": "Velòdrom d'Horta"
+   },
+   "lat": 41.43805,
+   "lon": 2.148834,
+   "cat": [
+    "activity",
+    "heritage"
+   ],
+   "her": [
+    "Q28034408"
+   ],
+   "pop": {
+    "sl": 7,
+    "pv": {
+     "en": 114,
+     "es": 70,
+     "ko": 0
+    },
+    "en_share": 0.62
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "velodrome in Barcelona, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q1492",
+   "ver": true
+  },
+  {
+   "id": "Q1102684",
+   "n": {
+    "local": "Estació del Nord",
+    "es": "Estación del Norte",
+    "en": "North Station"
+   },
+   "lat": 39.466416,
+   "lon": -0.377441,
+   "cat": [
+    "heritage"
+   ],
+   "her": [
+    "Q23712",
+    "Q41477381"
+   ],
+   "pop": {
+    "sl": 16,
+    "pv": {
+     "en": 440,
+     "es": 917,
+     "ko": 0
+    },
+    "en_share": 0.324
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "railway station in Valencia",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q8818",
+   "ver": true
+  },
+  {
+   "id": "Q801520",
+   "n": {
+    "local": "estación de Toledo",
+    "es": "estación de Toledo",
+    "en": "Toledo railway station"
+   },
+   "lat": 39.8624,
+   "lon": -4.01125,
+   "cat": [
+    "heritage"
+   ],
+   "her": [
+    "Q23712"
+   ],
+   "pop": {
+    "sl": 12,
+    "pv": {
+     "en": 294,
+     "es": 272,
+     "ko": 0
+    },
+    "en_share": 0.519
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "railway station",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q5836",
+   "ver": true
+  },
+  {
+   "id": "Q126453",
+   "n": {
+    "local": "cementerio de Montjuic",
+    "es": "cementerio de Montjuic",
+    "en": "Montjuïc Cemetery",
+    "ko": "몬주이크 공동묘지"
+   },
+   "lat": 41.352128,
+   "lon": 2.153628,
+   "cat": [
+    "heritage"
+   ],
+   "her": [
+    "Q112668687"
+   ],
+   "pop": {
+    "sl": 17,
+    "pv": {
+     "en": 1209,
+     "es": 970,
+     "ko": 0
+    },
+    "en_share": 0.555
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "cemetery in Barcelona",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q1492",
+   "ver": true
+  },
+  {
+   "id": "Q526528",
+   "n": {
+    "local": "plaza de toros de Valencia",
+    "es": "plaza de toros de Valencia",
+    "en": "Plaza de Toros de Valencia",
+    "ko": "발렌시아 투우장"
+   },
+   "lat": 39.466667,
+   "lon": -0.37625,
+   "cat": [
+    "activity",
+    "heritage"
+   ],
+   "her": [
+    "Q23712",
+    "Q41477381"
+   ],
+   "pop": {
+    "sl": 14,
+    "pv": {
+     "en": 524,
+     "es": 673,
+     "ko": 4
+    },
+    "en_share": 0.438
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "bullring in Valencia, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q8818",
+   "ver": true
+  },
+  {
+   "id": "Q211250",
+   "n": {
+    "local": "Teatro Real",
+    "es": "Teatro Real",
+    "en": "Teatro Real",
+    "ko": "왕립극장"
+   },
+   "lat": 40.418227,
+   "lon": -3.710777,
+   "cat": [
+    "activity",
+    "heritage"
+   ],
+   "her": [
+    "Q23712"
+   ],
+   "pop": {
+    "sl": 30,
+    "pv": {
+     "en": 877,
+     "es": 1120,
+     "ko": 4
+    },
+    "en_share": 0.439
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "opera house in Madrid, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q2807",
+   "ver": true
+  },
+  {
+   "id": "Q160112",
+   "n": {
+    "local": "Museo del Prado",
+    "es": "Museo del Prado",
+    "en": "Museo del Prado",
+    "ko": "프라도 미술관"
+   },
+   "lat": 40.413889,
+   "lon": -3.692222,
+   "cat": [
+    "museum"
+   ],
+   "her": [
+    "Q23712"
+   ],
+   "pop": {
+    "sl": 80,
+    "pv": {
+     "en": 12111,
+     "es": 6093,
+     "ko": 289
+    },
+    "en_share": 0.665
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Spanish national art museum in Madrid, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q2807",
+   "ver": true
+  },
+  {
+   "id": "Q47476",
+   "n": {
+    "local": "Alhambra",
+    "es": "Alhambra",
+    "en": "Alhambra",
+    "ko": "알람브라"
+   },
+   "lat": 37.176393,
+   "lon": -3.588832,
+   "cat": [
+    "heritage",
+    "park"
+   ],
+   "her": [
+    "Q101112804",
+    "Q14946335",
+    "Q23712",
+    "Q43113623"
+   ],
+   "pop": {
+    "sl": 96,
+    "pv": {
+     "en": 46975,
+     "es": 12753,
+     "ko": 322
+    },
+    "en_share": 0.786
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "palace and fortress complex in Granada, Andalusia, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q8810",
+   "ver": true
+  },
+  {
+   "id": "Q525811",
+   "n": {
+    "local": "Generalife",
+    "es": "Generalife",
+    "en": "Generalife",
+    "ko": "헤네랄리페"
+   },
+   "lat": 37.177793,
+   "lon": -3.585339,
+   "cat": [
+    "heritage"
+   ],
+   "her": [
+    "Q23712",
+    "Q43113623"
+   ],
+   "pop": {
+    "sl": 47,
+    "pv": {
+     "en": 1852,
+     "es": 1381,
+     "ko": 44
+    },
+    "en_share": 0.573
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "palace in Granada, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q8810",
+   "ver": true
+  },
+  {
+   "id": "Q3361204",
+   "n": {
+    "local": "Palacios Nazaríes",
+    "es": "Palacios Nazaríes",
+    "en": "Palace of the Nasrids",
+    "ko": "나사리 궁전"
+   },
+   "lat": 37.177318,
+   "lon": -3.589582,
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "pop": {
+    "sl": 4,
+    "pv": {
+     "en": 0,
+     "es": 1068,
+     "ko": 0
+    },
+    "en_share": 0
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "palaces in the Alhambra, Granada, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q8810",
+   "ver": true
+  },
+  {
+   "id": "Q2046808",
+   "n": {
+    "local": "Pilar de Carlos V",
+    "es": "Palacio de Carlos V",
+    "en": "Palace of Charles V"
+   },
+   "lat": 37.175864,
+   "lon": -3.590066,
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "pop": {
+    "sl": 18,
+    "pv": {
+     "en": 1546,
+     "es": 1170,
+     "ko": 0
+    },
+    "en_share": 0.569
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "Renaissance building in Granada, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q8810",
+   "ver": true
+  },
+  {
+   "id": "Q576339",
+   "n": {
+    "local": "Albaicín",
+    "es": "Albaicín",
+    "en": "Albaicín",
+    "ko": "알바이신"
+   },
+   "lat": 37.1817,
+   "lon": -3.5983,
+   "cat": [
+    "heritage"
+   ],
+   "her": [
+    "Q43113623"
+   ],
+   "pop": {
+    "sl": 41,
+    "pv": {
+     "en": 2317,
+     "es": 2090,
+     "ko": 26
+    },
+    "en_share": 0.526
+   },
+   "desc": [
+    {
+     "src": "wikidata",
+     "lang": "en",
+     "text": "historic neighborhood in Granada, Spain",
+     "lic": "CC0"
+    }
+   ],
+   "tier": 1,
+   "city": "Q8810",
+   "ver": true
+  }
+ ]
+}

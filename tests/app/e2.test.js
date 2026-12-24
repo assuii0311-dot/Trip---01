@@ -315,3 +315,64 @@ test("여행지별 추천 수(D-116): 날마다 쓸 수 있는 시간의 비율�
   // 반올림: 5 × 0.5 = 2.5 → 3곳
   assert.deepEqual(recCounts([{ cityId: "a", usable: 390 }], { dayCapacity: 5, full }), { a: 3 });
 });
+
+// ── 종류로 빼는 곳과 큰 장소 안의 곳(4절 4항, D-117·D-118). 고정 입력: tests/app/fixtures/rec_kinds.json(1등급 자료에서 뽑은 15곳) ──
+import { readFileSync as readFixture } from "node:fs";
+import { REC_SKIP_KIND, recSkip } from "../../app/src/engines/e2.js";
+import { stayKind as kindOf } from "../../app/src/engines/e4.js";
+import { applyGroup as attachGroup } from "../../app/src/data/places.js";
+const RK = JSON.parse(readFixture(new URL("./fixtures/rec_kinds.json", import.meta.url), "utf8")).places;
+const rk = (id) => RK.find((p) => p.id === id);
+const GROUP_FILE = { format: "trip01-group", version: 1, items: { Q525811: "Q47476", Q3361204: "Q47476", Q2046808: "Q47476" } };
+
+test("종류로 빼는 곳: 기차역·묘지는 언제나, 경기장은 체험·공연 취향이 없을 때 (D-117)", () => {
+  assert.deepEqual(REC_SKIP_KIND, { station: true, cemetery: true, stadium: "activity" });
+  // 종류: 축구장(범주가 유적이어도), 실내 경기장, 경륜장은 경기장. 투우장과 극장은 경기장이 아니다
+  assert.deepEqual(["Q164027", "Q159848", "Q630630", "Q2238280"].map((id) => kindOf(rk(id))), ["stadium", "stadium", "stadium", "stadium"]);
+  assert.deepEqual(["Q1102684", "Q801520", "Q126453", "Q526528", "Q211250"].map((id) => kindOf(rk(id))), ["station", "station", "cemetery", "bullring", "theatre"]);
+  for (const id of ["Q1102684", "Q801520", "Q126453"]) { assert.equal(recSkip(rk(id), []), true); assert.equal(recSkip(rk(id), ["activity", "heritage"]), true); }
+  for (const id of ["Q164027", "Q159848", "Q630630", "Q2238280"]) { assert.equal(recSkip(rk(id), []), true); assert.equal(recSkip(rk(id), ["heritage"]), true); assert.equal(recSkip(rk(id), ["activity"]), false); assert.equal(recSkip(rk(id), new Set(["activity"])), false); }
+  for (const id of ["Q526528", "Q211250", "Q160112", "Q47476"]) assert.equal(recSkip(rk(id), []), false);
+  assert.equal(recSkip({ id: "x", cat: ["museum"], n: { es: "Museo del Estadio" } }, []), false); // 박물관 범주는 종류를 가르지 않는다
+});
+
+test("recommend: 기차역·묘지·경기장을 후보에서 빼고 다음 순위가 채운다. 체험·공연을 고르면 경기장이 돌아온다 (D-117)", () => {
+  const ids = (opts) => recommend(RK, { limit: 20, ...opts }).map((r) => r.p.id);
+  const none = ids({ tastes: [] });
+  for (const id of ["Q164027", "Q159848", "Q630630", "Q2238280", "Q1102684", "Q801520", "Q126453"]) assert.ok(!none.includes(id), id);
+  assert.equal(none.length, 8); // 15곳 가운데 경기장 4, 기차역 2, 묘지 1이 빠진다
+  assert.ok(none.includes("Q526528") && none.includes("Q211250")); // 투우장과 극장은 그대로
+  const her = ids({ tastes: ["heritage"] }); // 범주가 유적인 캄프 누와 기차역도 유적 취향으로 돌아오지 않는다
+  assert.ok(!her.includes("Q159848") && !her.includes("Q1102684") && !her.includes("Q126453"));
+  const act = ids({ tastes: ["activity"] });
+  for (const id of ["Q164027", "Q159848", "Q630630", "Q2238280"]) assert.ok(act.includes(id), id);
+  for (const id of ["Q1102684", "Q801520", "Q126453"]) assert.ok(!act.includes(id), id);
+  // 수를 정해 두면 빠진 자리를 다음 순위가 채운다(인기 점수는 빼기 전의 후보로 구한다)
+  const top3 = recommend(RK, { tastes: [], limit: 3 });
+  assert.deepEqual(top3.map((r) => r.p.id), ["Q47476", "Q160112", "Q525811"]);
+  assert.ok(top3[0].score < 1); // 기준은 빠진 캄프 누의 인기 점수다
+});
+
+test("recommend: 한 덩어리 표의 안쪽 장소는 큰 장소가 후보에 있을 때 뺀다 (D-118)", () => {
+  const G = attachGroup(RK, GROUP_FILE);
+  const ids = (list, opts = {}) => recommend(list, { tastes: [], limit: 20, ...opts }).map((r) => r.p.id);
+  const all = ids(G);
+  assert.ok(all.includes("Q47476") && all.includes("Q576339")); // 큰 장소와, 표에 없는 가까운 곳(알바이신)은 그대로
+  for (const id of ["Q525811", "Q3361204", "Q2046808"]) assert.ok(!all.includes(id), id);
+  assert.equal(all.length, 5);
+  assert.ok(!ids(G, { tastes: ["heritage"] }).includes("Q525811")); // 취향을 골라도 돌아오지 않는다
+  // 큰 장소가 후보에 없으면(다른 여행지의 목록 등) 안쪽 장소를 빼지 않는다
+  assert.ok(ids(G.filter((p) => p.id !== "Q47476")).includes("Q525811"));
+  // 표를 붙이지 않았으면 지금까지와 같다
+  assert.ok(ids(RK).includes("Q525811"));
+});
+
+test("placeAlternatives: 큰 장소 안의 곳과 종류로 빼는 곳은 대안으로 내지 않는다 (D-117, D-118)", () => {
+  const G = attachGroup(RK, GROUP_FILE), alhambra = G.find((p) => p.id === "Q47476");
+  assert.deepEqual(placeAlternatives(alhambra, G).map((a) => a.p.id), ["Q576339"]); // 헤네랄리페·나사리 궁전·카를로스 5세 궁전은 안쪽 장소
+  assert.deepEqual(placeAlternatives(rk("Q47476"), RK).map((a) => a.p.id), ["Q525811", "Q576339"]); // 표가 없으면 그대로
+  const near = (o) => ({ ...o, lat: 41.36, lon: 2.15 });
+  const list = [near(rk("Q211250")), near(rk("Q630630")), near(rk("Q126453")), near(rk("Q1102684"))];
+  assert.deepEqual(placeAlternatives(list[0], list).map((a) => a.p.id), ["Q630630"]); // 범주에 체험·공연이 있는 곳의 대안에는 경기장이 나온다. 묘지·기차역은 아니다
+  assert.deepEqual(placeAlternatives(list[2], list).map((a) => a.p.id), ["Q211250"]); // 유적 범주인 곳의 대안에 경기장·기차역은 없다
+});

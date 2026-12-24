@@ -44,3 +44,15 @@ test("makeLoader: 머무는 시간 검수 표는 압축하지 않은 stay.json�
   await assert.rejects(L2.stay());
   assert.equal(await L2.stay().catch(() => null), null);
 });
+
+test("makeLoader: 한 덩어리 검수 표는 압축하지 않은 group.json을 읽고, 없으면 실패한다(부르는 쪽이 없는 것으로 다룬다, D-118)", async () => {
+  const seen = [];
+  const file = { format: "trip01-group", version: 1, generated: "2026-12-24", items: { Q525811: "Q47476" } };
+  const L = makeLoader("data/", async (url) => { seen.push(url); return new Response(JSON.stringify(file)); });
+  L.clear();
+  assert.deepEqual(await L.group(), file); assert.deepEqual(seen, ["data/group.json"]);
+  const L2 = makeLoader("data/", async () => new Response("x", { status: 404 }));
+  L2.clear();
+  await assert.rejects(L2.group());
+  assert.equal(await L2.group().catch(() => null), null);
+});

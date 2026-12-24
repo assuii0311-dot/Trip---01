@@ -95,6 +95,35 @@ export function applyStay(places, file) {
   });
 }
 
+/**
+ * 한 덩어리 검수 표(E1 4절 20항, data/group.json, D-118)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 안쪽 장소는 part: {id, name}(큰 장소), 큰 장소는 parts: [{id, name}](안쪽 장소들. 널리 알려진 순)를 단 새 레코드가 된다.
+ * 안쪽 장소와 큰 장소가 둘 다 목록에 있을 때만 붙이고, 큰 장소가 다른 줄의 안쪽 장소인 줄(두 겹)은 붙이지 않는다. 표가 없으면 그대로 둔다(아무 곳도 묶지 않는다).
+ * 이름은 붙일 때의 이름이므로 한국어 이름을 붙인 뒤(applyPlaceKo)에 부른다.
+ */
+export function applyGroup(places, file) {
+  const items = file && file.format === "trip01-group" && file.items && typeof file.items === "object" ? file.items : null;
+  if (!items) return places;
+  const byId = new Map(places.map((p) => [p.id, p])), kids = new Map(), partOf = new Map();
+  for (const [id, parent] of Object.entries(items)) {
+    if (typeof parent !== "string" || id === parent || !byId.has(id) || !byId.has(parent) || items[parent] !== undefined) continue;
+    if (!kids.has(parent)) kids.set(parent, []);
+    kids.get(parent).push(byId.get(id)); partOf.set(id, parent);
+  }
+  if (!partOf.size) return places;
+  const ref = (p) => ({ id: p.id, name: placeName(p) });
+  return places.map((p) => (partOf.has(p.id) ? { ...p, part: ref(byId.get(partOf.get(p.id))) } : kids.has(p.id) ? { ...p, parts: sortByProminence(kids.get(p.id)).map(ref) } : p));
+}
+
+/** 큰 장소의 "안에서 볼 것"에 적을 이름들: {names: 앞에서 max개, more: 남은 수}. 안쪽 장소가 없으면 null */
+export function partsView(p, max = 6) {
+  const list = p && Array.isArray(p.parts) ? p.parts : [];
+  return list.length ? { names: list.slice(0, max).map((x) => x.name), more: Math.max(0, list.length - max) } : null;
+}
+
+/** 안쪽 장소의 안내 한 줄("알람브라 안에 있는 곳입니다. 추천에는 알람브라만 나옵니다."). 안쪽 장소가 아니면 빈 문자열 */
+export const partNote = (p) => (p && p.part && p.part.name ? `${p.part.name} 안에 있는 곳입니다. 추천에는 ${p.part.name}만 나옵니다.` : "");
+
 /** 추천 제외 장소의 짧은 말("일반 관람 불가"). 제외 장소가 아니면 빈 문자열 */
 export const norecShort = (p) => (p && p.norec ? NOREC_SHORT[p.norec.kind] || "" : "");
 

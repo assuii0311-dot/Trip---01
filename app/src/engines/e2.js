@@ -1,6 +1,7 @@
 // E2 추천 엔진(docs/engines/E2-recommendation.md, 설계 동의 D-025. 인기 점수와 추천의 두 묶음은 D-049).
 // 순수 함수만 둔다. 입력은 E1 기준 데이터와 여행 입력, 출력은 설계 문서 3절의 구조.
 import { hav, isForeignLandmark, placeLine } from "../data/places.js";
+import { stayKind } from "./e4.js";
 
 export const W_SELECTED = 1.0, W_UNSELECTED = 0.3; // D-025 (f). 화면의 선호 표시에만 쓴다(D-049)
 export const LANDMARK_TH = { share: 0.5, sitelinks: 10 }; // D-025 (d)
@@ -78,19 +79,30 @@ export function readyForTaste(p) {
   return !!ln && ln.lang === "ko";
 }
 
+/** 종류로 추천 후보에서 빼는 곳(4절 4항, D-117). 종류는 E4의 stayKind. true는 언제나 빼고, 문자열은 그 취향을 고르지 않았을 때 뺀다 */
+export const REC_SKIP_KIND = { station: true, cemetery: true, stadium: "activity" };
+/** 그 장소를 종류 때문에 추천 후보에서 빼는가. tastes: 고른 취향(배열이나 Set). 목록과 검색, 직접 담기는 이 규칙을 쓰지 않는다 */
+export function recSkip(p, tastes = []) {
+  const rule = REC_SKIP_KIND[stayKind(p)];
+  if (!rule) return false;
+  return rule === true || !(tastes instanceof Set ? tastes.has(rule) : tastes.includes(rule));
+}
+
 /**
  * 추천 목록(R-06, E2 4절 4항, D-049): 대표 명소 묶음(취향과 무관, 인기 점수순)과 취향 추천 묶음(고른 취향 범주, 인기 점수순).
  * 수는 dayCapacity×days. 대표 명소의 몫은 BUNDLE_SHARE[balance](올림), 취향을 고르지 않았으면 전부 대표 명소.
  * 묶음에 드는 곳은 점수로 정하고, 같은 범주가 이어지지 않게 하는 제한(diversify)은 묶음 안의 순서에만 쓴다.
  * 돌려주는 배열은 대표 명소가 앞, 취향 추천이 뒤다. 각 항목: { p, score, bundle: "top"|"taste", reasons, match, her, landmark }
  * 추천 제외 표의 장소(p.norec, D-090)는 후보에서 뺀다. 인기 점수의 기준은 빼기 전의 후보로 구해 다른 장소의 점수가 달라지지 않게 한다.
+ * 종류가 기차역·묘지인 곳은 후보에서 빼고, 경기장은 "체험·공연" 취향을 골랐을 때만 후보다(recSkip, D-117).
+ * 한 덩어리 검수 표의 안쪽 장소(p.part, D-118)는 그 큰 장소가 같은 후보 안에 있으면 뺀다(큰 장소 하나만 추천한다).
  * 식당(범주에 식당이 든 곳)은 식당 취향을 골랐을 때만 후보다(4절 4항, D-100). 일정에서 식당은 끼니 칸에만 놓이므로 고르지 않은 식당이 끼니를 차지하지 않게 한다.
  * 취향 추천 묶음은 한국어 이름·설명이 있고 검증된 곳(readyForTaste)을 인기 점수순으로 먼저 채우고, 모자랄 때만 나머지를 인기 점수순으로 채운다(D-105). 점수와 다른 묶음은 그대로다.
  */
 export function recommend(places, { tastes = [], balance = "balance", dayCapacity = 6, days = 1, limit } = {}) {
   const pop = popularity(places), sel = new Set(tastes);
-  const eats = sel.has("restaurant");
-  const scored = places.filter((p) => !p.norec && (eats || !p.cat.includes("restaurant"))).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
+  const eats = sel.has("restaurant"), ids = new Set(places.map((p) => p.id));
+  const scored = places.filter((p) => !p.norec && !(p.part && ids.has(p.part.id)) && !recSkip(p, sel) && (eats || !p.cat.includes("restaurant"))).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
     .sort((a, b) => b.raw - a.raw || String(a.p.id).localeCompare(String(b.p.id)));
   const n = Math.min(scored.length, limit ?? dayCapacity * Math.max(1, days));
   const nTop = sel.size ? Math.ceil(n * (BUNDLE_SHARE[balance] ?? BUNDLE_SHARE.balance)) : n;
@@ -120,10 +132,10 @@ export function cityAlternatives(places, opts) {
   return { landmark: recommend(places, { ...opts, balance: "landmark" }), other: recommend(places, { ...opts, balance: "other" }) };
 }
 
-/** 장소 수준 대안: 같은 상위 범주, 2km 안, 인기 점수 상위 2개. 추천 제외 표의 장소(q.norec, D-090)는 내지 않는다 */
+/** 장소 수준 대안: 같은 상위 범주, 2km 안, 인기 점수 상위 2개. 추천 제외 표의 장소(q.norec, D-090), 큰 장소 안의 곳(q.part, D-118), 종류로 빼는 곳(D-117. 경기장은 그 장소의 범주에 체험·공연이 있을 때만 낸다)은 내지 않는다 */
 export function placeAlternatives(p, places) {
   const pop = popularity(places);
-  return places.filter((q) => q.id !== p.id && !q.norec && q.cat.some((c) => p.cat.includes(c)) && hav(p.lat, p.lon, q.lat, q.lon) <= 2000)
+  return places.filter((q) => q.id !== p.id && !q.norec && !q.part && !recSkip(q, p.cat) && q.cat.some((c) => p.cat.includes(c)) && hav(p.lat, p.lon, q.lat, q.lon) <= 2000)
     .map((q) => ({ p: q, score: Math.round(pop(q) * 1000) / 1000, raw: pop(q), dist: hav(p.lat, p.lon, q.lat, q.lon) }))
     .sort((a, b) => b.raw - a.raw || a.dist - b.dist || String(a.p.id).localeCompare(String(b.p.id))).slice(0, 2);
 }

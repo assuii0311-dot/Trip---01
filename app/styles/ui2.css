@@ -560,6 +560,9 @@ a { color: #1E63D6; }
 .ui2 .u2-pb-full { color: var(--ink); font-weight: 600; }
 .ui2 .u2-pb-check { display: flex; align-items: flex-start; gap: 5px; margin-top: 8px; padding: 5px 8px; border-radius: 8px; background: var(--warn-tint); color: var(--warn); font-size: var(--fs-tag); line-height: 1.45; font-weight: 600; }
 .ui2 .u2-pb-check .u2-ic { margin-top: 1px; }
+/* 한 덩어리 검수 표(D-118): 안쪽 장소의 안내와 큰 장소의 "안에서 볼 것". 경고가 아니라 알림이라 옅은 바탕에 본문 색으로 둔다 */
+.ui2 .u2-pb-part { margin-top: 8px; padding: 6px 9px; border-radius: 8px; background: var(--sky-tint); color: var(--ink-2); font-size: var(--fs-tag); line-height: 1.5; }
+.ui2 .u2-pb-part b { margin-right: 6px; font-weight: 700; color: var(--ink); }
 .ui2 .u2-pb-desc { margin-top: 6px; }
 .ui2 .u2-pb-sum { font-size: var(--fs-desc); line-height: var(--lh-body); }
 .ui2 .u2-pb-sum.is-orig { font-size: var(--fs-sub); color: var(--ink-2); }
