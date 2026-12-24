@@ -350,3 +350,25 @@ test("맨 아래 안내 줄: 날짜를 받지 못한 여행지에서 고른 곳�
   assert.match(noDayHint([{ name: "가", days: 1, picked: 1 }, { name: "나", days: 0, picked: 2 }, { name: "다", days: 0, picked: 3 }]), /^날짜가 없는 여행지: 나, 다\. 여기서 고른 5곳은/);
   assert.match(noDayHint([{ name: "나", days: 0, picked: 2 }, { name: "다", days: 0, picked: 3 }, { name: "라", picked: 1 }]), /^날짜가 없는 여행지: 나 등 3곳\. 여기서 고른 6곳은/);
 });
+
+// ── 식사의 양은 하나만(D-123) ──
+import { MEAL_SIZE, mealsOf, toggleMeal } from "../../app/src/ui2/tripmodel.js";
+import { mealSlots } from "../../app/src/engines/e4.js";
+test("식사: 가볍게와 보통은 하나만 남고, 반주와 간식은 켜고 끈다. 예전에 둘 다 고른 여행은 가볍게로 읽는다 (D-123)", () => {
+  assert.deepEqual(MEAL_SIZE, ["light", "normal"]);
+  // 양: 누른 쪽만 남는다. 이미 고른 쪽을 다시 누르면 그대로다
+  assert.deepEqual(toggleMeal(["normal"], "light"), ["light"]); assert.deepEqual(toggleMeal(["light", "drink"], "normal"), ["drink", "normal"]);
+  assert.deepEqual(toggleMeal(["normal", "snack"], "normal"), ["normal", "snack"]); assert.deepEqual(toggleMeal([], "light"), ["light"]);
+  // 반주와 간식: 켜고 끈다. 양은 건드리지 않는다
+  assert.deepEqual(toggleMeal(["normal"], "drink"), ["normal", "drink"]); assert.deepEqual(toggleMeal(["normal", "drink", "snack"], "drink"), ["normal", "snack"]); assert.deepEqual(toggleMeal(["snack"], "snack"), []);
+  // 입력은 바꾸지 않는다
+  const m = ["normal", "drink"]; toggleMeal(m, "light"); assert.deepEqual(m, ["normal", "drink"]);
+  // 예전에 둘 다 골라 저장한 여행: 엔진이 읽는 대로 가볍게만 남겨 보인다
+  assert.deepEqual(mealsOf({ meals: ["light", "normal", "snack"] }), ["light", "snack"]); assert.deepEqual(mealsOf({ meals: ["normal", "light"] }), ["light"]);
+  assert.deepEqual(mealsOf({ meals: ["normal"] }), ["normal"]); assert.deepEqual(mealsOf({}), []); assert.deepEqual(mealsOf(), []); assert.deepEqual(mealsOf({ meals: "x" }), []);
+  assert.deepEqual(toggleMeal(["light", "normal"], "drink"), ["light", "drink"]); assert.deepEqual(toggleMeal(["light", "normal"], "normal"), ["normal"]);
+  assert.ok(moreSummary({ ...emptyTrip(), meals: ["normal", "light", "drink"] }, []).endsWith("식사 가볍게·반주"));
+  // 엔진도 둘 다 있으면 가볍게로 읽는다(끼니가 15분 짧다). 그래서 보이는 값과 계산이 같다
+  const len = (meals) => mealSlots(meals).map((s) => s.min);
+  assert.deepEqual(len(["light", "normal"]), len(["light"])); assert.notDeepEqual(len(["light"]), len(["normal"])); assert.deepEqual(len([]), len(["normal"]));
+});

@@ -13,7 +13,7 @@ import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { Fold, Sparks, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon } from "./icons.js";
 import { pickScene } from "./mapmodel.js";
-import { BUDGET, MEALS, PACE, PACE_HINT, paceLabel, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
+import { BUDGET, MEALS, mealsOf, toggleMeal, PACE, PACE_HINT, paceLabel, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
 import { cityIntro } from "./placesmodel.js";
 import { localName, tripLabel, TRIP_NAME_MAX } from "./model.js";
 import { driftState } from "./staymodel.js";
@@ -385,7 +385,7 @@ function TasteCityRow({ t, v, r, open = false, onOpen = null }) {
 /** "더 정하기"를 펼친 내용(1판 S1 3단계와 같은 항목과 기본값): 입국·출국 공항과 시각, 예산, 하루 시작·마감, 식사 */
 function MoreForm({ t, v, airports, cities }) {
   const trip = t.plan.trip, ro = v.ro, upd = v.upd, err = v.errors;
-  const meals = trip.meals || [];
+  const meals = mealsOf(trip);
   const opt = (on, label, onClick, key) => html`<button type="button" class="u2-tc is-opt" key=${key} aria-pressed=${on ? "true" : "false"} disabled=${ro} onClick=${onClick}><span>${on && html`<${Icon} name="check" size=${14} />`}${label}</span></button>`;
   return html`<div class="u2-m2" id="u2-more">
     <h3>공항</h3>
@@ -402,7 +402,7 @@ function MoreForm({ t, v, airports, cities }) {
     <p class="u2-hint">일정은 마감 시각 전에 끝나게 짭니다. 예약 시각을 정한 곳은 마감 전에 시작하면 넣습니다.</p>
     <div class="u2-fr3" data-row="pace"><span class="u2-lb">강도<small>하루 곳 수</small></span><div class="u2-opts" role="group" aria-label="여행 강도: 하루에 넣는 곳 수">${PACE.map(([k]) => opt(paceOf(trip) === k, paceLabel(k), () => upd({ pace: k }), k))}</div></div>
     <p class="u2-hint">${PACE_HINT}</p>
-    <div class="u2-fr3"><span class="u2-lb">식사<small>여럿 고름</small></span><div class="u2-opts" role="group" aria-label="식사 형태, 여럿 고를 수 있음">${MEALS.map(([k, label]) => opt(meals.includes(k), label, () => upd({ meals: meals.includes(k) ? meals.filter((x) => x !== k) : [...meals, k] }), k))}</div></div>
+    <div class="u2-fr3"><span class="u2-lb">식사<small>양 하나만</small></span><div class="u2-opts" role="group" aria-label="식사 형태. 가볍게와 보통은 하나만 고르고, 반주와 간식은 함께 고를 수 있음">${MEALS.map(([k, label]) => opt(meals.includes(k), label, () => upd({ meals: toggleMeal(trip.meals || [], k) }), k))}</div></div>
   </div>`;
 }
 

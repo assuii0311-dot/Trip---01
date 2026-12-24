@@ -96,6 +96,33 @@ export function applyStay(places, file) {
 }
 
 /**
+ * 추천 보강 표(E1 4절 22항, data/boost.json, D-124)를 1등급 장소 목록에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * - items: Wikidata 연결이 없어 관심도가 0인 장소에, 사람이 확인한 Wikidata 항목의 관심도(pop: 사이트링크 수와 조회수)를 넣는다.
+ *   통합 생성의 규칙과 같게, 관심도가 생긴 곳은 "검증되지 않은 장소"가 아니다(ver). 한국어 이름이 없는 곳에는 그 항목의 한국어 라벨(ko)을 붙인다(n.ko_src는 "wikidata").
+ * - add: 2등급 도시 파일에 있던 장소의 레코드다. 목록 끝에 더한다(같은 ID가 이미 있으면 더하지 않는다).
+ * 한국어 이름을 붙인 뒤(applyPlaceKo)에 부른다(생성 이름이 있는 곳의 이름은 바꾸지 않는다). 표가 없거나 다른 파일이면 그대로 둔다.
+ */
+export function applyBoost(places, file) {
+  const items = file && file.format === "trip01-boost" && file.items && typeof file.items === "object" ? file.items : null;
+  if (!items) return places;
+  const have = new Set(places.map((p) => p.id));
+  const add = (Array.isArray(file.add) ? file.add : []).filter((p) => p && p.id && !have.has(p.id));
+  if (!add.length && !places.some((p) => items[p.id])) return places;
+  const put = (p) => {
+    const b = items[p.id];
+    if (!b || !b.pop) return p;
+    const named = b.ko && !(p.n && p.n.ko) ? { n: { ...p.n, ko: b.ko, ko_src: "wikidata" } } : {};
+    return { ...p, ...named, pop: b.pop, ver: p.ver || b.pop.sl > 0 || !!b.pop.pv };
+  };
+  return places.map(put).concat(add.map((p) => put({ ...p, tier: 1 })));
+}
+
+/** 추천 보강 표가 2등급에서 올린 장소의 ID 집합. 도시 파일을 읽을 때 같은 곳이 두 번 나오지 않게 빼는 데 쓴다(loader.withoutPlaces) */
+export function boostAdded(file) {
+  return new Set(file && file.format === "trip01-boost" && Array.isArray(file.add) ? file.add.filter((p) => p && p.id).map((p) => p.id) : []);
+}
+
+/**
  * 추천 유지 표(E1 4절 21항, data/keep.json, D-120)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
  * 표에 있는 장소만 reckeep: true를 단 새 레코드가 된다. 추천 엔진은 이 표시가 있는 곳을 종류(기차역·묘지·경기장)로 빼지 않는다(E2 4절 4항).
  * 표가 없거나 다른 파일이면 그대로 둔다(종류 규칙만 쓴다).

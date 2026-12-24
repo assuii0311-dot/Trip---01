@@ -7,10 +7,11 @@
 내보낸 파일(data/group.json): {"format": "trip01-group", "version": 1, "generated": 날짜, "items": {안쪽 장소 ID: 큰 장소 ID}, "with": [관계가 with인 안쪽 장소 ID]}
 - items와 with는 ID 순, generated는 내보낸 줄의 날짜 가운데 가장 늦은 날(줄이 없으면 null). 같은 표와 같은 장소 파일이면 같은 바이트가 나온다.
 - 검사에 걸린 줄, 안쪽 장소나 큰 장소가 1등급 장소 파일에 없는 줄, 큰 장소가 다른 줄의 안쪽 장소인 줄(두 겹)은 내보내지 않고 보고에 적는다. 장소 파일은 바꾸지 않는다.
+- 추천 보강 표(E1 4절 22항)가 1등급 목록에 올린 곳(data/boost.json의 add)도 1등급 장소로 본다. 그래서 보강 표를 먼저 내보낸다.
 앱은 안쪽 장소를 추천 후보에서 빼고 큰 장소의 상세에 "안에서 볼 것"(with는 "함께 보는 곳")으로 보인다(E2 4절 4항). 목록과 검색, 직접 담기는 그대로다.
 사람이 확인해 적는 표이므로 넣을 줄은 사용자 확인을 받는다. 함수는 순수 함수이며 테스트는 pipeline/tests/test_group.py.
 
-실행: python -I pipeline/run.py e1.group [--table <표>] [--tier1 <places_tier1.json.gz>] [--out <group.json>]
+실행: python -I pipeline/run.py e1.group [--table <표>] [--tier1 <places_tier1.json.gz>] [--boost <boost.json>] [--out <group.json>]
 """
 import argparse
 import gzip
@@ -87,16 +88,28 @@ def dumps(obj):
     return json.dumps(obj, ensure_ascii=False, indent=1) + "\n"
 
 
+def boost_added(path):
+    """추천 보강 표를 내보낸 파일(data/boost.json)이 1등급 목록에 올린 장소의 ID 집합. 파일이 없거나 다른 파일이면 빈 집합."""
+    p = pathlib.Path(path)
+    if not p.exists():
+        return set()
+    obj = json.loads(p.read_text(encoding="utf-8"))
+    if not isinstance(obj, dict) or obj.get("format") != "trip01-boost":
+        return set()
+    return {r["id"] for r in obj.get("add") or [] if isinstance(r, dict) and r.get("id")}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="한 덩어리 검수 표를 data/group.json으로 내보낸다")
     ap.add_argument("--table", default=str(ROOT / "pipeline" / "e1" / "group.json"))
     ap.add_argument("--tier1", default=str(ROOT / "data" / "places_tier1.json.gz"))
+    ap.add_argument("--boost", default=str(ROOT / "data" / "boost.json"))
     ap.add_argument("--out", default=str(ROOT / "data" / "group.json"))
     a = ap.parse_args(argv)
     table = json.loads(pathlib.Path(a.table).read_text(encoding="utf-8"))
     with gzip.open(a.tier1, "rt", encoding="utf-8") as fh:
         places = json.load(fh)
-    obj, report = export(table.get("rows") or [], {p["id"] for p in places})
+    obj, report = export(table.get("rows") or [], {p["id"] for p in places} | boost_added(a.boost))
     pathlib.Path(a.out).write_text(dumps(obj), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))
     return 1 if report["invalid"] or report["duplicate"] or report["unknown"] or report["nested"] else 0  # 걸린 것이 있으면 파일은 쓰되 실패로 알린다

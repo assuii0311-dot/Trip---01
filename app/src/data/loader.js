@@ -33,6 +33,7 @@ export function makeLoader(base = "data/", fetchFn = globalThis.fetch) {
     stay: () => load("stay.json"), // 머무는 시간 검수 표(E1 4절 19항, D-098)
     group: () => load("group.json"), // 한 덩어리 검수 표(E1 4절 20항, D-118)
     keep: () => load("keep.json"), // 추천 유지 표(E1 4절 21항, D-120)
+    boost: () => load("boost.json"), // 추천 보강 표(E1 4절 22항, D-124)
     cities: () => load("cities.json.gz"),
     regions: () => load("regions.json.gz"),
     e5Destinations: () => load("e5/destinations.json.gz"),
@@ -46,4 +47,13 @@ export function makeLoader(base = "data/", fetchFn = globalThis.fetch) {
     sourceShard: (shard) => load(`sources/${shard}.json.gz`).catch(() => ({})),
     clear: () => mem.clear(),
   };
+}
+
+/**
+ * 도시 파일(2등급)을 읽을 때 ids의 장소를 빼는 적재기(E1 4절 22항, D-124). 추천 보강 표가 1등급 목록에 올린 곳이 도시 파일에서 한 번 더 나오지 않게 한다.
+ * ids가 비었으면 적재기를 그대로 돌려준다. 다른 함수는 그대로다.
+ */
+export function withoutPlaces(loader, ids) {
+  if (!ids || !ids.size) return loader;
+  return { ...loader, tier2: async (cityId) => { const rows = await loader.tier2(cityId); return Array.isArray(rows) ? rows.filter((p) => !ids.has(p.id)) : rows; } };
 }

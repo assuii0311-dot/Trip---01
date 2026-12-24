@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
-import { decodeGzipResponse, makeLoader } from "../../app/src/data/loader.js";
+import { decodeGzipResponse, makeLoader, withoutPlaces } from "../../app/src/data/loader.js";
 
 test("decodeGzipResponse: gzip과 평문 모두 JSON으로", async () => {
   const obj = { a: 1, 이름: "프라도" };
@@ -67,4 +67,25 @@ test("makeLoader: 추천 유지 표는 압축하지 않은 keep.json을 읽고, 
   L2.clear();
   await assert.rejects(L2.keep());
   assert.equal(await L2.keep().catch(() => null), null);
+});
+
+test("makeLoader: 추천 보강 표는 압축하지 않은 boost.json을 읽고, 없으면 실패한다(부르는 쪽이 없는 것으로 다룬다, D-124)", async () => {
+  const seen = [];
+  const file = { format: "trip01-boost", version: 1, generated: "2026-12-24", items: { "osm:n1": { wd: "Q1", pop: { sl: 3, pv: { en: 1, es: 1, ko: 0 }, en_share: 0.5 } } }, add: [] };
+  const L = makeLoader("data/", async (url) => { seen.push(url); return new Response(JSON.stringify(file)); });
+  L.clear();
+  assert.deepEqual(await L.boost(), file); assert.deepEqual(seen, ["data/boost.json"]);
+  const L2 = makeLoader("data/", async () => new Response("x", { status: 404 }));
+  L2.clear();
+  await assert.rejects(L2.boost());
+  assert.equal(await L2.boost().catch(() => null), null);
+});
+
+test("withoutPlaces: 도시 파일을 읽을 때 1등급 목록에 올린 곳을 뺀다. 다른 함수는 그대로다 (D-124)", async () => {
+  const rows = [{ id: "osm:w9" }, { id: "osm:n5" }];
+  const base = { tier2: async (c) => (c === "Q1" ? rows : c === "bad" ? null : []), tier1: () => "t1" };
+  const L = withoutPlaces(base, new Set(["osm:w9"]));
+  assert.deepEqual(await L.tier2("Q1"), [{ id: "osm:n5" }]); assert.equal(rows.length, 2); // 원본 배열은 그대로
+  assert.deepEqual(await L.tier2("Q2"), []); assert.equal(await L.tier2("bad"), null); assert.equal(L.tier1(), "t1");
+  assert.equal(withoutPlaces(base, new Set()), base); assert.equal(withoutPlaces(base, null), base); // 뺄 곳이 없으면 적재기를 그대로 쓴다
 });

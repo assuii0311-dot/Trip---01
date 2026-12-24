@@ -386,3 +386,20 @@ test("placeAlternatives: 큰 장소 안의 곳과 종류로 빼는 곳은 대안
   assert.deepEqual(placeAlternatives(list[0], list).map((a) => a.p.id), ["Q630630"]); // 범주에 체험·공연이 있는 곳의 대안에는 경기장이 나온다. 묘지·기차역은 아니다
   assert.deepEqual(placeAlternatives(list[2], list).map((a) => a.p.id), ["Q211250"]); // 유적 범주인 곳의 대안에 경기장·기차역은 없다
 });
+
+import { lodgingOnly } from "../../app/src/engines/e2.js";
+test("recommend: 범주가 숙박뿐인 곳은 숙박 취향을 골랐을 때만 추천한다. 숙박과 다른 범주를 함께 가진 곳은 그대로다 (D-122)", () => {
+  // 인기 점수가 가장 높은 호텔(숙박만)과, 유적이면서 숙박인 곳(파라도르)을 더한다. 나머지 일곱 곳은 그대로다
+  const hotel = mk("hotel", "lodging", 90, 16000, 9000, [], { lat: 40.4142, lon: -3.7080 }), parador = { ...mk("parador", "heritage", 85, 15000, 8000, [], { lat: 40.4250, lon: -3.6900 }), cat: ["lodging", "heritage"] };
+  const all = [...P, hotel, parador]; const ids = (r) => r.map((x) => x.p.id);
+  assert.deepEqual([lodgingOnly(hotel), lodgingOnly(parador), lodgingOnly(P[0]), lodgingOnly({ cat: [] }), lodgingOnly(null)], [true, false, false, false, false]);
+  // 취향을 고르지 않았거나 숙박이 아닌 취향만 골랐으면 호텔은 어디에도 없고 그 자리는 다음 순위가 채운다. 파라도르는 남는다
+  const none = recommend(all, { days: 2 }); assert.ok(!ids(none).includes("hotel") && ids(none).includes("parador")); assert.equal(none.length, 8);
+  assert.equal(ids(recommend(all, { limit: 1 }))[0], "parador"); // 점수가 가장 높은 곳이 호텔이어도 첫 자리에 오지 않는다
+  assert.ok(!ids(recommend(all, { tastes: ["museum"], days: 2 })).includes("hotel"));
+  // 숙박 취향을 고르면 추천에 든다
+  const stay = recommend(all, { tastes: ["lodging"], days: 2 }); assert.ok(ids(stay).includes("hotel")); assert.equal(stay.length, 9); assert.ok(stay.find((x) => x.p.id === "hotel").match);
+  // 호텔을 빼도 다른 장소의 점수는 달라지지 않는다(인기 점수의 기준은 빼기 전의 후보)
+  const sc = (r) => Object.fromEntries(r.map((x) => [x.p.id, x.score])); const a = sc(none), b = sc(stay); for (const id of Object.keys(a)) assert.equal(a[id], b[id], id);
+  assert.deepEqual(recommend(all, { days: 2 }), none); // 결정적
+});

@@ -62,6 +62,12 @@ node scripts/group_scope.mjs [--radius 300] [--max 16] [큰 장소 ID ...]
 <venv>/bin/python -I pipeline/run.py e1.keep
 #    검수 범위(종류 규칙이 언제나 빼는 곳 가운데 규칙이 없다면 여행지 기본 추천 30곳에 들 곳)와 표에 적힌 곳
 node scripts/keep_scope.mjs [--top 30]
+# 12) 추천 보강 표(pipeline/e1/boost.json, E1 4절 22항, D-124). 표를 고친 뒤 이것을 돌리고, 이어서 10)을 돌린다(한 덩어리 표가 이 표로 올린 곳을 줄로 쓸 수 있다). 6)을 다시 돌리지 않는다
+#    표의 줄을 data/boost.json으로 내보낸다(장소 ID → Wikidata 항목과 관심도, 2등급 도시 파일에서 1등급 목록으로 올릴 장소의 레코드. ID 순, 같은 표면 같은 파일). 네트워크를 쓰지 않는다: 사이트링크 수와 조회수는 표를 적을 때 받아 적는다(받는 곳은 E1 4절 22항)
+#    장소 파일에 없는 ID, 이미 1등급 장소인 항목, 이미 1등급에 있는 tier2 줄은 건너뛰어 알리고, 잘못된 줄이나 겹친 ID·항목이 있으면 종료 코드 1
+<venv>/bin/python -I pipeline/run.py e1.boost
+#    검수 범위(여행지 111곳의 1등급 볼거리 가운데 Wikivoyage에 실렸는데 사이트링크가 0인 곳)의 여행지별 수와, 표의 줄이 기본 추천에서 놓이는 자리(보강 전·후)
+node scripts/boost_scope.mjs [--list]
 ```
 
 `pipeline/run.py`는 격리 모드(`-I`)에서 패키지를 찾기 위한 실행기다.
