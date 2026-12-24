@@ -140,6 +140,22 @@ export function layoutLabels(items = [], { obstacles = [], bounds = null, hideAt
 }
 
 /**
+ * 다른 것을 덮는 이름표 찾기(T-119: 여행지가 많은 개요 지도에서 이동 시간 딱지가 도시 이름을 덮었다).
+ * drop의 상자를 앞에서부터 보며, keep의 상자와 겹친 넓이가 작은 쪽 상자 넓이의 ratio를 넘거나 앞서 남긴 drop 상자와 among을 넘게 겹치면 감출 것으로 고른다.
+ * @param {Array<{x0: number, y0: number, x1: number, y1: number}>} keep 남길 것(도시 이름표)
+ * @param {Array<{id: string, x0: number, y0: number, x1: number, y1: number}>} drop 덮으면 감출 것(이동 시간 딱지). 앞일수록 먼저 남긴다
+ * @param {{ratio?: number, among?: number}} opt 추정: 이름표는 10%(모서리가 살짝 닿는 것은 둔다), 딱지끼리는 25%(조금 겹쳐도 둘 다 읽힌다)
+ * @returns {Set<string>} 감출 이름표의 id
+ */
+export function coveringLabels(keep = [], drop = [], { ratio = 0.1, among = 0.25 } = {}) {
+  const area = (r) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
+  const hits = (a, b, lim) => { const m = Math.min(area(a), area(b)); return m > 0 && overlap(a, b) > lim * m; };
+  const kept = [], out = new Set();
+  for (const d of drop) { if (keep.some((k) => hits(d, k, ratio)) || kept.some((k) => hits(d, k, among))) out.add(d.id); else kept.push(d); }
+  return out;
+}
+
+/**
  * 아주 가까운 점(핀)이 겹치지 않게 몇 px만 벌린다(시안 B1). 점마다 maxShift px까지만 옮겨 위치가 크게 틀리지 않게 한다.
  * points: [[x, y]]. 돌려주는 값: [[dx, dy]](옮길 값)
  */

@@ -9,7 +9,7 @@
 /* global maplibregl */
 import { html, useEffect, useRef } from "../lib.js";
 import { recolorStyle } from "./mapstyle.js";
-import { curve, bendFor, aroundPoint, onCurve, curveLabelPos, curveSamples, layoutLabels, spreadPoints, metersPerPixel, scaleBar, dirKo, edgePoint, edgeText, splitNearFar, placesFrame, legTag } from "./mapmodel.js";
+import { curve, bendFor, aroundPoint, onCurve, curveLabelPos, curveSamples, layoutLabels, coveringLabels, spreadPoints, metersPerPixel, scaleBar, dirKo, edgePoint, edgeText, splitNearFar, placesFrame, legTag } from "./mapmodel.js";
 import { ICONS, MODE_ICON } from "./icons.js";
 import { prefersReducedMotion, sparkle } from "./components.js";
 import { hav } from "../data/places.js";
@@ -187,10 +187,10 @@ export function createTripMap(host, cb = {}) {
     L.points.push(p); return p;
   }
   /** 이름표 하나. cands(): 지금 화면에서의 후보 자리, pos(cand): 고른 후보의 지금 자리(왼쪽 위) */
-  function addLabel(L, { id, node, optional = false, cands, pos, prio = 0 }) {
+  function addLabel(L, { id, node, optional = false, cands, pos, prio = 0, cover = false }) {
     node.classList.add("u2m-lab", "is-wait");
     L.labs.appendChild(node);
-    const l = { id, el: node, optional, cands, pos, prio, w: node.offsetWidth + 1, h: node.offsetHeight, cand: null, hidden: false };
+    const l = { id, el: node, optional, cover, cands, pos, prio, w: node.offsetWidth + 1, h: node.offsetHeight, cand: null, hidden: false };
     L.labels.push(l); return l;
   }
   const around = (p, opt) => () => aroundPoint(p.xy[0], p.xy[1], 0, 0, opt);
@@ -235,10 +235,15 @@ export function createTripMap(host, cb = {}) {
     const order = L.labels.map((l, i) => i).sort((a, b) => (L.labels[a].id === S.focus ? -1 : 0) - (L.labels[b].id === S.focus ? -1 : 0) || L.labels[a].prio - L.labels[b].prio || a - b);
     const items = order.map((i) => { const l = L.labels[i]; return { id: l.id, w: l.w, h: l.h, optional: l.optional && l.id !== S.focus, cands: l.cands().map((c) => ({ ...c, x: c.x - (c.side ? anchorShift(c.side, l.w, l.h)[0] : 0), y: c.y - (c.side ? anchorShift(c.side, l.w, l.h)[1] : 0) })) }; });
     const res = layoutLabels(items, { obstacles, bounds: visRect(6), hideAt: 60 });
+    // 이동 시간 딱지(cover)는 도시 이름표를 덮거나 앞선 딱지와 많이 겹치면 감춘다(T-119). 지도를 확대해 자리가 나면 다시 보인다
+    const rectAt = (r, l) => ({ x0: r.x, y0: r.y, x1: r.x + l.w, y1: r.y + l.h });
+    const keepR = [], dropR = [];
+    res.forEach((r, k) => { const l = L.labels[order[k]]; if (r.hidden || !r.cand) return; if (l.cover) dropR.push({ id: l.id, ...rectAt(r, l) }); else keepR.push(rectAt(r, l)); });
+    const covered = dropR.length ? coveringLabels(keepR, dropR) : new Set();
     res.forEach((r, k) => {
-      const l = L.labels[order[k]];
-      l.cand = r.cand; l.hidden = r.hidden;
-      l.el.classList.toggle("is-hidden", r.hidden); l.el.classList.remove("is-wait");
+      const l = L.labels[order[k]], hidden = r.hidden || covered.has(l.id);
+      l.cand = r.cand; l.hidden = hidden;
+      l.el.classList.toggle("is-hidden", hidden); l.el.classList.remove("is-wait");
     });
     reposition(L);
     S.layoutZoom = map.getZoom(); S.pendingLayout = false;
@@ -380,7 +385,7 @@ export function createTripMap(host, cb = {}) {
       node.setAttribute("role", "note");
       node.setAttribute("aria-label", `${a.name}에서 ${b.name}까지 ${modeKo(sg.leg.mode)} ${fmtMinutes(sg.leg.min)}, ${legTag(sg.leg)}`);
       if (intro) { node.classList.add("u2m-rise"); delay(node, timing[k][0] + timing[k][1] * 0.7); }
-      const l = addLabel(L, { id: "t:" + k, node, cands: () => (rec.cv ? onCurve(rec.cv, l.w, l.h) : []), pos: (c) => curveLabelPos(rec.cv, c, l.w, l.h), prio: 1 });
+      const l = addLabel(L, { id: "t:" + k, node, cover: true, cands: () => (rec.cv ? onCurve(rec.cv, l.w, l.h) : []), pos: (c) => curveLabelPos(rec.cv, c, l.w, l.h), prio: 1 });
     });
   }
 

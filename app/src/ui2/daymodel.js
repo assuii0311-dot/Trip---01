@@ -52,6 +52,28 @@ export function checkReasons(item, place) {
   if (place && place.ver === false) out.push("검증되지 않은 장소");
   return out;
 }
+/**
+ * 날짜 고르기 시트의 날별 정보(T-119): 그날 장소 수, 마지막 장소가 끝나는 시각, 그 뒤 하루 마감까지 남는 시간(분).
+ * day: 일정의 그날(없으면 장소 없음), endMin: 그날의 마감(분. dayEndMin). 돌려주는 값: {places, end, free, text}. text는 한 줄에 들게 장소 수와 남는 시간만 적는다("4곳 · 2시간 51분 남음")
+ */
+export function dayLoad(day, endMin = 22 * 60) {
+  const ps = ((day && day.items) || []).filter((it) => it && it.kind === "place");
+  if (!ps.length) return { places: 0, end: null, free: null, text: "장소 없음" };
+  const end = Math.max(...ps.map((it) => it.end).filter(Number.isFinite)), ok = Number.isFinite(end), free = ok ? Math.max(0, Math.round(endMin - end)) : null;
+  return { places: ps.length, end: ok ? end : null, free, text: `${ps.length}곳${ok ? ` · ${free >= 30 ? `${dur(free)} 남음` : "남는 시간 없음"}` : ""}` };
+}
+/**
+ * 고른 곳이 일정의 어디에 있는가(T-119, 장소 목록의 줄 표시). dates: 여행의 날짜 차례(["YYYY-MM-DD"]).
+ * 돌려주는 값: Map(장소 id → {day: N일째} | {over: true}). 일정이 없으면 빈 Map
+ */
+export function placementMap(itinerary, dates = []) {
+  const out = new Map(); if (!itinerary) return out;
+  for (const d of itinerary.days || []) { const n = dates.indexOf(d.date) + 1; for (const it of d.items || []) if (it && it.kind === "place" && it.id && n > 0) out.set(it.id, { day: n }); }
+  for (const o of itinerary.overflow || []) { const id = o && typeof o === "object" ? o.id : o; if (id && !out.has(id)) out.set(id, { over: true }); }
+  return out;
+}
+/** 장소 줄에 보일 글: "3일째", "날짜에 못 듦", 일정을 만든 뒤 고른 곳은 "일정에 아직 없음". 일정이 없거나 고르지 않은 곳은 빈 글 */
+export const placementText = (w, picked, hasItinerary) => (!picked || !hasItinerary ? "" : !w ? "일정에 아직 없음" : w.over ? "날짜에 못 듦" : `${w.day}일째`);
 /** 옅게 보이는 알림(D-113): 영업시간 정보가 없어 일정 시각에 반영하지 못한 곳. 확인 필요 수에 세지 않는다. 없으면 빈 목록 */
 export const softReasons = (item) => (item && item.kind === "place" && item.flag === "no_hours" ? [FLAG_REASON.no_hours] : []);
 /** 일정에서 영업시간 정보가 없는 곳의 수(D-113, 개요의 옅은 줄) */

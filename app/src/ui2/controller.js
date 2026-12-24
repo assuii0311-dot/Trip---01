@@ -52,6 +52,7 @@ export function useTripController(data, loader, opts = {}) {
   // --- 1판 app.js에서 복사(T-078): 계획·설정·동기화 상태 ---
   const [plan, setPlanState] = useState(() => loadPlan(localStorage));
   const [genBusy, setGenBusy] = useState(false);
+  const [recBusy, setRecBusy] = useState(false); // 모든 여행지의 추천을 모으는 중(도시 파일을 읽는다, T-119)
   const travelCache = useRef(new Map()).current;
   const muniCache = useRef(new Map()).current; // 지자체별 이동·대중교통 파일(섬 여행지는 여러 지자체 파일을 합쳐 쓴다)
   const [cfg, setCfgState] = useState(() => { try { return JSON.parse(localStorage.getItem(CFG_KEY) || "{}"); } catch { return {}; } });
@@ -340,6 +341,30 @@ export function useTripController(data, loader, opts = {}) {
     const g = genRef.current; if (!g) return;
     notify(g.text, null, g.over > 0 ? { label: "보기", aria: `날짜에 들지 못한 장소 ${g.over}곳 보기`, run: () => { clearNotice(); emit("onShowOverflow"); } } : null);
   };
+  /**
+   * 모든 여행지의 추천을 한 번에 담는다(T-119: 여행지마다 장소 모드를 열어 "추천 모두 담기"를 누르던 것을 한 번으로). 여행지마다 장소 모드의 "추천"과 같은 계산
+   * (offerRecs와 같다: 1등급 + 도시 파일의 2등급, 하루 수용 × 그 여행지의 일수, 여행의 추천 기준)으로 아직 고르지 않은 곳을 모은다. 되돌리기 알림을 띄운다
+   */
+  const addAllRecs = async () => {
+    if (!can(roleRef.current, "edit")) { deny(); return; }
+    if (recBusy) return;
+    setRecBusy(true);
+    try {
+      const rowsOf = {};
+      for (const destId of planRef.current.trip.cities) { try { rowsOf[destId] = await loaderWithCache.tier2(destId); } catch { rowsOf[destId] = []; } }
+      const before = planRef.current, live = liveRef.current, picked = new Set(before.selection), ids = []; let dests = 0;
+      for (const destId of before.trip.cities) {
+        const c = cityById(destId); if (!c) continue;
+        const all = data.tier1.filter((p) => inDest(p, c)).concat(Array.isArray(rowsOf[destId]) ? rowsOf[destId] : []);
+        const dayN = live.recDays[destId] || live.nights[destId] || 1;
+        const fresh = recommendForDestination(all, { tastes: live.prof.tastes, dayCapacity: live.prof.dayCapacity, days: dayN, balance: before.trip.foreignBalance || "balance" }).map((r) => r.p.id).filter((id) => !picked.has(id));
+        if (fresh.length) { dests += 1; for (const id of fresh) { picked.add(id); ids.push(id); } }
+      }
+      if (!ids.length) { setNotice("모든 여행지의 추천을 이미 담았습니다."); return; }
+      setPlan((p) => addSelections(p, ids));
+      notify(`여행지 ${dests}곳의 추천 ${ids.length}곳을 담았습니다.${before.itinerary ? " 일정을 다시 만들면 날짜에 들어갑니다." : ""}`, () => { setPlan(before); clearNotice(); });
+    } finally { setRecBusy(false); }
+  };
   /** 일정 생성. onlyDate를 주면 그날만 다시 만들고 다른 날의 순서는 그대로 둔다 */
   async function runGenerate(onlyDate = null) {
     if (!can(roleRef.current, "edit")) { deny(); return; }
@@ -604,7 +629,7 @@ export function useTripController(data, loader, opts = {}) {
     setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest, offerRecs,
     moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,
     // 일정 생성
-    runGenerate, genNote, announceGen, reorderDay, applyEdit, // reorderDay: 2판 추가(T-078 9단계), applyEdit: 수정 뒤 걸린 날만 다시 계산(T-097)
+    runGenerate, genNote, announceGen, addAllRecs, recBusy, reorderDay, applyEdit, // reorderDay: 2판 추가(T-078 9단계), applyEdit: 수정 뒤 걸린 날만 다시 계산(T-097)
     // 설정·저장소·역할·제안
     setCfg, onCheck, onInit, onLoad, onSave, doSave, onDisconnect, onSetSubs, refreshProposals, propose, setProposalDraft, submitProposal, onDecide, onRestoreMine, onDropMine,
     conflictLoadLatest, conflictOverwrite, conflictDismiss,

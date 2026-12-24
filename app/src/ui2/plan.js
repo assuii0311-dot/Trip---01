@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { destName, inDest } from "../data/dest.js";
@@ -753,9 +753,9 @@ function FixedView({ t, pui, id, name, onBack }) {
 function MovePicker({ t, pui, id, from, onBack }) {
   const p = t.getPlace(id), name = placeTitle(p) || "장소";
   const home = p ? t.days.filter((d) => { const c = t.cityById(d.cityId); return c && inDest(p, c); }).map((d) => d.date) : [];
-  const propose = t.role === "sub";
+  const propose = t.role === "sub", hasIt = !!t.plan.itinerary; // 날마다 장소 수와 마지막 장소 뒤로 남는 시간을 적어 빈 날을 고르기 쉽게 한다(T-119)
   return html`<${MenuSheet} title=${from ? "다른 날로 옮기기" : "날짜로 옮기기"} sub=${name} label=${`${name} 날짜 고르기`} onClose=${pui.close} onBack=${onBack}>
     <p class="u2-small-note">${propose ? "날짜를 고르면 제안으로 보내집니다." : `${from ? "옮기면 보내는 날과 받는 날만 다시 계산합니다." : "옮기면 받는 날만 다시 계산합니다."} 같은 도시의 날이 아니면 이동이 길어질 수 있습니다.`}</p>
-    <div class="u2-daylist" role="group" aria-label="날짜">${t.days.map((d, i) => html`<${MenuRow} key=${d.date} label=${`${i + 1}일째 · ${longDate(d.date)}`} sub=${cityNameOf(t, d.cityId)} value=${d.date === from ? "지금 날" : home.includes(d.date) ? "같은 도시" : null} current=${d.date === from} disabled=${d.date === from || t.genBusy} onClick=${() => pui.actions.moveTo(id, d.date)} />`)}</div>
+    <div class="u2-daylist" role="group" aria-label="날짜">${t.days.map((d, i) => html`<${MenuRow} key=${d.date} label=${`${i + 1}일째 · ${longDate(d.date)}`} sub=${`${cityNameOf(t, d.cityId)}${hasIt ? ` · ${dayLoad(itinDayOf(t.plan, d.date), dayEndMin(d, t.plan.trip)).text}` : ""}`} value=${d.date === from ? "지금 날" : home.includes(d.date) ? "같은 도시" : null} current=${d.date === from} disabled=${d.date === from || t.genBusy} onClick=${() => pui.actions.moveTo(id, d.date)} />`)}</div>
   </${MenuSheet}>`;
 }

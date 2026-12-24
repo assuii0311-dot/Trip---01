@@ -770,6 +770,9 @@ a { color: #1E63D6; }
 .ui2 .u2-pm-why { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 1px; font-size: var(--fs-tag); line-height: 18px; }
 .ui2 .u2-pm-rs { color: var(--blue); font-weight: 600; }
 .ui2 .u2-pm-chk { display: inline-flex; align-items: center; gap: 3px; color: var(--warn); font-weight: 600; }
+/* 고른 곳의 일정 속 자리(T-119): "3일째", "날짜에 못 듦" */
+.ui2 .u2-pm-day { padding: 0 7px; border-radius: 8px; background: var(--sky-tint); color: var(--blue); font-weight: 700; }
+.ui2 .u2-pm-day.is-out { background: var(--warn-tint); color: var(--warn); }
 /* + / ✓ 원형 단추(누름 칸 44px, 보이는 원 34px. 시안 B2 .add) */
 .ui2 .u2-add { width: var(--tap); height: var(--tap); display: grid; place-items: center; color: var(--blue); }
 .ui2 .u2-add > i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.5px var(--blue); transition: background .2s, color .2s, box-shadow .2s; }
@@ -783,7 +786,8 @@ a { color: #1E63D6; }
 .ui2 .u2-pex-pick { margin-top: 10px; }
 .ui2 .u2-pex-ic { display: inline-grid; place-items: center; font-style: normal; }
 .ui2 .u2-pempty { margin-top: 8px; }
-.ui2 .u2-addall { margin-top: 12px; }
+.ui2 .u2-addrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ui2 .u2-addrow:empty { display: none; }
 /* 직접 추가 */
 .ui2 .u2-custom { margin-top: 16px; border-top: 1px solid var(--line); }
 .ui2 .u2-custom-hd { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; color: var(--blue); text-align: left; }

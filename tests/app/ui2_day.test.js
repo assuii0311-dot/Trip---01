@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -290,4 +290,23 @@ test("만든 뒤 요약: 고른 곳 가운데 날짜에 든 곳과 들지 못한
   assert.equal(genSummary({ days: [day([])] }).text, "날짜에 넣을 장소가 없습니다.");
   assert.equal(genSummary({ days: [day(["a"])], overflow: [{ id: "x", reason: "시간 부족" }, null] }).over, 1); // 이유가 붙은 모양도 센다
   assert.equal(genSummary(null), null);
+});
+
+test("날짜 고르기의 날별 정보: 장소 수와 마지막 장소 뒤로 남는 시간(T-119)", () => {
+  const day = { items: [{ kind: "place", id: "a", start: 540, end: 660 }, { kind: "meal", meal: "lunch", start: 750, end: 825 }, { kind: "place", id: "b", start: 900, end: 1060 }, { kind: "meal", meal: "dinner", start: 1170, end: 1260 }] };
+  assert.deepEqual(dayLoad(day, 22 * 60), { places: 2, end: 1060, free: 260, text: "2곳 · 4시간 20분 남음" }); // 끝은 마지막 장소의 끝(끼니 칸은 세지 않는다, D-084)
+  assert.equal(dayLoad(day, 18 * 60).text, "2곳 · 남는 시간 없음"); // 30분이 안 남으면 없다고 적는다
+  assert.equal(dayLoad(day, 17 * 60).free, 0);
+  assert.deepEqual(dayLoad({ items: [{ kind: "meal", meal: "lunch", start: 750, end: 825 }] }), { places: 0, end: null, free: null, text: "장소 없음" });
+  assert.equal(dayLoad(null).text, "장소 없음");
+});
+
+test("고른 곳의 일정 속 자리: N일째, 날짜에 못 듦, 일정에 아직 없음(T-119)", () => {
+  const it = { days: [{ date: "2027-05-01", items: [{ kind: "place", id: "a" }, { kind: "meal", meal: "lunch" }] }, { date: "2027-05-02", items: [{ kind: "place", id: "b" }] }], overflow: [{ id: "x", reason: "시간 부족" }, "y"] };
+  const m = placementMap(it, ["2027-05-01", "2027-05-02"]);
+  assert.deepEqual([...m], [["a", { day: 1 }], ["b", { day: 2 }], ["x", { over: true }], ["y", { over: true }]]);
+  assert.equal(placementText(m.get("b"), true, true), "2일째"); assert.equal(placementText(m.get("x"), true, true), "날짜에 못 듦");
+  assert.equal(placementText(m.get("new"), true, true), "일정에 아직 없음"); // 일정을 만든 뒤 고른 곳
+  assert.equal(placementText(m.get("b"), false, true), ""); assert.equal(placementText(undefined, true, false), ""); // 고르지 않은 곳, 일정이 없을 때는 적지 않는다
+  assert.equal(placementMap(null, []).size, 0);
 });
