@@ -129,7 +129,7 @@ test("ui2 order: 수정 뒤 알림 글에 들어온 곳, 옮겨진 곳, 빠진 �
 });
 
 test("ui2 order: 끼니 칸이 모자라 빠진 식당은 알림 글에 그 이유로 적는다(D-100)", () => {
-  assert.equal(outWhy("끼니 칸이 모자람"), "그날의 끼니 칸이 차서"); assert.equal(outWhy("영업시간에 맞는 자리 없음"), "영업시간에 맞는 자리가 없어"); assert.equal(outWhy("시간 부족"), "시간이 모자라"); assert.equal(outWhy(""), "시간이 모자라"); assert.equal(outWhy(undefined), "시간이 모자라");
+  assert.equal(outWhy("끼니 칸이 모자람"), "그날의 끼니 칸이 차서"); assert.equal(outWhy("해가 지기 전에 갈 자리 없음"), "해가 지기 전에 갈 자리가 없어"); assert.equal(outWhy("영업시간에 맞는 자리 없음"), "영업시간에 맞는 자리가 없어"); assert.equal(outWhy("시간 부족"), "시간이 모자라"); assert.equal(outWhy(""), "시간이 모자라"); assert.equal(outWhy(undefined), "시간이 모자라");
   const NAME = { R1: "보틴", R2: "카사 루시오", P1: "데보드 신전" }; const WHY = { R1: "끼니 칸이 모자람", R2: "끼니 칸이 모자람", P1: "시간 부족" };
   const o = { nameOf: (id) => NAME[id] || id, dayNo: (date) => Number(date.slice(-2)), whyOf: (id) => WHY[id] || "" };
   const none = { entered: [], moved: [], lost: [], landed: true };

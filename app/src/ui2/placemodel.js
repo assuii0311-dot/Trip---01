@@ -4,7 +4,7 @@
 // 출처 표기 두 줄(생성 설명 줄, 출처 줄)은 1판과 같은 문구와 링크다. DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_place.test.js
 import { placeName, altNames, isForeignLandmark, firstSentences } from "../data/places.js";
 import { gmapsCoord, gmapsPlace } from "../util/format.js";
-import { placeLocal, placeTitle, dist, FLAG_REASON } from "./daymodel.js";
+import { placeLocal, placeTitle, dist, FLAG_REASON, FLAG_REASON_DAYLIGHT, daylightText } from "./daymodel.js";
 import { openingOf, weekKo } from "../engines/hours.js";
 
 /** 원문이 이 글자 수보다 길면 두 줄로 접고 "원문 전체" 단추를 둔다. 추정: 폰 펼침 폭(약 280px)의 14px 글자 두 줄 */
@@ -70,9 +70,15 @@ const SRC_NAME = { wikivoyage: "Wikivoyage", osm: "OpenStreetMap" };
  * flag: 그 일정 항목의 영업시간 표시(no_hours, closed_or_short, closed_day). 정보가 없거나 flag가 있으면 check에 흙빛 확인 필요 이유를 둔다(1판: "정보 없음 · 확인 필요").
  * date: 요약의 기준 날짜("YYYY-MM-DD". hoursDate). 그날부터 7일의 요일을 계산한다. 없거나 글을 읽지 못하면 요약이 없다(ko가 "").
  * soft(D-113): check가 손볼 것이 아닌 알림(영업시간 정보가 없거나 일정 시각에 반영하지 못함)이면 참. 화면은 흙빛 "확인 필요" 대신 옅은 글로 보인다.
- * 돌려주는 값: {none, text, src, long, check, soft, ko, note}. ko: "월 휴무 · 화~일 10:00~20:00", note: "6월 기준", "계절에 따라 다름"
+ * daylight: 그 일정 항목이 해가 떠 있는 동안을 영업시간처럼 쓴 곳인가(D-114). 참이면 값에 sun("08:34~17:51")이 붙는다.
+ * 돌려주는 값: {none, text, src, long, check, soft, ko, note, sun?}. ko: "월 휴무 · 화~일 10:00~20:00", note: "6월 기준", "계절에 따라 다름"
  */
-export function hoursView(p, flag = null, date = null) {
+export function hoursView(p, flag = null, date = null, daylight = false) {
+  const v = hoursBase(p, flag, date);
+  // 해가 떠 있는 동안을 영업시간처럼 쓴 곳(일정 항목의 daylight. 영업시간 참고값이 없는 자연·해변, D-114): 표시 글을 해에 관한 글로 바꾸고 그 시간(sun, 계산값)을 함께 준다
+  return daylight ? { ...v, check: FLAG_REASON_DAYLIGHT[flag] || "", soft: false, sun: daylightText(p, date) } : v;
+}
+function hoursBase(p, flag, date) {
   const hrs = p && typeof p.hrs === "string" ? p.hrs.trim() : "";
   if (!hrs) return { none: true, text: "", src: "", long: false, check: flag === "closed_or_short" ? FLAG_REASON.closed_or_short : "정보 없음", soft: flag !== "closed_or_short", ko: "", note: "" };
   // 원문은 있지만 일정 엔진이 그날의 시각을 읽지 못한 경우(매표소·공연 시간만 적은 글, 시각 하나만 적은 글, 요일만 적은 글)는 no_hours가 붙는다

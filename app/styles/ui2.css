@@ -668,6 +668,8 @@ a { color: #1E63D6; }
 .ui2 .u2-small-x { flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center; border-radius: 50%; color: var(--ink-2); }
 .ui2 .u2-small-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .ui2 .u2-small-note { margin: 6px 0; font-size: var(--fs-tag); line-height: 1.55; color: var(--ink-2); }
+.ui2 .u2-holiday { display: flex; align-items: flex-start; gap: 5px; margin: 8px 0 0; color: var(--warn); }
+.ui2 .u2-holiday .u2-ic { flex: none; margin-top: 3px; }
 .ui2 .u2-confirm-q { font-size: var(--fs-body); line-height: var(--lh-body); margin: 4px 0 8px; }
 .ui2 .u2-confirm .u2-small-title { margin-bottom: 6px; }
 .ui2 .u2-confirm-row { display: flex; gap: 8px; margin-top: 12px; }

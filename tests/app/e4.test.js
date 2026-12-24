@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM, REASON_HOURS } from "../../app/src/engines/e4.js";
+import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM, REASON_HOURS, hoursFor, isOutdoor, DAYLIGHT_CATS } from "../../app/src/engines/e4.js";
 import { cityLeg } from "../../app/src/engines/e3.js";
 import { applyStay } from "../../app/src/data/places.js";
 
@@ -1158,3 +1158,26 @@ test("generate: 출발 기준 마감은 하루 마감보다 늦어지지 않고,
   const empty = gen([{ edge: "arrive", arriveAt: "23:59" }, {}]); assert.deepEqual(empty.days[0].items, []); assert.equal(placeIds(empty.days[1]).length, 4);
 });
 
+
+test("해가 떠 있는 동안: 영업시간 참고값이 없는 자연·해변은 해 뜨는 시각~지는 시각을 영업시간처럼 쓴다(D-114)", () => {
+  assert.deepEqual(DAYLIGHT_CATS, ["nature", "beach"]);
+  const view = mk("view", 40.4070, -3.7250, "nature"), beach = mk("beach", 28.1403, -15.4370, "beach"), park = mk("park", 40.4150, -3.6840, "park"), open24 = mk("cliff", 40.41, -3.72, "nature", "24/7");
+  assert.equal(isOutdoor(view), true); assert.equal(isOutdoor(beach), true); assert.equal(isOutdoor(park), false); assert.equal(isOutdoor(null), false);
+  // 마드리드의 동지: 08:34~17:51(tests/app/sun.test.js). 날짜가 없으면 쓰지 않는다
+  assert.deepEqual(hoursFor(view, "2027-12-21"), { windows: [[514, 1071]], daylight: true }); assert.equal(hoursFor(view, null), null);
+  assert.equal(hoursFor(park, "2027-12-21"), null); // 다른 범주에는 쓰지 않는다
+  assert.deepEqual(hoursFor(open24, "2027-12-21").windows, [[0, 1440]]); assert.equal(hoursFor(open24, "2027-12-21").daylight, undefined); // 영업시간 글이 있으면 그 글을 따른다
+  const day = (start, opt = {}) => placeDay({ start, end: "22:00", date: "2027-12-21", places: [{ p: view, dwell: 60, ...opt }], origin: { lat: view.lat, lon: view.lon, name: "o" }, travel, meals: [] });
+  // 해가 떠 있는 동안 온전히 들면 표시 없이 놓이고 daylight가 붙는다(영업시간 정보 없음 표시는 붙지 않는다)
+  const ok = day("10:00"); assert.deepEqual(ok.items.filter((i) => i.kind === "place").map((i) => [i.id, i.start, i.flag, i.daylight]), [["view", 600, null, true]]);
+  // 해 뜨기 전에 닿으면 해가 뜰 때까지 기다린다
+  assert.equal(day("08:00").items.find((i) => i.kind === "place").start, 514);
+  // 머무는 동안 해가 지면 표시를 붙인다(17:20 시작, 17:51에 해가 진다)
+  assert.equal(day("17:20").items.find((i) => i.kind === "place").flag, "closed_or_short");
+  // 해가 진 뒤에 닿는 자동 배정 장소는 놓지 않는다(D-110의 규칙). 사용자가 그날에 둔 곳은 표시와 함께 놓는다
+  const late = day("18:30"); assert.deepEqual(late.items.filter((i) => i.kind === "place"), []); assert.deepEqual(late.overflow, ["view"]); assert.deepEqual(late.afterHours, ["view"]);
+  const kept = day("18:30", { keep: true }).items.find((i) => i.kind === "place"); assert.equal(kept.flag, "closed_then"); assert.equal(kept.daylight, true);
+  // 공원처럼 해를 쓰지 않는 곳은 전과 같다: 밤에도 놓이고 영업시간 정보 없음 표시
+  const pk = placeDay({ start: "18:30", end: "22:00", date: "2027-12-21", places: [{ p: park, dwell: 60 }], origin: { lat: park.lat, lon: park.lon, name: "o" }, travel, meals: [] }).items.find((i) => i.kind === "place");
+  assert.equal(pk.flag, "no_hours"); assert.equal(pk.daylight, undefined);
+});

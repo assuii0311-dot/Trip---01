@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -309,4 +309,19 @@ test("고른 곳의 일정 속 자리: N일째, 날짜에 못 듦, 일정에 아
   assert.equal(placementText(m.get("new"), true, true), "일정에 아직 없음"); // 일정을 만든 뒤 고른 곳
   assert.equal(placementText(m.get("b"), false, true), ""); assert.equal(placementText(undefined, true, false), ""); // 고르지 않은 곳, 일정이 없을 때는 적지 않는다
   assert.equal(placementMap(null, []).size, 0);
+});
+
+test("해가 떠 있는 동안을 쓴 곳의 표시 글과 못 든 이유(D-114)", () => {
+  const view = { id: "v", lat: 40.4070, lon: -3.7250, cat: ["nature"], ver: true }, mus = { id: "m", lat: 40.41, lon: -3.69, cat: ["museum"], hrs: "10:00-18:00", ver: true };
+  assert.equal(flagReason({ kind: "place", flag: "closed_or_short", daylight: true }), "해가 진 뒤까지 이어짐"); assert.equal(flagReason({ kind: "place", flag: "closed_then", daylight: true }), "해가 떠 있지 않은 시간");
+  assert.equal(flagReason({ kind: "place", flag: "closed_or_short" }), FLAG_REASON.closed_or_short); assert.equal(flagReason({ kind: "place", flag: null, daylight: true }), "");
+  assert.equal(flagReason({ kind: "place", flag: "closed_day", daylight: true }), FLAG_REASON.closed_day); assert.deepEqual(Object.keys(FLAG_REASON_DAYLIGHT), ["closed_or_short", "closed_then"]);
+  assert.deepEqual(checkReasons({ kind: "place", flag: "closed_or_short", daylight: true }, view), ["해가 진 뒤까지 이어짐"]);
+  assert.deepEqual(checkReasons({ kind: "place", flag: null, daylight: true }, view), []); assert.deepEqual(softReasons({ kind: "place", flag: null, daylight: true }), []);
+  // 못 든 이유: 엔진의 "영업시간에 맞는 자리 없음"을 영업시간 글이 없는 자연·해변에는 해에 관한 글로 보인다. 다른 이유와 다른 곳은 그대로
+  assert.equal(reasonKo("영업시간에 맞는 자리 없음", view), REASON_DARK); assert.equal(REASON_DARK, "해가 지기 전에 갈 자리 없음");
+  assert.equal(reasonKo("영업시간에 맞는 자리 없음", mus), "영업시간에 맞는 자리 없음"); assert.equal(reasonKo("시간 부족", view), "시간 부족");
+  assert.equal(reasonKo("영업시간에 맞는 자리 없음", { ...view, hrs: "09:00-14:00" }), "영업시간에 맞는 자리 없음"); // 영업시간 글이 있는 자연은 그 글을 따른 것이다
+  assert.equal(reasonKo(undefined, view), ""); assert.equal(reasonKo("영업시간에 맞는 자리 없음", null), "영업시간에 맞는 자리 없음");
+  assert.equal(daylightText(view, "2027-12-21"), "08:34~17:51"); assert.equal(daylightText(view, null), ""); assert.equal(daylightText(null, "2027-12-21"), "");
 });

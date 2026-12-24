@@ -1,9 +1,10 @@
 // 2판 일정 모드에 보일 값을 만드는 순수 함수(T-078 3단계, docs/03-screen-flow.md 2판 "일정 모드", docs/04-design-rules.md 2판 5절·9절).
 // 하루 타임라인의 구간(블록, 이동 막대, 빈 시간, 식사)과 높이 배치, 확인 필요 이유, 날·도시의 대표 장소 이름, 비용 막대, 도시 사이 이동 카드 값.
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_day.test.js
-import { toHHMM, toMin, EDGE_BUFFER_MIN } from "../engines/e4.js";
+import { toHHMM, toMin, EDGE_BUFFER_MIN, REASON_HOURS, isOutdoor } from "../engines/e4.js";
 import { modeKo, perDayKo, gmapsTransitCities } from "../engines/e3.js";
-import { timeKo } from "../engines/hours.js";
+import { timeKo, openingOf } from "../engines/hours.js";
+import { sunTimes } from "../engines/sun.js";
 import { fmtDistance, fmtMinutes } from "../util/format.js";
 import { sortByProminence, placeName, norecShort } from "../data/places.js";
 import { needsCheck, shortName } from "./mapmodel.js";
@@ -29,6 +30,20 @@ export const eurRange = (a, b) => (Math.round(a) === Math.round(b) ? eur(a) : `$
  * closed_then은 놓인 시각에 참고 영업시간이 닫혀 있을 때다: 예약 시각을 정한 곳(D-109)과 사용자가 그날에 둔 곳(D-110)에만 붙는다(자동 배정 장소는 그런 자리에 놓이지 않는다)
  */
 export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_short: "마감을 넘길 수 있음", closed_then: "그 시간에는 닫혀 있음", closed_day: "쉬는 날일 수 있음" };
+/**
+ * 해가 떠 있는 동안을 영업시간처럼 쓴 곳(일정 항목의 daylight, E4 4절 6항·D-114)의 표시 글: 영업시간 참고값이 없는 자연·해변.
+ * closed_or_short는 머무는 동안 해가 지고, closed_then은 놓인 시각에 해가 떠 있지 않다(사용자가 그날에 둔 곳과 예약 시각을 정한 곳에만 붙는다)
+ */
+export const FLAG_REASON_DAYLIGHT = { closed_or_short: "해가 진 뒤까지 이어짐", closed_then: "해가 떠 있지 않은 시간" };
+/** 일정 항목의 영업시간 표시 글(daylight 항목은 해에 관한 글로) */
+export const flagReason = (item) => (item && item.flag ? (item.daylight && FLAG_REASON_DAYLIGHT[item.flag]) || FLAG_REASON[item.flag] || "영업시간 확인 필요" : "");
+/** 초과분의 이유 "영업시간에 맞는 자리 없음"을 해가 떠 있는 동안을 쓰는 곳(영업시간 글의 시간대를 읽지 못한 자연·해변)에는 이 글로 보인다(D-114) */
+export const REASON_DARK = "해가 지기 전에 갈 자리 없음";
+const usesDaylight = (p) => { if (!isOutdoor(p)) return false; const o = openingOf(p); return !(o && Array.isArray(o.rules) && o.rules.some((r) => r && (r.windows || r.closed))); };
+/** 날짜에 들지 못한 이유의 화면 글. reason: 일정의 overflow[].reason, place: 장소 레코드 */
+export const reasonKo = (reason, place) => (reason === REASON_HOURS && usesDaylight(place) ? REASON_DARK : reason || "");
+/** 해가 떠 있는 시간의 글 "08:34~17:51"(그 장소의 좌표와 날짜. 계산값). 구할 수 없으면 빈 글 */
+export function daylightText(place, date) { const s = place && date ? sunTimes(place.lat, place.lon, date) : null; return s ? `${toHHMM(s.rise)}~${toHHMM(s.set)}` : ""; }
 /** 예약 시각을 정한 곳의 확인 필요 이유(E4 4절 2·7항, D-109): 예약 시각보다 늦게 시작(lateMin분), 끝이 하루 마감을 넘김(overMin분). 없으면 빈 목록 */
 export function fixedReasons(item) {
   const out = [];
@@ -47,7 +62,7 @@ export function checkReasons(item, place) {
   if (!needsCheck(item, place)) return [];
   const out = [];
   if (norecShort(place)) out.push(norecShort(place)); // 추천 제외 표의 장소(D-090): 직접 담아 일정에 든 곳에 먼저 알린다
-  if (item && item.flag && item.flag !== "no_hours") out.push(FLAG_REASON[item.flag] || "영업시간 확인 필요");
+  if (item && item.flag && item.flag !== "no_hours") out.push(flagReason(item));
   out.push(...fixedReasons(item));
   if (place && place.ver === false) out.push("검증되지 않은 장소");
   return out;

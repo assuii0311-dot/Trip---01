@@ -207,3 +207,11 @@ test("펼친 블록의 이름 줄: 블록에서 잘렸으면 온전한 이름과
   assert.equal(unfoldNames(sv, true).name, sv.title); assert.equal(unfoldNames(sv, true).loc, sv.alt); assert.equal(unfoldNames(sv, true).alt, "");
   assert.equal(unfoldNames(sv, false).alt, [sv.title, sv.alt].filter(Boolean).join(" / "));
 });
+
+test("ui2 place: 해가 떠 있는 동안을 쓴 곳의 영업시간 줄(D-114)", () => {
+  const view = { id: "v", lat: 40.4070, lon: -3.7250, cat: ["nature"] };
+  const fit = hoursView(view, null, "2027-12-21", true);
+  assert.equal(fit.none, true); assert.equal(fit.check, ""); assert.equal(fit.soft, false); assert.equal(fit.sun, "08:34~17:51"); // 온전히 들면 표시 없이 해가 떠 있는 시간만
+  assert.equal(hoursView(view, "closed_or_short", "2027-12-21", true).check, "해가 진 뒤까지 이어짐"); assert.equal(hoursView(view, "closed_then", "2027-12-21", true).check, "해가 떠 있지 않은 시간");
+  assert.equal(hoursView(view, null, "2027-12-21").sun, undefined); assert.equal(hoursView(view, null, "2027-12-21").check, "정보 없음"); // 일정 항목이 해를 쓰지 않았으면 전과 같다
+});
