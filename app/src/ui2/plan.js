@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, hhmmEnd, dur, dist, checkReasons, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { destName, inDest } from "../data/dest.js";
@@ -52,18 +52,18 @@ export function usePlanUi(t, deps) {
   const editOnly = () => { if (T().canEdit) return true; T().deny(); return false; };
   const actions = {
     /** 처음 만들기(1판 "일정 생성") */
-    generate: () => T().runGenerate(),
+    generate: async () => { await T().runGenerate(); T().announceGen(); },
     /** 개요로 가서 "날짜에 들지 못한 장소"를 펼쳐 보인다(빈 날의 안내, 개요 머리의 칩. T-119) */
     showOverflow: () => { setOverFocus((n) => n + 1); dRef.current.go({ mode: "plan", day: null, place: null }); },
     /** 그 여행지의 장소 고르기로 간다(빈 날의 안내, T-119) */
     toPlaces: (cityId) => dRef.current.go({ mode: "places", day: null, place: null, city: cityId || null }),
     /** 고른 장소가 바뀐 뒤 다시 만들기(1판 일정표의 "일정 다시 만들기") */
-    regenDrift: () => T().withUndoAsync("일정을 다시 만들었습니다.", () => T().runGenerate()),
+    regenDrift: () => T().withUndoAsync(() => `일정을 다시 만들었습니다. ${T().genNote()}`.trim(), () => T().runGenerate()),
     /** 전체 다시 만들기(1판 "전체 재생성") */
     regenAll: async () => {
       close(); if (!editOnly()) return;
       const ok = await dRef.current.ask({ title: "전체 다시 만들기", text: "모든 날의 일정을 다시 만들까요? 잠근 장소와 날짜를 직접 정한 장소는 그 날에 둡니다.", ok: "다시 만들기" });
-      if (ok) await T().withUndoAsync("일정을 다시 만들었습니다.", () => T().runGenerate());
+      if (ok) await T().withUndoAsync(() => `일정을 다시 만들었습니다. ${T().genNote()}`.trim(), () => T().runGenerate());
     },
     /** 이 날 다시 만들기(1판 "이 날 재생성"): 다른 날의 순서는 그대로 둔다 */
     regenDay: async (date) => {
@@ -165,12 +165,17 @@ export function Overview({ t, runs, rows, cityName, pickDay, openPlace, pui, sid
   const checks = it ? itineraryChecks(it, t.getPlace) : [];
   const first = checks[0], firstDay = first ? t.days.findIndex((d) => d.date === first.date) + 1 : 0;
   const nChecks = new Set(checks.map((c) => c.id)).size;
+  const nSoft = it ? itinerarySoft(it) : 0, sum = genSummary(it); // 옅은 줄: 날짜에 들지 못한 곳(누르면 아래 목록을 펼친다), 영업시간 정보가 없는 곳(T-119, D-113)
   const chip = nChecks > 0 && firstDay > 0 && html`<button type="button" class="u2-chk" aria-label=${`확인 필요 ${nChecks}곳. 첫 장소 보기: ${firstDay}일째 ${placeTitle(t.getPlace(first.id))}`} onClick=${() => openPlace(firstDay, first.id)}>
     <span><${Icon} name="alert" size=${15} />확인 필요 ${nChecks}</span></button>`;
   const picksIn = (cityId) => { const c = t.cityById(cityId); return c ? plan.selection.filter((id) => inDest(t.getPlace(id), c)) : []; };
   return html`<${StoryHead} eyebrow="여행 이야기 차례" title=${periodTitle(trip.start, trip.end)} sub=${tripSubline({ start: trip.start, end: trip.end, people: trip.people, cityCount: (trip.cities || []).length })} aside=${chip || null} />
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${null} onSelect=${pickDay} flash=${null} />`}
     ${it && html`<${DriftLine} t=${t} pui=${pui} />`}
+    ${it && sum && (sum.over > 0 || nSoft > 0) && html`<p class="u2-ovnotes">
+      ${sum.over > 0 && html`<button type="button" class="u2-ovjump" onClick=${pui.actions.showOverflow}>날짜에 들지 못한 장소 ${sum.over}곳<${Icon} name="chevDown" size=${14} /></button>`}
+      ${nSoft > 0 && html`<span class="u2-ovsoft"><${Icon} name="info" size=${14} />영업시간 정보 없음 ${nSoft}곳 · 가기 전에 확인하세요</span>`}
+    </p>`}
     <ul class=${"u2-cities" + (intro ? " is-intro" : "")} aria-label="도시 차례">
       ${rows.map((r, i) => { const c = t.cityById(r.cityId), loc = localName(c), range = dayRangeText(r.first, r.last), nt = r.count ? nightsText(r.nights) : "날짜 없음";
         // 둘째 줄: 데이터에 날 제목이 없으므로 그 도시 날들의 대표 장소 이름을 잇는다(일정이 없으면 그 도시에서 고른 장소)
@@ -581,7 +586,8 @@ function Block({ t, g, i, open, onToggle, onLift, onMenu, onDrag = null, busy, m
   }, [open, g.h]);
   const name = p ? placeTitle(p) : "장소 정보를 읽는 중";
   const loc = p ? placeLocal(p) : "";
-  const reasons = checkReasons(item, p), meta = metaBits(t.plan, g.id, item);
+  // 영업시간 정보가 없는 곳은 흙빛 "확인 필요" 줄이 아니라 표시 줄에 옅게 둔다(D-113)
+  const reasons = checkReasons(item, p), meta = [...metaBits(t.plan, g.id, item), ...softReasons(item).map((x) => ({ icon: "info", text: x, soft: true }))];
   const avail = g.h - 4 - (reasons.length ? 22 : 0) - (meta.length ? 20 : 0);
   const size = avail < 60 ? "is-sm" : avail < 96 ? "is-md" : "is-lg";
   const press = useBlockPress(onMenu && (() => !busy && onMenu()), onDrag && !busy ? onDrag : null);
@@ -595,7 +601,7 @@ function Block({ t, g, i, open, onToggle, onLift, onMenu, onDrag = null, busy, m
       <span class="u2-tb-t"><b>${hhmm(g.t0)}</b><small>${dur(g.t1 - g.t0)}</small></span>
       ${loc && html`<span class="u2-tb-loc u2-loc" lang="es">${loc}</span>`}
       ${reasons.length > 0 && html`<span class="u2-tb-chk"><${Icon} name="alert" size=${14} /><span>확인 필요 · ${reasons.join(", ")}</span></span>`}
-      ${meta.length > 0 && html`<span class="u2-tb-meta">${meta.map((m) => html`<span><${Icon} name=${m.icon} size=${14} />${m.text}</span>`)}</span>`}
+      ${meta.length > 0 && html`<span class="u2-tb-meta">${meta.map((m) => html`<span class=${m.soft ? "is-soft" : null}><${Icon} name=${m.icon} size=${14} />${m.text}</span>`)}</span>`}
     </button>
     ${onMenu && html`<button type="button" class="u2-tb-more" aria-haspopup="dialog" aria-label=${`${name} 메뉴: 머무는 시간, ${menuOrder ? "앞으로·뒤로, " : ""}다른 날로 옮기기, 빼기`} disabled=${busy} onClick=${onMenu}><${Icon} name="more" size=${20} /></button>`}
   </div>`;

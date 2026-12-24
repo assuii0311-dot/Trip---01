@@ -39,15 +39,38 @@ export function fixedReasons(item) {
 /** 끼니가 된 식당(E4 4절 2·6항, D-100)의 블록 표시 글: 일정 항목의 meal이 "lunch"면 "점심 식사", "dinner"면 "저녁 식사". 끼니 칸(kind가 "meal")과 다른 장소는 빈 문자열 */
 export const MEAL_MARK = { lunch: "점심 식사", dinner: "저녁 식사" };
 export const mealMark = (item) => (item && item.kind === "place" && MEAL_MARK[item.meal]) || "";
-/** 확인 필요 이유 목록(없으면 빈 목록). item: 일정 항목, place: 장소 레코드 */
+/**
+ * 확인 필요 이유 목록(없으면 빈 목록). item: 일정 항목, place: 장소 레코드.
+ * 손볼 것만 담는다(D-113): 영업시간 정보가 없는 것(no_hours)은 사용자가 고칠 수 없는 알림이라 여기서 빼고 softReasons로 따로 옅게 보인다
+ */
 export function checkReasons(item, place) {
   if (!needsCheck(item, place)) return [];
   const out = [];
   if (norecShort(place)) out.push(norecShort(place)); // 추천 제외 표의 장소(D-090): 직접 담아 일정에 든 곳에 먼저 알린다
-  if (item && item.flag) out.push(FLAG_REASON[item.flag] || "영업시간 확인 필요");
+  if (item && item.flag && item.flag !== "no_hours") out.push(FLAG_REASON[item.flag] || "영업시간 확인 필요");
   out.push(...fixedReasons(item));
   if (place && place.ver === false) out.push("검증되지 않은 장소");
   return out;
+}
+/** 옅게 보이는 알림(D-113): 영업시간 정보가 없어 일정 시각에 반영하지 못한 곳. 확인 필요 수에 세지 않는다. 없으면 빈 목록 */
+export const softReasons = (item) => (item && item.kind === "place" && item.flag === "no_hours" ? [FLAG_REASON.no_hours] : []);
+/** 일정에서 영업시간 정보가 없는 곳의 수(D-113, 개요의 옅은 줄) */
+export function itinerarySoft(itinerary) {
+  const ids = new Set();
+  for (const d of (itinerary && itinerary.days) || []) for (const it of d.items || []) if (softReasons(it).length) ids.add(it.id);
+  return ids.size;
+}
+/**
+ * 일정을 만든 뒤의 요약(T-119): 고른 곳 가운데 날짜에 든 곳과 들지 못한 곳의 수, 알림 글.
+ * 돌려주는 값: {placed, over, text}. 일정이 없으면 null
+ */
+export function genSummary(itinerary) {
+  if (!itinerary) return null;
+  const ids = new Set();
+  for (const d of itinerary.days || []) for (const it of d.items || []) if (it && it.kind === "place" && it.id) ids.add(it.id);
+  const over = new Set((itinerary.overflow || []).map((o) => (o && typeof o === "object" ? o.id : o)).filter(Boolean)).size, placed = ids.size, all = placed + over;
+  const text = !all ? "날짜에 넣을 장소가 없습니다." : !over ? `고른 ${all}곳을 모두 날짜에 넣었습니다.` : `고른 ${all}곳 가운데 ${placed}곳을 날짜에 넣었습니다. ${over}곳은 들지 못했습니다.`;
+  return { placed, over, text };
 }
 /**
  * 일정 전체의 확인 필요 장소(날짜 순, 그날 순서). itinerary: 일정 생성 결과, getPlace(id).

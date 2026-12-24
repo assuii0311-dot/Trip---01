@@ -175,3 +175,17 @@ test("intercityLeg: 비행기가 가장 짧아도 하루 1회 이상의 직통 �
   assert.equal(mk(224, 5, 160).mode, "car"); // 차량 160분이 가장 짧다(비행기 164분, 기차 224분)
   assert.equal(mk(215, 5, 160).mode, "car"); // 기차 215분이 차량 + 60분 안이어도 차량 그대로다. 기차 우선은 비행기가 가장 짧을 때만 본다
 });
+
+test("대중교통 추정: 가까운 정류장은 지점마다 한 번만 찾고, 모두 훑은 결과와 같다(T-119)", () => {
+  // 반경(400m) 안팎과 위도 걸러내기의 경계에 걸친 정류장: 같은 자리, 300m 북, 395m 북, 405m 북, 300m 동, 1km 남
+  const lat0 = 40.4168, lon0 = -3.7038, dLat = (m) => m / 111320, dLon = (m) => m / (111320 * Math.cos(lat0 * Math.PI / 180));
+  const stops = [[lat0, lon0, "가"], [lat0 + dLat(300), lon0, "나"], [lat0 + dLat(395), lon0, "다"], [lat0 + dLat(405), lon0, "라"], [lat0, lon0 + dLon(300), "마"], [lat0 - dLat(1000), lon0, "바"]];
+  const tidx = makeTransitIndex({ stops, routes: [{ id: "L", name: "1", type: 1, seq: [[0, 1, 2, 3, 4, 5]] }] });
+  const p = { lat: lat0, lon: lon0 };
+  const got = tidx.near(p);
+  assert.deepEqual(got.map(([i]) => i), [0, 1, 2, 4]); // 반경 안의 정류장만, 정류장 번호 순
+  for (const [i, d] of got) assert.ok(d <= PARAMS.stopRadiusM && Math.abs(d - [0, 300, 395, 405, 300, 1000][i]) < 3);
+  assert.equal(tidx.near({ lat: lat0, lon: lon0 }), got); // 같은 지점은 다시 계산하지 않는다
+  assert.deepEqual(tidx.near({ lat: lat0 - dLat(1000), lon: lon0 }).map(([i]) => i), [5]);
+  assert.deepEqual(tidx.near({ lat: lat0 + 1, lon: lon0 }), []);
+});

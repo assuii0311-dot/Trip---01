@@ -138,7 +138,8 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
       ${showHours && html`<div class="u2-pb-fact">
         <dt><span>영업시간</span>${!hv.none && html`<${Tag} kind="ref" />`}${hv.src && html`<small>${hv.src} 원문</small>`}</dt>
         <dd>${hv.none ? html`<span class="u2-pb-val is-none">정보 없음</span>` : html`${hv.ko && html`<span class="u2-pb-val u2-pb-hrs">${hv.ko}${hv.note && html`<small> · ${hv.note}</small>`}</span>`}<${OrigText} text=${hv.text} long=${hv.long} label="영업시간" />`}
-          ${hv.check && html`<span class="u2-pb-flag"><${Tag} kind="check">${hv.none ? "확인 필요" : `확인 필요 · ${hv.check}`}</${Tag}></span>`}</dd></div>`}
+          ${hv.check && !hv.soft && html`<span class="u2-pb-flag"><${Tag} kind="check">${hv.none ? "확인 필요" : `확인 필요 · ${hv.check}`}</${Tag}></span>`}
+          ${hv.check && hv.soft && html`<span class="u2-pb-flag is-soft">${hv.none ? "가기 전에 영업시간을 확인하세요." : `${hv.check}. 가기 전에 확인하세요.`}</span>`}</dd></div>`}
       ${showPrice && html`<div class="u2-pb-fact">
         <dt><span>입장료·가격</span>${!pv.none && html`<${Tag} kind="ref" />`}${pv.src && html`<small>${pv.src}</small>`}</dt>
         <dd>${pv.none ? html`<span class="u2-pb-val is-none">정보 없음</span>`

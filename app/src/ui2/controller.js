@@ -24,7 +24,7 @@ import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews } from "../util/destinations.js";
 import { itineraryDaysDrift, itineraryZoneDrift } from "./staymodel.js";
 import { reorderPinned, mergeDay } from "./ordermodel.js";
-import { dayEdge } from "./daymodel.js";
+import { dayEdge, genSummary } from "./daymodel.js";
 import { josa, offersRecs, offerText, offerDoneText } from "./tripmodel.js";
 
 // 1판 app.js에서 복사(T-078): 기기 저장 키와 상수. 1판과 같은 키를 써서 두 판이 같은 여행·설정을 본다
@@ -331,10 +331,19 @@ export function useTripController(data, loader, opts = {}) {
     };
     notify(offerText(n0.text, ids.length), n0.undo, { label: "담기", aria: `${name} 추천 ${ids.length}곳 담기`, run });
   };
+  // 마지막으로 전체를 만든 결과의 요약(T-119, daymodel.genSummary). 만들기를 시작하면 비우고, 끝나면 채운다(그날만 다시 만들 때와 실패했을 때는 비어 있다)
+  const genRef = useRef(null);
+  /** 방금 만든 일정의 요약 글("고른 90곳 가운데 84곳을 날짜에 넣었습니다. 6곳은 들지 못했습니다."). 없으면 빈 글 */
+  const genNote = () => (genRef.current ? genRef.current.text : "");
+  /** 만든 뒤 요약 알림(처음 만들 때. 다시 만들 때는 "되돌리기" 알림에 genNote를 붙인다). 들지 못한 곳이 있으면 "보기"로 개요의 그 목록을 펼친다(opts.onShowOverflow) */
+  const announceGen = () => {
+    const g = genRef.current; if (!g) return;
+    notify(g.text, null, g.over > 0 ? { label: "보기", aria: `날짜에 들지 못한 장소 ${g.over}곳 보기`, run: () => { clearNotice(); emit("onShowOverflow"); } } : null);
+  };
   /** 일정 생성. onlyDate를 주면 그날만 다시 만들고 다른 날의 순서는 그대로 둔다 */
   async function runGenerate(onlyDate = null) {
     if (!can(roleRef.current, "edit")) { deny(); return; }
-    setGenBusy(true);
+    setGenBusy(true); genRef.current = null;
     try {
       const plan0 = planRef.current; const days0 = buildDays(plan0);
       const legs = await withMoves(days0); // 이동일의 이동 블록(E4 4절 3항, D-096)
@@ -353,6 +362,7 @@ export function useTripController(data, loader, opts = {}) {
       const r = generate({ days: days0, placesByCity: byCity, assigned, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00", scoreOf });
       r.days.forEach((d) => { if (legs[d.date]) d.intercity = legs[d.date]; }); // 도시 사이 이동 카드
       setPlan((pl) => ({ ...pl, itinerary: { ...r, generated: new Date().toISOString() } }));
+      if (!onlyDate) genRef.current = genSummary(r);
       emit("onGenerated", { onlyDate }); // 1판: 일정표 탭으로 갔다
     } catch (e) {
       // 2판: 브라우저 알림창 대신 화면의 확인 시트(opts.onAlert)로 알린다. 없으면 알림 줄(T-078 8단계: 브라우저 창을 쓰지 않는다)
@@ -594,7 +604,7 @@ export function useTripController(data, loader, opts = {}) {
     setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest, offerRecs,
     moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,
     // 일정 생성
-    runGenerate, reorderDay, applyEdit, // reorderDay: 2판 추가(T-078 9단계), applyEdit: 수정 뒤 걸린 날만 다시 계산(T-097)
+    runGenerate, genNote, announceGen, reorderDay, applyEdit, // reorderDay: 2판 추가(T-078 9단계), applyEdit: 수정 뒤 걸린 날만 다시 계산(T-097)
     // 설정·저장소·역할·제안
     setCfg, onCheck, onInit, onLoad, onSave, doSave, onDisconnect, onSetSubs, refreshProposals, propose, setProposalDraft, submitProposal, onDecide, onRestoreMine, onDropMine,
     conflictLoadLatest, conflictOverwrite, conflictDismiss,

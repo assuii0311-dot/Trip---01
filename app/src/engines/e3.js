@@ -69,7 +69,11 @@ export function makeTransitIndex(file) {
   const stops = file.stops; // [lat, lon, name]
   const routesByStop = new Map();
   file.routes.forEach((r, ri) => { for (const seq of r.seq) seq.forEach((s, pos) => { if (!routesByStop.has(s)) routesByStop.set(s, []); routesByStop.get(s).push([ri, pos, seq]); }); });
-  const near = (p) => { const out = []; for (let i = 0; i < stops.length; i++) { const d = hav(p.lat, p.lon, stops[i][0], stops[i][1]); if (d <= PARAMS.stopRadiusM) out.push([i, d]); } return out; };
+  // 가까운 정류장은 지점마다 한 번만 찾는다(T-119). 전에는 구간을 계산할 때마다 두 끝점에서 정류장을 모두 훑었다(마드리드는 정류장 24,694개, 15일 일정에서 계산 시간의 대부분).
+  // 위도 차이가 반경보다 큰 정류장은 거리 계산 전에 거른다(위도 1도는 약 111km이므로 110km로 나눈 값은 반경보다 넉넉하다). 돌려주는 값은 전과 같다
+  const latLim = PARAMS.stopRadiusM / 110000, nearMemo = new Map();
+  const scan = (p) => { const out = []; for (let i = 0; i < stops.length; i++) { if (Math.abs(stops[i][0] - p.lat) > latLim) continue; const d = hav(p.lat, p.lon, stops[i][0], stops[i][1]); if (d <= PARAMS.stopRadiusM) out.push([i, d]); } return out; };
+  const near = (p) => { const k = p.lat + "," + p.lon; let v = nearMemo.get(k); if (!v) { v = scan(p); nearMemo.set(k, v); } return v; };
   return { stops, routes: file.routes, fares: file.fares || [], near, routesByStop };
 }
 

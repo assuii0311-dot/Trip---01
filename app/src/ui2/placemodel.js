@@ -69,15 +69,16 @@ const SRC_NAME = { wikivoyage: "Wikivoyage", osm: "OpenStreetMap" };
  * 영업시간 줄. 원문을 그대로 작게 보이고, 일정 엔진이 읽은 요일별 시간을 한국어 한 줄로 그 위에 둔다(E4 4절 6항 "영업시간 읽기", D-099. hours.js weekKo).
  * flag: 그 일정 항목의 영업시간 표시(no_hours, closed_or_short, closed_day). 정보가 없거나 flag가 있으면 check에 흙빛 확인 필요 이유를 둔다(1판: "정보 없음 · 확인 필요").
  * date: 요약의 기준 날짜("YYYY-MM-DD". hoursDate). 그날부터 7일의 요일을 계산한다. 없거나 글을 읽지 못하면 요약이 없다(ko가 "").
- * 돌려주는 값: {none, text, src, long, check, ko, note}. ko: "월 휴무 · 화~일 10:00~20:00", note: "6월 기준", "계절에 따라 다름"
+ * soft(D-113): check가 손볼 것이 아닌 알림(영업시간 정보가 없거나 일정 시각에 반영하지 못함)이면 참. 화면은 흙빛 "확인 필요" 대신 옅은 글로 보인다.
+ * 돌려주는 값: {none, text, src, long, check, soft, ko, note}. ko: "월 휴무 · 화~일 10:00~20:00", note: "6월 기준", "계절에 따라 다름"
  */
 export function hoursView(p, flag = null, date = null) {
   const hrs = p && typeof p.hrs === "string" ? p.hrs.trim() : "";
-  if (!hrs) return { none: true, text: "", src: "", long: false, check: flag === "closed_or_short" ? FLAG_REASON.closed_or_short : "정보 없음", ko: "", note: "" };
+  if (!hrs) return { none: true, text: "", src: "", long: false, check: flag === "closed_or_short" ? FLAG_REASON.closed_or_short : "정보 없음", soft: flag !== "closed_or_short", ko: "", note: "" };
   // 원문은 있지만 일정 엔진이 그날의 시각을 읽지 못한 경우(매표소·공연 시간만 적은 글, 시각 하나만 적은 글, 요일만 적은 글)는 no_hours가 붙는다
   const check = FLAG_REASON[flag] && flag !== "no_hours" ? FLAG_REASON[flag] : flag === "no_hours" ? "일정 시각에 반영하지 못함" : flag ? "영업시간 확인 필요" : "";
   const wk = date ? weekKo(openingOf(p), date) : null;
-  return { none: false, text: hrs, src: SRC_NAME[p.hrs_src] || "", long: hrs.length > ORIG_LONG, check, ko: wk ? wk.text : "", note: wk ? wk.note : "" };
+  return { none: false, text: hrs, src: SRC_NAME[p.hrs_src] || "", long: hrs.length > ORIG_LONG, check, soft: flag === "no_hours", ko: wk ? wk.text : "", note: wk ? wk.note : "" };
 }
 /**
  * 영업시간 요약의 기준 날짜: 그 장소가 일정에 놓인 날, 없으면 여행 첫날, 그것도 없으면 오늘(today).

@@ -227,11 +227,12 @@ export function shortName(name) {
   return t || s;
 }
 /**
- * 확인 필요(문서 03 4절, D-021 ①⑤): 영업시간을 확인하지 못했거나 참고값과 맞지 않는 항목(일정 생성의 flag), 검증되지 않은 장소, 추천 제외 표의 장소(D-090),
+ * 확인 필요(문서 03 4절, D-021 ①⑤, D-113): 참고 영업시간과 맞지 않는 항목(일정 생성의 flag 가운데 no_hours를 뺀 것), 검증되지 않은 장소, 추천 제외 표의 장소(D-090),
  * 예약 시각을 정한 곳이 그 시각보다 늦게 시작하거나(lateMin) 끝이 하루 마감을 넘는 항목(overMin. E4 4절 2·7항, D-109)
  */
 export function needsCheck(item, place) {
-  return !!(item && (item.flag || item.lateMin > 0 || item.overMin > 0)) || !!(place && place.ver === false) || !!(place && place.norec);
+  // 영업시간 정보가 없는 것(no_hours)은 손볼 것이 아니어서 세지 않는다(D-113). 블록에 옅은 줄로 따로 보인다(daymodel.softReasons)
+  return !!(item && ((item.flag && item.flag !== "no_hours") || item.lateMin > 0 || item.overMin > 0)) || !!(place && place.ver === false) || !!(place && place.norec);
 }
 /**
  * 그날 일정의 번호 핀(일정 순서). day: 일정 생성 결과의 하루({items}). getPlace(id): 장소 레코드.

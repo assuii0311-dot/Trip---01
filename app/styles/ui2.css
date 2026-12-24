@@ -517,6 +517,7 @@ a { color: #1E63D6; }
 .ui2 .u2-tb-meta { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 10px; height: 18px; margin-top: 2px; overflow: hidden; font-size: var(--fs-tag); line-height: 18px; color: var(--ink-2); white-space: nowrap; }
 .ui2 .u2-tb-meta > span { display: inline-flex; align-items: center; gap: 3px; }
 .ui2 .u2-tb-meta .u2-ic { color: var(--blue); }
+.ui2 .u2-tb-meta > span.is-soft .u2-ic { color: var(--ink-2); } /* 영업시간 정보 없음: 손볼 것이 아닌 알림(D-113) */
 .ui2 .u2-tb.is-sm .u2-tb-main { align-content: center; padding-top: 0; padding-bottom: 0; }
 .ui2 .u2-tb.is-sm .u2-tb-loc { display: none; }
 .ui2 .u2-tb.is-sm .u2-tb-t { flex-direction: row; align-items: baseline; gap: 6px; } /* 짧은 블록: 시각과 머무는 시간을 한 줄에 */
@@ -585,6 +586,7 @@ a { color: #1E63D6; }
 .ui2 .u2-pb-origbtn span { text-decoration: underline dotted; text-underline-offset: 3px; }
 .ui2 .u2-pb-flag { display: block; margin-top: 4px; }
 .ui2 .u2-pb-flag .u2-tag { height: auto; min-height: 22px; white-space: normal; }
+.ui2 .u2-pb-flag.is-soft { font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
 .ui2 .u2-pb-why { display: block; margin-top: 1px; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
 /* 예약 확정: 미확정 · 필요 · 권장 · 불필요(1판 선택지) */
 .ui2 .u2-pb-res { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); align-items: center; gap: 4px; margin-top: 6px; }
@@ -799,6 +801,10 @@ a { color: #1E63D6; }
 /* ── 숙박 모드(T-078 6단계, 문서 04 5절 박 수 조절·도시 줄, 7절, 시안 B2 #s6) ── */
 /* 기간 일치 표시(머리 오른쪽): 맞으면 파랑 ✓ "기간과 맞음", 다르면 흙빛 ⚠ "확인 필요: 기간은 N박". 누르는 단추가 아니다 */
 .ui2 .u2-chk.is-static { cursor: default; }
+/* 개요 머리 아래의 옅은 줄(T-119, D-113): 날짜에 들지 못한 곳으로 가는 단추, 영업시간 정보가 없는 곳의 수 */
+.ui2 .u2-ovnotes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
+.ui2 .u2-ovjump { display: inline-flex; align-items: center; gap: 3px; min-height: var(--tap); padding: 0 12px 0 14px; border-radius: 16px; background: var(--warn-tint); color: var(--warn); font-size: var(--fs-tag); font-weight: 700; }
+.ui2 .u2-ovsoft { display: inline-flex; align-items: center; gap: 4px; }
 .ui2 .u2-hd.is-widesub > .u2-hd-aside { grid-row: 1 / span 2; }
 .ui2 .u2-hd.is-widesub > .u2-sub { grid-column: 1 / -1; }
 .ui2 .u2-chk.is-ok > span { background: var(--sky-tint); color: var(--blue); }

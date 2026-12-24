@@ -74,7 +74,8 @@ test("ui2 place: 영업시간(원문, 참고, 확인 필요)", () => {
   assert.equal(h.none, false); assert.equal(h.src, "Wikivoyage"); assert.equal(h.long, PRADO.hrs.length > ORIG_LONG); assert.equal(h.long, true); assert.equal(h.check, "");
   assert.equal(hoursView(PRADO, "closed_or_short").check, "마감을 넘길 수 있음");
   assert.equal(hoursView({ hrs: "24/7", hrs_src: "osm" }, "no_hours").check, "일정 시각에 반영하지 못함"); // 원문은 있지만 시각을 읽지 못했다
-  assert.deepEqual(hoursView(SERVANDO), { none: true, text: "", src: "", long: false, check: "정보 없음", ko: "", note: "" }); // 1판: 정보 없음 · 확인 필요
+  assert.deepEqual(hoursView(SERVANDO), { none: true, text: "", src: "", long: false, check: "정보 없음", soft: true, ko: "", note: "" }); // 정보가 없는 것은 손볼 것이 아닌 알림(D-113)
+  assert.equal(hoursView(SERVANDO, "closed_or_short").soft, false); assert.equal(hoursView(PRADO, "closed_or_short").soft, false); assert.equal(hoursView(PRADO).soft, false); assert.equal(hoursView({ hrs: "24/7", hrs_src: "osm" }, "no_hours").soft, true);
   assert.equal(hoursView(DEBOD).long, false);
 });
 

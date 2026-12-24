@@ -183,14 +183,15 @@ test("지도 밖 장소: 가장자리 자리, 8방위, 직선거리 글", () => 
 test("하루 핀: 일정 순서의 번호(식사는 세지 않음), 확인 필요, 괄호 속 다른 이름 빼기", () => {
   assert.equal(shortName("국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)"), "국립 소피아 왕비 예술센터");
   assert.equal(shortName("(괄호만)"), "(괄호만)"); assert.equal(shortName(" 프라도 미술관 "), "프라도 미술관");
-  assert.equal(needsCheck({ flag: "no_hours" }, { ver: true }), true); assert.equal(needsCheck({ flag: null }, { ver: false }), true); assert.equal(needsCheck({ flag: null }, {}), false);
+  assert.equal(needsCheck({ flag: "no_hours" }, { ver: true }), false); assert.equal(needsCheck({ flag: "closed_or_short" }, { ver: true }), true); assert.equal(needsCheck({ flag: "no_hours", lateMin: 5 }, { ver: true }), true); // 영업시간 정보가 없는 것만으로는 확인 필요가 아니다(D-113)
+  assert.equal(needsCheck({ flag: null }, { ver: false }), true); assert.equal(needsCheck({ flag: null }, {}), false);
   assert.equal(needsCheck({ flag: null }, { ver: true, norec: { kind: "closed" } }), true); // 추천 제외 표의 장소(D-090)
   // 1판으로 만든 여행의 3일차(마드리드) 일정 모양
   const day = { items: [{ kind: "place", id: "Q1140634", flag: "no_hours" }, { kind: "meal", meal: "lunch" }, { kind: "place", id: "Q460889", flag: null }, { kind: "place", id: "user:x", flag: null }, { kind: "place", id: "Q171517", flag: "closed_or_short" }] };
   const P = { Q1140634: { n: { ko: "푸에르타 데 알칼라" }, lat: 40.42, lon: -3.6887 }, Q460889: { n: { ko: "국립 소피아 왕비 예술센터(레이나 소피아 국립미술센터)" }, lat: 40.408, lon: -3.6946 }, Q171517: { n: { local: "Palacio Real de Madrid" }, lat: 40.418, lon: -3.7143, ver: true } };
   const pins = dayPins(day, (id) => P[id]);
   assert.deepEqual(pins.map((p) => [p.n, p.id, p.missing || false]), [[1, "Q1140634", false], [2, "Q460889", false], [3, "user:x", true], [4, "Q171517", false]]);
-  assert.deepEqual(pins.filter((p) => !p.missing).map((p) => [p.name, p.check]), [["푸에르타 데 알칼라", true], ["국립 소피아 왕비 예술센터", false], ["Palacio Real de Madrid", true]]);
+  assert.deepEqual(pins.filter((p) => !p.missing).map((p) => [p.name, p.check]), [["푸에르타 데 알칼라", false], ["국립 소피아 왕비 예술센터", false], ["Palacio Real de Madrid", true]]);
   assert.deepEqual(dayPins(null, () => null), []);
   const sc = dayScene({ n: 3, city: { id: "Q2807", name: "마드리드", lat: 40.4, lon: -3.7 }, itineraryDay: day, getPlace: (id) => P[id], hideNames: ["Madrid"] });
   assert.equal(sc.kind, "day"); assert.equal(sc.pins.length, 3); assert.equal(sc.missing, 1); assert.deepEqual(sc.hideNames, ["Madrid"]);
