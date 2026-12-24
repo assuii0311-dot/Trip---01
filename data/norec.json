@@ -1,7 +1,7 @@
 {
  "format": "trip01-norec",
  "version": 1,
- "generated": "2026-12-20",
+ "generated": "2026-12-24",
  "items": {
   "Q1029584": {
    "kind": "not_single",
@@ -11,6 +11,11 @@
   "Q10588848": {
    "kind": "not_single",
    "note": "여러 건물을 묶은 이름",
+   "basis": "자료"
+  },
+  "Q107675480": {
+   "kind": "not_single",
+   "note": "프라도 거리와 레티로 공원 일대를 묶은 세계유산 이름",
    "basis": "자료"
   },
   "Q108732505": {
@@ -91,6 +96,11 @@
   "Q15544905": {
    "kind": "not_single",
    "note": "장소가 아니라 성모의 호칭",
+   "basis": "자료"
+  },
+  "Q15831671": {
+   "kind": "not_single",
+   "note": "우베다와 바에사 두 도시의 구시가를 묶은 세계유산 이름",
    "basis": "자료"
   },
   "Q1583842": {
@@ -283,6 +293,16 @@
    "note": "성은 남지 않았고 터는 출입이 막힘",
    "basis": "자료"
   },
+  "Q5794452": {
+   "kind": "not_sight",
+   "note": "알람브라와 헤네랄리페를 관리하는 기관",
+   "basis": "자료"
+  },
+  "Q5821857": {
+   "kind": "not_single",
+   "note": "수도원과 둘레의 왕령지를 묶은 세계유산 이름",
+   "basis": "자료"
+  },
   "Q5856404": {
    "kind": "closed",
    "note": "작은 무인도의 등대",
@@ -316,6 +336,11 @@
   "Q604921": {
    "kind": "closed",
    "note": "스페인 왕실의 사저",
+   "basis": "자료"
+  },
+  "Q6057341": {
+   "kind": "not_single",
+   "note": "왕궁과 정원들을 묶은 세계유산 이름",
    "basis": "자료"
   },
   "Q6091078": {
@@ -358,6 +383,11 @@
    "note": "장소가 아니라 성탄절 인형극 공연",
    "basis": "자료"
   },
+  "Q921745": {
+   "kind": "not_single",
+   "note": "가우디의 건물 일곱 곳을 묶은 세계유산 이름",
+   "basis": "자료"
+  },
   "Q929491": {
    "kind": "not_single",
    "note": "순례길 전체",
@@ -381,6 +411,11 @@
   "Q96621969": {
    "kind": "closed",
    "note": "교정 시설로 쓰는 건물",
+   "basis": "자료"
+  },
+  "Q9709444": {
+   "kind": "not_single",
+   "note": "대성당·알카사르·인디아스 고문서관을 묶은 세계유산 이름",
    "basis": "자료"
   },
   "Q97616352": {
@@ -561,6 +596,29 @@
     "n": {
      "en": "Medina Sidonia Ducal Palace",
      "local": "Palacio Ducal de Medina Sidonia"
+    }
+   }
+  ],
+  "Q329984": [
+   {
+    "id": "Q7944202",
+    "n": {
+     "en": "Palacio Vázquez de Molina",
+     "local": "Palacio Vázquez de Molina"
+    }
+   },
+   {
+    "id": "Q5903116",
+    "n": {
+     "en": "Hospital de Santiago",
+     "local": "Hospital de Santiago"
+    }
+   },
+   {
+    "id": "Q5690257",
+    "n": {
+     "en": "Holy Chapel of the Savior",
+     "local": "Sacra Capilla del Salvador"
     }
    }
   ],

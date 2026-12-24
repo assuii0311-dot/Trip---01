@@ -81,8 +81,12 @@ export function readyForTaste(p) {
 
 /** 종류로 추천 후보에서 빼는 곳(4절 4항, D-117). 종류는 E4의 stayKind. true는 언제나 빼고, 문자열은 그 취향을 고르지 않았을 때 뺀다 */
 export const REC_SKIP_KIND = { station: true, cemetery: true, stadium: "activity" };
-/** 그 장소를 종류 때문에 추천 후보에서 빼는가. tastes: 고른 취향(배열이나 Set). 목록과 검색, 직접 담기는 이 규칙을 쓰지 않는다 */
+/**
+ * 그 장소를 종류 때문에 추천 후보에서 빼는가. tastes: 고른 취향(배열이나 Set). 목록과 검색, 직접 담기는 이 규칙을 쓰지 않는다.
+ * 추천 유지 표의 장소(reckeep, E1 4절 21항, D-120)는 종류와 상관없이 빼지 않는다.
+ */
 export function recSkip(p, tastes = []) {
+  if (p && p.reckeep) return false;
   const rule = REC_SKIP_KIND[stayKind(p)];
   if (!rule) return false;
   return rule === true || !(tastes instanceof Set ? tastes.has(rule) : tastes.includes(rule));
@@ -94,7 +98,7 @@ export function recSkip(p, tastes = []) {
  * 묶음에 드는 곳은 점수로 정하고, 같은 범주가 이어지지 않게 하는 제한(diversify)은 묶음 안의 순서에만 쓴다.
  * 돌려주는 배열은 대표 명소가 앞, 취향 추천이 뒤다. 각 항목: { p, score, bundle: "top"|"taste", reasons, match, her, landmark }
  * 추천 제외 표의 장소(p.norec, D-090)는 후보에서 뺀다. 인기 점수의 기준은 빼기 전의 후보로 구해 다른 장소의 점수가 달라지지 않게 한다.
- * 종류가 기차역·묘지인 곳은 후보에서 빼고, 경기장은 "체험·공연" 취향을 골랐을 때만 후보다(recSkip, D-117).
+ * 종류가 기차역·묘지인 곳은 후보에서 빼고, 경기장은 "체험·공연" 취향을 골랐을 때만 후보다(recSkip, D-117). 추천 유지 표의 장소는 빼지 않는다(D-120).
  * 한 덩어리 검수 표의 안쪽 장소(p.part, D-118)는 그 큰 장소가 같은 후보 안에 있으면 뺀다(큰 장소 하나만 추천한다).
  * 식당(범주에 식당이 든 곳)은 식당 취향을 골랐을 때만 후보다(4절 4항, D-100). 일정에서 식당은 끼니 칸에만 놓이므로 고르지 않은 식당이 끼니를 차지하지 않게 한다.
  * 취향 추천 묶음은 한국어 이름·설명이 있고 검증된 곳(readyForTaste)을 인기 점수순으로 먼저 채우고, 모자랄 때만 나머지를 인기 점수순으로 채운다(D-105). 점수와 다른 묶음은 그대로다.

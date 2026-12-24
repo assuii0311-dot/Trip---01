@@ -320,7 +320,7 @@ test("여행지별 추천 수(D-116): 날마다 쓸 수 있는 시간의 비율�
 import { readFileSync as readFixture } from "node:fs";
 import { REC_SKIP_KIND, recSkip } from "../../app/src/engines/e2.js";
 import { stayKind as kindOf } from "../../app/src/engines/e4.js";
-import { applyGroup as attachGroup } from "../../app/src/data/places.js";
+import { applyGroup as attachGroup, applyKeep as attachKeep } from "../../app/src/data/places.js";
 const RK = JSON.parse(readFixture(new URL("./fixtures/rec_kinds.json", import.meta.url), "utf8")).places;
 const rk = (id) => RK.find((p) => p.id === id);
 const GROUP_FILE = { format: "trip01-group", version: 1, items: { Q525811: "Q47476", Q3361204: "Q47476", Q2046808: "Q47476" } };
@@ -334,6 +334,16 @@ test("종류로 빼는 곳: 기차역·묘지는 언제나, 경기장은 체험�
   for (const id of ["Q164027", "Q159848", "Q630630", "Q2238280"]) { assert.equal(recSkip(rk(id), []), true); assert.equal(recSkip(rk(id), ["heritage"]), true); assert.equal(recSkip(rk(id), ["activity"]), false); assert.equal(recSkip(rk(id), new Set(["activity"])), false); }
   for (const id of ["Q526528", "Q211250", "Q160112", "Q47476"]) assert.equal(recSkip(rk(id), []), false);
   assert.equal(recSkip({ id: "x", cat: ["museum"], n: { es: "Museo del Estadio" } }, []), false); // 박물관 범주는 종류를 가르지 않는다
+});
+
+test("추천 유지 표의 장소는 종류로 빼지 않는다: 볼거리로 알려진 기차역이 추천에 돌아온다 (D-120)", () => {
+  const kept = attachKeep(RK, { format: "trip01-keep", version: 1, items: ["Q1102684"] }), get = (id) => kept.find((p) => p.id === id);
+  assert.equal(recSkip(get("Q1102684"), []), false); assert.equal(recSkip(get("Q1102684"), new Set(["heritage"])), false);
+  assert.equal(recSkip(get("Q801520"), []), true); assert.equal(recSkip(get("Q126453"), []), true); // 표에 없는 기차역과 묘지는 그대로 빠진다
+  assert.equal(recSkip({ ...rk("Q159848"), reckeep: true }, []), false); // 표에 적으면 경기장도 취향과 상관없이 남는다
+  const ids = recommend(kept, { tastes: [], limit: 20 }).map((r) => r.p.id), base = recommend(RK, { tastes: [], limit: 20 }).map((r) => r.p.id);
+  assert.ok(ids.includes("Q1102684") && !base.includes("Q1102684")); assert.equal(ids.length, base.length + 1);
+  assert.deepEqual(ids.filter((id) => id !== "Q1102684"), base); // 다른 곳의 순서는 그대로
 });
 
 test("recommend: 기차역·묘지·경기장을 후보에서 빼고 다음 순위가 채운다. 체험·공연을 고르면 경기장이 돌아온다 (D-117)", () => {

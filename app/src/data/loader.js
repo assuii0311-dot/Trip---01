@@ -32,6 +32,7 @@ export function makeLoader(base = "data/", fetchFn = globalThis.fetch) {
     norec: () => load("norec.json"), // 추천 제외 표(E1 4절 18항, D-090)
     stay: () => load("stay.json"), // 머무는 시간 검수 표(E1 4절 19항, D-098)
     group: () => load("group.json"), // 한 덩어리 검수 표(E1 4절 20항, D-118)
+    keep: () => load("keep.json"), // 추천 유지 표(E1 4절 21항, D-120)
     cities: () => load("cities.json.gz"),
     regions: () => load("regions.json.gz"),
     e5Destinations: () => load("e5/destinations.json.gz"),

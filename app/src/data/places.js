@@ -96,8 +96,20 @@ export function applyStay(places, file) {
 }
 
 /**
+ * 추천 유지 표(E1 4절 21항, data/keep.json, D-120)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 표에 있는 장소만 reckeep: true를 단 새 레코드가 된다. 추천 엔진은 이 표시가 있는 곳을 종류(기차역·묘지·경기장)로 빼지 않는다(E2 4절 4항).
+ * 표가 없거나 다른 파일이면 그대로 둔다(종류 규칙만 쓴다).
+ */
+export function applyKeep(places, file) {
+  const ids = file && file.format === "trip01-keep" && Array.isArray(file.items) && file.items.length ? new Set(file.items) : null;
+  if (!ids) return places;
+  return places.map((p) => (ids.has(p.id) ? { ...p, reckeep: true } : p));
+}
+
+/**
  * 한 덩어리 검수 표(E1 4절 20항, data/group.json, D-118)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
  * 안쪽 장소는 part: {id, name}(큰 장소), 큰 장소는 parts: [{id, name}](안쪽 장소들. 널리 알려진 순)를 단 새 레코드가 된다.
+ * 표의 with 목록에 든 안쪽 장소(함께 보는 곳, D-119: 언덕과 그 위의 성)는 part와 parts의 항목에 rel: "with"가 더 붙는다.
  * 안쪽 장소와 큰 장소가 둘 다 목록에 있을 때만 붙이고, 큰 장소가 다른 줄의 안쪽 장소인 줄(두 겹)은 붙이지 않는다. 표가 없으면 그대로 둔다(아무 곳도 묶지 않는다).
  * 이름은 붙일 때의 이름이므로 한국어 이름을 붙인 뒤(applyPlaceKo)에 부른다.
  */
@@ -111,18 +123,26 @@ export function applyGroup(places, file) {
     kids.get(parent).push(byId.get(id)); partOf.set(id, parent);
   }
   if (!partOf.size) return places;
-  const ref = (p) => ({ id: p.id, name: placeName(p) });
-  return places.map((p) => (partOf.has(p.id) ? { ...p, part: ref(byId.get(partOf.get(p.id))) } : kids.has(p.id) ? { ...p, parts: sortByProminence(kids.get(p.id)).map(ref) } : p));
+  const together = new Set(Array.isArray(file.with) ? file.with : []); // 함께 보는 곳(D-119)
+  const ref = (p, kid) => ({ id: p.id, name: placeName(p), ...(together.has(kid) ? { rel: "with" } : {}) });
+  return places.map((p) => (partOf.has(p.id) ? { ...p, part: ref(byId.get(partOf.get(p.id)), p.id) } : kids.has(p.id) ? { ...p, parts: sortByProminence(kids.get(p.id)).map((k) => ref(k, k.id)) } : p));
 }
 
-/** 큰 장소의 "안에서 볼 것"에 적을 이름들: {names: 앞에서 max개, more: 남은 수}. 안쪽 장소가 없으면 null */
+const namesView = (list, max) => (list.length ? { names: list.slice(0, max).map((x) => x.name), more: Math.max(0, list.length - max) } : null);
+/** 큰 장소의 "안에서 볼 것"에 적을 이름들: {names: 앞에서 max개, more: 남은 수}. 안쪽 장소가 없으면 null. 함께 보는 곳(rel "with")은 withView가 낸다 */
 export function partsView(p, max = 6) {
-  const list = p && Array.isArray(p.parts) ? p.parts : [];
-  return list.length ? { names: list.slice(0, max).map((x) => x.name), more: Math.max(0, list.length - max) } : null;
+  return namesView((p && Array.isArray(p.parts) ? p.parts : []).filter((x) => x.rel !== "with"), max);
+}
+/** 큰 장소의 "함께 보는 곳"에 적을 이름들(D-119: 언덕과 그 위의 성): partsView와 같은 꼴. 없으면 null */
+export function withView(p, max = 6) {
+  return namesView((p && Array.isArray(p.parts) ? p.parts : []).filter((x) => x.rel === "with"), max);
 }
 
-/** 안쪽 장소의 안내 한 줄("알람브라 안에 있는 곳입니다. 추천에는 알람브라만 나옵니다."). 안쪽 장소가 아니면 빈 문자열 */
-export const partNote = (p) => (p && p.part && p.part.name ? `${p.part.name} 안에 있는 곳입니다. 추천에는 ${p.part.name}만 나옵니다.` : "");
+/**
+ * 안쪽 장소의 안내 한 줄("알람브라 안에 있는 곳입니다. 추천에는 알람브라만 나옵니다."). 안쪽 장소가 아니면 빈 문자열.
+ * 함께 보는 곳(D-119)은 "산타 바르바라성에 가면 함께 보는 곳입니다. 추천에는 산타 바르바라성만 나옵니다."
+ */
+export const partNote = (p) => (p && p.part && p.part.name ? `${p.part.name}${p.part.rel === "with" ? "에 가면 함께 보는" : " 안에 있는"} 곳입니다. 추천에는 ${p.part.name}만 나옵니다.` : "");
 
 /** 추천 제외 장소의 짧은 말("일반 관람 불가"). 제외 장소가 아니면 빈 문자열 */
 export const norecShort = (p) => (p && p.norec ? NOREC_SHORT[p.norec.kind] || "" : "");
