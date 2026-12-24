@@ -154,3 +154,16 @@ test("applyGroup·withView·partNote: 함께 보는 곳(언덕과 그 위의 성
   // with 목록이 없는 옛 파일은 모두 안에 있는 곳으로 읽는다
   assert.equal(applyGroup(list, { format: "trip01-group", items: { Q1123457: "Q429562" } }).find((p) => p.id === "Q1123457").part.rel, undefined);
 });
+
+// ── 추천 유지 표(E1 4절 21항, D-120) ──
+import { applyKeep } from "../../app/src/data/places.js";
+
+test("applyKeep: 표의 장소에 reckeep을 붙인다. 입력은 바꾸지 않는다 (D-120)", () => {
+  const P = (id, es) => ({ id, n: { es, local: es }, lat: 0, lon: 0, cat: ["heritage"], pop: { sl: 10 } });
+  const list = [P("Q1102684", "Estación del Norte"), P("Q801520", "estación de Toledo"), P("Q3394097", "estación de Donostia/San Sebastián")];
+  const before = JSON.stringify(list), out = applyKeep(list, { format: "trip01-keep", version: 1, items: ["Q1102684", "Q801520", "Q999"] });
+  assert.equal(JSON.stringify(list), before);
+  assert.deepEqual(out.map((p) => p.reckeep), [true, true, undefined]); assert.equal(out[2], list[2]); // 표에 없는 곳은 레코드도 그대로
+  // 표가 없거나 다른 파일이거나 비었으면 그대로 둔다
+  assert.equal(applyKeep(list, null), list); assert.equal(applyKeep(list, { format: "other", items: ["Q1102684"] }), list); assert.equal(applyKeep(list, { format: "trip01-keep", items: [] }), list); assert.equal(applyKeep(list, { format: "trip01-keep", items: { Q1102684: true } }), list);
+});

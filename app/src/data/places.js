@@ -96,6 +96,17 @@ export function applyStay(places, file) {
 }
 
 /**
+ * 추천 유지 표(E1 4절 21항, data/keep.json, D-120)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 표에 있는 장소만 reckeep: true를 단 새 레코드가 된다. 추천 엔진은 이 표시가 있는 곳을 종류(기차역·묘지·경기장)로 빼지 않는다(E2 4절 4항).
+ * 표가 없거나 다른 파일이면 그대로 둔다(종류 규칙만 쓴다).
+ */
+export function applyKeep(places, file) {
+  const ids = file && file.format === "trip01-keep" && Array.isArray(file.items) && file.items.length ? new Set(file.items) : null;
+  if (!ids) return places;
+  return places.map((p) => (ids.has(p.id) ? { ...p, reckeep: true } : p));
+}
+
+/**
  * 한 덩어리 검수 표(E1 4절 20항, data/group.json, D-118)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
  * 안쪽 장소는 part: {id, name}(큰 장소), 큰 장소는 parts: [{id, name}](안쪽 장소들. 널리 알려진 순)를 단 새 레코드가 된다.
  * 표의 with 목록에 든 안쪽 장소(함께 보는 곳, D-119: 언덕과 그 위의 성)는 part와 parts의 항목에 rel: "with"가 더 붙는다.

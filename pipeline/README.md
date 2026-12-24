@@ -57,6 +57,11 @@ node scripts/stay_scope.mjs [--min-sl 30] [--out 목록.jsonl]
 <venv>/bin/python -I pipeline/run.py e1.group
 #    검수 범위의 큰 장소(머무는 시간 표의 검수한 곳)마다 가까이 있으면서 추천에 나올 수 있는 곳을 적는다. 표에 넣을 후보를 읽을 때 쓴다
 node scripts/group_scope.mjs [--radius 300] [--max 16] [큰 장소 ID ...]
+# 11) 추천 유지 표(pipeline/e1/keep.json, E1 4절 21항, D-120). 표를 고친 뒤 이것만 돌린다. 6)을 다시 돌리지 않는다
+#    표의 줄을 data/keep.json으로 내보낸다(장소 ID 목록, ID 순, 같은 표면 같은 파일). 1등급 자료에 없는 ID는 건너뛰어 알리고, 잘못된 줄이나 겹친 ID가 있으면 종료 코드 1
+<venv>/bin/python -I pipeline/run.py e1.keep
+#    검수 범위(종류 규칙이 언제나 빼는 곳 가운데 규칙이 없다면 여행지 기본 추천 30곳에 들 곳)와 표에 적힌 곳
+node scripts/keep_scope.mjs [--top 30]
 ```
 
 `pipeline/run.py`는 격리 모드(`-I`)에서 패키지를 찾기 위한 실행기다.
