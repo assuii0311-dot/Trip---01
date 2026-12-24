@@ -1,7 +1,7 @@
 // 2판 숙박 모드의 순수 함수(T-078 6단계): 숙박 합계와 기간 일치, 박 수 띠, 숙박 구역, 도시 줄의 구역 글, 일정을 만든 뒤 날짜별 여행지 바뀜, 전체 일정 대안 표기, 대안 경로의 줄
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, nightsStop } from "../../app/src/ui2/staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, nightsStop, altApply, nightsChangeText, paceView, PACE_MIN_AVG_NIGHTS, PACE_MIN_MOVES, LONG_MOVE_MIN } from "../../app/src/ui2/staymodel.js";
 import { lodgingCheck, setLodging, emptyPlan } from "../../app/src/state/plan.js";
 import { tripAlternatives, daysToNights, lodgingZones } from "../../app/src/engines/e2.js";
 import { cityRows } from "../../app/src/ui2/model.js";
@@ -235,4 +235,59 @@ test("숙박 모드: 머리의 보조 줄", () => {
 test("박 수 단추가 듣지 않는 이유: 당일(0박)에서는 줄이기, 30박에서는 늘리기가 멈춘다(T-116)", () => {
   assert.equal(nightsStop(0, -1), "당일(0박)이라 더 줄일 수 없습니다."); assert.equal(nightsStop(1, -1), ""); assert.equal(nightsStop(0, 1), "");
   assert.equal(nightsStop(NIGHTS_MAX, 1), "한 여행지는 30박까지 정할 수 있습니다."); assert.equal(nightsStop(NIGHTS_MAX - 1, 1), ""); assert.equal(nightsStop(NIGHTS_MAX, -1), "");
+});
+
+test("숙박 모드: 지금과 같은 대안은 적용할 것이 없고, 추천 기준만 다르면 그것만 바꾼다(T-119)", () => {
+  const base = { key: "base", order: ["a", "b"], balance: "balance" }, sameMove = { key: "move", same: true, balance: "balance" }, sameLand = { key: "landmark", same: true, balance: "landmark" }, other = { key: "move", same: false, balance: "balance" };
+  assert.equal(altApply(base), "none"); // 기본안은 지금의 순서와 박 수다
+  assert.equal(altApply(sameMove), "none"); assert.equal(altApply(sameMove, "landmark"), "balance"); // 순서와 박 수가 같으면 추천 기준만 견준다
+  assert.equal(altApply(sameLand), "balance"); assert.equal(altApply(sameLand, "landmark"), "none");
+  assert.equal(altApply(other), "all"); assert.equal(altApply(other, "landmark"), "all");
+  assert.equal(altApply(null), "none");
+  // 화면 값: 기본안은 none, 나머지는 e2가 준 same과 지금의 추천 기준으로 정한다
+  assert.equal(altView(ALTS[0], (id) => NAME[id]).apply, "none");
+  for (const a of ALTS.slice(1)) assert.equal(altView(a, (id) => NAME[id], "balance").apply, a.same ? (a.balance === "balance" ? "none" : "balance") : "all");
+});
+
+test("숙박 모드: 박 수를 바꾸면 함께 달라진 여행지를 알린다(T-119)", () => {
+  const name = (id) => NAME[id];
+  // 마드리드를 줄이자 박 수를 정하지 않은 그라나다가 늘었다
+  assert.equal(nightsChangeText("Q2807", { Q2807: 3, Q8717: 1, Q8810: 1 }, { Q2807: 2, Q8717: 1, Q8810: 2 }, name), "마드리드 3박 → 2박. 박 수를 정하지 않은 그라나다(1박 → 2박)도 기간에 맞춰 바뀌었습니다.");
+  // 여러 곳이 달라지면 모두 적는다. 0박은 "당일"
+  assert.equal(nightsChangeText("Q8717", { Q2807: 3, Q8717: 1, Q8810: 1 }, { Q2807: 2, Q8717: 3, Q8810: 0 }, name), "세비야 1박 → 3박. 박 수를 정하지 않은 마드리드(3박 → 2박), 그라나다(1박 → 당일)도 기간에 맞춰 바뀌었습니다.");
+  // 다른 곳이 그대로면(기간과 어긋난 채로 둔다) 알리지 않는다. 바꾼 곳이 그대로여도 알리지 않는다
+  assert.equal(nightsChangeText("Q2807", { Q2807: 3, Q8717: 1 }, { Q2807: 2, Q8717: 1 }, name), "");
+  assert.equal(nightsChangeText("Q2807", { Q2807: 3, Q8717: 1 }, { Q2807: 3, Q8717: 2 }, name), "");
+  // 그 사이에 새로 들어온 여행지는 견줄 값이 없어 적지 않는다
+  assert.equal(nightsChangeText("Q2807", { Q2807: 3 }, { Q2807: 2, Q8717: 1 }, name), "");
+});
+
+test("바쁜 계획 알림(D-115): 한 곳에 평균 2박이 안 되고 옮기는 날이 3번 이상이면 알린다", () => {
+  assert.deepEqual([PACE_MIN_AVG_NIGHTS, PACE_MIN_MOVES, LONG_MOVE_MIN], [2, 3, 240]);
+  const order = (n) => Array.from({ length: n }, (_, i) => "c" + i), name = (id) => id.toUpperCase();
+  const train = () => ({ mode: "train", min: 76 }); // 기차 76분 + 역을 오가는 여유 60분 = 136분
+  // 15일에 15곳: 평균 0.9박, 옮기는 날 14번, 이동 합계 14 × 136분 = 1,904분 ≈ 32시간
+  const a = paceView(order(15), 15, train, name);
+  assert.equal(a.moves, 14); assert.equal(a.totalMin, 1904); assert.deepEqual(a.long, []); assert.equal(a.note, "");
+  assert.equal(a.warn, "15일에 여행지 15곳이면 한 곳에 평균 0.9박입니다. 도시를 옮기는 날이 14번이라 그만큼 구경할 시간이 줄어듭니다. 도시 사이 이동만 약 32시간입니다(어림값).");
+  // 15일에 8곳(14박 ÷ 8 = 1.75박)은 알리고, 7곳(2.0박)은 알리지 않는다
+  assert.ok(paceView(order(8), 15, train, name).warn.startsWith("15일에 여행지 8곳이면 한 곳에 평균 1.8박입니다.")); assert.equal(paceView(order(7), 15, train, name).warn, "");
+  // 짧은 여행: 3일에 2곳, 5일에 3곳은 옮기는 날이 3번이 안 돼 알리지 않는다. 7일에 4곳(1.5박, 3번)은 알린다
+  assert.equal(paceView(order(2), 3, train, name).warn, ""); assert.equal(paceView(order(3), 5, train, name).warn, ""); assert.ok(paceView(order(4), 7, train, name).warn.includes("평균 1.5박"));
+  // 날짜를 정하지 않았으면(날 수 0) 알리지 않는다. 여행지가 없어도 같다
+  assert.equal(paceView(order(8), 0, train, name).warn, ""); assert.deepEqual(paceView([], 15, train, name), { moves: 0, avgNights: 0, totalMin: null, long: [], warn: "", note: "" });
+  // 구간을 모르면(자료를 읽는 중 undefined, 계산할 수 없음 null) 합계를 적지 않는다
+  const b = paceView(order(8), 15, (x, y) => (y === "c3" ? undefined : train()), name); assert.equal(b.totalMin, null); assert.ok(b.warn.endsWith("그만큼 구경할 시간이 줄어듭니다."));
+  assert.equal(paceView(order(8), 15, () => null, name).totalMin, null);
+});
+
+test("바쁜 계획 알림(D-115): 4시간 넘는 이동은 여유를 넣어 세고 긴 것부터 2곳까지 적는다", () => {
+  const name = (id) => ({ a: "세비야", b: "바르셀로나", c: "마드리드", d: "빌바오", e: "그라나다" })[id] || id;
+  const legs = { "a>b": { mode: "train", min: 327 }, "b>c": { mode: "train", min: 150 }, "c>d": { mode: "car", min: 240 }, "d>e": { mode: "flight", min: 185 } };
+  const v = paceView(["a", "b", "c", "d", "e"], 15, (x, y) => legs[x + ">" + y], name);
+  // 기차·비행기는 여유 60분을 더한다(387, 210, 245분). 차량은 더하지 않는다(240분)
+  assert.deepEqual(v.long, [{ from: "a", to: "b", min: 387 }, { from: "d", to: "e", min: 245 }, { from: "c", to: "d", min: 240 }]); assert.equal(v.totalMin, 387 + 210 + 240 + 245);
+  assert.ok(v.note.startsWith("4시간 넘게 걸리는 이동이 3번 있습니다: 세비야 → 바르셀로나 6시간 27분, 빌바오 → 그라나다 4시간 5분 등.")); assert.ok(v.note.endsWith("그날은 도착한 뒤의 일정이 짧아집니다."));
+  assert.equal(v.warn, ""); // 5곳 15일은 평균 2.8박이라 바쁜 계획이 아니다
+  const one = paceView(["b", "c"], 4, () => ({ mode: "train", min: 190 }), name); assert.ok(one.note.startsWith("4시간 넘게 걸리는 이동이 1번 있습니다: 바르셀로나 → 마드리드 4시간 10분.")); assert.equal(paceView(["b", "c"], 4, () => ({ mode: "train", min: 150 }), name).note, "");
 });

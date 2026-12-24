@@ -1,6 +1,7 @@
 // E4 일정 생성 엔진(docs/engines/E4-itinerary.md, 설계 동의 D-025, 체류·마감 규칙 D-024·D-084, 날 고르기와 저녁 범위 D-089, 이동일 D-096, 종류별 체류 시간 D-098, 요일별 영업시간 D-099). 순수 함수.
 import { hav } from "../data/places.js";
 import { openOn, fitWindow } from "./hours.js";
+import { sunTimes } from "./sun.js";
 
 export const DWELL_MIN = { museum: 180, heritage: 135, religious: 70, square: 45, nature: 70, park: 90, beach: 180, market: 90, restaurant: 135, cafe: 70, activity: 180, lodging: 0 }; // 범주별 기본값(D-024). 종류를 가르지 못한 곳에 쓴다(D-098)
 // 식사 슬롯(D-025 (b)). 저녁은 범위(from~until) 안에 통째로 들어가게 두고, 자리가 같으면 prefer에 가까운 시작을 고른다(D-089)
@@ -39,7 +40,7 @@ export const STAY_DESC = [
   ["bullring", /bullring|bullfighting/], ["lighthouse", /lighthouse/], ["station", /railway station|train station|metro station/],
   ["megalith", /dolmen|megalith|menhir|tholos|talayot|\btaula\b|naveta/], ["aqueduct", /aqueduct/], ["bridge", /bridge|viaduct/], ["fountain", /fountain/],
   ["gate", /city gate|triumphal arch|\bgate\b|\barch\b/], ["statue", /statue|sculpture|memorial|obelisk/],
-  ["stadium", /stadium/], ["cathedral", /cathedral|basilica/],
+  ["stadium", /stadium|\barena\b|velodrome/], ["cathedral", /cathedral|basilica/],
   ["monastery", /monastery|convent|abbey|charterhouse|collegiate|priory/], ["mosque", /mosque|synagogue/], ["church", /church|chapel|hermitage|shrine|oratory|temple/],
   ["walls", /city walls?|town walls?|defensive walls?|\bwalls\b/], ["castle", /castle|fortress|fortification|citadel|alcazaba|\bfort\b|bastion/], ["palace", /palace|royal residence|alc[aá]zar/],
   ["museum", /museum|art gallery|art centre|art center/],
@@ -199,8 +200,22 @@ export function orderRoute(places, start, travel) {
 
 /** 그날이 그 장소의 쉬는 날인가(영업시간 참고값, 4절 6항·D-099). 참고값이 없거나 읽지 못하면 false */
 export function shutDay(p, date) { const h = openOn(p, date); return !!(h && h.closed); }
-/** 그날의 영업시간(hours.js hoursOn의 결과, 또는 {open, close} 한 쌍)을 하루 배치가 쓰는 꼴로: {closed: true} | {windows} | null(모른다) */
-const dayHours = (h) => (!h || h.unknown ? null : h.closed ? { closed: true } : Array.isArray(h.windows) ? (h.windows.length ? { windows: h.windows } : null) : h.open != null && h.close != null ? { windows: [[h.open, h.close]] } : null);
+/** 해가 떠 있는 동안을 영업시간처럼 쓰는 범주(4절 6항, D-114): 자연, 해변 */
+export const DAYLIGHT_CATS = ["nature", "beach"];
+/** 영업시간 참고값이 없을 때 해가 떠 있는 동안을 쓰는 곳인가(범주만 본다) */
+export const isOutdoor = (p) => !!p && Array.isArray(p.cat) && p.cat.some((c) => DAYLIGHT_CATS.includes(c));
+/**
+ * 그날의 영업시간(4절 6항). 참고값(hours.js openOn)이 있으면 그것, 없거나 그날의 시각을 읽지 못한 자연·해변은 그 지점의 해 뜨는 시각~지는 시각({windows, daylight: true}. D-114).
+ * 날짜나 좌표가 없으면 참고값 그대로(없으면 null)
+ */
+export function hoursFor(p, date) {
+  const h = openOn(p, date);
+  if ((h && !h.unknown) || !date || !isOutdoor(p)) return h;
+  const s = sunTimes(p.lat, p.lon, date);
+  return s && s.set > s.rise ? { windows: [[s.rise, s.set]], daylight: true } : h;
+}
+/** 그날의 영업시간(hours.js hoursOn의 결과, 또는 {open, close} 한 쌍)을 하루 배치가 쓰는 꼴로: {closed: true} | {windows, daylight?} | null(모른다) */
+const dayHours = (h) => (!h || h.unknown ? null : h.closed ? { closed: true } : Array.isArray(h.windows) ? (h.windows.length ? { windows: h.windows, ...(h.daylight ? { daylight: true } : {}) } : null) : h.open != null && h.close != null ? { windows: [[h.open, h.close]] } : null);
 
 export const LUNCH_LATE_MAX = 60; // 점심이 점심 시간대의 끝(14:30)을 넘겨 시작할 수 있는 한도(분). D-100 전의 "60분 뒤까지"를 그대로 쓴다
 export const LUNCH_WAIT_MAX = 90; // 장소를 정하지 않은 점심 칸 앞에서 기다릴 수 있는 한도(분, 추정). 뒤에 장소가 남은 자리에만 쓴다: 오전을 비우고 점심부터 시작하는 하루를 막는다(4절 6항).
@@ -234,9 +249,10 @@ export function mealRoom({ start, end, meals = [] }) {
  * 닿은 시각과 예약 시각 가운데 늦은 쪽에 시작하고 영업시간에 맞춰 옮기지 않는다. 그 시각에 열려 있지 않으면 closed_then, 늦게 시작하면 항목에 lateMin(분), 끝이 하루 마감을 넘으면 overMin(분)을 적는다.
  * 영업이 끝난 뒤에 닿는 곳(6항, D-110): 놓이는 시각에 그날의 영업이 이미 끝났으면 keep이 아닌 장소(자동 배정)는 놓지 않고, 그 곳을 순서의 앞자리로 옮겨 본다(고르는 기준이 나아질 때만, HOURS_PULL_MAX번까지.
  * 순서가 고정된 날에는 하지 않는다). 그래도 들지 못하면 그날에 들지 못한 장소로 돌려주고 afterHours에도 적는다. keep인 장소는 놓고 closed_then을 붙인다.
+ * 영업시간 참고값이 없는 자연·해변은 해가 떠 있는 동안을 영업시간처럼 쓴다(hoursFor, D-114). 그렇게 놓인 항목에는 daylight: true가 붙는다.
  * 반환 {items:[...], overflow:[placeIds], afterHours:[overflow 가운데 영업이 끝난 뒤에 닿아 들지 못한 곳], summary}. items[].flag: null | "no_hours" | "closed_or_short" | "closed_then" | "closed_day". 끼니가 된 식당 항목에는 meal이 붙는다
  */
-export function placeDay({ start, end, date = null, places, origin, travel, meals = [], hoursOf = (p) => openOn(p, date), order }) {
+export function placeDay({ start, end, date = null, places, origin, travel, meals = [], hoursOf = (p) => hoursFor(p, date), order }) {
   const s0 = toMin(start), e0 = toMin(end);
   const slots = mealSlots(meals); const lun = slots.find((sl) => sl.kind === "lunch"), din = slots.find((sl) => sl.kind === "dinner"); const others = slots.filter((sl) => sl !== lun && sl !== din);
   // 점심 칸은 lFrom 이후에 시작하고 lLast까지는 시작해야 점심 시간대와 하루 마감 안에 든다. 저녁 칸은 dFrom 이후, dLast까지. 그럴 수 없는 날에는 그 칸을 두지 않는다(2항)
@@ -278,7 +294,7 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
         waited = st - arrive; idle += waited; if (flag === "closed_or_short" || flag === "closed_then") closed++;
         const lateMin = fixedAt != null && arrive > fixedAt ? arrive - fixedAt : 0; fixedLate += lateMin; // 예약 시각보다 늦게 시작하는 시간
         const overMin = fixedAt != null && st + dwell > e0 ? st + dwell - e0 : 0; // 예약 시각을 정한 곳의 끝이 하루 마감을 넘기는 시간(2항)
-        items.push({ kind: "place", id: p.id, start: st, end: st + dwell, dwell, travel: tr, flag, fixed: fixedAt != null, ...(role ? { meal: role } : {}), ...(lateMin ? { lateMin } : {}), ...(overMin ? { overMin } : {}) });
+        items.push({ kind: "place", id: p.id, start: st, end: st + dwell, dwell, travel: tr, flag, fixed: fixedAt != null, ...(role ? { meal: role } : {}), ...(lateMin ? { lateMin } : {}), ...(overMin ? { overMin } : {}), ...(h && h.daylight ? { daylight: true } : {}) }); // daylight: 해가 떠 있는 동안을 영업시간처럼 쓴 곳(D-114)
         travelTotal += tr.min; walkM += tr.mode === "walk" ? (tr.m || 0) : 0; t = st + dwell; cur = p; placed++;
         if (role === "lunch") { lunchDone = true; lunchWait = st - arrive; } else if (role === "dinner") { dinnerDone = true; dStart = st; }
         return true;
@@ -370,6 +386,26 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
 }
 
 /**
+ * 그날의 창(4절 3항): 하루 시작·마감에 첫날의 도착 시각, 마지막 날의 출발 여유, 이동일의 이동 블록을 반영한다. 일정 만들기(generate)와 추천 수(E2 4절 4항, D-116)가 같은 값을 쓴다.
+ * d: {edge?, arriveAt?, departAt?, departMode?, move?: {mode, min, allow}}, dayStart·dayEnd: "HH:MM"
+ * 반환 {start, end("HH:MM"), len(분. 이동 블록 뒤부터 마감까지), move: {start, end, mode, min, allow} | null}
+ */
+export function dayWindow(d, dayStart, dayEnd) {
+  let start = dayStart, end = dayEnd, move = null;
+  // 첫날·마지막 날(4절 3항, D-025 (c), D-111): edge "both"는 기간이 하루인 여행(도착과 출발을 모두 적용). 출발 기준 마감은 하루 마감보다 늦어지지 않는다. 시작이 마감보다 늦으면 그날은 빈다
+  if ((d.edge === "arrive" || d.edge === "both") && d.arriveAt) start = toHHMM(Math.max(toMin(dayStart), toMin(d.arriveAt)));
+  if ((d.edge === "depart" || d.edge === "both") && d.departAt) end = toHHMM(Math.max(toMin(dayStart), Math.min(toMin(dayEnd), toMin(d.departAt) - (EDGE_BUFFER_MIN[d.departMode] ?? 60))));
+  // 이동일(4절 3항, D-096): 그날의 시작 시각에 떠나 이동 블록이 끝난 뒤에 시작한다. 시작이 마감보다 늦으면 마감에 맞춰 그날을 비운다
+  const mm = d.move ? Math.round(Number(d.move.min)) : NaN;
+  if (Number.isFinite(mm) && mm > 0) {
+    const al = Number(d.move.allow) > 0 ? Math.round(Number(d.move.allow)) : 0, s0 = toMin(start), e0 = toMin(end);
+    move = { start: s0, end: s0 + mm + al, mode: d.move.mode, min: mm, allow: al };
+    if (e0 >= s0) start = move.end >= e0 ? end : toHHMM(move.end);
+  }
+  return { start, end, len: toMin(end) - toMin(start), move };
+}
+
+/**
  * 전체 일정 생성(E4 4절). days: [{date, cityId, origin, edge?: "arrive"|"depart"|"both"(하루 여행, D-111), arriveAt?, departAt?, departMode?, lockedOrder?:[id...], move?:{mode, min, allow}}]
  * move가 있는 날(이동일, 4절 3항·D-096)은 그날의 시작 시각에 떠나 이동 블록(min + allow분)이 끝난 뒤에 일정을 시작한다. 시작이 마감보다 늦으면 그날에는 장소를 넣지 않는다.
  * assigned: 날짜별로 사용자가 배치한 장소 id 목록(그 날에 둔다). 나머지 도시 장소(자동 배정 장소)는 좌표로 묶어 날짜에 나눈 뒤 하루 배치를 해 보며 날을 고른다(4절 4·8항, D-089):
@@ -395,20 +431,7 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   const dwell = (p) => dwellOf(p, dwellOverrides);
   const scores = new Map(); const score = (p) => { let v = scores.get(p.id); if (v === undefined) { v = Number(scoreOf(p)); if (!Number.isFinite(v)) v = 0; scores.set(p.id, v); } return v; };
   const rank = (a, b) => score(b) - score(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // 점수가 높은 것 먼저, 같으면 ID 순(4절 10항)
-  const win = days.map((d) => { // 그날의 시작·마감
-    let start = dayStart, end = dayEnd, move = null;
-    // 첫날·마지막 날(4절 3항, D-025 (c), D-111): edge "both"는 기간이 하루인 여행(도착과 출발을 모두 적용). 출발 기준 마감은 하루 마감보다 늦어지지 않는다. 시작이 마감보다 늦으면 그날은 빈다
-    if ((d.edge === "arrive" || d.edge === "both") && d.arriveAt) start = toHHMM(Math.max(toMin(dayStart), toMin(d.arriveAt)));
-    if ((d.edge === "depart" || d.edge === "both") && d.departAt) end = toHHMM(Math.max(toMin(dayStart), Math.min(toMin(dayEnd), toMin(d.departAt) - (EDGE_BUFFER_MIN[d.departMode] ?? 60))));
-    // 이동일(4절 3항, D-096): 그날의 시작 시각에 떠나 이동 블록이 끝난 뒤에 시작한다. 시작이 마감보다 늦으면 마감에 맞춰 그날을 비운다
-    const mm = d.move ? Math.round(Number(d.move.min)) : NaN;
-    if (Number.isFinite(mm) && mm > 0) {
-      const al = Number(d.move.allow) > 0 ? Math.round(Number(d.move.allow)) : 0, s0 = toMin(start), e0 = toMin(end);
-      move = { start: s0, end: s0 + mm + al, mode: d.move.mode, min: mm, allow: al };
-      if (e0 >= s0) start = move.end >= e0 ? end : toHHMM(move.end);
-    }
-    return { start, end, len: toMin(end) - toMin(start), move };
-  });
+  const win = days.map((d) => dayWindow(d, dayStart, dayEnd)); // 그날의 시작·마감
   const pinned = days.map((d) => (assigned[d.date] || []).map((id) => all.get(id)).filter(Boolean)); // 사용자가 그날에 둔 장소(순서가 고정된 날은 그 순서의 장소)
   const auto = days.map(() => []); // 자동 배정 장소
   const listOf = (di) => pinned[di].concat(auto[di]);

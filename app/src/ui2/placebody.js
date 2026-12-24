@@ -9,7 +9,7 @@ import { Icon } from "./icons.js";
 import { Tag, sparkle } from "./components.js";
 import { md5 } from "../util/hash.js";
 import { makeSpeaker } from "../util/speech.js";
-import { hasPlaceKoShard, norecNote } from "../data/places.js";
+import { hasPlaceKoShard, norecNote, partNote, partsView } from "../data/places.js";
 import { reservationHint } from "../engines/e2.js";
 import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows, unfoldNames } from "./placemodel.js";
 
@@ -80,11 +80,13 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
   const altLine = head ? nv.alt : un.alt, fullLine = head ? nv.full : un.full;
   const checks = inBlock ? [] : topChecks(p);
   const nr = norecNote(p); // 추천 제외 표의 장소(D-090): 사유 한 줄. 블록 아래에서도 보인다(블록은 짧은 말만 보인다)
+  const pn = partNote(p), pin = partsView(p); // 한 덩어리 검수 표(D-118): 안쪽 장소의 안내, 큰 장소의 "안에서 볼 것"
   const d = descView(ko), fb = ko === null && src ? fallbackView(p, src) : null;
   const minimal = ko === null && !!src && !fb; // 설명 재료가 하나도 없는 장소(2등급 다수, 직접 추가한 장소)
   // 영업시간 요약의 기준 날짜: 일정에 놓인 날 → 여행 첫날 → 오늘(E4 4절 6항, D-099)
   const now = new Date(), today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const hv = hoursView(p, flag, hoursDate(t.plan.itinerary, id, t.plan.trip && t.plan.trip.start, today)), pv = priceView(p);
+  const dayItem = (((t.plan.itinerary && t.plan.itinerary.days) || []).flatMap((d) => d.items || [])).find((x) => x && x.kind === "place" && x.id === id) || null; // 일정 속의 그 항목(해가 떠 있는 동안을 쓴 곳인지 본다, D-114)
+  const hv = hoursView(p, flag, hoursDate(t.plan.itinerary, id, t.plan.trip && t.plan.trip.start, today), !!(dayItem && dayItem.daylight)), pv = priceView(p);
   const confirmed = (t.plan.reservations || {})[id] || null;
   const rv = reserveView(reservationHint(p, { pvTop10: t.pvTopOf ? t.pvTopOf(p) : 0 }), confirmed); // 조회수 조건: 그 여행지의 상위 10% 경계값(D-112)
   const links = mapLinks(p, cityQueryName(t.cityById(p.city)));
@@ -121,6 +123,8 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
       ${!head && nv.generated && html`<${Tag} kind="est">한글 표기 생성</${Tag}>`}</p>`}
     ${nr && html`<p class="u2-pb-check u2-pb-norec"><${Icon} name="alert" size=${15} /><span>${nr}</span></p>`}
     ${checks.length > 0 && html`<p class="u2-pb-check"><${Icon} name="alert" size=${15} /><span>확인 필요 · ${checks.join(", ")}</span></p>`}
+    ${pn && html`<p class="u2-pb-part">${pn}</p>`}
+    ${pin && html`<p class="u2-pb-part"><b>안에서 볼 것</b> ${pin.names.join(", ")}${pin.more > 0 && ` 외 ${pin.more}곳`}</p>`}
 
     <div class="u2-pb-desc">
       ${d ? html`<p class="u2-pb-sum">${d.summary}</p>
@@ -138,7 +142,9 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
       ${showHours && html`<div class="u2-pb-fact">
         <dt><span>영업시간</span>${!hv.none && html`<${Tag} kind="ref" />`}${hv.src && html`<small>${hv.src} 원문</small>`}</dt>
         <dd>${hv.none ? html`<span class="u2-pb-val is-none">정보 없음</span>` : html`${hv.ko && html`<span class="u2-pb-val u2-pb-hrs">${hv.ko}${hv.note && html`<small> · ${hv.note}</small>`}</span>`}<${OrigText} text=${hv.text} long=${hv.long} label="영업시간" />`}
-          ${hv.check && html`<span class="u2-pb-flag"><${Tag} kind="check">${hv.none ? "확인 필요" : `확인 필요 · ${hv.check}`}</${Tag}></span>`}</dd></div>`}
+          ${hv.check && !hv.soft && html`<span class="u2-pb-flag"><${Tag} kind="check">${hv.none && !hv.sun ? "확인 필요" : `확인 필요 · ${hv.check}`}</${Tag}></span>`}
+          ${hv.check && hv.soft && html`<span class="u2-pb-flag is-soft">${hv.none ? "가기 전에 영업시간을 확인하세요." : `${hv.check}. 가기 전에 확인하세요.`}</span>`}
+          ${hv.sun && html`<span class="u2-pb-flag is-soft">영업시간 정보가 없어 해가 떠 있는 시간(${hv.sun}, 계산)에 맞춰 일정에 넣었습니다.</span>`}</dd></div>`}
       ${showPrice && html`<div class="u2-pb-fact">
         <dt><span>입장료·가격</span>${!pv.none && html`<${Tag} kind="ref" />`}${pv.src && html`<small>${pv.src}</small>`}</dt>
         <dd>${pv.none ? html`<span class="u2-pb-val is-none">정보 없음</span>`

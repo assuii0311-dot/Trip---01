@@ -109,3 +109,33 @@ test("한 곳이 아닌 이름(not_single): 제외 장소로 붙고 볼거리가
   assert.notEqual(NOREC_SHORT.not_single, NOREC_SHORT.not_sight); assert.notEqual(NOREC_LEAD.not_single, NOREC_LEAD.not_sight);
   assert.equal(new Set(Object.values(NOREC_SHORT)).size, 4); assert.equal(new Set(Object.values(NOREC_LEAD)).size, 4);
 });
+
+// ── 한 덩어리 검수 표(E1 4절 20항, D-118) ──
+import { applyGroup, partsView, partNote } from "../../app/src/data/places.js";
+
+test("applyGroup: 안쪽 장소에 큰 장소를, 큰 장소에 안쪽 장소들을 붙인다. 입력은 바꾸지 않는다 (D-118)", () => {
+  const P = (id, ko, sl) => ({ id, n: { ko, local: ko }, lat: 0, lon: 0, cat: ["heritage"], pop: { sl } });
+  const list = [P("Q47476", "알람브라", 96), P("Q525811", "헤네랄리페", 47), P("Q3361204", "나사리 궁전", 4), P("Q2046808", "카를로스 5세 궁전", 18), P("Q576339", "알바이신", 41)];
+  const file = { format: "trip01-group", version: 1, items: { Q2046808: "Q47476", Q3361204: "Q47476", Q525811: "Q47476", Q999: "Q47476", Q576339: "Q998" } };
+  const before = JSON.stringify(list), out = applyGroup(list, file), get = (id) => out.find((p) => p.id === id);
+  assert.equal(JSON.stringify(list), before);
+  assert.deepEqual(get("Q525811").part, { id: "Q47476", name: "알람브라" });
+  assert.deepEqual(get("Q47476").parts, [{ id: "Q525811", name: "헤네랄리페" }, { id: "Q2046808", name: "카를로스 5세 궁전" }, { id: "Q3361204", name: "나사리 궁전" }]); // 널리 알려진 순
+  assert.equal(get("Q47476").part, undefined); assert.equal(get("Q525811").parts, undefined);
+  assert.equal(get("Q576339"), list[4]); // 큰 장소가 목록에 없는 줄은 붙이지 않는다(레코드도 그대로)
+  // 표가 없거나 다른 파일이면 그대로 둔다
+  assert.equal(applyGroup(list, null), list); assert.equal(applyGroup(list, { format: "other", items: {} }), list); assert.equal(applyGroup(list, { format: "trip01-group", items: {} }), list);
+  // 두 겹(큰 장소가 다른 줄의 안쪽 장소)과 자기 자신을 가리키는 줄은 붙이지 않는다
+  const nested = applyGroup(list, { format: "trip01-group", items: { Q525811: "Q47476", Q3361204: "Q525811", Q576339: "Q576339" } });
+  assert.equal(nested.find((p) => p.id === "Q3361204").part, undefined); assert.equal(nested.find((p) => p.id === "Q576339").part, undefined);
+  assert.deepEqual(nested.find((p) => p.id === "Q47476").parts.map((x) => x.id), ["Q525811"]);
+});
+
+test("partsView·partNote: 큰 장소의 안에서 볼 것과 안쪽 장소의 안내 (D-118)", () => {
+  const big = { id: "A", parts: ["가", "나", "다", "라", "마", "바", "사", "아"].map((name, i) => ({ id: "c" + i, name })) };
+  assert.deepEqual(partsView(big), { names: ["가", "나", "다", "라", "마", "바"], more: 2 });
+  assert.deepEqual(partsView(big, 8), { names: ["가", "나", "다", "라", "마", "바", "사", "아"], more: 0 });
+  assert.equal(partsView({ id: "B" }), null); assert.equal(partsView({ id: "B", parts: [] }), null); assert.equal(partsView(null), null);
+  assert.equal(partNote({ id: "c", part: { id: "A", name: "알람브라" } }), "알람브라 안에 있는 곳입니다. 추천에는 알람브라만 나옵니다.");
+  assert.equal(partNote({ id: "c" }), ""); assert.equal(partNote(null), "");
+});

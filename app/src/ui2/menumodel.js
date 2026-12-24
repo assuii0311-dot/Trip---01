@@ -10,7 +10,7 @@ import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_K
 import { modeKo } from "../engines/e3.js";
 import { openOn, openingOf, windowsKo } from "../engines/hours.js";
 import { longDate, periodTitle, tripSubline, tripLabel } from "./model.js";
-import { hhmm, hhmmEnd, dur, daySegments, dayStats, legView, moveView, moveOf, mealMark, checkReasons, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, daySegments, dayStats, legView, moveView, moveOf, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
 import { mapLinks, cityQueryName } from "./placemodel.js";
 
 /** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
@@ -234,7 +234,7 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
   return {
     title: tripLabel(cities.map(cityName), days.length, trip.name),
     sub: [periodTitle(trip.start, trip.end), tripSubline({ start: trip.start, end: trip.end, people: trip.people, cityCount: cities.length })].filter(Boolean).join(" · "),
-    days: outDays, out: lostLine((itin && itin.overflow) || [], (id) => { const p = getPlace(id); return p ? placeTitle(p) : ""; }),
+    days: outDays, out: lostLine(((itin && itin.overflow) || []).map((o) => (o && o.id ? { ...o, reason: reasonKo(o.reason, getPlace(o.id)) } : o)), (id) => { const p = getPlace(id); return p ? placeTitle(p) : ""; }),
     notes: SHEET_NOTES, sources: sources.length ? `출처: ${sources.join(" · ")}` : "",
   };
 }

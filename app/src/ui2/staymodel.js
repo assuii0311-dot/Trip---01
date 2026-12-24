@@ -5,6 +5,7 @@
 // T-078 8단계: 숙박 구역 고르기(1판 S4의 추천 구역 칩, 최대 3곳 → setLodging)를 되살렸다(zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint).
 import { lodgingZones } from "../engines/e2.js";
 import { modeKo } from "../engines/e3.js";
+import { MOVE_ALLOW_MIN } from "../engines/e4.js";
 import { fmtMinutes, fmtDistance } from "../util/format.js";
 import { nightsText } from "./model.js";
 
@@ -188,13 +189,29 @@ export function driftState(src = {}) {
 }
 
 /**
+ * 안을 적용하면 무엇이 바뀌는가(T-119): "all" 순서·박 수·추천 기준 / "balance" 순서와 박 수가 지금과 같아 추천 기준만 / "none" 바뀌는 것이 없음(기본안, 또는 지금과 같은 안).
+ * a: e2.tripAlternatives의 한 안, current: 지금의 추천 기준(trip.foreignBalance, 없으면 "balance")
+ */
+export const altApply = (a, current = "balance") => (!a || a.key === "base" ? "none" : !a.same ? "all" : (a.balance || "balance") !== (current || "balance") ? "balance" : "none");
+
+/**
+ * 박 수를 바꾼 뒤의 알림 글(T-119): 박 수를 정하지 않은 다른 여행지가 기간에 맞춰 함께 달라졌으면 어디가 얼마나 바뀌었는지 적는다. 달라진 곳이 없으면 빈 글.
+ * cityId: 박 수를 바꾼 여행지, before·after: {여행지 ID: 박 수}, nameOf(id): 여행지 이름
+ */
+export function nightsChangeText(cityId, before = {}, after = {}, nameOf = (id) => id) {
+  const others = Object.keys(after).filter((id) => id !== cityId && id in before && num(before[id]) !== num(after[id]));
+  if (!others.length || num(before[cityId]) === num(after[cityId])) return "";
+  return `${nameOf(cityId)} ${nightsText(num(before[cityId]))} → ${nightsText(num(after[cityId]))}. 박 수를 정하지 않은 ${others.map((id) => `${nameOf(id)}(${nightsText(num(before[id]))} → ${nightsText(num(after[id]))})`).join(", ")}도 기간에 맞춰 바뀌었습니다.`;
+}
+
+/**
  * 전체 일정 대안 한 안의 화면 값(1판 components/trip_alts.js에서 복사(T-078)해 2판 표기로): 순서와 박 수, 구간별 수단·시간·계산/추정,
  * 이동 시간 합, 4시간 넘는 구간과 들를 만한 곳, 고른 장소가 일수보다 많은 여행지. a: e2.tripAlternatives의 한 안, nameOf(id): 여행지 이름
  */
-export function altView(a, nameOf = (id) => id) {
+export function altView(a, nameOf = (id) => id, current = "balance") {
   const nights = a.nights || {};
   return {
-    key: a.key, title: a.title, basis: a.basis, base: a.key === "base", same: !!a.same,
+    key: a.key, title: a.title, basis: a.basis, base: a.key === "base", same: !!a.same, apply: altApply(a, current),
     stops: (a.order || []).map((id) => ({ id, name: nameOf(id), nights: num(nights[id]), text: nightsText(num(nights[id])), days: num((a.days || {})[id]) })),
     legs: (a.legs || []).map((l) => ({ from: l.from, to: l.to, fromName: nameOf(l.from), toName: nameOf(l.to), mode: l.mode || null, label: l.mode ? modeKo(l.mode) : "이동", time: dur(l.min), tag: l.estimate ? "추정" : "계산" })),
     total: dur(a.travelMin), estimates: Number(a.estimateLegs) || 0, balance: BALANCE_KO[a.balance] || a.balance || "",
@@ -222,4 +239,27 @@ export function staySubline(period, dayCount = 0) {
   const n = Number(dayCount) || 0;
   const len = n > 1 ? `${n - 1}박 ${n}일` : n === 1 ? "당일" : "";
   return [period, len].filter(Boolean).join(" · ");
+}
+
+/** 바쁜 계획 알림의 기준(D-115). 모두 추정값이다: 한 곳에 평균 2박 미만, 도시를 옮기는 날 3번 이상, 긴 이동은 역·공항을 오가는 여유를 넣어 4시간 이상 */
+export const PACE_MIN_AVG_NIGHTS = 2, PACE_MIN_MOVES = 3, LONG_MOVE_MIN = 240;
+/**
+ * 바쁜 계획 알림(D-115, 50건 검증 T7): 여행지 수와 날 수, 도시 사이 이동 시간으로 만든다. 알림만 하고 계획은 바꾸지 않는다.
+ * order: 여행지 차례, dayCount: 여행 날 수, legOf(a, b): 도시 사이 이동({mode, min}. 자료를 읽는 중이면 undefined, 계산할 수 없으면 null), nameOf(id): 여행지 이름.
+ * 이동 시간은 일정의 이동 블록과 같이 역·공항·항구를 오가는 여유(E4 MOVE_ALLOW_MIN)를 더한 값이다.
+ * @returns {{moves: number, avgNights: number, totalMin: number|null, long: Array<{from: string, to: string, min: number}>, warn: string, note: string}}
+ *   warn: 흙빛 줄(없으면 ""), note: 긴 이동을 적는 옅은 줄(없으면 ""), totalMin: 구간을 모두 알 때만 합계
+ */
+export function paceView(order = [], dayCount = 0, legOf = () => null, nameOf = (id) => id) {
+  const n = order.length, moves = Math.max(0, n - 1), days = Math.max(0, Number(dayCount) || 0), nights = Math.max(0, days - 1);
+  const legs = []; let unknown = false;
+  for (let i = 1; i < n; i++) { const l = legOf(order[i - 1], order[i]); if (l && Number.isFinite(l.min) && l.min > 0) legs.push({ from: order[i - 1], to: order[i], min: Math.round(l.min) + (MOVE_ALLOW_MIN[l.mode] ?? 0) }); else unknown = true; }
+  const totalMin = moves > 0 && !unknown ? legs.reduce((a, l) => a + l.min, 0) : null;
+  const long = legs.filter((l) => l.min >= LONG_MOVE_MIN).sort((a, b) => b.min - a.min);
+  const avgNights = n > 0 ? nights / n : 0;
+  const rushed = days > 0 && moves >= PACE_MIN_MOVES && avgNights < PACE_MIN_AVG_NIGHTS;
+  const warn = !rushed ? "" : `${days}일에 여행지 ${n}곳이면 한 곳에 평균 ${avgNights.toFixed(1)}박입니다. 도시를 옮기는 날이 ${moves}번이라 그만큼 구경할 시간이 줄어듭니다.`
+    + (totalMin ? ` 도시 사이 이동만 약 ${Math.round(totalMin / 60)}시간입니다(어림값).` : "");
+  const note = !long.length ? "" : `4시간 넘게 걸리는 이동이 ${long.length}번 있습니다: ${long.slice(0, 2).map((l) => `${nameOf(l.from)} → ${nameOf(l.to)} ${fmtMinutes(l.min)}`).join(", ")}${long.length > 2 ? " 등" : ""}. 역·공항을 오가는 여유를 넣은 어림값이고, 그날은 도착한 뒤의 일정이 짧아집니다.`;
+  return { moves, avgNights, totalMin, long, warn, note };
 }

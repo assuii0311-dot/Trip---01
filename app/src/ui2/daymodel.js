@@ -1,9 +1,10 @@
 // 2판 일정 모드에 보일 값을 만드는 순수 함수(T-078 3단계, docs/03-screen-flow.md 2판 "일정 모드", docs/04-design-rules.md 2판 5절·9절).
 // 하루 타임라인의 구간(블록, 이동 막대, 빈 시간, 식사)과 높이 배치, 확인 필요 이유, 날·도시의 대표 장소 이름, 비용 막대, 도시 사이 이동 카드 값.
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_day.test.js
-import { toHHMM, toMin, EDGE_BUFFER_MIN } from "../engines/e4.js";
+import { toHHMM, toMin, EDGE_BUFFER_MIN, REASON_HOURS, isOutdoor } from "../engines/e4.js";
 import { modeKo, perDayKo, gmapsTransitCities } from "../engines/e3.js";
-import { timeKo } from "../engines/hours.js";
+import { timeKo, openingOf } from "../engines/hours.js";
+import { sunTimes } from "../engines/sun.js";
 import { fmtDistance, fmtMinutes } from "../util/format.js";
 import { sortByProminence, placeName, norecShort } from "../data/places.js";
 import { needsCheck, shortName } from "./mapmodel.js";
@@ -29,6 +30,20 @@ export const eurRange = (a, b) => (Math.round(a) === Math.round(b) ? eur(a) : `$
  * closed_then은 놓인 시각에 참고 영업시간이 닫혀 있을 때다: 예약 시각을 정한 곳(D-109)과 사용자가 그날에 둔 곳(D-110)에만 붙는다(자동 배정 장소는 그런 자리에 놓이지 않는다)
  */
 export const FLAG_REASON = { no_hours: "영업시간 정보 없음", closed_or_short: "마감을 넘길 수 있음", closed_then: "그 시간에는 닫혀 있음", closed_day: "쉬는 날일 수 있음" };
+/**
+ * 해가 떠 있는 동안을 영업시간처럼 쓴 곳(일정 항목의 daylight, E4 4절 6항·D-114)의 표시 글: 영업시간 참고값이 없는 자연·해변.
+ * closed_or_short는 머무는 동안 해가 지고, closed_then은 놓인 시각에 해가 떠 있지 않다(사용자가 그날에 둔 곳과 예약 시각을 정한 곳에만 붙는다)
+ */
+export const FLAG_REASON_DAYLIGHT = { closed_or_short: "해가 진 뒤까지 이어짐", closed_then: "해가 떠 있지 않은 시간" };
+/** 일정 항목의 영업시간 표시 글(daylight 항목은 해에 관한 글로) */
+export const flagReason = (item) => (item && item.flag ? (item.daylight && FLAG_REASON_DAYLIGHT[item.flag]) || FLAG_REASON[item.flag] || "영업시간 확인 필요" : "");
+/** 초과분의 이유 "영업시간에 맞는 자리 없음"을 해가 떠 있는 동안을 쓰는 곳(영업시간 글의 시간대를 읽지 못한 자연·해변)에는 이 글로 보인다(D-114) */
+export const REASON_DARK = "해가 지기 전에 갈 자리 없음";
+const usesDaylight = (p) => { if (!isOutdoor(p)) return false; const o = openingOf(p); return !(o && Array.isArray(o.rules) && o.rules.some((r) => r && (r.windows || r.closed))); };
+/** 날짜에 들지 못한 이유의 화면 글. reason: 일정의 overflow[].reason, place: 장소 레코드 */
+export const reasonKo = (reason, place) => (reason === REASON_HOURS && usesDaylight(place) ? REASON_DARK : reason || "");
+/** 해가 떠 있는 시간의 글 "08:34~17:51"(그 장소의 좌표와 날짜. 계산값). 구할 수 없으면 빈 글 */
+export function daylightText(place, date) { const s = place && date ? sunTimes(place.lat, place.lon, date) : null; return s ? `${toHHMM(s.rise)}~${toHHMM(s.set)}` : ""; }
 /** 예약 시각을 정한 곳의 확인 필요 이유(E4 4절 2·7항, D-109): 예약 시각보다 늦게 시작(lateMin분), 끝이 하루 마감을 넘김(overMin분). 없으면 빈 목록 */
 export function fixedReasons(item) {
   const out = [];
@@ -39,15 +54,60 @@ export function fixedReasons(item) {
 /** 끼니가 된 식당(E4 4절 2·6항, D-100)의 블록 표시 글: 일정 항목의 meal이 "lunch"면 "점심 식사", "dinner"면 "저녁 식사". 끼니 칸(kind가 "meal")과 다른 장소는 빈 문자열 */
 export const MEAL_MARK = { lunch: "점심 식사", dinner: "저녁 식사" };
 export const mealMark = (item) => (item && item.kind === "place" && MEAL_MARK[item.meal]) || "";
-/** 확인 필요 이유 목록(없으면 빈 목록). item: 일정 항목, place: 장소 레코드 */
+/**
+ * 확인 필요 이유 목록(없으면 빈 목록). item: 일정 항목, place: 장소 레코드.
+ * 손볼 것만 담는다(D-113): 영업시간 정보가 없는 것(no_hours)은 사용자가 고칠 수 없는 알림이라 여기서 빼고 softReasons로 따로 옅게 보인다
+ */
 export function checkReasons(item, place) {
   if (!needsCheck(item, place)) return [];
   const out = [];
   if (norecShort(place)) out.push(norecShort(place)); // 추천 제외 표의 장소(D-090): 직접 담아 일정에 든 곳에 먼저 알린다
-  if (item && item.flag) out.push(FLAG_REASON[item.flag] || "영업시간 확인 필요");
+  if (item && item.flag && item.flag !== "no_hours") out.push(flagReason(item));
   out.push(...fixedReasons(item));
   if (place && place.ver === false) out.push("검증되지 않은 장소");
   return out;
+}
+/**
+ * 날짜 고르기 시트의 날별 정보(T-119): 그날 장소 수, 마지막 장소가 끝나는 시각, 그 뒤 하루 마감까지 남는 시간(분).
+ * day: 일정의 그날(없으면 장소 없음), endMin: 그날의 마감(분. dayEndMin). 돌려주는 값: {places, end, free, text}. text는 한 줄에 들게 장소 수와 남는 시간만 적는다("4곳 · 2시간 51분 남음")
+ */
+export function dayLoad(day, endMin = 22 * 60) {
+  const ps = ((day && day.items) || []).filter((it) => it && it.kind === "place");
+  if (!ps.length) return { places: 0, end: null, free: null, text: "장소 없음" };
+  const end = Math.max(...ps.map((it) => it.end).filter(Number.isFinite)), ok = Number.isFinite(end), free = ok ? Math.max(0, Math.round(endMin - end)) : null;
+  return { places: ps.length, end: ok ? end : null, free, text: `${ps.length}곳${ok ? ` · ${free >= 30 ? `${dur(free)} 남음` : "남는 시간 없음"}` : ""}` };
+}
+/**
+ * 고른 곳이 일정의 어디에 있는가(T-119, 장소 목록의 줄 표시). dates: 여행의 날짜 차례(["YYYY-MM-DD"]).
+ * 돌려주는 값: Map(장소 id → {day: N일째} | {over: true}). 일정이 없으면 빈 Map
+ */
+export function placementMap(itinerary, dates = []) {
+  const out = new Map(); if (!itinerary) return out;
+  for (const d of itinerary.days || []) { const n = dates.indexOf(d.date) + 1; for (const it of d.items || []) if (it && it.kind === "place" && it.id && n > 0) out.set(it.id, { day: n }); }
+  for (const o of itinerary.overflow || []) { const id = o && typeof o === "object" ? o.id : o; if (id && !out.has(id)) out.set(id, { over: true }); }
+  return out;
+}
+/** 장소 줄에 보일 글: "3일째", "날짜에 못 듦", 일정을 만든 뒤 고른 곳은 "일정에 아직 없음". 일정이 없거나 고르지 않은 곳은 빈 글 */
+export const placementText = (w, picked, hasItinerary) => (!picked || !hasItinerary ? "" : !w ? "일정에 아직 없음" : w.over ? "날짜에 못 듦" : `${w.day}일째`);
+/** 옅게 보이는 알림(D-113): 영업시간 정보가 없어 일정 시각에 반영하지 못한 곳. 확인 필요 수에 세지 않는다. 없으면 빈 목록 */
+export const softReasons = (item) => (item && item.kind === "place" && item.flag === "no_hours" ? [FLAG_REASON.no_hours] : []);
+/** 일정에서 영업시간 정보가 없는 곳의 수(D-113, 개요의 옅은 줄) */
+export function itinerarySoft(itinerary) {
+  const ids = new Set();
+  for (const d of (itinerary && itinerary.days) || []) for (const it of d.items || []) if (softReasons(it).length) ids.add(it.id);
+  return ids.size;
+}
+/**
+ * 일정을 만든 뒤의 요약(T-119): 고른 곳 가운데 날짜에 든 곳과 들지 못한 곳의 수, 알림 글.
+ * 돌려주는 값: {placed, over, text}. 일정이 없으면 null
+ */
+export function genSummary(itinerary) {
+  if (!itinerary) return null;
+  const ids = new Set();
+  for (const d of itinerary.days || []) for (const it of d.items || []) if (it && it.kind === "place" && it.id) ids.add(it.id);
+  const over = new Set((itinerary.overflow || []).map((o) => (o && typeof o === "object" ? o.id : o)).filter(Boolean)).size, placed = ids.size, all = placed + over;
+  const text = !all ? "날짜에 넣을 장소가 없습니다." : !over ? `고른 ${all}곳을 모두 날짜에 넣었습니다.` : `고른 ${all}곳 가운데 ${placed}곳을 날짜에 넣었습니다. ${over}곳은 들지 못했습니다.`;
+  return { placed, over, text };
 }
 /**
  * 일정 전체의 확인 필요 장소(날짜 순, 그날 순서). itinerary: 일정 생성 결과, getPlace(id).
@@ -165,6 +225,19 @@ export function dayEdge(trip = {}, i, n) {
   return out;
 }
 
+/**
+ * 도착·출발 시각을 넣지 않아 온종일로 잡은 날의 안내(D-116, 50건 검증 T13). trip: {timeIn, timeOut}, n: 날 수, i: 그날의 번호(0부터. 개요는 null).
+ * 개요(i가 null)는 빠진 쪽을 모두 적고, 하루 화면은 그날이 첫날이나 마지막 날일 때만 적는다. 돌려주는 값: 글(없으면 "")
+ */
+export function edgeNote(trip = {}, n = 0, i = null) {
+  if (!(n > 0)) return "";
+  const noIn = !trip.timeIn && (i == null || i === 0), noOut = !trip.timeOut && (i == null || i === n - 1);
+  if (!noIn && !noOut) return "";
+  const which = noIn && noOut ? (n === 1 ? "이 날" : i == null ? "첫날과 마지막 날" : "이 날") : noIn ? (i == null ? "첫날" : "이 날") : i == null ? "마지막 날" : "이 날";
+  const what = noIn && noOut ? "도착·출발 시각" : noIn ? "도착 시각" : "출발 시각";
+  return `${which}을 온종일로 잡았습니다. ${what}을 넣으면 그날 일정을 시각에 맞춥니다.`;
+}
+
 // ── 타임라인 구간 ──
 /**
  * 그날 일정을 시간 구간으로 나눈다(문서 04 5절: 블록, 이동 막대, 빈 시간). 일정 생성의 순서 그대로다:
@@ -261,7 +334,9 @@ export const TIMETABLE_NOTE = "앱의 이동 시간은 계획용 값이며 실�
 /**
  * 도시 사이 이동 카드(문서 03 2판 "일정 모드: 하루"). ic: 일정 하루의 intercity({from, to, leg: {best, alternatives, options, link}}), cityOf(id).
  * 링크는 1판 S5와 같이 도시를 찾으면 늘 도시 이름 링크(gmapsTransitCities, D-058·D-060)로 다시 만들고, 못 찾으면 저장된 링크를 쓴다.
- * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link}. best·alts의 항목은 {mode, label, min, km, perDay, tag, via, viaShort, far}(뒤의 셋은 이용 공항을 아는 비행기만, 아니면 빈 문자열)
+ * gap: 이 구간의 대중교통 자료가 어떤가(D-115). "nodata"(기차·버스 자료가 없는 여행지가 낀 구간: 차량이 직선 거리 추정), "notrain"(자료에 직통 기차가 없다), ""(직통 기차가 있거나 바다를 건너는 구간).
+ * notes: 카드에 적을 자료 안내 글(carNote, gapNote. 없으면 빈 배열).
+ * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link, gap, notes}. best·alts의 항목은 {mode, label, min, km, perDay, tag, via, viaShort, far}(뒤의 셋은 이용 공항을 아는 비행기만, 아니면 빈 문자열)
  */
 export function intercityView(ic, cityOf = () => null) {
   if (!ic || !ic.leg || !ic.leg.best) return null;
@@ -275,7 +350,10 @@ export function intercityView(ic, cityOf = () => null) {
   };
   const options = ic.leg.options && ic.leg.options.length ? ic.leg.options : [ic.leg.best, ...(ic.leg.alternatives || [])];
   const a = cityOf(ic.from), b = cityOf(ic.to);
+  const car = options.find((o) => o.mode === "car"), hasTrain = options.some((o) => o.mode === "train");
+  const gap = !car ? "" : car.confidence === "estimate" ? "nodata" : hasTrain ? "" : "notrain"; // 차량이 없으면 바다를 건너는 구간이다
   return {
+    gap, notes: [car ? CAR_NOTE : "", GAP_NOTE[gap] || ""].filter(Boolean),
     from: ic.from, to: ic.to, best: opt(ic.leg.best),
     alts: options.filter((o) => o !== ic.leg.best && !(o.mode === ic.leg.best.mode && o.min === ic.leg.best.min)).sort((x, y) => x.min - y.min).map(opt),
     hasTrain: options.some((o) => o.mode === "train"), hasEstimate: options.some((o) => o.confidence === "estimate"),
@@ -283,6 +361,13 @@ export function intercityView(ic, cityOf = () => null) {
   };
 }
 
+/** 차량 값의 뜻(D-115, 50건 검증 T6: 차 없이 다니는 사람에게 "차량"의 뜻이 분명하지 않다) */
+export const CAR_NOTE = "차량은 자가용·렌터카·택시로 직접 가는 시간입니다.";
+/** 대중교통 자료가 없는 구간의 안내(D-115). 도시 간 자료에는 Renfe 직통 기차만 있고 버스는 없다(E3 4절 5항) */
+export const GAP_NOTE = {
+  nodata: "이 구간은 기차·버스 자료가 없어 기차·버스 시간을 보이지 못합니다. 실제로는 다닐 수 있으니 구글맵 시간표에서 확인하세요.",
+  notrain: "자료에 직통 기차가 없는 구간입니다. 버스 자료는 없어, 갈아타는 기차나 버스는 구글맵 시간표에서 확인하세요.",
+};
 /** 이동 블록의 여유가 뜻하는 것(E4 4절 3항, D-096): 떠나는 곳에서 역·공항·항구까지와 도착한 뒤 시내까지 */
 export const MOVE_ALLOW_KO = { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유" };
 /** 이동일 안내(이동 카드): 출발 시각과 그날 일정의 시작 */

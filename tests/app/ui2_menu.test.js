@@ -198,7 +198,7 @@ test("일정표: 날 머리와 시간 순서의 줄(출발, 이동, 장소, 빈 
   assert.deepEqual(r[4], { type: "gap", text: "빈 시간 15분" }); // 12:18에 떠나 12:45 도착, 예약 시각 13:00까지. 15분부터 적는다(하루 화면과 같은 기준)
   // 끼니가 된 식당: 끼니 표시, 예약 시각, 예약 필요. 이름 끝의 괄호는 뗀다. 확인 필요 이유(영업시간, 검증)
   assert.deepEqual({ ...r[5], link: null }, { type: "place", no: 2, id: "R1", time: "13:00–14:30", name: "보틴", local: "Sobrino de Botín", dwell: "1시간 30분", marks: ["점심 식사", "예약 13:00", "예약 필요"],
-    hours: "영업시간 정보 없음", checks: ["영업시간 정보 없음", "검증되지 않은 장소"], link: null });
+    hours: "영업시간 정보 없음", checks: ["검증되지 않은 장소"], link: null });
   assert.equal(r[5].link, "https://www.google.com/maps/search/?api=1&query=Sobrino%20de%20Bot%C3%ADn%2C%20Madrid");
   assert.deepEqual(r[6], { type: "leg", text: "택시 17분 · 5.3km", tag: "추정" });
   assert.deepEqual(r[7], { type: "gap", text: "빈 시간 45분" }); // 14:30 + 17분 = 14:47, 15:32 시작
@@ -221,7 +221,7 @@ test("일정표: 날 머리와 시간 순서의 줄(출발, 이동, 장소, 빈 
   // 글로 옮기면 같은 내용이 그대로 든다(export.js sheetText)
   const text = sheetText(doc);
   for (const line of ["■ 1일째 · 5월 1일(토) · 마드리드", "09:00 솔에서 출발", "  ↓ 도보 18분 · 1.3km (추정)", "1. 09:18–12:18 프라도 미술관 (Museo del Prado) · 3시간", "   점심 식사 · 예약 13:00 · 예약 필요",
-    "   확인 필요: 영업시간 정보 없음, 검증되지 않은 장소", "  빈 시간 45분", "19:30–21:00 저녁 (장소는 정하지 않음)", "09:00–10:30 마드리드 → 톨레도 · 기차 30분 + 역을 오가는 여유 1시간 (추정)", "일정에 넣지 못한 곳 1곳: 시간 부족(소피아 왕비 미술관)"])
+    "   확인 필요: 검증되지 않은 장소", "  빈 시간 45분", "19:30–21:00 저녁 (장소는 정하지 않음)", "09:00–10:30 마드리드 → 톨레도 · 기차 30분 + 역을 오가는 여유 1시간 (추정)", "일정에 넣지 못한 곳 1곳: 시간 부족(소피아 왕비 미술관)"])
     assert.ok(text.split("\n").includes(line), line);
   assert.ok(!text.includes("travelmode")); // 날의 경로 링크는 글에 넣지 않는다
 });

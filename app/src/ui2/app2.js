@@ -82,9 +82,11 @@ export function App2({ data, loader }) {
   const [dialog, setDialog] = useState(null);
   const ask = (o) => new Promise((resolve) => setDialog({ ok: "확인", cancel: "그만두기", ...o, resolve }));
   const answer = (v) => { const d = dialog; setDialog(null); if (d && d.resolve) d.resolve(v); };
+  const puiRef = useRef(null); // 일정 모드의 동작(아래 usePlanUi). 컨트롤러의 알림 단추가 개요의 목록을 펼칠 때 쓴다(T-119)
   const t = useTripController(data, loader, {
     // 1판: 일정표 탭. 장소 모드에서 만들었으면 펼친 장소를 접고 일정 모드로 간다(T-078 5단계)
     onGenerated: () => goRef.current && goRef.current({ mode: "plan", overlay: null, ...(navRef.current && navRef.current.mode !== "plan" ? { place: null } : {}) }),
+    onShowOverflow: () => puiRef.current && puiRef.current.actions.showOverflow(), // 만든 뒤 알림의 "보기"(T-119): 개요의 날짜에 들지 못한 장소를 펼친다
     // 1판: 화면에서 따로 고른 추천 기준을 지워 안의 기준이 쓰이게 한다(1판 app.js applyAlt의 go({explore: {balance: null}}))
     onAltApplied: () => goRef.current && goRef.current({ explore: { balance: null } }, { replace: true, auto: true }),
     onNeedKey: () => { setMenuGroup("repo"); if (goRef.current) goRef.current({ overlay: "menu" }, { replace: true }); }, // 1판: 설정 탭. 2판에서 설정은 메뉴의 여행 저장소 묶음에 있다
@@ -215,8 +217,8 @@ export function App2({ data, loader }) {
       return;
     }
     leaveTrip({ mode: "plan", day: null, place: null });
-    if (act === "regen") await t.withUndoAsync("일정을 다시 만들었습니다.", () => t.runGenerate());
-    else await t.runGenerate();
+    if (act === "regen") await t.withUndoAsync(() => `일정을 다시 만들었습니다. ${t.genNote()}`.trim(), () => t.runGenerate());
+    else { await t.runGenerate(); t.announceGen(); }
   };
   /** 고른 장소가 없을 때의 "장소 고르러 가기"(D-078 E8): 일정 모드 개요·숙박 모드의 맨 아래 단추. 모드 구분 단추의 "장소"와 같다(모드마다 기억한 자리) */
   const toPlaces = () => go(switchMode2(navRef.current, "places"));
@@ -236,7 +238,10 @@ export function App2({ data, loader }) {
   /** 펼친 설명 안에서 다른 장소를 펼친다(대안 장소, 돌아가기). 같은 장소면 그대로 둔다 */
   const showPlace = (id) => { if (id && navRef.current.place !== id) go({ place: id }); };
   // 일정 모드의 메뉴 시트와 동작(plan.js)
-  const pui = usePlanUi(t, { go: (...a) => goRef.current(...a), ask, getNav: () => navRef.current });
+  const editTimesRef = useRef(null); // 여행 시트를 "더 정하기"를 펼친 채로 연다(일정의 "시각 넣기", D-116). 여행 시트의 상태(tv)는 아래에서 만든다
+  const pui = usePlanUi(t, { go: (...a) => goRef.current(...a), ask, getNav: () => navRef.current, editTimes: () => editTimesRef.current && editTimesRef.current() });
+  editTimesRef.current = () => { go({ overlay: "trip", place: null, ...(navRef.current.sheet === "low" ? { sheet: "auto" } : {}) }); tv.setMore(true); setTimeout(() => { const el = document.getElementById("u2-more"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }, 350); };
+  puiRef.current = pui;
   const day = nav.day && t.days[nav.day - 1] ? nav.day : null; // 계획이 막 바뀌어 아직 다듬기 전이면 개요로 본다
   /** 모드 단추: 덮개가 열린 채 지금 모드를 누르면 덮개만 닫는다 */
   const onMode = (k) => (overlay && k === nav.mode ? closeOverlay() : go(switchMode2(navRef.current, k))); // 펼친 설명은 모드마다 기억했다가 돌아오면 되살린다(T-078 9단계)

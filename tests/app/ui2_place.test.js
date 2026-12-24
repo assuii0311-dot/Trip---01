@@ -74,7 +74,8 @@ test("ui2 place: 영업시간(원문, 참고, 확인 필요)", () => {
   assert.equal(h.none, false); assert.equal(h.src, "Wikivoyage"); assert.equal(h.long, PRADO.hrs.length > ORIG_LONG); assert.equal(h.long, true); assert.equal(h.check, "");
   assert.equal(hoursView(PRADO, "closed_or_short").check, "마감을 넘길 수 있음");
   assert.equal(hoursView({ hrs: "24/7", hrs_src: "osm" }, "no_hours").check, "일정 시각에 반영하지 못함"); // 원문은 있지만 시각을 읽지 못했다
-  assert.deepEqual(hoursView(SERVANDO), { none: true, text: "", src: "", long: false, check: "정보 없음", ko: "", note: "" }); // 1판: 정보 없음 · 확인 필요
+  assert.deepEqual(hoursView(SERVANDO), { none: true, text: "", src: "", long: false, check: "정보 없음", soft: true, ko: "", note: "" }); // 정보가 없는 것은 손볼 것이 아닌 알림(D-113)
+  assert.equal(hoursView(SERVANDO, "closed_or_short").soft, false); assert.equal(hoursView(PRADO, "closed_or_short").soft, false); assert.equal(hoursView(PRADO).soft, false); assert.equal(hoursView({ hrs: "24/7", hrs_src: "osm" }, "no_hours").soft, true);
   assert.equal(hoursView(DEBOD).long, false);
 });
 
@@ -205,4 +206,12 @@ test("펼친 블록의 이름 줄: 블록에서 잘렸으면 온전한 이름과
   const sv = nameView(SERVANDO);
   assert.equal(unfoldNames(sv, true).name, sv.title); assert.equal(unfoldNames(sv, true).loc, sv.alt); assert.equal(unfoldNames(sv, true).alt, "");
   assert.equal(unfoldNames(sv, false).alt, [sv.title, sv.alt].filter(Boolean).join(" / "));
+});
+
+test("ui2 place: 해가 떠 있는 동안을 쓴 곳의 영업시간 줄(D-114)", () => {
+  const view = { id: "v", lat: 40.4070, lon: -3.7250, cat: ["nature"] };
+  const fit = hoursView(view, null, "2027-12-21", true);
+  assert.equal(fit.none, true); assert.equal(fit.check, ""); assert.equal(fit.soft, false); assert.equal(fit.sun, "08:34~17:51"); // 온전히 들면 표시 없이 해가 떠 있는 시간만
+  assert.equal(hoursView(view, "closed_or_short", "2027-12-21", true).check, "해가 진 뒤까지 이어짐"); assert.equal(hoursView(view, "closed_then", "2027-12-21", true).check, "해가 떠 있지 않은 시간");
+  assert.equal(hoursView(view, null, "2027-12-21").sun, undefined); assert.equal(hoursView(view, null, "2027-12-21").check, "정보 없음"); // 일정 항목이 해를 쓰지 않았으면 전과 같다
 });

@@ -10,10 +10,12 @@ export function emptyPlan() {
 /** 이전 키(trip01.draft.v1 등)에서 옮겨 온다 */
 export function migrate(raw, legacy = {}) {
   const base = emptyPlan();
+  // 여행 강도(D-116): 이미 시작한 여행(여행지나 고른 장소가 있다)에 강도 값이 없으면 새 여행의 기본값(보통)을 넣지 않는다. 값이 없으면 지금까지의 하루 6곳으로 읽는다(e2.paceOf)
+  const keepPace = (trip, src, selection) => { if (!(src && src.pace) && (((src && src.cities) || []).length > 0 || (selection || []).length > 0)) delete trip.pace; return trip; };
   if (raw && typeof raw === "object") {
-    return { ...base, ...raw, trip: { ...base.trip, ...(raw.trip || {}) } };
+    return { ...base, ...raw, trip: keepPace({ ...base.trip, ...(raw.trip || {}) }, raw.trip, raw.selection) };
   }
-  return { ...base, trip: { ...base.trip, ...(legacy.trip || {}) }, selection: legacy.selection || [], reservations: legacy.reservations || {} };
+  return { ...base, trip: keepPace({ ...base.trip, ...(legacy.trip || {}) }, legacy.trip, legacy.selection), selection: legacy.selection || [], reservations: legacy.reservations || {} };
 }
 
 export function loadPlan(storage) {

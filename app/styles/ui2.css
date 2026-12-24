@@ -396,6 +396,8 @@ a { color: #1E63D6; }
 .ui2 .u2-dialog h2 { font-size: var(--fs-name); line-height: var(--tap); font-weight: 700; }
 .ui2 .u2-warnline { display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--warn-tint); color: var(--warn); font-size: var(--fs-sub); line-height: 1.5; font-weight: 600; }
 .ui2 .u2-warnline .u2-ic { margin-top: 2px; }
+.ui2 .u2-pace { margin: 8px 0 0; font-weight: 500; }
+.ui2 .u2-pace-note { margin: 6px 0 0; }
 .ui2 .u2-dialog .u2-actions { flex-direction: column; }
 .ui2 .u2-dialog .u2-btn { width: 100%; white-space: normal; }
 
@@ -517,6 +519,7 @@ a { color: #1E63D6; }
 .ui2 .u2-tb-meta { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; gap: 10px; height: 18px; margin-top: 2px; overflow: hidden; font-size: var(--fs-tag); line-height: 18px; color: var(--ink-2); white-space: nowrap; }
 .ui2 .u2-tb-meta > span { display: inline-flex; align-items: center; gap: 3px; }
 .ui2 .u2-tb-meta .u2-ic { color: var(--blue); }
+.ui2 .u2-tb-meta > span.is-soft .u2-ic { color: var(--ink-2); } /* 영업시간 정보 없음: 손볼 것이 아닌 알림(D-113) */
 .ui2 .u2-tb.is-sm .u2-tb-main { align-content: center; padding-top: 0; padding-bottom: 0; }
 .ui2 .u2-tb.is-sm .u2-tb-loc { display: none; }
 .ui2 .u2-tb.is-sm .u2-tb-t { flex-direction: row; align-items: baseline; gap: 6px; } /* 짧은 블록: 시각과 머무는 시간을 한 줄에 */
@@ -557,6 +560,9 @@ a { color: #1E63D6; }
 .ui2 .u2-pb-full { color: var(--ink); font-weight: 600; }
 .ui2 .u2-pb-check { display: flex; align-items: flex-start; gap: 5px; margin-top: 8px; padding: 5px 8px; border-radius: 8px; background: var(--warn-tint); color: var(--warn); font-size: var(--fs-tag); line-height: 1.45; font-weight: 600; }
 .ui2 .u2-pb-check .u2-ic { margin-top: 1px; }
+/* 한 덩어리 검수 표(D-118): 안쪽 장소의 안내와 큰 장소의 "안에서 볼 것". 경고가 아니라 알림이라 옅은 바탕에 본문 색으로 둔다 */
+.ui2 .u2-pb-part { margin-top: 8px; padding: 6px 9px; border-radius: 8px; background: var(--sky-tint); color: var(--ink-2); font-size: var(--fs-tag); line-height: 1.5; }
+.ui2 .u2-pb-part b { margin-right: 6px; font-weight: 700; color: var(--ink); }
 .ui2 .u2-pb-desc { margin-top: 6px; }
 .ui2 .u2-pb-sum { font-size: var(--fs-desc); line-height: var(--lh-body); }
 .ui2 .u2-pb-sum.is-orig { font-size: var(--fs-sub); color: var(--ink-2); }
@@ -585,6 +591,7 @@ a { color: #1E63D6; }
 .ui2 .u2-pb-origbtn span { text-decoration: underline dotted; text-underline-offset: 3px; }
 .ui2 .u2-pb-flag { display: block; margin-top: 4px; }
 .ui2 .u2-pb-flag .u2-tag { height: auto; min-height: 22px; white-space: normal; }
+.ui2 .u2-pb-flag.is-soft { font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
 .ui2 .u2-pb-why { display: block; margin-top: 1px; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
 /* 예약 확정: 미확정 · 필요 · 권장 · 불필요(1판 선택지) */
 .ui2 .u2-pb-res { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); align-items: center; gap: 4px; margin-top: 6px; }
@@ -666,6 +673,8 @@ a { color: #1E63D6; }
 .ui2 .u2-small-x { flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center; border-radius: 50%; color: var(--ink-2); }
 .ui2 .u2-small-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .ui2 .u2-small-note { margin: 6px 0; font-size: var(--fs-tag); line-height: 1.55; color: var(--ink-2); }
+.ui2 .u2-holiday { display: flex; align-items: flex-start; gap: 5px; margin: 8px 0 0; color: var(--warn); }
+.ui2 .u2-holiday .u2-ic { flex: none; margin-top: 3px; }
 .ui2 .u2-confirm-q { font-size: var(--fs-body); line-height: var(--lh-body); margin: 4px 0 8px; }
 .ui2 .u2-confirm .u2-small-title { margin-bottom: 6px; }
 .ui2 .u2-confirm-row { display: flex; gap: 8px; margin-top: 12px; }
@@ -768,6 +777,9 @@ a { color: #1E63D6; }
 .ui2 .u2-pm-why { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 1px; font-size: var(--fs-tag); line-height: 18px; }
 .ui2 .u2-pm-rs { color: var(--blue); font-weight: 600; }
 .ui2 .u2-pm-chk { display: inline-flex; align-items: center; gap: 3px; color: var(--warn); font-weight: 600; }
+/* 고른 곳의 일정 속 자리(T-119): "3일째", "날짜에 못 듦" */
+.ui2 .u2-pm-day { padding: 0 7px; border-radius: 8px; background: var(--sky-tint); color: var(--blue); font-weight: 700; }
+.ui2 .u2-pm-day.is-out { background: var(--warn-tint); color: var(--warn); }
 /* + / ✓ 원형 단추(누름 칸 44px, 보이는 원 34px. 시안 B2 .add) */
 .ui2 .u2-add { width: var(--tap); height: var(--tap); display: grid; place-items: center; color: var(--blue); }
 .ui2 .u2-add > i { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 1.5px var(--blue); transition: background .2s, color .2s, box-shadow .2s; }
@@ -781,7 +793,8 @@ a { color: #1E63D6; }
 .ui2 .u2-pex-pick { margin-top: 10px; }
 .ui2 .u2-pex-ic { display: inline-grid; place-items: center; font-style: normal; }
 .ui2 .u2-pempty { margin-top: 8px; }
-.ui2 .u2-addall { margin-top: 12px; }
+.ui2 .u2-addrow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ui2 .u2-addrow:empty { display: none; }
 /* 직접 추가 */
 .ui2 .u2-custom { margin-top: 16px; border-top: 1px solid var(--line); }
 .ui2 .u2-custom-hd { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; color: var(--blue); text-align: left; }
@@ -799,6 +812,11 @@ a { color: #1E63D6; }
 /* ── 숙박 모드(T-078 6단계, 문서 04 5절 박 수 조절·도시 줄, 7절, 시안 B2 #s6) ── */
 /* 기간 일치 표시(머리 오른쪽): 맞으면 파랑 ✓ "기간과 맞음", 다르면 흙빛 ⚠ "확인 필요: 기간은 N박". 누르는 단추가 아니다 */
 .ui2 .u2-chk.is-static { cursor: default; }
+/* 개요 머리 아래의 옅은 줄(T-119, D-113): 날짜에 들지 못한 곳으로 가는 단추, 영업시간 정보가 없는 곳의 수 */
+.ui2 .u2-ovnotes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
+.ui2 .u2-ovjump { display: inline-flex; align-items: center; gap: 3px; min-height: var(--tap); padding: 0 12px 0 14px; border-radius: 16px; background: var(--warn-tint); color: var(--warn); font-size: var(--fs-tag); font-weight: 700; }
+.ui2 .u2-ovsoft { display: inline-flex; align-items: center; gap: 4px; }
+.ui2 .u2-edgenote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 6px 0 0; }
 .ui2 .u2-hd.is-widesub > .u2-hd-aside { grid-row: 1 / span 2; }
 .ui2 .u2-hd.is-widesub > .u2-sub { grid-column: 1 / -1; }
 .ui2 .u2-chk.is-ok > span { background: var(--sky-tint); color: var(--blue); }
@@ -883,6 +901,10 @@ a { color: #1E63D6; }
 .ui2 .u2-alt-stopbtn > span { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 9px; border-radius: 16px; background: #fff; color: var(--blue); box-shadow: inset 0 0 0 1.5px rgba(65, 98, 124, .45); font-size: var(--fs-sub); font-weight: 700; white-space: nowrap; }
 .ui2 .u2-alt-stopnm { font-size: var(--fs-sub); color: var(--ink); }
 .ui2 .u2-alt-apply { margin-top: 10px; }
+.ui2 .u2-alt-same { margin: 10px 0 0; }
+/* 장소가 없는 날의 안내(T-119) */
+.ui2 .u2-emptyday p { margin: 0; }
+.ui2 .u2-emptyday-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ui2 .u2-alt-note { margin-top: 10px; font-size: var(--fs-tag); line-height: 1.55; color: var(--ink-2); }
 /* 세 선택지 확인 시트(대안 적용): 한 줄에 들지 않아 위에서 아래로 쌓는다 */
 .ui2 .u2-confirm-row.is-stack { flex-direction: column; }

@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, edgeNote, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -33,12 +33,15 @@ test("ui2 day: 표기(문서 04 9절)", () => {
 
 test("ui2 day: 확인 필요 이유와 일정 전체의 확인 필요", () => {
   assert.deepEqual(checkReasons(DAY2.items[0], P.Q1140249), []);
-  assert.deepEqual(checkReasons(DAY2.items[2], P.Q1367970), [FLAG_REASON.no_hours]);
+  // 영업시간 정보가 없는 곳은 확인 필요에 세지 않고 옅은 알림으로 따로 둔다(D-113)
+  assert.deepEqual(checkReasons(DAY2.items[2], P.Q1367970), []); assert.deepEqual(softReasons(DAY2.items[2]), [FLAG_REASON.no_hours]);
+  assert.deepEqual(softReasons({ kind: "place", flag: "closed_or_short" }), []); assert.deepEqual(softReasons({ kind: "meal", flag: "no_hours" }), []); assert.deepEqual(softReasons(null), []);
   assert.deepEqual(checkReasons({ kind: "place", flag: "closed_or_short" }, P.Q171517), [FLAG_REASON.closed_or_short, "검증되지 않은 장소"]);
   assert.equal(FLAG_REASON.closed_day, "쉬는 날일 수 있음"); assert.deepEqual(checkReasons({ kind: "place", flag: "closed_day" }, P.Q1367970), ["쉬는 날일 수 있음"]); // 사용자가 둔 날이 쉬는 날(D-099)
   assert.deepEqual(checkReasons({ kind: "place", flag: null }, P.Q171517), ["검증되지 않은 장소"]);
   const it = { days: [{ date: "2027-05-01", items: [{ kind: "place", id: "Q171517", flag: null }] }, DAY2] };
-  assert.deepEqual(itineraryChecks(it, get).map((c) => [c.date, c.id]), [["2027-05-01", "Q171517"], ["2027-05-02", "Q1367970"], ["2027-05-02", "Q164027"]]);
+  assert.deepEqual(itineraryChecks(it, get).map((c) => [c.date, c.id]), [["2027-05-01", "Q171517"]]);
+  assert.equal(itinerarySoft(it), 2); assert.equal(itinerarySoft(null), 0); // DAY2의 영업시간 정보가 없는 두 곳
   assert.deepEqual(itineraryChecks(null, get), []);
 });
 
@@ -179,7 +182,7 @@ test("ui2 day: 비용 막대와 한 줄", () => {
 test("ui2 day: 추천 제외 표의 장소가 일정에 있으면 확인 필요 맨 앞에 짧은 말을 보인다 (D-090)", () => {
   const Z = { id: "Q604921", ver: true, norec: { kind: "closed", note: "스페인 왕실의 사저", basis: "자료" } };
   assert.deepEqual(checkReasons({ kind: "place", flag: null }, Z), ["일반 관람 불가"]);
-  assert.deepEqual(checkReasons({ kind: "place", flag: "no_hours" }, { ...Z, ver: false }), ["일반 관람 불가", FLAG_REASON.no_hours, "검증되지 않은 장소"]);
+  assert.deepEqual(checkReasons({ kind: "place", flag: "no_hours" }, { ...Z, ver: false }), ["일반 관람 불가", "검증되지 않은 장소"]);
   const it = { days: [{ date: "2027-05-01", items: [{ kind: "place", id: "Q604921", flag: null }, { kind: "place", id: "ok", flag: null }] }] };
   assert.deepEqual(itineraryChecks(it, (id) => (id === "Q604921" ? Z : { id, ver: true })), [{ date: "2027-05-01", id: "Q604921", reasons: ["일반 관람 불가"] }]);
 });
@@ -246,7 +249,7 @@ test("확인 필요 이유: 예약 시각보다 늦음, 하루 마감을 넘김,
   assert.equal(FLAG_REASON.closed_then, "그 시간에는 닫혀 있음");
   assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: "closed_then", fixed: true }, p), ["그 시간에는 닫혀 있음"]);
   assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: null, fixed: true, lateMin: 66 }, p), ["예약 시각보다 1시간 6분 늦음"]);
-  assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: "no_hours", fixed: true, lateMin: 20, overMin: 135 }, p), ["영업시간 정보 없음", "예약 시각보다 20분 늦음", "하루 마감을 넘김"]);
+  assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: "no_hours", fixed: true, lateMin: 20, overMin: 135 }, p), ["예약 시각보다 20분 늦음", "하루 마감을 넘김"]);
   assert.deepEqual(fixedReasons({ kind: "place", id: "x" }), []); assert.deepEqual(fixedReasons(null), []);
   assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: null }, p), []);
   // 끝 시각: 자정을 넘으면 "다음 날", 자정은 24:00. 그 밖에는 hhmm과 같다
@@ -278,4 +281,77 @@ test("이동 구간의 둘째 줄: 첫 이동의 출발지와 노선·대안을 
   // 높이: 한 줄 28, 둘째 줄이 있거나 첫 이동이면 46, 셋째 줄까지 64. 링크가 있으면 50 이상
   assert.equal(legMinPx({}, 0), 28); assert.equal(legMinPx({}, 1), 46); assert.equal(legMinPx({}, 0, true), 46); assert.equal(legMinPx({}, 2, true), 64);
   assert.equal(legMinPx({ link: "https://example.invalid" }, 0), 50); assert.equal(legMinPx({ link: "https://example.invalid" }, 1), 50); assert.equal(legMinPx({ link: "https://example.invalid" }, 2), 64);
+});
+
+test("만든 뒤 요약: 고른 곳 가운데 날짜에 든 곳과 들지 못한 곳(T-119)", () => {
+  const day = (ids) => ({ items: [...ids.map((id) => ({ kind: "place", id })), { kind: "meal", meal: "lunch" }] });
+  assert.deepEqual(genSummary({ days: [day(["a", "b"]), day(["c"])], overflow: ["x", "y"] }), { placed: 3, over: 2, text: "고른 5곳 가운데 3곳을 날짜에 넣었습니다. 2곳은 들지 못했습니다." });
+  assert.deepEqual(genSummary({ days: [day(["a", "b"])], overflow: [] }), { placed: 2, over: 0, text: "고른 2곳을 모두 날짜에 넣었습니다." });
+  assert.equal(genSummary({ days: [day([])] }).text, "날짜에 넣을 장소가 없습니다.");
+  assert.equal(genSummary({ days: [day(["a"])], overflow: [{ id: "x", reason: "시간 부족" }, null] }).over, 1); // 이유가 붙은 모양도 센다
+  assert.equal(genSummary(null), null);
+});
+
+test("날짜 고르기의 날별 정보: 장소 수와 마지막 장소 뒤로 남는 시간(T-119)", () => {
+  const day = { items: [{ kind: "place", id: "a", start: 540, end: 660 }, { kind: "meal", meal: "lunch", start: 750, end: 825 }, { kind: "place", id: "b", start: 900, end: 1060 }, { kind: "meal", meal: "dinner", start: 1170, end: 1260 }] };
+  assert.deepEqual(dayLoad(day, 22 * 60), { places: 2, end: 1060, free: 260, text: "2곳 · 4시간 20분 남음" }); // 끝은 마지막 장소의 끝(끼니 칸은 세지 않는다, D-084)
+  assert.equal(dayLoad(day, 18 * 60).text, "2곳 · 남는 시간 없음"); // 30분이 안 남으면 없다고 적는다
+  assert.equal(dayLoad(day, 17 * 60).free, 0);
+  assert.deepEqual(dayLoad({ items: [{ kind: "meal", meal: "lunch", start: 750, end: 825 }] }), { places: 0, end: null, free: null, text: "장소 없음" });
+  assert.equal(dayLoad(null).text, "장소 없음");
+});
+
+test("고른 곳의 일정 속 자리: N일째, 날짜에 못 듦, 일정에 아직 없음(T-119)", () => {
+  const it = { days: [{ date: "2027-05-01", items: [{ kind: "place", id: "a" }, { kind: "meal", meal: "lunch" }] }, { date: "2027-05-02", items: [{ kind: "place", id: "b" }] }], overflow: [{ id: "x", reason: "시간 부족" }, "y"] };
+  const m = placementMap(it, ["2027-05-01", "2027-05-02"]);
+  assert.deepEqual([...m], [["a", { day: 1 }], ["b", { day: 2 }], ["x", { over: true }], ["y", { over: true }]]);
+  assert.equal(placementText(m.get("b"), true, true), "2일째"); assert.equal(placementText(m.get("x"), true, true), "날짜에 못 듦");
+  assert.equal(placementText(m.get("new"), true, true), "일정에 아직 없음"); // 일정을 만든 뒤 고른 곳
+  assert.equal(placementText(m.get("b"), false, true), ""); assert.equal(placementText(undefined, true, false), ""); // 고르지 않은 곳, 일정이 없을 때는 적지 않는다
+  assert.equal(placementMap(null, []).size, 0);
+});
+
+test("해가 떠 있는 동안을 쓴 곳의 표시 글과 못 든 이유(D-114)", () => {
+  const view = { id: "v", lat: 40.4070, lon: -3.7250, cat: ["nature"], ver: true }, mus = { id: "m", lat: 40.41, lon: -3.69, cat: ["museum"], hrs: "10:00-18:00", ver: true };
+  assert.equal(flagReason({ kind: "place", flag: "closed_or_short", daylight: true }), "해가 진 뒤까지 이어짐"); assert.equal(flagReason({ kind: "place", flag: "closed_then", daylight: true }), "해가 떠 있지 않은 시간");
+  assert.equal(flagReason({ kind: "place", flag: "closed_or_short" }), FLAG_REASON.closed_or_short); assert.equal(flagReason({ kind: "place", flag: null, daylight: true }), "");
+  assert.equal(flagReason({ kind: "place", flag: "closed_day", daylight: true }), FLAG_REASON.closed_day); assert.deepEqual(Object.keys(FLAG_REASON_DAYLIGHT), ["closed_or_short", "closed_then"]);
+  assert.deepEqual(checkReasons({ kind: "place", flag: "closed_or_short", daylight: true }, view), ["해가 진 뒤까지 이어짐"]);
+  assert.deepEqual(checkReasons({ kind: "place", flag: null, daylight: true }, view), []); assert.deepEqual(softReasons({ kind: "place", flag: null, daylight: true }), []);
+  // 못 든 이유: 엔진의 "영업시간에 맞는 자리 없음"을 영업시간 글이 없는 자연·해변에는 해에 관한 글로 보인다. 다른 이유와 다른 곳은 그대로
+  assert.equal(reasonKo("영업시간에 맞는 자리 없음", view), REASON_DARK); assert.equal(REASON_DARK, "해가 지기 전에 갈 자리 없음");
+  assert.equal(reasonKo("영업시간에 맞는 자리 없음", mus), "영업시간에 맞는 자리 없음"); assert.equal(reasonKo("시간 부족", view), "시간 부족");
+  assert.equal(reasonKo("영업시간에 맞는 자리 없음", { ...view, hrs: "09:00-14:00" }), "영업시간에 맞는 자리 없음"); // 영업시간 글이 있는 자연은 그 글을 따른 것이다
+  assert.equal(reasonKo(undefined, view), ""); assert.equal(reasonKo("영업시간에 맞는 자리 없음", null), "영업시간에 맞는 자리 없음");
+  assert.equal(daylightText(view, "2027-12-21"), "08:34~17:51"); assert.equal(daylightText(view, null), ""); assert.equal(daylightText(null, "2027-12-21"), "");
+});
+
+test("도시 사이 이동 카드의 자료 안내(D-115): 차량의 뜻, 기차·버스 자료가 없는 구간, 직통 기차가 없는 구간", () => {
+  const carC = { mode: "car", min: 64, km: 73, confidence: "computed" }, carE = { mode: "car", min: 70, km: 80, confidence: "estimate", note: "행렬 밖 도시. 직선 추정" };
+  const train = { mode: "train", min: 33, perDay: 14, confidence: "computed" }, flight = { mode: "flight", min: 199, confidence: "estimate" }, ferry = { mode: "ferry", min: 300, confidence: "estimate" };
+  const view = (best, options) => intercityView({ from: "A", to: "B", leg: { best, alternatives: options.filter((o) => o !== best), options } });
+  // 직통 기차가 있는 구간: 차량의 뜻만 적는다
+  const a = view(train, [carC, train]); assert.equal(a.gap, ""); assert.deepEqual(a.notes, [CAR_NOTE]);
+  // 자료에 직통 기차가 없는 구간(두 곳 모두 자료에 있다)
+  const b = view(carC, [carC]); assert.equal(b.gap, "notrain"); assert.deepEqual(b.notes, [CAR_NOTE, GAP_NOTE.notrain]);
+  // 기차·버스 자료가 없는 여행지가 낀 구간: 차량이 직선 거리 추정이다. 비행기가 최적안이어도 같다(톨레도 → 세비야 "비행기 199분")
+  const c = view(carE, [carE]); assert.equal(c.gap, "nodata"); assert.deepEqual(c.notes, [CAR_NOTE, GAP_NOTE.nodata]);
+  const d = view(flight, [carE, flight]); assert.equal(d.gap, "nodata"); assert.deepEqual(d.notes, [CAR_NOTE, GAP_NOTE.nodata]);
+  // 바다를 건너는 구간에는 차량이 없다: 안내를 붙이지 않는다
+  const e = view(flight, [flight, ferry]); assert.equal(e.gap, ""); assert.deepEqual(e.notes, []);
+  assert.ok(CAR_NOTE.includes("자가용·렌터카·택시")); assert.ok(GAP_NOTE.nodata.includes("구글맵 시간표")); assert.ok(GAP_NOTE.notrain.includes("직통 기차가 없는"));
+});
+
+test("도착·출발 시각을 넣지 않아 온종일로 잡은 날의 안내(D-116)", () => {
+  // 개요: 빠진 쪽을 모두 적는다
+  assert.equal(edgeNote({}, 15), "첫날과 마지막 날을 온종일로 잡았습니다. 도착·출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({ timeIn: "10:30" }, 15), "마지막 날을 온종일로 잡았습니다. 출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({ timeOut: "18:00" }, 15), "첫날을 온종일로 잡았습니다. 도착 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({ timeIn: "10:30", timeOut: "18:00" }, 15), ""); assert.equal(edgeNote({}, 0), "");
+  // 하루 화면: 첫날과 마지막 날에만
+  assert.equal(edgeNote({}, 15, 0), "이 날을 온종일로 잡았습니다. 도착 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({}, 15, 14), "이 날을 온종일로 잡았습니다. 출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({}, 15, 7), ""); assert.equal(edgeNote({ timeIn: "10:30" }, 15, 0), ""); assert.equal(edgeNote({ timeIn: "10:30" }, 15, 14).includes("출발 시각"), true);
+  // 하루 여행: 도착과 출발이 같은 날
+  assert.equal(edgeNote({}, 1, 0), "이 날을 온종일로 잡았습니다. 도착·출발 시각을 넣으면 그날 일정을 시각에 맞춥니다."); assert.equal(edgeNote({}, 1), "이 날을 온종일로 잡았습니다. 도착·출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
 });

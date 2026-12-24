@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DAYS, BUDGET, MEALS, addDays, dayDiff, weekStart, localToday, calendarWeeks, weekIndexOf, rowMonthDay, monthCaption, dateLabel, pickDay, nightsDays, periodText, josa,
-  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT, noDayHint,
+  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, PACE, PACE_HINT, paceLabel, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT, noDayHint,
   periodChangeText, calendarNote, calendarLabel, CAL_NOTE, longPeriodText, periodHint, PERIOD_HINT, offersRecs, offerText, offerDoneText } from "../../app/src/ui2/tripmodel.js";
 import { pickScene, PICK_FRAME_M } from "../../app/src/ui2/mapmodel.js";
 import { destinationList, filterDestinations, searchOthers, tasteRanking, destViews, tasteReasons } from "../../app/src/util/destinations.js";
@@ -266,11 +266,14 @@ test("여행지 설명 펼침(T-087, D-088): 소개 전문, 대표 명소(장소
 });
 
 test("더 정하기 요약: 공항 없음과 기본 여행 형태, 공항·시각을 정한 뒤", () => {
-  assert.equal(moreSummary(emptyTrip(), []), "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 식사 보통");
+  assert.equal(moreSummary(emptyTrip(), []), "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 보통 5곳 · 식사 보통");
   const ap = [{ id: "Q166276", iata: "MAD" }, { id: "Q1142", iata: "BCN" }];
   const t = { ...emptyTrip(), airportIn: "Q166276", timeIn: "10:30", airportOut: "Q1142", budget: "high", meals: ["normal", "drink"], dayStart: "08:30" };
-  assert.equal(moreSummary(t, ap), "입국 MAD 10:30 · 출국 BCN · 예산 고가 · 하루 08:30~22:00 · 식사 보통·반주");
-  assert.equal(moreSummary({ ...emptyTrip(), timeOut: "18:00", meals: [] }, ap), "출국 18:00 · 예산 중가 · 하루 09:00~22:00 · 식사 정하지 않음");
+  assert.equal(moreSummary(t, ap), "입국 MAD 10:30 · 출국 BCN · 예산 고가 · 하루 08:30~22:00 · 보통 5곳 · 식사 보통·반주");
+  assert.equal(moreSummary({ ...emptyTrip(), timeOut: "18:00", meals: [] }, ap), "출국 18:00 · 예산 중가 · 하루 09:00~22:00 · 보통 5곳 · 식사 정하지 않음");
+  // 여행 강도(D-116): 값이 없는 저장된 여행은 빡빡(6곳)으로 읽는다
+  const { pace: _p, ...old } = emptyTrip(); assert.ok(moreSummary(old, ap).includes(" · 빡빡 6곳 · ")); assert.ok(moreSummary({ ...emptyTrip(), pace: "relaxed" }, ap).includes(" · 여유 4곳 · "));
+  assert.deepEqual(PACE.map(([k]) => paceLabel(k)), ["여유 4곳", "보통 5곳", "빡빡 6곳"]); assert.ok(PACE_HINT.includes("추천하는 곳 수"));
   assert.equal(airportShort("XYZ", ap), "XYZ"); // 목록에 없는 값
   assert.equal(airportShort(null, ap), "");
 });

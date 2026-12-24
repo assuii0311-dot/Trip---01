@@ -140,6 +140,22 @@ export function layoutLabels(items = [], { obstacles = [], bounds = null, hideAt
 }
 
 /**
+ * 다른 것을 덮는 이름표 찾기(T-119: 여행지가 많은 개요 지도에서 이동 시간 딱지가 도시 이름을 덮었다).
+ * drop의 상자를 앞에서부터 보며, keep의 상자와 겹친 넓이가 작은 쪽 상자 넓이의 ratio를 넘거나 앞서 남긴 drop 상자와 among을 넘게 겹치면 감출 것으로 고른다.
+ * @param {Array<{x0: number, y0: number, x1: number, y1: number}>} keep 남길 것(도시 이름표)
+ * @param {Array<{id: string, x0: number, y0: number, x1: number, y1: number}>} drop 덮으면 감출 것(이동 시간 딱지). 앞일수록 먼저 남긴다
+ * @param {{ratio?: number, among?: number}} opt 추정: 이름표는 10%(모서리가 살짝 닿는 것은 둔다), 딱지끼리는 25%(조금 겹쳐도 둘 다 읽힌다)
+ * @returns {Set<string>} 감출 이름표의 id
+ */
+export function coveringLabels(keep = [], drop = [], { ratio = 0.1, among = 0.25 } = {}) {
+  const area = (r) => Math.max(0, r.x1 - r.x0) * Math.max(0, r.y1 - r.y0);
+  const hits = (a, b, lim) => { const m = Math.min(area(a), area(b)); return m > 0 && overlap(a, b) > lim * m; };
+  const kept = [], out = new Set();
+  for (const d of drop) { if (keep.some((k) => hits(d, k, ratio)) || kept.some((k) => hits(d, k, among))) out.add(d.id); else kept.push(d); }
+  return out;
+}
+
+/**
  * 아주 가까운 점(핀)이 겹치지 않게 몇 px만 벌린다(시안 B1). 점마다 maxShift px까지만 옮겨 위치가 크게 틀리지 않게 한다.
  * points: [[x, y]]. 돌려주는 값: [[dx, dy]](옮길 값)
  */
@@ -227,11 +243,12 @@ export function shortName(name) {
   return t || s;
 }
 /**
- * 확인 필요(문서 03 4절, D-021 ①⑤): 영업시간을 확인하지 못했거나 참고값과 맞지 않는 항목(일정 생성의 flag), 검증되지 않은 장소, 추천 제외 표의 장소(D-090),
+ * 확인 필요(문서 03 4절, D-021 ①⑤, D-113): 참고 영업시간과 맞지 않는 항목(일정 생성의 flag 가운데 no_hours를 뺀 것), 검증되지 않은 장소, 추천 제외 표의 장소(D-090),
  * 예약 시각을 정한 곳이 그 시각보다 늦게 시작하거나(lateMin) 끝이 하루 마감을 넘는 항목(overMin. E4 4절 2·7항, D-109)
  */
 export function needsCheck(item, place) {
-  return !!(item && (item.flag || item.lateMin > 0 || item.overMin > 0)) || !!(place && place.ver === false) || !!(place && place.norec);
+  // 영업시간 정보가 없는 것(no_hours)은 손볼 것이 아니어서 세지 않는다(D-113). 블록에 옅은 줄로 따로 보인다(daymodel.softReasons)
+  return !!(item && ((item.flag && item.flag !== "no_hours") || item.lateMin > 0 || item.overMin > 0)) || !!(place && place.ver === false) || !!(place && place.norec);
 }
 /**
  * 그날 일정의 번호 핀(일정 순서). day: 일정 생성 결과의 하루({items}). getPlace(id): 장소 레코드.

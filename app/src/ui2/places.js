@@ -11,7 +11,7 @@ import { StoryHead, Fold, sparkle, prefersReducedMotion } from "./components.js"
 import { Icon, CityArt } from "./icons.js";
 import { localName, dayRangeText } from "./model.js";
 import { placesScene } from "./mapmodel.js";
-import { placeTitle } from "./daymodel.js";
+import { placeTitle, placementMap, placementText } from "./daymodel.js";
 import { PlaceBody } from "./placebody.js";
 import { ALL_LIMIT, BALANCE_LABEL, placesEyebrow, cityIntro, matchesCat, categoryChips, recGroups, allWhy, rowView, extraIds, pinsOf, pickedCount, parseCustom, allCountText } from "./placesmodel.js";
 import { tripAction, ACTION_LABEL, pickHint, noDayHint } from "./tripmodel.js";
@@ -54,7 +54,8 @@ export function usePlacesView({ t, tier1 = [], cityId = null, explore = {}, acti
   // 추천 수 = 하루 수용 × 이 여행지의 일수(E2 4절 4항, D-049). 1판 S3와 같은 값(recDays → nights → 1)
   const days = (cityId && (t.recDays[cityId] || t.nights[cityId])) || 1;
   const balance = explore.balance || t.plan.trip.foreignBalance || "balance";
-  const recs = useMemo(() => (all.length ? recommendForDestination(all, { tastes: prof.tastes, dayCapacity: prof.dayCapacity, days, balance }) : []), [all, tasteKey, prof.dayCapacity, days, balance]);
+  const limit = cityId ? t.recLimit(cityId) : undefined; // 추천 수는 날마다 쓸 수 있는 시간에 맞춘 값(controller.recLimit, D-116)
+  const recs = useMemo(() => (all.length ? recommendForDestination(all, { tastes: prof.tastes, dayCapacity: prof.dayCapacity, days, limit, balance }) : []), [all, tasteKey, prof.dayCapacity, days, limit, balance]);
   const list = explore.list === "all" ? "all" : "rec", q = explore.q || "", cat = explore.cat || null;
   // 1판에서 복사(T-078): S3 전체 후보 = 알려진 순(사이트링크, 조회수) 정렬, 이름 검색. 범주는 아래에서 거른다(거른 뒤 정렬과 같은 차례)
   const sortedAll = useMemo(() => (list === "all" && all.length ? sortByProminence(filterPlaces(all, { query: q })) : []), [all, list, q]);
@@ -186,6 +187,8 @@ export function PlacesView({ t, nav, v, go, onToggle, onShow, ask, cityRows = []
     if (to != null) { const v = Math.max(0, to); try { s.scrollTo({ left: v, behavior: prefersReducedMotion() ? "auto" : "smooth" }); } catch { s.scrollLeft = v; } }
   }, [v.cat, v.cityId, v.list, v.loading]);
 
+  const dateKey = t.days.map((d) => d.date).join(",");
+  const where = useMemo(() => placementMap(t.plan.itinerary, dateKey ? dateKey.split(",") : []), [t.plan.itinerary, dateKey]); // 고른 곳의 일정 속 자리(T-119)
   if (!c) return html`<${StoryHead} eyebrow="가 볼 곳" title="장소" /><p class="u2-note">도시를 고르는 중…</p>`;
 
   const row = cityRows.find((r) => r.cityId === c.id);
@@ -234,21 +237,23 @@ export function PlacesView({ t, nav, v, go, onToggle, onShow, ask, cityRows = []
         ${v.groups.filter((g) => g.rows.length).map((g) => html`<section class="u2-pgrp" key=${g.key} aria-label=${g.title}>
           <h2 class="u2-pgt" title=${g.note || undefined}>${g.title}<small>${g.small || `${g.rows.length}곳`}</small></h2>
           <ul class="u2-pl">${g.rows.map((r) => { const i = k++; const isOpen = anchor === r.id;
-            return html`<${PlaceRow} key=${r.id} t=${t} r=${r} i=${i} open=${isOpen} shown=${isOpen ? place : null} picked=${t.plan.selection.includes(r.id)} canPick=${canPick} onToggle=${onToggle} onShow=${onShow} onPick=${pick} inline=${!side} />`; })}</ul>
+            return html`<${PlaceRow} key=${r.id} t=${t} r=${r} i=${i} where=${where.get(r.id) || null} open=${isOpen} shown=${isOpen ? place : null} picked=${t.plan.selection.includes(r.id)} canPick=${canPick} onToggle=${onToggle} onShow=${onShow} onPick=${pick} inline=${!side} />`; })}</ul>
         </section>`)}
       </div>
       ${empty && html`<div class="u2-pempty"><p class="u2-note">${v.q || v.cat ? "조건에 맞는 장소가 없습니다." : v.list === "rec" ? "추천할 장소가 없습니다." : "이 도시의 장소 정보가 없습니다."}</p>
         ${(v.q || v.cat) && html`<button type="button" class="u2-btn is-quiet is-sm" onClick=${() => setEx({ q: "", cat: null })}>조건 지우기</button>`}</div>`}
-      ${v.list === "rec" && t.canEdit && v.restRec.length > 0 && html`<button type="button" class="u2-btn is-quiet is-sm u2-addall" onClick=${addAll}><${Icon} name="plus" size=${16} />추천 ${v.restRec.length}곳 모두 담기</button>`}
+      ${v.list === "rec" && t.canEdit && html`<div class="u2-addrow">${v.restRec.length > 0 && html`<button type="button" class="u2-btn is-quiet is-sm u2-addall" onClick=${addAll}><${Icon} name="plus" size=${16} />추천 ${v.restRec.length}곳 모두 담기</button>`}
+        ${(t.plan.trip.cities || []).length > 1 && html`<button type="button" class="u2-btn is-quiet is-sm u2-addall u2-addtrip" disabled=${t.recBusy} onClick=${() => t.addAllRecs()}><${Icon} name="plus" size=${16} />${t.recBusy ? "추천을 모으는 중…" : `여행지 ${(t.plan.trip.cities || []).length}곳의 추천 한 번에 담기`}</button>`}</div>`}
       ${t.canEdit && html`<${CustomAdd} t=${t} city=${c} />`}
       ${t.role === "sub" && html`<p class="u2-small-note u2-rolenote">서브 수립자: + / ✓를 누르면 넣기·빼기 제안을 보냅니다. 메인 수립자가 승인하면 계획에 반영됩니다.</p>`}
       ${t.role === "viewer" && html`<p class="u2-small-note u2-rolenote">열람만 할 수 있습니다.</p>`}`}`;
 }
 
 /** 장소 줄(문서 04 5절): 왼쪽 고름 표시, 이름(한국어·원어), 한 줄 설명, 근거와 확인 필요, 오른쪽 + / ✓ 원형 단추(누름 칸 44px). 누르면 아래로 장소 설명을 펼친다 */
-function PlaceRow({ t, r, i, open, shown, picked, canPick, onToggle, onShow, onPick, inline = true }) {
+function PlaceRow({ t, r, i, open, shown, picked, canPick, onToggle, onShow, onPick, inline = true, where = null }) {
   const addRef = useRef(null);
   const name = r.title || "장소";
+  const wt = placementText(where, picked, !!t.plan.itinerary); // 고른 곳이 일정의 며칠째에 있는가, 날짜에 들지 못했는가(T-119)
   return html`<li class=${"u2-pr" + (picked ? " is-on" : "") + (open ? " is-open" : "")} data-prow=${r.id} style=${{ "--d": `${(0.2 + Math.min(i, 11) * 0.05).toFixed(2)}s` }}>
     <div class="u2-prr">
       <button type="button" class="u2-pm" aria-expanded=${open ? "true" : "false"} onClick=${(e) => { if (!open) sparkle(e.currentTarget.querySelector(".u2-pm-mk")); onToggle(r.id); }}>
@@ -256,7 +261,7 @@ function PlaceRow({ t, r, i, open, shown, picked, canPick, onToggle, onShow, onP
         <span class="u2-pm-tx">
           <span class="u2-pm-nm"><b>${name}</b>${r.local && html`<span class="u2-loc" lang="es">${r.local}</span>`}</span>
           ${r.line && html`<span class=${"u2-pm-ln" + (r.line.lang === "ko" ? "" : " is-orig")} lang=${r.line.lang}>${r.line.text}</span>`}
-          ${(r.why.length > 0 || r.checks.length > 0 || picked) && html`<span class="u2-pm-why">${picked && html`<span class="u2-vh">고른 곳. </span>`}${r.why.length > 0 && html`<span class="u2-pm-rs">${r.why.join(" · ")}</span>`}${r.checks.length > 0 && html`<span class="u2-pm-chk"><${Icon} name="alert" size=${13} />확인 필요 · ${r.checks.join(", ")}</span>`}</span>`}
+          ${(r.why.length > 0 || r.checks.length > 0 || picked) && html`<span class="u2-pm-why">${picked && html`<span class="u2-vh">고른 곳. </span>`}${wt && html`<span class=${"u2-pm-day" + (where && where.day ? "" : " is-out")}>${wt}</span>`}${r.why.length > 0 && html`<span class="u2-pm-rs">${r.why.join(" · ")}</span>`}${r.checks.length > 0 && html`<span class="u2-pm-chk"><${Icon} name="alert" size=${13} />확인 필요 · ${r.checks.join(", ")}</span>`}</span>`}
         </span>
       </button>
       ${canPick && html`<button type="button" class="u2-add" ref=${addRef} aria-pressed=${picked ? "true" : "false"} aria-label=${`${name} ${pickLabel(t.role, picked)}`} onClick=${() => onPick(r.id, addRef.current)}><i><${Icon} name=${picked ? "check" : "plus"} size=${18} /></i></button>`}
