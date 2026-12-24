@@ -19,7 +19,7 @@ import { holidayOn } from "../engines/holidays.js";
 import { destName, inDest } from "../data/dest.js";
 import { PlaceBody } from "./placebody.js";
 import { moveItem, stepTarget, dropIndex, dropAction, pinnedDate, unpinView, editNotice, outWhy } from "./ordermodel.js";
-import { driftState } from "./staymodel.js";
+import { driftState, paceView } from "./staymodel.js";
 import { josa } from "./tripmodel.js";
 
 const MEAL_KO = { lunch: "점심", dinner: "저녁", snack: "간식" }; // 1판 S5에서 복사(T-078)
@@ -170,9 +170,11 @@ export function Overview({ t, runs, rows, cityName, pickDay, openPlace, pui, sid
   const chip = nChecks > 0 && firstDay > 0 && html`<button type="button" class="u2-chk" aria-label=${`확인 필요 ${nChecks}곳. 첫 장소 보기: ${firstDay}일째 ${placeTitle(t.getPlace(first.id))}`} onClick=${() => openPlace(firstDay, first.id)}>
     <span><${Icon} name="alert" size=${15} />확인 필요 ${nChecks}</span></button>`;
   const picksIn = (cityId) => { const c = t.cityById(cityId); return c ? plan.selection.filter((id) => inDest(t.getPlace(id), c)) : []; };
+  const pace = paceView(trip.cities || [], t.days.length, t.interLeg, cityName); // 바쁜 계획 알림(D-115)
   return html`<${StoryHead} eyebrow="여행 이야기 차례" title=${periodTitle(trip.start, trip.end)} sub=${tripSubline({ start: trip.start, end: trip.end, people: trip.people, cityCount: (trip.cities || []).length })} aside=${chip || null} />
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${null} onSelect=${pickDay} flash=${null} />`}
     ${it && html`<${DriftLine} t=${t} pui=${pui} />`}
+    ${pace.warn && html`<p class="u2-warnline u2-pace"><${Icon} name="alert" size=${16} /><span>${pace.warn}</span></p>`}
     ${it && sum && (sum.over > 0 || nSoft > 0) && html`<p class="u2-ovnotes">
       ${sum.over > 0 && html`<button type="button" class="u2-ovjump" onClick=${pui.actions.showOverflow}>날짜에 들지 못한 장소 ${sum.over}곳<${Icon} name="chevDown" size=${14} /></button>`}
       ${nSoft > 0 && html`<span class="u2-ovsoft"><${Icon} name="info" size=${14} />영업시간 정보 없음 ${nSoft}곳 · 가기 전에 확인하세요</span>`}
@@ -357,6 +359,7 @@ function IntercityCard({ t, ic, mv = null }) {
     ${mv && html`<p class="u2-xc-when"><b>${mv.depart} 출발 → ${mv.arrive}쯤 도착</b><span>${mv.parts}</span><${Tag} kind=${mv.tag === "계산" ? "calc" : "est"} /></p>
       <p class="u2-xc-note">${MOVE_NOTE}</p>`}
     ${v.hasTrain && html`<p class="u2-xc-note">${TRAIN_NOTE}</p>`}
+    ${v.notes.map((n) => html`<p class="u2-xc-note" key=${n}>${n}</p>`)}
     <p class="u2-xc-note is-strong">${v.hasEstimate ? ESTIMATE_NOTE : TIMETABLE_NOTE}</p>
     ${v.link && html`<a class="u2-xc-link" href=${v.link} target="_blank" rel="noopener">${TIMETABLE_LINK_LABEL}</a>`}
   </section>`;

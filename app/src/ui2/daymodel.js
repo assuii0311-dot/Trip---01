@@ -321,7 +321,9 @@ export const TIMETABLE_NOTE = "앱의 이동 시간은 계획용 값이며 실�
 /**
  * 도시 사이 이동 카드(문서 03 2판 "일정 모드: 하루"). ic: 일정 하루의 intercity({from, to, leg: {best, alternatives, options, link}}), cityOf(id).
  * 링크는 1판 S5와 같이 도시를 찾으면 늘 도시 이름 링크(gmapsTransitCities, D-058·D-060)로 다시 만들고, 못 찾으면 저장된 링크를 쓴다.
- * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link}. best·alts의 항목은 {mode, label, min, km, perDay, tag, via, viaShort, far}(뒤의 셋은 이용 공항을 아는 비행기만, 아니면 빈 문자열)
+ * gap: 이 구간의 대중교통 자료가 어떤가(D-115). "nodata"(기차·버스 자료가 없는 여행지가 낀 구간: 차량이 직선 거리 추정), "notrain"(자료에 직통 기차가 없다), ""(직통 기차가 있거나 바다를 건너는 구간).
+ * notes: 카드에 적을 자료 안내 글(carNote, gapNote. 없으면 빈 배열).
+ * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link, gap, notes}. best·alts의 항목은 {mode, label, min, km, perDay, tag, via, viaShort, far}(뒤의 셋은 이용 공항을 아는 비행기만, 아니면 빈 문자열)
  */
 export function intercityView(ic, cityOf = () => null) {
   if (!ic || !ic.leg || !ic.leg.best) return null;
@@ -335,7 +337,10 @@ export function intercityView(ic, cityOf = () => null) {
   };
   const options = ic.leg.options && ic.leg.options.length ? ic.leg.options : [ic.leg.best, ...(ic.leg.alternatives || [])];
   const a = cityOf(ic.from), b = cityOf(ic.to);
+  const car = options.find((o) => o.mode === "car"), hasTrain = options.some((o) => o.mode === "train");
+  const gap = !car ? "" : car.confidence === "estimate" ? "nodata" : hasTrain ? "" : "notrain"; // 차량이 없으면 바다를 건너는 구간이다
   return {
+    gap, notes: [car ? CAR_NOTE : "", GAP_NOTE[gap] || ""].filter(Boolean),
     from: ic.from, to: ic.to, best: opt(ic.leg.best),
     alts: options.filter((o) => o !== ic.leg.best && !(o.mode === ic.leg.best.mode && o.min === ic.leg.best.min)).sort((x, y) => x.min - y.min).map(opt),
     hasTrain: options.some((o) => o.mode === "train"), hasEstimate: options.some((o) => o.confidence === "estimate"),
@@ -343,6 +348,13 @@ export function intercityView(ic, cityOf = () => null) {
   };
 }
 
+/** 차량 값의 뜻(D-115, 50건 검증 T6: 차 없이 다니는 사람에게 "차량"의 뜻이 분명하지 않다) */
+export const CAR_NOTE = "차량은 자가용·렌터카·택시로 직접 가는 시간입니다.";
+/** 대중교통 자료가 없는 구간의 안내(D-115). 도시 간 자료에는 Renfe 직통 기차만 있고 버스는 없다(E3 4절 5항) */
+export const GAP_NOTE = {
+  nodata: "이 구간은 기차·버스 자료가 없어 기차·버스 시간을 보이지 못합니다. 실제로는 다닐 수 있으니 구글맵 시간표에서 확인하세요.",
+  notrain: "자료에 직통 기차가 없는 구간입니다. 버스 자료는 없어, 갈아타는 기차나 버스는 구글맵 시간표에서 확인하세요.",
+};
 /** 이동 블록의 여유가 뜻하는 것(E4 4절 3항, D-096): 떠나는 곳에서 역·공항·항구까지와 도착한 뒤 시내까지 */
 export const MOVE_ALLOW_KO = { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유" };
 /** 이동일 안내(이동 카드): 출발 시각과 그날 일정의 시작 */

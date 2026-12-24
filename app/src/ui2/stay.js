@@ -15,7 +15,7 @@ import { Icon, MODE_ICON } from "./icons.js";
 import { periodTitle, localName, dayRangeText, nightsText, cityRows } from "./model.js";
 import { stayScene } from "./mapmodel.js";
 import { placeTitle, TIMETABLE_NOTE } from "./daymodel.js";
-import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, altApply, nightsChangeText, BALANCE_KO, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "./staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, altApply, nightsChangeText, paceView, BALANCE_KO, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "./staymodel.js";
 import { destName, inDest } from "../data/dest.js";
 
 // 도시 줄은 앱을 연 뒤 숙박 모드를 처음 볼 때만 차례로 올라오고, 박 수 띠는 그때만 모든 칸이 차례로 자란다(문서 04 7절: 다시 그릴 때 되풀이하지 않는다)
@@ -63,6 +63,7 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
   const plan = t.plan, trip = plan.trip, order = trip.cities || [];
   const dayCount = t.days.length;
   const tot = stayTotals(order, t.nightsOf, dayCount);
+  const pace = paceView(order, dayCount, t.interLeg, cityName); // 바쁜 계획 알림과 긴 이동(D-115)
   const rows = cityRows(order, t.days, t.nightsOf); // 날짜 범위(일정 생성과 같은 날짜 배분)
   // 박 수를 바꾸면 박 수를 정하지 않은 다른 여행지가 기간에 맞춰 함께 달라진다. 바꾸기 전 값을 적어 두었다가 다시 그린 뒤 어디가 바뀌었는지 알린다(T-119, staymodel.nightsChangeText)
   const nightsSig = order.map((id) => t.nightsOf(id)).join(","), pend = useRef(null);
@@ -77,6 +78,8 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
   return html`<${StoryHead} eyebrow="머무는 곳 이야기" title=${`숙박 ${tot.nights}박`} sub=${staySubline(periodTitle(trip.start, trip.end), dayCount)} aside=${chip} wideSub=${true} />
     <${NightBand} t=${t} order=${order} need=${tot.need} intro=${intro} cityName=${cityName} nights=${tot.nights} />
     <p class="u2-stay-why">${stayWhy(t.prof.dayCapacity)}</p>
+    ${pace.warn && html`<p class="u2-warnline u2-pace"><${Icon} name="alert" size=${16} /><span>${pace.warn}</span></p>`}
+    ${pace.note && html`<p class="u2-small-note u2-pace-note">${pace.note}</p>`}
     ${t.dayPlan && t.dayPlan.over && html`<p class="u2-warnline u2-stay-over"><${Icon} name="alert" size=${16} /><span>고른 장소가 일정보다 많습니다. 하루 ${t.prof.dayCapacity}곳을 넘는 장소는 일정을 만들 때 날짜에 들지 못한 장소로 남습니다.</span></p>`}
     <ul class=${"u2-sl" + (intro ? " is-intro" : "")} aria-label="여행지별 숙박">
       ${rows.map((r, i) => html`<${StayRow} key=${r.cityId} t=${t} sv=${sv} go=${go} r=${r} i=${i} count=${order.length} cityName=${cityName} onNights=${noteNights} />`)}

@@ -396,6 +396,8 @@ a { color: #1E63D6; }
 .ui2 .u2-dialog h2 { font-size: var(--fs-name); line-height: var(--tap); font-weight: 700; }
 .ui2 .u2-warnline { display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: 10px; background: var(--warn-tint); color: var(--warn); font-size: var(--fs-sub); line-height: 1.5; font-weight: 600; }
 .ui2 .u2-warnline .u2-ic { margin-top: 2px; }
+.ui2 .u2-pace { margin: 8px 0 0; font-weight: 500; }
+.ui2 .u2-pace-note { margin: 6px 0 0; }
 .ui2 .u2-dialog .u2-actions { flex-direction: column; }
 .ui2 .u2-dialog .u2-btn { width: 100%; white-space: normal; }
 
