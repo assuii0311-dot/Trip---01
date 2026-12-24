@@ -1,7 +1,7 @@
 // 2판 숙박 모드의 순수 함수(T-078 6단계): 숙박 합계와 기간 일치, 박 수 띠, 숙박 구역, 도시 줄의 구역 글, 일정을 만든 뒤 날짜별 여행지 바뀜, 전체 일정 대안 표기, 대안 경로의 줄
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, nightsStop } from "../../app/src/ui2/staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, nightsStop, altApply, nightsChangeText } from "../../app/src/ui2/staymodel.js";
 import { lodgingCheck, setLodging, emptyPlan } from "../../app/src/state/plan.js";
 import { tripAlternatives, daysToNights, lodgingZones } from "../../app/src/engines/e2.js";
 import { cityRows } from "../../app/src/ui2/model.js";
@@ -235,4 +235,29 @@ test("숙박 모드: 머리의 보조 줄", () => {
 test("박 수 단추가 듣지 않는 이유: 당일(0박)에서는 줄이기, 30박에서는 늘리기가 멈춘다(T-116)", () => {
   assert.equal(nightsStop(0, -1), "당일(0박)이라 더 줄일 수 없습니다."); assert.equal(nightsStop(1, -1), ""); assert.equal(nightsStop(0, 1), "");
   assert.equal(nightsStop(NIGHTS_MAX, 1), "한 여행지는 30박까지 정할 수 있습니다."); assert.equal(nightsStop(NIGHTS_MAX - 1, 1), ""); assert.equal(nightsStop(NIGHTS_MAX, -1), "");
+});
+
+test("숙박 모드: 지금과 같은 대안은 적용할 것이 없고, 추천 기준만 다르면 그것만 바꾼다(T-119)", () => {
+  const base = { key: "base", order: ["a", "b"], balance: "balance" }, sameMove = { key: "move", same: true, balance: "balance" }, sameLand = { key: "landmark", same: true, balance: "landmark" }, other = { key: "move", same: false, balance: "balance" };
+  assert.equal(altApply(base), "none"); // 기본안은 지금의 순서와 박 수다
+  assert.equal(altApply(sameMove), "none"); assert.equal(altApply(sameMove, "landmark"), "balance"); // 순서와 박 수가 같으면 추천 기준만 견준다
+  assert.equal(altApply(sameLand), "balance"); assert.equal(altApply(sameLand, "landmark"), "none");
+  assert.equal(altApply(other), "all"); assert.equal(altApply(other, "landmark"), "all");
+  assert.equal(altApply(null), "none");
+  // 화면 값: 기본안은 none, 나머지는 e2가 준 same과 지금의 추천 기준으로 정한다
+  assert.equal(altView(ALTS[0], (id) => NAME[id]).apply, "none");
+  for (const a of ALTS.slice(1)) assert.equal(altView(a, (id) => NAME[id], "balance").apply, a.same ? (a.balance === "balance" ? "none" : "balance") : "all");
+});
+
+test("숙박 모드: 박 수를 바꾸면 함께 달라진 여행지를 알린다(T-119)", () => {
+  const name = (id) => NAME[id];
+  // 마드리드를 줄이자 박 수를 정하지 않은 그라나다가 늘었다
+  assert.equal(nightsChangeText("Q2807", { Q2807: 3, Q8717: 1, Q8810: 1 }, { Q2807: 2, Q8717: 1, Q8810: 2 }, name), "마드리드 3박 → 2박. 박 수를 정하지 않은 그라나다(1박 → 2박)도 기간에 맞춰 바뀌었습니다.");
+  // 여러 곳이 달라지면 모두 적는다. 0박은 "당일"
+  assert.equal(nightsChangeText("Q8717", { Q2807: 3, Q8717: 1, Q8810: 1 }, { Q2807: 2, Q8717: 3, Q8810: 0 }, name), "세비야 1박 → 3박. 박 수를 정하지 않은 마드리드(3박 → 2박), 그라나다(1박 → 당일)도 기간에 맞춰 바뀌었습니다.");
+  // 다른 곳이 그대로면(기간과 어긋난 채로 둔다) 알리지 않는다. 바꾼 곳이 그대로여도 알리지 않는다
+  assert.equal(nightsChangeText("Q2807", { Q2807: 3, Q8717: 1 }, { Q2807: 2, Q8717: 1 }, name), "");
+  assert.equal(nightsChangeText("Q2807", { Q2807: 3, Q8717: 1 }, { Q2807: 3, Q8717: 2 }, name), "");
+  // 그 사이에 새로 들어온 여행지는 견줄 값이 없어 적지 않는다
+  assert.equal(nightsChangeText("Q2807", { Q2807: 3 }, { Q2807: 2, Q8717: 1 }, name), "");
 });

@@ -883,6 +883,10 @@ a { color: #1E63D6; }
 .ui2 .u2-alt-stopbtn > span { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 12px 0 9px; border-radius: 16px; background: #fff; color: var(--blue); box-shadow: inset 0 0 0 1.5px rgba(65, 98, 124, .45); font-size: var(--fs-sub); font-weight: 700; white-space: nowrap; }
 .ui2 .u2-alt-stopnm { font-size: var(--fs-sub); color: var(--ink); }
 .ui2 .u2-alt-apply { margin-top: 10px; }
+.ui2 .u2-alt-same { margin: 10px 0 0; }
+/* 장소가 없는 날의 안내(T-119) */
+.ui2 .u2-emptyday p { margin: 0; }
+.ui2 .u2-emptyday-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .ui2 .u2-alt-note { margin-top: 10px; font-size: var(--fs-tag); line-height: 1.55; color: var(--ink-2); }
 /* 세 선택지 확인 시트(대안 적용): 한 줄에 들지 않아 위에서 아래로 쌓는다 */
 .ui2 .u2-confirm-row.is-stack { flex-direction: column; }

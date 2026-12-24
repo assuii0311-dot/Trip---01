@@ -188,13 +188,29 @@ export function driftState(src = {}) {
 }
 
 /**
+ * 안을 적용하면 무엇이 바뀌는가(T-119): "all" 순서·박 수·추천 기준 / "balance" 순서와 박 수가 지금과 같아 추천 기준만 / "none" 바뀌는 것이 없음(기본안, 또는 지금과 같은 안).
+ * a: e2.tripAlternatives의 한 안, current: 지금의 추천 기준(trip.foreignBalance, 없으면 "balance")
+ */
+export const altApply = (a, current = "balance") => (!a || a.key === "base" ? "none" : !a.same ? "all" : (a.balance || "balance") !== (current || "balance") ? "balance" : "none");
+
+/**
+ * 박 수를 바꾼 뒤의 알림 글(T-119): 박 수를 정하지 않은 다른 여행지가 기간에 맞춰 함께 달라졌으면 어디가 얼마나 바뀌었는지 적는다. 달라진 곳이 없으면 빈 글.
+ * cityId: 박 수를 바꾼 여행지, before·after: {여행지 ID: 박 수}, nameOf(id): 여행지 이름
+ */
+export function nightsChangeText(cityId, before = {}, after = {}, nameOf = (id) => id) {
+  const others = Object.keys(after).filter((id) => id !== cityId && id in before && num(before[id]) !== num(after[id]));
+  if (!others.length || num(before[cityId]) === num(after[cityId])) return "";
+  return `${nameOf(cityId)} ${nightsText(num(before[cityId]))} → ${nightsText(num(after[cityId]))}. 박 수를 정하지 않은 ${others.map((id) => `${nameOf(id)}(${nightsText(num(before[id]))} → ${nightsText(num(after[id]))})`).join(", ")}도 기간에 맞춰 바뀌었습니다.`;
+}
+
+/**
  * 전체 일정 대안 한 안의 화면 값(1판 components/trip_alts.js에서 복사(T-078)해 2판 표기로): 순서와 박 수, 구간별 수단·시간·계산/추정,
  * 이동 시간 합, 4시간 넘는 구간과 들를 만한 곳, 고른 장소가 일수보다 많은 여행지. a: e2.tripAlternatives의 한 안, nameOf(id): 여행지 이름
  */
-export function altView(a, nameOf = (id) => id) {
+export function altView(a, nameOf = (id) => id, current = "balance") {
   const nights = a.nights || {};
   return {
-    key: a.key, title: a.title, basis: a.basis, base: a.key === "base", same: !!a.same,
+    key: a.key, title: a.title, basis: a.basis, base: a.key === "base", same: !!a.same, apply: altApply(a, current),
     stops: (a.order || []).map((id) => ({ id, name: nameOf(id), nights: num(nights[id]), text: nightsText(num(nights[id])), days: num((a.days || {})[id]) })),
     legs: (a.legs || []).map((l) => ({ from: l.from, to: l.to, fromName: nameOf(l.from), toName: nameOf(l.to), mode: l.mode || null, label: l.mode ? modeKo(l.mode) : "이동", time: dur(l.min), tag: l.estimate ? "추정" : "계산" })),
     total: dur(a.travelMin), estimates: Number(a.estimateLegs) || 0, balance: BALANCE_KO[a.balance] || a.balance || "",

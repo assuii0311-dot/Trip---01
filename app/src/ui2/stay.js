@@ -15,7 +15,7 @@ import { Icon, MODE_ICON } from "./icons.js";
 import { periodTitle, localName, dayRangeText, nightsText, cityRows } from "./model.js";
 import { stayScene } from "./mapmodel.js";
 import { placeTitle, TIMETABLE_NOTE } from "./daymodel.js";
-import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "./staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, altApply, nightsChangeText, BALANCE_KO, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "./staymodel.js";
 import { destName, inDest } from "../data/dest.js";
 
 // 도시 줄은 앱을 연 뒤 숙박 모드를 처음 볼 때만 차례로 올라오고, 박 수 띠는 그때만 모든 칸이 차례로 자란다(문서 04 7절: 다시 그릴 때 되풀이하지 않는다)
@@ -64,6 +64,11 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
   const dayCount = t.days.length;
   const tot = stayTotals(order, t.nightsOf, dayCount);
   const rows = cityRows(order, t.days, t.nightsOf); // 날짜 범위(일정 생성과 같은 날짜 배분)
+  // 박 수를 바꾸면 박 수를 정하지 않은 다른 여행지가 기간에 맞춰 함께 달라진다. 바꾸기 전 값을 적어 두었다가 다시 그린 뒤 어디가 바뀌었는지 알린다(T-119, staymodel.nightsChangeText)
+  const nightsSig = order.map((id) => t.nightsOf(id)).join(","), pend = useRef(null);
+  useEffect(() => { const p = pend.current; if (!p || p.sig === nightsSig) return; pend.current = null;
+    const text = nightsChangeText(p.cityId, p.before, Object.fromEntries(order.map((id) => [id, t.nightsOf(id)])), cityName); if (text) t.setNotice(text); });
+  const noteNights = (cityId) => { pend.current = cityId ? { cityId, sig: nightsSig, before: Object.fromEntries(order.map((id) => [id, t.nightsOf(id)])) } : null; };
   // 기간과 박 수가 맞아지는 순간 기간 일치 표시에 반짝임 한 번(문서 04 7절). 처음 그릴 때는 띄우지 않는다
   const chipRef = useRef(null), okRef = useRef(null);
   useEffect(() => { if (okRef.current === false && tot.ok) sparkle(chipRef.current); okRef.current = tot.ok; }, [tot.ok]);
@@ -74,7 +79,7 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
     <p class="u2-stay-why">${stayWhy(t.prof.dayCapacity)}</p>
     ${t.dayPlan && t.dayPlan.over && html`<p class="u2-warnline u2-stay-over"><${Icon} name="alert" size=${16} /><span>고른 장소가 일정보다 많습니다. 하루 ${t.prof.dayCapacity}곳을 넘는 장소는 일정을 만들 때 날짜에 들지 못한 장소로 남습니다.</span></p>`}
     <ul class=${"u2-sl" + (intro ? " is-intro" : "")} aria-label="여행지별 숙박">
-      ${rows.map((r, i) => html`<${StayRow} key=${r.cityId} t=${t} sv=${sv} go=${go} r=${r} i=${i} count=${order.length} cityName=${cityName} />`)}
+      ${rows.map((r, i) => html`<${StayRow} key=${r.cityId} t=${t} sv=${sv} go=${go} r=${r} i=${i} count=${order.length} cityName=${cityName} onNights=${noteNights} />`)}
     </ul>
     ${t.role === "sub" && html`<div class="u2-stay-role"><p class="u2-small-note">서브 수립자: 박 수·순서·대안은 메인 수립자가 바꿉니다. 바꾸고 싶은 점은 메모로 제안할 수 있습니다.</p>
       <button type="button" class="u2-btn is-quiet is-sm" aria-haspopup="dialog" onClick=${() => t.propose("memo")}>메모 제안 보내기</button></div>`}
@@ -128,7 +133,7 @@ function NightBand({ t, order, need, intro, cityName, nights }) {
  * (시안은 이름 옆이었으나 ▲▼ 칸과 44px 단추를 두면 폰 폭에서 구역 이름이 잘려 옮겼다).
  * 줄을 누르면 지도가 그 도시의 숙박 구역으로 간다(nav2.stayCity). 박 수를 바꾸면 1판 숙박 탭의 숙박 일수 입력처럼 그 여행지의 박 수만 정한다(setLodging)
  */
-function StayRow({ t, sv, go, r, i, count, cityName }) {
+function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {} }) {
   const c = t.cityById(r.cityId), name = cityName(r.cityId), loc = localName(c);
   const n = t.nightsOf(r.cityId), on = r.cityId === sv.cityId;
   const zl = zoneLine(n, n > 0 ? sv.zoneOf(r.cityId) : null);
@@ -136,13 +141,13 @@ function StayRow({ t, sv, go, r, i, count, cityName }) {
   const canEdit = t.canEdit, ord = canEdit && count > 1;
   const zoneText = `${zl.label}${zl.name ? ` ${zl.name}` : ""}`;
   const pick = () => { sv.setPreview(null); if (!on) go({ stayCity: r.cityId }, { replace: true }); };
-  const setN = (v) => { if (!t.canEdit) { t.deny(); return; } t.setLodging(r.cityId, { nights: Math.max(NIGHTS_MIN, Math.min(NIGHTS_MAX, v)) }); };
+  const setN = (v) => { if (!t.canEdit) { t.deny(); return; } const nv = Math.max(NIGHTS_MIN, Math.min(NIGHTS_MAX, v)); if (nv !== Number(n)) onNights(r.cityId); t.setLodging(r.cityId, { nights: nv }); };
   // 더 줄이거나 늘릴 수 없을 때(T-116): 단추를 흐리게 두되 누르면 이유를 알린다(전에는 이유 없이 눌리지 않았다)
   const stopDown = nightsStop(n, -1), stopUp = nightsStop(n, 1);
   return html`<li class=${"u2-sr" + (on ? " is-on" : "") + (ord ? " has-ord" : "")} style=${{ "--d": `${(0.2 + i * 0.06).toFixed(2)}s` }}>
     ${ord && html`<span class="u2-sr-ord">
-      <button type="button" class="u2-sr-mv" aria-label=${`${name} 순서 앞으로`} disabled=${i === 0} onClick=${() => t.moveDest(r.cityId, -1)}><${Icon} name="chevUp" size=${20} /></button>
-      <button type="button" class="u2-sr-mv" aria-label=${`${name} 순서 뒤로`} disabled=${i === count - 1} onClick=${() => t.moveDest(r.cityId, 1)}><${Icon} name="chevDown" size=${20} /></button>
+      <button type="button" class="u2-sr-mv" aria-label=${`${name} 순서 앞으로`} disabled=${i === 0} onClick=${() => { onNights(null); t.moveDest(r.cityId, -1); }}><${Icon} name="chevUp" size=${20} /></button>
+      <button type="button" class="u2-sr-mv" aria-label=${`${name} 순서 뒤로`} disabled=${i === count - 1} onClick=${() => { onNights(null); t.moveDest(r.cityId, 1); }}><${Icon} name="chevDown" size=${20} /></button>
     </span>`}
     <button type="button" class="u2-srm" aria-pressed=${on ? "true" : "false"} aria-label=${`${name} ${range} ${nightsText(n)}, ${zoneText}, 지도에서 보기`} onClick=${pick}>
       ${!ord && html`<span class=${"u2-sr-dot" + (n > 0 ? "" : " is-day")} aria-hidden="true"></span>`}
@@ -202,24 +207,26 @@ function AltSection({ t, sv, ask, cityName, card = false }) {
   if (order.length < 2) return html`<p class="u2-note u2-alt-none">여행지를 둘 이상 고르면 순서와 박 수를 바꾼 안을 견줄 수 있습니다.</p>`;
   const open = card || sv.altOpen, alts = t.tripAlts; // 넓은 화면 3열의 오른쪽 열(card)은 늘 펼쳐 둔다(T-078 9단계)
   const assigned = Object.values(t.plan.days || {}).flat().length; // 1판 app.js의 assignedCount
+  const cur = t.plan.trip.foreignBalance || "balance"; // 지금의 추천 기준: 순서와 박 수가 지금과 같은 안은 이것만 견준다(T-119)
   const kinds = alts ? alts.map((a) => a.title).join(" · ") : `기본안 · 이동 최소안 · 대표 명소안${t.prof.tastes.length ? " · 취향안" : ""}`;
   const apply = async (a) => {
     if (!t.canEdit) { t.deny(); return; }
+    const how = altApply(a, cur); if (how === "none") return; // 지금과 같은 안(T-119)
     let keep = true;
-    if (assigned > 0) {
+    if (assigned > 0 && how === "all") {
       const r = await ask({ title: `${a.title} 적용`, text: `날짜에 배치한 장소 ${assigned}곳이 있습니다. 배치를 유지할까요? 적용하면 여행지 순서, 박 수, 추천 기준이 함께 바뀝니다.`, ok: "유지하고 적용", alt: "배치 풀고 적용", cancel: "취소" });
       if (!r) return;
       keep = r !== "alt";
     }
     sv.setPreview(null);
-    t.withUndo(`${a.title}을 적용했습니다.${keep ? "" : " 날짜 배치를 풀었습니다. 일정을 다시 만드세요."}`, () => t.applyAlt(a, keep)); // 알림 글은 controller.applyAlt와 같다
+    t.withUndo(how === "balance" ? `추천 기준을 "${BALANCE_KO[a.balance] || a.balance}"(으)로 바꿨습니다. 순서와 박 수는 지금과 같습니다.` : `${a.title}을 적용했습니다.${keep ? "" : " 날짜 배치를 풀었습니다. 일정을 다시 만드세요."}`, () => t.applyAlt(a, keep)); // 알림 글은 controller.applyAlt와 같다
   };
   const addStop = (id) => t.withUndo(`${cityName(id)}을(를) 여행지에 추가했습니다.`, () => t.addDest(id));
   const anyEst = !!alts && alts.some((a) => a.estimateLegs > 0);
   const body = html`<div class="u2-alts-in" id="u2-alts-ex">
       ${!alts ? html`<p class="u2-alt-intro">도시 사이 이동 시간을 읽는 중…</p>` : html`
         <p class="u2-alt-intro">같은 여행지를 기준만 바꿔 짠 안입니다. 적용하면 여행지 순서, 박 수, 추천 기준이 함께 바뀝니다. 안의 이름을 누르면 지도에 그 경로를 보입니다.</p>
-        ${alts.map((a) => html`<${AltCard} key=${a.key} v=${altView(a, cityName)} on=${sv.preview === a.key} canEdit=${t.canEdit}
+        ${alts.map((a) => html`<${AltCard} key=${a.key} v=${altView(a, cityName, cur)} on=${sv.preview === a.key} canEdit=${t.canEdit}
           onPreview=${() => sv.setPreview(sv.preview === a.key ? null : a.key)} onApply=${() => apply(a)} onAddStop=${addStop} />`)}
         <p class="u2-alt-note">${anyEst ? ALT_ESTIMATE_NOTE : TIMETABLE_NOTE}</p>`}
     </div>`;
@@ -256,6 +263,8 @@ function AltCard({ v, on, canEdit, onPreview, onApply, onAddStop }) {
         : html`<span class="u2-alt-stopnm" key=${s.id}>${s.name}</span>`))}</div>`}
     </div>`)}
     ${v.over.length > 0 && html`<p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>고른 장소가 일수보다 많은 여행지: ${v.over.map((o) => `${o.name} ${o.n}곳 초과`).join(", ")}</span></p>`}
-    ${canEdit && !v.base && html`<button type="button" class="u2-btn is-quiet is-sm u2-alt-apply" onClick=${onApply}>이 안 적용</button>`}
+    ${canEdit && v.apply === "all" && html`<button type="button" class="u2-btn is-quiet is-sm u2-alt-apply" onClick=${onApply}>이 안 적용</button>`}
+    ${canEdit && v.apply === "balance" && html`<button type="button" class="u2-btn is-quiet is-sm u2-alt-apply" aria-label=${`${v.title}: 추천 기준만 ${v.balance}(으)로 적용`} onClick=${onApply}>추천 기준만 적용</button>`}
+    ${canEdit && !v.base && v.apply === "none" && html`<p class="u2-small-note u2-alt-same">지금 일정과 같아 적용할 것이 없습니다.</p>`}
   </article>`;
 }

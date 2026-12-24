@@ -284,6 +284,7 @@ function DestFinder({ t, v, cities, regions }) {
   const searching = !!q.trim();
   const groups = useMemo(() => (searching ? [] : destGroups(r.list, regions)), [r, regions, searching]);
   const top = new Set(v.topIds);
+  // row는 여행지 하나만 받아 부른다(T-119): Array.map에 그대로 넘기면 순번이 둘째 인자로 들어가 묶음의 첫 줄만 빼고 모두 "취향에 맞는 도시"가 붙었다
   const row = (c, isTop = top.has(c.id)) => html`<${DestRow} key=${c.id} t=${t} v=${v} c=${c} top=${isTop} open=${openId === c.id} onOpen=${setOpenId} />`;
   return html`<section class="u2-finder" id="u2-finder" aria-label="모든 여행지">
     <h2 class="u2-pgt">모든 여행지<small>${r.list.length ? `${r.list.length.toLocaleString("ko-KR")}곳 · ${searching ? "인기순" : "지역별"}` : ""}</small></h2>
@@ -292,10 +293,10 @@ function DestFinder({ t, v, cities, regions }) {
       ${q && html`<button type="button" class="u2-search-x" aria-label="검색어 지우기" onClick=${() => setQ("")}><${Icon} name="close" size=${16} /></button>`}</label>
     <div class="u2-lseg u2-kseg" role="group" aria-label="종류">${DEST_KINDS.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k ? "true" : "false"} onClick=${() => setKind(k)}><span>${label}</span></button>`)}</div>
     ${!r.list.length && html`<p class="u2-find-n">조건에 맞는 여행지가 없습니다.</p>`}
-    ${searching ? html`<ul class="u2-dl">${r.list.map(row)}</ul>`
+    ${searching ? html`<ul class="u2-dl">${r.list.map((c) => row(c))}</ul>`
       : groups.map((g) => html`<section class="u2-rg" key=${g.id || "etc"} aria-label=${`${g.name} ${g.items.length}곳`}>
         <h3 class="u2-rg-h">${g.name}<small>${g.items.length}곳</small></h3>
-        <ul class="u2-dl">${g.items.map(row)}</ul></section>`)}
+        <ul class="u2-dl">${g.items.map((c) => row(c))}</ul></section>`)}
     ${r.others.length > 0 && html`<section class="u2-find-others" aria-label="목록 밖 지자체"><h3 class="u2-pgt">목록 밖 지자체<small>${r.others.length}곳</small></h3>
       <p class="u2-small-note">여행지 목록에는 없지만 이름으로 찾은 곳입니다. 섬에 속한 곳은 섬 여행지에 포함되어 있고, 그 밖의 곳은 데이터가 적을 수 있습니다.</p>
       <ul class="u2-dl">${r.others.map((c) => row(c, false))}</ul></section>`}

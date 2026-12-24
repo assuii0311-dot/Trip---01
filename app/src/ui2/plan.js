@@ -40,6 +40,7 @@ const cityNameOf = (t, id) => { const c = t.cityById(id); return c ? destName(c)
  */
 export function usePlanUi(t, deps) {
   const [menu, setMenu] = useState(null); // {kind: "block"|"day"|"move", id?, date?, view?}
+  const [overFocus, setOverFocus] = useState(0); // 개요의 "날짜에 들지 못한 장소"를 펼쳐 보이라는 신호(누를 때마다 1씩 는다, T-119)
   const tRef = useRef(t); tRef.current = t;
   const dRef = useRef(deps); dRef.current = deps;
   const T = () => tRef.current;
@@ -52,6 +53,10 @@ export function usePlanUi(t, deps) {
   const actions = {
     /** 처음 만들기(1판 "일정 생성") */
     generate: () => T().runGenerate(),
+    /** 개요로 가서 "날짜에 들지 못한 장소"를 펼쳐 보인다(빈 날의 안내, 개요 머리의 칩. T-119) */
+    showOverflow: () => { setOverFocus((n) => n + 1); dRef.current.go({ mode: "plan", day: null, place: null }); },
+    /** 그 여행지의 장소 고르기로 간다(빈 날의 안내, T-119) */
+    toPlaces: (cityId) => dRef.current.go({ mode: "places", day: null, place: null, city: cityId || null }),
     /** 고른 장소가 바뀐 뒤 다시 만들기(1판 일정표의 "일정 다시 만들기") */
     regenDrift: () => T().withUndoAsync("일정을 다시 만들었습니다.", () => T().runGenerate()),
     /** 전체 다시 만들기(1판 "전체 재생성") */
@@ -142,7 +147,7 @@ export function usePlanUi(t, deps) {
       T().withUndo(on ? `${nameOf(id)}을(를) 잠갔습니다. 다시 만들어도 이 날에 둡니다.` : `${nameOf(id)}의 잠금을 풀었습니다.`, () => T().toggleLock(id));
     },
   };
-  return { menu, setMenu, close, actions, nameOf, dayNo };
+  return { menu, setMenu, close, actions, nameOf, dayNo, overFocus };
 }
 
 // ── 여행 개요 ──
@@ -233,13 +238,21 @@ export function CostCard({ t }) {
   return html`<section class="u2-card u2-rcost" aria-label="예상 비용"><${CostLine} t=${t} card=${true} /></section>`;
 }
 
+let overSeen = 0; // 따른 마지막 신호(usePlanUi의 overFocus). 개요를 다시 열 때 지난 신호로 또 펼치지 않게 한다
 /** 날짜에 들지 못한 장소(초과분, 1판 S5의 초과분 서랍). 있을 때만. 누르면 펼쳐 장소 목록과 "날짜로 옮기기" */
 function OverflowRow({ t, pui }) {
   const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  // 빈 날의 안내나 개요 머리의 칩에서 왔으면 펼치고 보이는 자리로 올린다(T-119). 같은 신호는 한 번만 따른다
+  useEffect(() => {
+    if (!pui.overFocus || pui.overFocus === overSeen) return; overSeen = pui.overFocus; setOpen(true);
+    const tm = setTimeout(() => { const el = ref.current; if (el && el.scrollIntoView) el.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" }); }, 120);
+    return () => clearTimeout(tm);
+  }, [pui.overFocus]);
   const list = ((t.plan.itinerary && t.plan.itinerary.overflow) || []).filter((o) => o && o.id);
   if (!list.length) return null;
   const canMove = t.canEdit || t.role === "sub";
-  return html`<div class="u2-overwrap">
+  return html`<div class="u2-overwrap" ref=${ref}>
     <button type="button" class="u2-over" aria-expanded=${open ? "true" : "false"} aria-controls="u2-over-ex" onClick=${() => setOpen(!open)}>
       <span>날짜에 들지 못한 장소</span><b>${list.length}곳</b><${Icon} name="chevDown" cls="u2-cost-chev" size=${18} /></button>
     ${open && html`<ul class="u2-over-list" id="u2-over-ex">${list.map((o) => { const p = t.getPlace(o.id), loc = placeLocal(p);
@@ -250,6 +263,21 @@ function OverflowRow({ t, pui }) {
 }
 
 // ── 하루 ──
+/**
+ * 장소가 없는 날의 안내(T-119): 전에는 "이 날에 넣은 장소가 없습니다."뿐이었다. 날짜에 들지 못한 장소가 있으면 개요의 그 목록으로,
+ * 수립자에게는 그 여행지의 장소 고르기로 가는 단추를 둔다
+ */
+function EmptyDayNote({ t, pui, cityId, cityName }) {
+  const over = ((t.plan.itinerary && t.plan.itinerary.overflow) || []).filter((o) => o && o.id).length;
+  return html`<div class="u2-note u2-emptyday">
+    <p>이 날에 넣은 장소가 없습니다.${over ? ` 날짜에 들지 못한 장소가 ${over}곳 있습니다. 개요에서 이 날로 옮겨 볼 수 있습니다.` : t.canEdit ? " 장소를 더 고르고 일정을 다시 만들면 채워집니다." : ""}</p>
+    ${(over > 0 || t.canEdit) && html`<div class="u2-emptyday-btns">
+      ${over > 0 && html`<button type="button" class="u2-btn is-quiet is-sm" onClick=${pui.actions.showOverflow}>들지 못한 장소 보기</button>`}
+      ${t.canEdit && cityId && html`<button type="button" class="u2-btn is-quiet is-sm" onClick=${() => pui.actions.toPlaces(cityId)}>${cityName(cityId)}의 장소 고르기</button>`}
+    </div>`}
+  </div>`;
+}
+
 /**
  * 일정 모드의 하루(문서 03 2판): 머리말 "N일째 이야기", 그날 제목(데이터에 없으므로 대표 장소 이름 1~2개), 날짜·도시, 시각 범위·장소 수·도보 합계(추정),
  * 날짜 머리 메뉴, 날짜 띠, 도시 사이 이동 카드, 시간 비례 타임라인. place: 펼친 장소 ID, onToggle(id): 블록을 누를 때,
@@ -297,7 +325,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
     ${!side && html`<${Fold} open=${!!loose} cls="u2-ex is-loose"><${LooseCard} t=${t} id=${loose} n=${n} onShow=${onShow} onClose=${() => onToggle(loose)} openPlace=${openPlace} /></${Fold}>`}
     ${!t.plan.itinerary ? html`<${NoPlanNote} t=${t} />`
       : !it ? html`<p class="u2-note">이 날의 일정이 없습니다. 기간이나 박 수가 바뀌었으면 일정을 다시 만드세요.</p>`
-      : !it.items.length ? html`<p class="u2-note">이 날에 넣은 장소가 없습니다.</p>`
+      : !it.items.length ? html`<${EmptyDayNote} t=${t} pui=${pui} cityId=${cityId} cityName=${cityName} />`
       : html`<${Timeline} key=${date} t=${t} n=${n} it=${it} bd=${bd} open=${anchor} shown=${place} onToggle=${onToggle} onShow=${onShow} pui=${pui} inline=${!side} />`}
     ${it && it.items.length > 1 && t.canEdit && html`<p class="u2-small-note u2-rolenote">블록을 누른 채 움직이면 순서를 바꾸거나 날짜 띠의 다른 날로 옮길 수 있습니다. 블록 메뉴의 앞으로·뒤로, 다른 날로 옮기기도 같습니다.</p>`}
     ${it && it.items.length > 0 && t.role === "sub" && html`<p class="u2-small-note u2-rolenote">서브 수립자: 블록 메뉴에서 머무는 시간·날짜·빼기를 바꾸거나 블록을 날짜 띠로 끌면 제안으로 보내집니다.</p>`}
