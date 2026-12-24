@@ -528,6 +528,42 @@
    "date": "2026-12-24",
    "name": "카스트로 요새",
    "parent_name": "카스트로산"
+  },
+  {
+   "id": "osm:w310065910",
+   "parent": "Q231606",
+   "why": "세비야 대성당의 종탑이다. 같은 자리(15m)의 Wikidata 항목 Q834479(Giralda)가 관계 값 '~의 일부'(P361)로 세비야 대성당을 가리킨다. 추천 보강 표로 2등급에서 올린 장소다(E1 4절 22항)",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "히랄다 탑",
+   "parent_name": "세비야 대성당"
+  },
+  {
+   "id": "Q72610777",
+   "parent": "Q47476",
+   "why": "알람브라 나사리 궁전 안의 안뜰이다. 같은 자리(2m)의 Wikidata 항목 Q4270926(Patio de los Leones, 자료의 설명: palace in the Alhambra, Granada)가 관계 값 '~의 일부'(P361)로 알람브라를 가리킨다",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Patio de los Leones",
+   "parent_name": "알람브라"
+  },
+  {
+   "id": "osm:n5047018121",
+   "parent": "Q1466926",
+   "why": "발렌시아 대성당의 종탑이다. 72m 떨어진 Wikidata 항목 Q2975344(Torre del Miguelete, 자료의 설명: tower of the Valencia Cathedral)가 관계 값 '~의 일부'(P361)로 발렌시아 대성당을 가리킨다",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "엘 미칼레트",
+   "parent_name": "발렌시아 대성당"
+  },
+  {
+   "id": "wv:en:Valencia:28",
+   "parent": "Q239935",
+   "why": "예술 과학 도시의 건물(과학 박물관)이다. 같은 자리(4m)의 Wikidata 항목 Q939288(Museo de las Ciencias Príncipe Felipe)가 관계 값 '~의 일부'(P361)로 예술 과학 도시를 가리킨다",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "펠리페 왕자 과학 박물관",
+   "parent_name": "예술 과학 도시"
   }
  ]
 }

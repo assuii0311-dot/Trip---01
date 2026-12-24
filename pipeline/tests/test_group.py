@@ -102,8 +102,18 @@ def test_repo_table_is_valid_and_data_file_is_its_export():
     assert [r["id"] for r in rows if group.validate(r)] == []
     assert len({r["id"] for r in rows}) == len(rows)
     with gzip.open(ROOT / "data" / "places_tier1.json.gz", "rt", encoding="utf-8") as fh:
-        known = {p["id"] for p in json.load(fh)}
+        known = {p["id"] for p in json.load(fh)} | group.boost_added(ROOT / "data" / "boost.json")  # 추천 보강 표가 1등급 목록에 올린 곳도 센다(E1 4절 22항)
     obj, rep = group.export(rows, known)
     assert rep["unknown"] == [] and rep["nested"] == []  # 표의 ID는 모두 지금의 장소 파일에 있고 두 겹이 없다
     assert rep["out"] == len(rows)
     assert (ROOT / "data" / "group.json").read_text(encoding="utf-8") == group.dumps(obj)
+
+
+def test_boost_added_reads_only_the_boost_file(tmp_path):
+    """추천 보강 표가 올린 곳의 ID만 읽는다. 파일이 없거나 다른 파일이면 빈 집합이다."""
+    f = tmp_path / "boost.json"
+    assert group.boost_added(f) == set()
+    f.write_text(json.dumps({"format": "trip01-boost", "items": {"a": {}, "osm:w1": {}}, "add": [{"id": "osm:w1"}, {"n": {}}]}), encoding="utf-8")
+    assert group.boost_added(f) == {"osm:w1"}  # items에만 있는 곳(이미 1등급)은 세지 않는다
+    f.write_text(json.dumps({"format": "trip01-keep", "add": [{"id": "osm:w1"}]}), encoding="utf-8")
+    assert group.boost_added(f) == set()

@@ -1,0 +1,171 @@
+{
+ "format": "trip01-e1-boost",
+ "version": 1,
+ "about": "추천 보강 표(E1 4절 22항, D-124). 널리 알려진 곳인데 장소 기록에 Wikidata 연결이 없어 관심도(사이트링크, 조회수)가 0인 장소에, 사람이 확인한 Wikidata 항목의 사이트링크 수와 위키백과 조회수를 적는다. 앱은 이 값을 그 장소의 관심도로 쓴다(E2 4절 3항). tier2가 있는 줄은 2등급 도시 파일의 장소이고, 앱은 그 레코드를 1등급 목록에 더한다. 줄마다 근거(why), 근거의 종류(basis), 확인한 날짜(date)를 적는다. name은 참고용 이름(장소 기록의 이름), ko는 그 항목의 한국어 라벨(있을 때만)이다. 넣을 줄은 사용자 확인을 받는다.",
+ "scope": "여행지 111곳의 1등급 볼거리 가운데 Wikivoyage에 실렸는데 사이트링크가 0인 곳이 검수 대상이다(scripts/boost_scope.mjs). 이 표는 그 전부가 아니라 중립 검증(docs/10-simulation-verification.md 5.3)이 짚은 곳 가운데 같은 곳을 가리키는 Wikidata 항목을 좌표로 확인한 줄만 담는다. 조회수는 Wikimedia 조회수 API(per-article, all-access, user, monthly)의 2026-07~09 세 달 평균이고 문서가 없는 언어는 0이다.",
+ "rows": [
+  {
+   "id": "osm:n11092212205",
+   "wd": "Q1324163",
+   "sl": 28,
+   "pv": {
+    "en": 2743,
+    "es": 2194,
+    "ko": 4
+   },
+   "why": "장소 기록 \"Gran Vía\"과 Wikidata 항목 Q1324163(Gran Vía, thoroughfare in Madrid, Spain)의 좌표가 175m 떨어져 있다. 사이트링크 28개, 조회수는 영어판 \"Gran Vía, Madrid\", 스페인어판 \"Gran Vía\", 한국어판 \"그란비아\"의 2026-07~09 월평균(1등급 자료와 같은 달).",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Gran Vía",
+   "ko": "그란비아"
+  },
+  {
+   "id": "wv:en:Barcelona/Ciutat Vella:38",
+   "wd": "Q17154",
+   "sl": 30,
+   "pv": {
+    "en": 3993,
+    "es": 1089,
+    "ko": 0
+   },
+   "why": "장소 기록 \"Wander the Barri Gotic\"과 Wikidata 항목 Q17154(Barrio Gótico, the centre of the old city of Barcelona)의 좌표가 0m 떨어져 있다. 사이트링크 30개, 조회수는 영어판 \"Gothic Quarter, Barcelona\", 스페인어판 \"Barrio Gótico de Barcelona\"의 2026-07~09 월평균(1등급 자료와 같은 달).",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Wander the Barri Gotic"
+  },
+  {
+   "id": "osm:w23433776",
+   "wd": "Q2447851",
+   "sl": 16,
+   "pv": {
+    "en": 2101,
+    "es": 1111,
+    "ko": 0
+   },
+   "why": "장소 기록 \"Oceanográfico de Valencia\"과 Wikidata 항목 Q2447851(Oceanográfico, aquarium in Valencia, Spain)의 좌표가 115m 떨어져 있다. 사이트링크 16개, 조회수는 영어판 \"L'Oceanogràfic\", 스페인어판 \"Oceanogràfic\"의 2026-07~09 월평균(1등급 자료와 같은 달). 항목은 예술 과학 도시(Q239935)의 일부로 적혀 있지만 따로 표를 사서 들어가는 수족관이라 따로 추천되게 둔다(이 부분은 검수자의 판단)",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Oceanográfico de Valencia"
+  },
+  {
+   "id": "osm:w38313227",
+   "wd": "Q28964",
+   "sl": 52,
+   "pv": {
+    "en": 1567,
+    "es": 935,
+    "ko": 7
+   },
+   "why": "장소 기록 \"Auditorio de Tenerife Adán Martín\"과 Wikidata 항목 Q28964(Auditorio de Tenerife, arts complex in Santa Cruz de Tenerife, Spain)의 좌표가 6m 떨어져 있다. 사이트링크 52개, 조회수는 영어판 \"Auditorio de Tenerife\", 스페인어판 \"Auditorio de Tenerife\", 한국어판 \"테네리페 음악당\"의 2026-07~09 월평균(1등급 자료와 같은 달).",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Auditorio de Tenerife Adán Martín",
+   "ko": "테네리페 음악당"
+  },
+  {
+   "id": "Q23988942",
+   "wd": "Q483905",
+   "sl": 19,
+   "pv": {
+    "en": 443,
+    "es": 336,
+    "ko": 0
+   },
+   "why": "장소 기록 \"Montañas de Anaga\"과 Wikidata 항목 Q483905(Macizo de Anaga, mountain range in the northeastern part of the island of Tenerife in the Canary Islands)의 좌표는 8.4km 떨어져 있다. 사이트링크 19개, 조회수는 영어판 \"Macizo de Anaga\", 스페인어판 \"Macizo de Anaga\"의 2026-07~09 월평균(1등급 자료와 같은 달). 장소 기록은 산줄기(Montañas de Anaga)의 다른 Wikidata 항목이고, 같은 산지를 다룬 위키백과 문서는 이 항목(Macizo de Anaga)에 붙어 있다. 두 항목이 같은 곳을 가리킨다는 것은 검수자의 판단이다(넓은 산지라 좌표 거리는 뜻이 없다)",
+   "basis": "추정",
+   "date": "2026-12-24",
+   "name": "Montañas de Anaga"
+  },
+  {
+   "id": "osm:w22779812",
+   "wd": "Q2720154",
+   "sl": 26,
+   "pv": {
+    "en": 1290,
+    "es": 1547,
+    "ko": 10
+   },
+   "why": "장소 기록 \"Playa de La Concha\"과 Wikidata 항목 Q2720154(playa de La Concha, beach in Donostia-San Sebastian, Basque Country)의 좌표가 192m 떨어져 있다. 사이트링크 26개, 조회수는 영어판 \"Beach of La Concha\", 스페인어판 \"Playa de La Concha (San Sebastián)\", 한국어판 \"라콘차 해변\"의 2026-07~09 월평균(1등급 자료와 같은 달).",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Playa de La Concha",
+   "ko": "라콘차 해변",
+   "tier2": "Q10313"
+  },
+  {
+   "id": "osm:w150794807",
+   "wd": "Q3331761",
+   "sl": 9,
+   "pv": {
+    "en": 0,
+    "es": 517,
+    "ko": 0
+   },
+   "why": "장소 기록 \"Playa de la Malvarrosa\"과 Wikidata 항목 Q3331761(Playa de la Malvarrosa, beach in Spain)의 좌표가 99m 떨어져 있다. 사이트링크 9개, 조회수는 스페인어판 \"Playa de la Malvarrosa\"의 2026-07~09 월평균(1등급 자료와 같은 달).",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Playa de la Malvarrosa",
+   "tier2": "Q8818"
+  },
+  {
+   "id": "osm:w98772458",
+   "wd": "Q11680432",
+   "sl": 6,
+   "pv": {
+    "en": 446,
+    "es": 1466,
+    "ko": 0
+   },
+   "why": "장소 기록 \"Calle Marqués de Larios\"과 Wikidata 항목 Q11680432(calle Marqués de Larios, street in Málaga, Spain, European Union)의 좌표가 21m 떨어져 있다. 사이트링크 6개, 조회수는 영어판 \"Calle Marqués de Larios\", 스페인어판 \"Calle Marqués de Larios\"의 2026-07~09 월평균(1등급 자료와 같은 달).",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Calle Marqués de Larios",
+   "tier2": "Q8851"
+  },
+  {
+   "id": "osm:n5109443890",
+   "wd": "Q60827440",
+   "sl": 3,
+   "pv": {
+    "en": 0,
+    "es": 90,
+    "ko": 0
+   },
+   "why": "장소 기록 \"Las Dalias\"과 Wikidata 항목 Q60827440(Las Dalias, flea market in Santa Eulària des Riu, Spain)의 좌표가 21m 떨어져 있다. 사이트링크 3개, 조회수는 스페인어판 \"Las Dalias\"의 2026-07~09 월평균(1등급 자료와 같은 달).",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Las Dalias",
+   "tier2": "Q983465"
+  },
+  {
+   "id": "osm:n4383576392",
+   "wd": "Q2421643",
+   "sl": 8,
+   "pv": {
+    "en": 346,
+    "es": 685,
+    "ko": 0
+   },
+   "why": "장소 기록 \"Barrio Santa cruz\"과 Wikidata 항목 Q2421643(Barrio de Santa Cruz, neighborhood of Seville, Spain)의 좌표가 182m 떨어져 있다. 사이트링크 8개, 조회수는 영어판 \"Santa Cruz, Seville\", 스페인어판 \"Santa Cruz (Sevilla)\"의 2026-07~09 월평균(1등급 자료와 같은 달).",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "Barrio Santa cruz",
+   "tier2": "Q8717"
+  },
+  {
+   "id": "osm:w310065910",
+   "wd": "Q834479",
+   "sl": 44,
+   "pv": {
+    "en": 3117,
+    "es": 3735,
+    "ko": 0
+   },
+   "why": "장소 기록 \"La Giralda\"과 Wikidata 항목 Q834479(Giralda, Monument in Seville, Spain)의 좌표가 15m 떨어져 있다. 사이트링크 44개, 조회수는 영어판 \"Giralda\", 스페인어판 \"Giralda\"의 2026-07~09 월평균(1등급 자료와 같은 달). 항목은 세비야 대성당(Q231606)의 일부로 적혀 있어 한 덩어리 표에도 안쪽 장소로 적는다",
+   "basis": "자료",
+   "date": "2026-12-24",
+   "name": "La Giralda",
+   "tier2": "Q8717"
+  }
+ ]
+}

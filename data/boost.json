@@ -1,0 +1,376 @@
+{
+ "format": "trip01-boost",
+ "version": 1,
+ "generated": "2026-12-24",
+ "items": {
+  "Q23988942": {
+   "wd": "Q483905",
+   "pop": {
+    "sl": 19,
+    "pv": {
+     "en": 443,
+     "es": 336,
+     "ko": 0
+    },
+    "en_share": 0.569
+   }
+  },
+  "osm:n11092212205": {
+   "wd": "Q1324163",
+   "pop": {
+    "sl": 28,
+    "pv": {
+     "en": 2743,
+     "es": 2194,
+     "ko": 4
+    },
+    "en_share": 0.556
+   },
+   "ko": "그란비아"
+  },
+  "osm:n4383576392": {
+   "wd": "Q2421643",
+   "pop": {
+    "sl": 8,
+    "pv": {
+     "en": 346,
+     "es": 685,
+     "ko": 0
+    },
+    "en_share": 0.336
+   }
+  },
+  "osm:n5109443890": {
+   "wd": "Q60827440",
+   "pop": {
+    "sl": 3,
+    "pv": {
+     "en": 0,
+     "es": 90,
+     "ko": 0
+    },
+    "en_share": 0.0
+   }
+  },
+  "osm:w150794807": {
+   "wd": "Q3331761",
+   "pop": {
+    "sl": 9,
+    "pv": {
+     "en": 0,
+     "es": 517,
+     "ko": 0
+    },
+    "en_share": 0.0
+   }
+  },
+  "osm:w22779812": {
+   "wd": "Q2720154",
+   "pop": {
+    "sl": 26,
+    "pv": {
+     "en": 1290,
+     "es": 1547,
+     "ko": 10
+    },
+    "en_share": 0.455
+   },
+   "ko": "라콘차 해변"
+  },
+  "osm:w23433776": {
+   "wd": "Q2447851",
+   "pop": {
+    "sl": 16,
+    "pv": {
+     "en": 2101,
+     "es": 1111,
+     "ko": 0
+    },
+    "en_share": 0.654
+   }
+  },
+  "osm:w310065910": {
+   "wd": "Q834479",
+   "pop": {
+    "sl": 44,
+    "pv": {
+     "en": 3117,
+     "es": 3735,
+     "ko": 0
+    },
+    "en_share": 0.455
+   }
+  },
+  "osm:w38313227": {
+   "wd": "Q28964",
+   "pop": {
+    "sl": 52,
+    "pv": {
+     "en": 1567,
+     "es": 935,
+     "ko": 7
+    },
+    "en_share": 0.626
+   },
+   "ko": "테네리페 음악당"
+  },
+  "osm:w98772458": {
+   "wd": "Q11680432",
+   "pop": {
+    "sl": 6,
+    "pv": {
+     "en": 446,
+     "es": 1466,
+     "ko": 0
+    },
+    "en_share": 0.233
+   }
+  },
+  "wv:en:Barcelona/Ciutat Vella:38": {
+   "wd": "Q17154",
+   "pop": {
+    "sl": 30,
+    "pv": {
+     "en": 3993,
+     "es": 1089,
+     "ko": 0
+    },
+    "en_share": 0.786
+   }
+  }
+ },
+ "add": [
+  {
+   "id": "osm:n4383576392",
+   "src": {
+    "wd": null,
+    "osm": [
+     "n4383576392"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Barrio Santa cruz",
+    "es": "Barrio Santa cruz",
+    "ko_src": null
+   },
+   "lat": 37.38623,
+   "lon": -5.99163,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8717"
+  },
+  {
+   "id": "osm:n5109443890",
+   "src": {
+    "wd": null,
+    "osm": [
+     "n5109443890"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Las Dalias",
+    "ko_src": null
+   },
+   "lat": 39.028297,
+   "lon": 1.557856,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "activity"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q983465"
+  },
+  {
+   "id": "osm:w150794807",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w150794807"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Platja de la Malva-rosa",
+    "es": "Playa de la Malvarrosa",
+    "en": "La Malvarrosa Beach",
+    "ca": "Platja de la Malva-rosa",
+    "ko_src": null
+   },
+   "lat": 39.479685,
+   "lon": -0.32399,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "beach"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8818"
+  },
+  {
+   "id": "osm:w22779812",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w22779812"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Kontxa hondartza",
+    "es": "Playa de La Concha",
+    "eu": "Kontxa hondartza",
+    "ko_src": null
+   },
+   "lat": 43.316669,
+   "lon": -1.990259,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "beach"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "web": "http://www.donostia.org/ServiciosEspeciales/Playas.nsf/conchac?ReadForm"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q10313"
+  },
+  {
+   "id": "osm:w310065910",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w310065910"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "La Giralda",
+    "ko": "히랄다 탑",
+    "ko_src": "osm"
+   },
+   "lat": 37.386181,
+   "lon": -5.992543,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8717"
+  },
+  {
+   "id": "osm:w98772458",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w98772458"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Calle Marqués de Larios",
+    "en": "Marqués de Larios Street",
+    "ko_src": null
+   },
+   "lat": 36.719643,
+   "lon": -4.421595,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8851"
+  }
+ ]
+}

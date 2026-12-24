@@ -167,3 +167,36 @@ test("applyKeep: 표의 장소에 reckeep을 붙인다. 입력은 바꾸지 않�
   // 표가 없거나 다른 파일이거나 비었으면 그대로 둔다
   assert.equal(applyKeep(list, null), list); assert.equal(applyKeep(list, { format: "other", items: ["Q1102684"] }), list); assert.equal(applyKeep(list, { format: "trip01-keep", items: [] }), list); assert.equal(applyKeep(list, { format: "trip01-keep", items: { Q1102684: true } }), list);
 });
+
+// ── 추천 보강 표(E1 4절 22항, D-124) ──
+import { applyBoost, boostAdded } from "../../app/src/data/places.js";
+import { popularity, recommendForDestination as recForDest } from "../../app/src/engines/e2.js";
+
+test("applyBoost: 표의 장소에 관심도를 넣고 2등급에서 올린 곳을 목록에 더한다. 입력은 바꾸지 않는다 (D-124)", () => {
+  const P = (id, es, extra = {}) => ({ id, n: { es, local: es, ko_src: null }, lat: 0, lon: 0, cat: ["heritage"], pop: { sl: 0, pv: null, en_share: null }, tier: 1, ver: true, ...extra });
+  const list = [P("Q2807a", "Museo", { pop: { sl: 100, pv: { en: 5000, es: 5000, ko: 10 }, en_share: 0.5 } }), P("osm:n1", "Gran Vía", { n: { es: "Gran Vía", local: "Gran Vía", ko: "그란 비아", ko_src: "generated" } }), P("osm:n2", "Otro")];
+  const concha = P("osm:w9", "Playa de La Concha", { tier: 2, ver: false, cat: ["beach"] });
+  const file = { format: "trip01-boost", version: 1, items: { "osm:n1": { wd: "Q1324163", pop: { sl: 28, pv: { en: 2743, es: 2194, ko: 4 }, en_share: 0.556 }, ko: "그란비아" }, "osm:w9": { wd: "Q2720154", pop: { sl: 26, pv: { en: 0, es: 0, ko: 0 }, en_share: null }, ko: "라콘차 해변" } }, add: [concha] };
+  const before = JSON.stringify([list, file]), out = applyBoost(list, file);
+  assert.equal(JSON.stringify([list, file]), before);
+  assert.deepEqual(out.map((p) => p.id), ["Q2807a", "osm:n1", "osm:n2", "osm:w9"]); // 올린 곳은 끝에 붙는다
+  assert.equal(out[0], list[0]); assert.equal(out[2], list[2]); // 표에 없는 곳은 레코드도 그대로
+  assert.deepEqual(out[1].pop, { sl: 28, pv: { en: 2743, es: 2194, ko: 4 }, en_share: 0.556 });
+  assert.deepEqual(out[1].n, list[1].n); // 한국어 이름이 이미 있으면 바꾸지 않는다(생성 이름과 장소 설명의 이름이 어긋나지 않게)
+  assert.deepEqual([out[3].tier, out[3].ver, out[3].n.ko, out[3].n.ko_src, out[3].pop.sl], [1, true, "라콘차 해변", "wikidata", 26]); // 등급 1, 검증되지 않은 장소가 아님, 항목의 한국어 라벨
+  assert.equal(concha.tier, 2); // 표의 레코드는 그대로다
+  // 관심도가 생기면 인기 점수가 오른다. 추천 함수는 등급 1만 볼거리로 쓰므로 올린 곳이 추천에 든다
+  const pop = popularity(out); assert.ok(pop(out[1]) > 0.5 && pop(list[1]) === 0);
+  assert.deepEqual(recForDest(out, { tastes: [], limit: 3 }).map((r) => r.p.id), ["Q2807a", "osm:n1", "osm:w9"]);
+  // 같은 ID가 이미 1등급에 있으면 더하지 않는다(관심도는 넣는다)
+  const dup = applyBoost([...list, P("osm:w9", "Playa de La Concha")], file); assert.equal(dup.length, 4); assert.equal(dup[3].pop.sl, 26);
+  // 표가 없거나 다른 파일이거나 걸리는 곳이 없으면 그대로 둔다
+  assert.equal(applyBoost(list, null), list); assert.equal(applyBoost(list, { format: "trip01-keep", items: { "osm:n1": { pop: { sl: 1 } } } }), list); assert.equal(applyBoost(list, { format: "trip01-boost", items: {}, add: [] }), list); assert.equal(applyBoost(list, { format: "trip01-boost", items: { Q999: { pop: { sl: 3 } } } }), list);
+  // 관심도가 빠진 줄은 건너뛴다
+  assert.equal(applyBoost(list, { format: "trip01-boost", items: { "osm:n1": { wd: "Q1" } } })[1], list[1]);
+});
+
+test("boostAdded: 2등급에서 올린 장소의 ID 집합 (D-124)", () => {
+  assert.deepEqual([...boostAdded({ format: "trip01-boost", items: {}, add: [{ id: "osm:w9" }, { n: {} }, null, { id: "osm:w3" }] })], ["osm:w9", "osm:w3"]);
+  assert.equal(boostAdded(null).size, 0); assert.equal(boostAdded({ format: "trip01-keep", add: [{ id: "x" }] }).size, 0); assert.equal(boostAdded({ format: "trip01-boost", items: {} }).size, 0);
+});
