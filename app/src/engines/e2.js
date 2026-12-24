@@ -79,6 +79,12 @@ export function readyForTaste(p) {
   return !!ln && ln.lang === "ko";
 }
 
+/**
+ * 범주가 숙박뿐인 곳인가(4절 4항, D-122). 호텔·캠핑장처럼 묵는 곳이고 볼거리가 아니므로 숙박 취향을 고르지 않았으면 추천하지 않는다.
+ * 숙박과 다른 범주를 함께 가진 곳(유적인 파라도르 등)은 여기에 들지 않는다. 목록과 검색, 직접 담기는 이 규칙을 쓰지 않는다
+ */
+export const lodgingOnly = (p) => !!p && Array.isArray(p.cat) && p.cat.length > 0 && p.cat.every((c) => c === "lodging");
+
 /** 종류로 추천 후보에서 빼는 곳(4절 4항, D-117). 종류는 E4의 stayKind. true는 언제나 빼고, 문자열은 그 취향을 고르지 않았을 때 뺀다 */
 export const REC_SKIP_KIND = { station: true, cemetery: true, stadium: "activity" };
 /**
@@ -105,8 +111,8 @@ export function recSkip(p, tastes = []) {
  */
 export function recommend(places, { tastes = [], balance = "balance", dayCapacity = 6, days = 1, limit } = {}) {
   const pop = popularity(places), sel = new Set(tastes);
-  const eats = sel.has("restaurant"), ids = new Set(places.map((p) => p.id));
-  const scored = places.filter((p) => !p.norec && !(p.part && ids.has(p.part.id)) && !recSkip(p, sel) && (eats || !p.cat.includes("restaurant"))).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
+  const eats = sel.has("restaurant"), stays = sel.has("lodging"), ids = new Set(places.map((p) => p.id));
+  const scored = places.filter((p) => !p.norec && !(p.part && ids.has(p.part.id)) && !recSkip(p, sel) && (eats || !p.cat.includes("restaurant")) && (stays || !lodgingOnly(p))).map((p) => ({ p, raw: pop(p), match: p.cat.some((c) => sel.has(c)), her: p.her && p.her.length ? 1 : 0, landmark: isForeignLandmark(p, LANDMARK_TH) }))
     .sort((a, b) => b.raw - a.raw || String(a.p.id).localeCompare(String(b.p.id)));
   const n = Math.min(scored.length, limit ?? dayCapacity * Math.max(1, days));
   const nTop = sel.size ? Math.ceil(n * (BUNDLE_SHARE[balance] ?? BUNDLE_SHARE.balance)) : n;
