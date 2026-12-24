@@ -7,6 +7,28 @@ export const LANDMARK_TH = { share: 0.5, sitelinks: 10 }; // D-025 (d)
 export const BUNDLE_SHARE = { landmark: 0.75, balance: 0.5, other: 0.25 }; // D-049: 추천 가운데 대표 명소 묶음의 몫(제안값)
 export const RUN_MAX = 3; // 같은 첫 범주가 이어질 수 있는 수
 
+/**
+ * 여행 강도(4절 4항, D-116): 하루에 넣는 곳 수. 추천 수(4항)와 고른 장소에 필요한 일수(6항)에만 쓴다. 일정 만들기(E4)의 규칙은 바꾸지 않는다.
+ * 값은 모두 추정이다. 14박 15일 계획 50건(docs/11-plan50-verification.md)에서 하루 6곳으로 추천을 모두 담으면 31%가 날짜에 들지 못했다
+ */
+export const PACE_CAPACITY = { relaxed: 4, normal: 5, packed: 6 };
+/** 새 여행의 강도. 강도 값이 없는 저장된 여행은 지금까지의 값(빡빡, 6곳. D-098)이다 */
+export const PACE_NEW = "normal", PACE_LEGACY = "packed";
+/** 그 여행의 강도("relaxed" | "normal" | "packed") */
+export const paceOf = (trip) => (trip && PACE_CAPACITY[trip.pace] ? trip.pace : PACE_LEGACY);
+/** 그 여행의 하루 수용 수 */
+export const dayCapacityOf = (trip) => PACE_CAPACITY[paceOf(trip)];
+/**
+ * 여행지별 추천 수(4절 4항, D-116): 날마다 쓸 수 있는 시간의 비율을 여행지별로 더해 하루 수용 수를 곱한다(반올림, 여행지마다 1곳 이상).
+ * days: [{cityId, usable: 그날 쓸 수 있는 시간(분)}], full: 하루 길이(분). 온종일 쓰는 날만 있으면 하루 수용 수 × 일수와 같다
+ * @returns {Object<string, number>} 여행지 id → 추천 수
+ */
+export function recCounts(days = [], { dayCapacity = 6, full = 780 } = {}) {
+  const share = {};
+  for (const d of days) { if (!d || !d.cityId) continue; const u = Number(d.usable); share[d.cityId] = (share[d.cityId] || 0) + (full > 0 && Number.isFinite(u) ? Math.max(0, Math.min(1, u / full)) : 1); }
+  return Object.fromEntries(Object.entries(share).map(([id, s]) => [id, Math.max(1, Math.round(dayCapacity * s + 1e-9))]));
+}
+
 /** 선호 분석(R-05): 범주 가중치와 프로필 문장. budget·dayCapacity는 E6·E4 값과 맞춘다(하루 수용 수 기본 6곳, D-098). */
 export function profile(trip, categories, dayCapacity = 6) {
   const sel = new Set(trip.tastes || []);

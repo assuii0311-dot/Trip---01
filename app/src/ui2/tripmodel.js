@@ -9,6 +9,7 @@ import { dateParts, periodTitle, localName } from "./model.js";
 import { cityIntro } from "./placesmodel.js";
 import { LICENSES } from "./placemodel.js";
 import { validateTrip } from "../state/store.js";
+import { PACE_CAPACITY, paceOf } from "../engines/e2.js";
 
 /** 기간 한도(일). state/store.js validateTrip과 같은 값(1~30일) */
 export const MAX_DAYS = 30;
@@ -17,6 +18,11 @@ export const CAL_WEEKS = 56;
 /** 1판 S1에서 복사(T-078): 예산 수준과 식사 형태의 선택지 */
 export const BUDGET = [["low", "저가"], ["mid", "중가"], ["high", "고가"]];
 export const MEALS = [["light", "가볍게"], ["normal", "보통"], ["drink", "반주"], ["snack", "간식 포함"]];
+/** 여행 강도(E2 4절 4항, D-116): 하루에 넣는 곳 수. 추천하는 곳 수와 여행지별 날 수 제안에 쓴다 */
+export const PACE = [["relaxed", "여유"], ["normal", "보통"], ["packed", "빡빡"]];
+export const PACE_HINT = "강도는 추천하는 곳 수와 여행지별 날 수 제안에 씁니다. 이미 고른 장소는 그대로이고, 일정에는 시간이 되는 만큼 넣습니다.";
+/** 강도 단추의 글 "보통 5곳" */
+export const paceLabel = (k) => `${(PACE.find(([x]) => x === k) || [null, k])[1]} ${PACE_CAPACITY[k]}곳`;
 /** "모든 여행지" 목록의 종류 거르기(1판 S1의 전체·도시·섬) */
 export const DEST_KINDS = [["all", "전체"], ["city", "도시"], ["island", "섬"]];
 /**
@@ -295,7 +301,7 @@ export function airportShort(id, airports = []) {
 }
 
 /**
- * "더 정하기" 접힌 줄의 요약(시안 B2): "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 식사 보통".
+ * "더 정하기" 접힌 줄의 요약(시안 B2): "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 보통 5곳 · 식사 보통"(강도는 D-116).
  * 공항이나 시각을 정했으면 "입국 MAD 10:30 · 출국 BCN 18:00"
  */
 export function moreSummary(trip = {}, airports = []) {
@@ -303,7 +309,7 @@ export function moreSummary(trip = {}, airports = []) {
   const ap = [side("입국", trip.airportIn, trip.timeIn), side("출국", trip.airportOut, trip.timeOut)].filter(Boolean);
   const budget = (BUDGET.find(([k]) => k === trip.budget) || [null, trip.budget || "정하지 않음"])[1];
   const meals = (trip.meals || []).map((m) => (MEALS.find(([k]) => k === m) || [null, m])[1]);
-  return [ap.length ? ap.join(" · ") : "공항 정하지 않음", `예산 ${budget}`, `하루 ${trip.dayStart || "?"}~${trip.dayEnd || "?"}`, `식사 ${meals.length ? meals.join("·") : "정하지 않음"}`].join(" · ");
+  return [ap.length ? ap.join(" · ") : "공항 정하지 않음", `예산 ${budget}`, `하루 ${trip.dayStart || "?"}~${trip.dayEnd || "?"}`, paceLabel(paceOf(trip)), `식사 ${meals.length ? meals.join("·") : "정하지 않음"}`].join(" · ");
 }
 
 /**

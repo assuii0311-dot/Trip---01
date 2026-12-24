@@ -88,3 +88,18 @@ test("itineraryDrift: 일정표를 만든 뒤 고르거나 뺀 장소", () => {
   assert.deepEqual(itineraryDrift({ selection: ["Q1"] }), { missing: [], removed: [] }); // 일정표가 없으면 차이도 없다
   assert.deepEqual(itineraryDrift({ selection: ["Q1"], itinerary: { days: [{ items: [{ kind: "place", id: "Q1" }] }], overflow: [] } }), { missing: [], removed: [] });
 });
+
+test("migrate: 여행 강도(D-116). 새 여행은 보통, 이미 시작한 여행에 값이 없으면 넣지 않는다(6곳으로 읽는다)", async () => {
+  const { paceOf } = await import("../../app/src/engines/e2.js");
+  assert.equal(emptyPlan().trip.pace, "normal"); assert.equal(migrate(null).trip.pace, "normal");
+  // 저장된 계획이 있어도 여행지와 고른 장소가 없으면 새 여행이다
+  assert.equal(migrate({ trip: { start: "", cities: [] }, selection: [] }).trip.pace, "normal");
+  // 이미 시작한 여행: 값이 없으면 그대로 둔다. 다른 기본값(하루 시작 등)은 전과 같이 채운다
+  const old = migrate({ trip: { start: "2027-05-01", end: "2027-05-05", cities: ["Q2807"] }, selection: ["Q1"] });
+  assert.equal("pace" in old.trip, false); assert.equal(paceOf(old.trip), "packed"); assert.equal(old.trip.dayStart, "09:00");
+  assert.equal("pace" in migrate({ trip: { cities: [] }, selection: ["Q1"] }).trip, false);
+  // 값이 있으면 그 값
+  assert.equal(migrate({ trip: { cities: ["Q2807"], pace: "relaxed" }, selection: [] }).trip.pace, "relaxed");
+  // 예전 키에서 옮겨 온 여행도 같다
+  assert.equal("pace" in migrate(null, { trip: { cities: ["Q2807"] } }).trip, false); assert.equal(migrate(null, {}).trip.pace, "normal");
+});

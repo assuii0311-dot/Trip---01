@@ -291,3 +291,27 @@ test("pvTop10Of·reservationHint: 조회수 상위 10% 경계값을 넘기면 �
   assert.equal(reservationHint({ ...mus, price: { free: true } }, { pvTop10: 100 }).level, "none");
   assert.equal(reservationHint({ ...mus, cat: ["park"] }, { pvTop10: 100 }).level, "none");
 });
+
+import { PACE_CAPACITY, PACE_NEW, PACE_LEGACY, paceOf, dayCapacityOf, recCounts } from "../../app/src/engines/e2.js";
+test("여행 강도(D-116): 여유 4·보통 5·빡빡 6곳. 값이 없는 여행은 지금까지의 6곳", () => {
+  assert.deepEqual(PACE_CAPACITY, { relaxed: 4, normal: 5, packed: 6 }); assert.equal(PACE_NEW, "normal"); assert.equal(PACE_LEGACY, "packed");
+  assert.equal(paceOf({ pace: "relaxed" }), "relaxed"); assert.equal(paceOf({ pace: "normal" }), "normal"); assert.equal(paceOf({}), "packed"); assert.equal(paceOf(null), "packed"); assert.equal(paceOf({ pace: "x" }), "packed");
+  assert.deepEqual([{ pace: "relaxed" }, { pace: "normal" }, { pace: "packed" }, {}].map(dayCapacityOf), [4, 5, 6, 6]);
+  assert.equal(profile({ tastes: [], budget: "mid", pace: "normal" }, [], dayCapacityOf({ pace: "normal" })).dayCapacity, 5);
+});
+
+test("여행지별 추천 수(D-116): 날마다 쓸 수 있는 시간의 비율을 더해 하루 수용 수를 곱한다", () => {
+  const full = 780; // 09:00~22:00
+  // 온종일 쓰는 날만 있으면 하루 수용 수 × 일수
+  assert.deepEqual(recCounts([{ cityId: "a", usable: 780 }, { cityId: "a", usable: 780 }, { cityId: "b", usable: 780 }], { dayCapacity: 6, full }), { a: 12, b: 6 });
+  assert.deepEqual(recCounts([{ cityId: "a", usable: 780 }, { cityId: "a", usable: 780 }], { dayCapacity: 5, full }), { a: 10 });
+  // 이동일(기차 3시간 2분 + 여유 1시간 = 242분을 뺀 538분): 5 × (1 + 538/780) = 8.45 → 8곳
+  assert.deepEqual(recCounts([{ cityId: "a", usable: 538 }, { cityId: "a", usable: 780 }], { dayCapacity: 5, full }), { a: 8 });
+  // 도착일(15:00부터 420분)과 출발일(13:00까지 240분): 6 × (420 + 780 + 240) / 780 = 11.08 → 11곳
+  assert.deepEqual(recCounts([{ cityId: "a", usable: 420 }, { cityId: "a", usable: 780 }, { cityId: "a", usable: 240 }], { dayCapacity: 6, full }), { a: 11 });
+  // 쓸 수 있는 시간이 없는 여행지도 1곳은 추천한다. 시간이 하루보다 길거나 음수면 0~1로 자른다. 시간을 모르면 온종일로 센다
+  assert.deepEqual(recCounts([{ cityId: "a", usable: 0 }, { cityId: "b", usable: 9999 }, { cityId: "c", usable: -30 }, { cityId: "d" }], { dayCapacity: 4, full }), { a: 1, b: 4, c: 1, d: 4 });
+  assert.deepEqual(recCounts([], { dayCapacity: 5, full }), {}); assert.deepEqual(recCounts([{ usable: 780 }, null], { dayCapacity: 5, full }), {});
+  // 반올림: 5 × 0.5 = 2.5 → 3곳
+  assert.deepEqual(recCounts([{ cityId: "a", usable: 390 }], { dayCapacity: 5, full }), { a: 3 });
+});

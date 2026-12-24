@@ -54,7 +54,8 @@ export function usePlacesView({ t, tier1 = [], cityId = null, explore = {}, acti
   // 추천 수 = 하루 수용 × 이 여행지의 일수(E2 4절 4항, D-049). 1판 S3와 같은 값(recDays → nights → 1)
   const days = (cityId && (t.recDays[cityId] || t.nights[cityId])) || 1;
   const balance = explore.balance || t.plan.trip.foreignBalance || "balance";
-  const recs = useMemo(() => (all.length ? recommendForDestination(all, { tastes: prof.tastes, dayCapacity: prof.dayCapacity, days, balance }) : []), [all, tasteKey, prof.dayCapacity, days, balance]);
+  const limit = cityId ? t.recLimit(cityId) : undefined; // 추천 수는 날마다 쓸 수 있는 시간에 맞춘 값(controller.recLimit, D-116)
+  const recs = useMemo(() => (all.length ? recommendForDestination(all, { tastes: prof.tastes, dayCapacity: prof.dayCapacity, days, limit, balance }) : []), [all, tasteKey, prof.dayCapacity, days, limit, balance]);
   const list = explore.list === "all" ? "all" : "rec", q = explore.q || "", cat = explore.cat || null;
   // 1판에서 복사(T-078): S3 전체 후보 = 알려진 순(사이트링크, 조회수) 정렬, 이름 검색. 범주는 아래에서 거른다(거른 뒤 정렬과 같은 차례)
   const sortedAll = useMemo(() => (list === "all" && all.length ? sortByProminence(filterPlaces(all, { query: q })) : []), [all, list, q]);

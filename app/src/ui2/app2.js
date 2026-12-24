@@ -238,7 +238,9 @@ export function App2({ data, loader }) {
   /** 펼친 설명 안에서 다른 장소를 펼친다(대안 장소, 돌아가기). 같은 장소면 그대로 둔다 */
   const showPlace = (id) => { if (id && navRef.current.place !== id) go({ place: id }); };
   // 일정 모드의 메뉴 시트와 동작(plan.js)
-  const pui = usePlanUi(t, { go: (...a) => goRef.current(...a), ask, getNav: () => navRef.current });
+  const editTimesRef = useRef(null); // 여행 시트를 "더 정하기"를 펼친 채로 연다(일정의 "시각 넣기", D-116). 여행 시트의 상태(tv)는 아래에서 만든다
+  const pui = usePlanUi(t, { go: (...a) => goRef.current(...a), ask, getNav: () => navRef.current, editTimes: () => editTimesRef.current && editTimesRef.current() });
+  editTimesRef.current = () => { go({ overlay: "trip", place: null, ...(navRef.current.sheet === "low" ? { sheet: "auto" } : {}) }); tv.setMore(true); setTimeout(() => { const el = document.getElementById("u2-more"); if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" }); }, 350); };
   puiRef.current = pui;
   const day = nav.day && t.days[nav.day - 1] ? nav.day : null; // 계획이 막 바뀌어 아직 다듬기 전이면 개요로 본다
   /** 모드 단추: 덮개가 열린 채 지금 모드를 누르면 덮개만 닫는다 */

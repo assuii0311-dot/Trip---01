@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, edgeNote, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -340,4 +340,18 @@ test("도시 사이 이동 카드의 자료 안내(D-115): 차량의 뜻, 기차
   // 바다를 건너는 구간에는 차량이 없다: 안내를 붙이지 않는다
   const e = view(flight, [flight, ferry]); assert.equal(e.gap, ""); assert.deepEqual(e.notes, []);
   assert.ok(CAR_NOTE.includes("자가용·렌터카·택시")); assert.ok(GAP_NOTE.nodata.includes("구글맵 시간표")); assert.ok(GAP_NOTE.notrain.includes("직통 기차가 없는"));
+});
+
+test("도착·출발 시각을 넣지 않아 온종일로 잡은 날의 안내(D-116)", () => {
+  // 개요: 빠진 쪽을 모두 적는다
+  assert.equal(edgeNote({}, 15), "첫날과 마지막 날을 온종일로 잡았습니다. 도착·출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({ timeIn: "10:30" }, 15), "마지막 날을 온종일로 잡았습니다. 출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({ timeOut: "18:00" }, 15), "첫날을 온종일로 잡았습니다. 도착 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({ timeIn: "10:30", timeOut: "18:00" }, 15), ""); assert.equal(edgeNote({}, 0), "");
+  // 하루 화면: 첫날과 마지막 날에만
+  assert.equal(edgeNote({}, 15, 0), "이 날을 온종일로 잡았습니다. 도착 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({}, 15, 14), "이 날을 온종일로 잡았습니다. 출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+  assert.equal(edgeNote({}, 15, 7), ""); assert.equal(edgeNote({ timeIn: "10:30" }, 15, 0), ""); assert.equal(edgeNote({ timeIn: "10:30" }, 15, 14).includes("출발 시각"), true);
+  // 하루 여행: 도착과 출발이 같은 날
+  assert.equal(edgeNote({}, 1, 0), "이 날을 온종일로 잡았습니다. 도착·출발 시각을 넣으면 그날 일정을 시각에 맞춥니다."); assert.equal(edgeNote({}, 1), "이 날을 온종일로 잡았습니다. 도착·출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
 });

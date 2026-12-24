@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { holidayOn } from "../engines/holidays.js";
@@ -58,6 +58,7 @@ export function usePlanUi(t, deps) {
     showOverflow: () => { setOverFocus((n) => n + 1); dRef.current.go({ mode: "plan", day: null, place: null }); },
     /** 그 여행지의 장소 고르기로 간다(빈 날의 안내, T-119) */
     toPlaces: (cityId) => dRef.current.go({ mode: "places", day: null, place: null, city: cityId || null }),
+    editTimes: () => dRef.current.editTimes && dRef.current.editTimes(), // 여행 시트의 "더 정하기"(도착·출발 시각)를 연다(D-116)
     /** 고른 장소가 바뀐 뒤 다시 만들기(1판 일정표의 "일정 다시 만들기") */
     regenDrift: () => T().withUndoAsync(() => `일정을 다시 만들었습니다. ${T().genNote()}`.trim(), () => T().runGenerate()),
     /** 전체 다시 만들기(1판 "전체 재생성") */
@@ -179,6 +180,7 @@ export function Overview({ t, runs, rows, cityName, pickDay, openPlace, pui, sid
       ${sum.over > 0 && html`<button type="button" class="u2-ovjump" onClick=${pui.actions.showOverflow}>날짜에 들지 못한 장소 ${sum.over}곳<${Icon} name="chevDown" size=${14} /></button>`}
       ${nSoft > 0 && html`<span class="u2-ovsoft"><${Icon} name="info" size=${14} />영업시간 정보 없음 ${nSoft}곳 · 가기 전에 확인하세요</span>`}
     </p>`}
+    ${it && html`<${EdgeNote} t=${t} pui=${pui} i=${null} />`}
     <ul class=${"u2-cities" + (intro ? " is-intro" : "")} aria-label="도시 차례">
       ${rows.map((r, i) => { const c = t.cityById(r.cityId), loc = localName(c), range = dayRangeText(r.first, r.last), nt = r.count ? nightsText(r.nights) : "날짜 없음";
         // 둘째 줄: 데이터에 날 제목이 없으므로 그 도시 날들의 대표 장소 이름을 잇는다(일정이 없으면 그 도시에서 고른 장소)
@@ -327,6 +329,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
   }, [place, n]);
   const holiday = holidayOn(date); // 전국 공휴일이면 머리 아래에 알린다(표시만, 일정 계산에는 쓰지 않는다. D-114)
   return html`<${StoryHead} eyebrow=${`${n}일째 이야기`} title=${title || cityName(cityId)} small=${title ? `${longDate(date)} · ${cityName(cityId)}` : longDate(date)} sub=${stats || null} aside=${more || null} />
+    ${it && html`<${EdgeNote} t=${t} pui=${pui} i=${n - 1} />`}
     ${holiday && html`<p class="u2-small-note u2-holiday"><${Icon} name="calendar" size=${14} />전국 공휴일(${holiday}) · 문을 닫거나 운영 시간이 다른 곳이 있을 수 있습니다.</p>`}
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${n} onSelect=${pickDay} flash=${flash} />`}
     ${t.plan.itinerary && html`<${DriftLine} t=${t} pui=${pui} />`}
@@ -340,6 +343,13 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
     ${it && it.items.length > 1 && t.canEdit && html`<p class="u2-small-note u2-rolenote">블록을 누른 채 움직이면 순서를 바꾸거나 날짜 띠의 다른 날로 옮길 수 있습니다. 블록 메뉴의 앞으로·뒤로, 다른 날로 옮기기도 같습니다.</p>`}
     ${it && it.items.length > 0 && t.role === "sub" && html`<p class="u2-small-note u2-rolenote">서브 수립자: 블록 메뉴에서 머무는 시간·날짜·빼기를 바꾸거나 블록을 날짜 띠로 끌면 제안으로 보내집니다.</p>`}
     ${it && it.items.length > 0 && t.role === "viewer" && html`<p class="u2-small-note u2-rolenote">열람만 할 수 있습니다.</p>`}`;
+}
+
+/** 도착·출발 시각을 넣지 않아 온종일로 잡은 날의 안내와 "시각 넣기"(D-116). i: 그날의 번호(0부터), 개요는 null */
+function EdgeNote({ t, pui, i }) {
+  const text = edgeNote(t.plan.trip, t.days.length, i);
+  if (!text) return null;
+  return html`<p class="u2-small-note u2-edgenote"><span>${text}</span>${t.canEdit && html`<button type="button" class="u2-btn is-quiet is-sm" onClick=${pui.actions.editTimes}>시각 넣기</button>`}</p>`;
 }
 
 /**

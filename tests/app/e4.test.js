@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM, REASON_HOURS, hoursFor, isOutdoor, DAYLIGHT_CATS } from "../../app/src/engines/e4.js";
+import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM, REASON_HOURS, hoursFor, isOutdoor, DAYLIGHT_CATS, dayWindow } from "../../app/src/engines/e4.js";
 import { cityLeg } from "../../app/src/engines/e3.js";
 import { applyStay } from "../../app/src/data/places.js";
 
@@ -1180,4 +1180,18 @@ test("해가 떠 있는 동안: 영업시간 참고값이 없는 자연·해변�
   // 공원처럼 해를 쓰지 않는 곳은 전과 같다: 밤에도 놓이고 영업시간 정보 없음 표시
   const pk = placeDay({ start: "18:30", end: "22:00", date: "2027-12-21", places: [{ p: park, dwell: 60 }], origin: { lat: park.lat, lon: park.lon, name: "o" }, travel, meals: [] }).items.find((i) => i.kind === "place");
   assert.equal(pk.flag, "no_hours"); assert.equal(pk.daylight, undefined);
+});
+
+test("dayWindow: 그날의 창은 도착 시각, 출발 여유, 이동 블록을 반영한다(4절 3항. generate와 추천 수가 같이 쓴다)", () => {
+  assert.deepEqual(dayWindow({}, "09:00", "22:00"), { start: "09:00", end: "22:00", len: 780, move: null });
+  // 첫날: 도착 시각부터(하루 시작보다 이르면 하루 시작). 마지막 날: 비행기 출발 3시간 전까지(하루 마감보다 늦어지지 않는다)
+  assert.equal(dayWindow({ edge: "arrive", arriveAt: "15:00" }, "09:00", "22:00").len, 420); assert.equal(dayWindow({ edge: "arrive", arriveAt: "07:00" }, "09:00", "22:00").len, 780);
+  assert.deepEqual(dayWindow({ edge: "depart", departAt: "16:00", departMode: "flight" }, "09:00", "22:00"), { start: "09:00", end: "13:00", len: 240, move: null });
+  assert.equal(dayWindow({ edge: "depart", departAt: "23:50", departMode: "train" }, "09:00", "22:00").len, 780); assert.equal(dayWindow({ edge: "both", arriveAt: "11:00", departAt: "20:00", departMode: "flight" }, "09:00", "22:00").len, 360);
+  // 이동일: 하루 시작에 떠나 이동 블록(이동 + 여유)이 끝난 뒤부터
+  assert.deepEqual(dayWindow({ move: { mode: "train", min: 182, allow: 60 } }, "09:00", "22:00"), { start: "13:02", end: "22:00", len: 538, move: { start: 540, end: 782, mode: "train", min: 182, allow: 60 } });
+  assert.equal(dayWindow({ move: { mode: "car", min: 64, allow: 0 } }, "09:00", "22:00").len, 716); assert.equal(dayWindow({ move: { mode: "flight", min: 900, allow: 60 } }, "09:00", "22:00").len, 0);
+  // generate가 같은 창을 쓴다: 이동일의 첫 장소는 이동 블록 뒤에 시작한다
+  const r = generate({ days: [{ date: "2027-06-05", cityId: "m", origin: HOME, move: { mode: "train", min: 182, allow: 60 } }], placesByCity: { m: [P[1]] }, travelFor: () => travel, meals: [], dayStart: "09:00", dayEnd: "22:00" });
+  assert.ok(r.days[0].items.find((i) => i.kind === "place").start >= 782);
 });

@@ -225,6 +225,19 @@ export function dayEdge(trip = {}, i, n) {
   return out;
 }
 
+/**
+ * 도착·출발 시각을 넣지 않아 온종일로 잡은 날의 안내(D-116, 50건 검증 T13). trip: {timeIn, timeOut}, n: 날 수, i: 그날의 번호(0부터. 개요는 null).
+ * 개요(i가 null)는 빠진 쪽을 모두 적고, 하루 화면은 그날이 첫날이나 마지막 날일 때만 적는다. 돌려주는 값: 글(없으면 "")
+ */
+export function edgeNote(trip = {}, n = 0, i = null) {
+  if (!(n > 0)) return "";
+  const noIn = !trip.timeIn && (i == null || i === 0), noOut = !trip.timeOut && (i == null || i === n - 1);
+  if (!noIn && !noOut) return "";
+  const which = noIn && noOut ? (n === 1 ? "이 날" : i == null ? "첫날과 마지막 날" : "이 날") : noIn ? (i == null ? "첫날" : "이 날") : i == null ? "마지막 날" : "이 날";
+  const what = noIn && noOut ? "도착·출발 시각" : noIn ? "도착 시각" : "출발 시각";
+  return `${which}을 온종일로 잡았습니다. ${what}을 넣으면 그날 일정을 시각에 맞춥니다.`;
+}
+
 // ── 타임라인 구간 ──
 /**
  * 그날 일정을 시간 구간으로 나눈다(문서 04 5절: 블록, 이동 막대, 빈 시간). 일정 생성의 순서 그대로다:
