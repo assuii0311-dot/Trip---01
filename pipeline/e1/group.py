@@ -1,12 +1,13 @@
 """E1 한 덩어리 검수 표(E1 4절 20항, D-118): 큰 장소 안에 있어 따로 추천하지 않을 장소를 사람이 확인해 적은 표를 앱이 읽는 파일로 내보낸다.
 
 표(pipeline/e1/group.json): {"format": "trip01-e1-group", "version": 1, "rows": [줄]}
-줄: {"id": 안쪽 장소 ID, "parent": 큰 장소 ID, "why": 근거, "basis": 근거의 종류, "date": 확인한 날짜, "name"·"parent_name": 참고용 이름}
+줄: {"id": 안쪽 장소 ID, "parent": 큰 장소 ID, "why": 근거, "basis": 근거의 종류, "date": 확인한 날짜, "name"·"parent_name": 참고용 이름, "rel": 관계(없어도 된다)}
+- rel(D-119): 없거나 in(큰 장소 안에 있는 곳) | with(안에 있지는 않지만 큰 장소에 가면 함께 보는 곳. 언덕과 그 위의 성)
 - basis: 자료(자료의 이름·설명에 큰 장소 안이라고 적힌 것) | 추정(검수자의 지식으로 판단한 것)
-내보낸 파일(data/group.json): {"format": "trip01-group", "version": 1, "generated": 날짜, "items": {안쪽 장소 ID: 큰 장소 ID}}
-- items는 ID 순, generated는 내보낸 줄의 날짜 가운데 가장 늦은 날(줄이 없으면 null). 같은 표와 같은 장소 파일이면 같은 바이트가 나온다.
+내보낸 파일(data/group.json): {"format": "trip01-group", "version": 1, "generated": 날짜, "items": {안쪽 장소 ID: 큰 장소 ID}, "with": [관계가 with인 안쪽 장소 ID]}
+- items와 with는 ID 순, generated는 내보낸 줄의 날짜 가운데 가장 늦은 날(줄이 없으면 null). 같은 표와 같은 장소 파일이면 같은 바이트가 나온다.
 - 검사에 걸린 줄, 안쪽 장소나 큰 장소가 1등급 장소 파일에 없는 줄, 큰 장소가 다른 줄의 안쪽 장소인 줄(두 겹)은 내보내지 않고 보고에 적는다. 장소 파일은 바꾸지 않는다.
-앱은 안쪽 장소를 추천 후보에서 빼고 큰 장소의 상세에 "안에서 볼 것"으로 보인다(E2 4절 4항). 목록과 검색, 직접 담기는 그대로다.
+앱은 안쪽 장소를 추천 후보에서 빼고 큰 장소의 상세에 "안에서 볼 것"(with는 "함께 보는 곳")으로 보인다(E2 4절 4항). 목록과 검색, 직접 담기는 그대로다.
 사람이 확인해 적는 표이므로 넣을 줄은 사용자 확인을 받는다. 함수는 순수 함수이며 테스트는 pipeline/tests/test_group.py.
 
 실행: python -I pipeline/run.py e1.group [--table <표>] [--tier1 <places_tier1.json.gz>] [--out <group.json>]
@@ -20,6 +21,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BASES = ("자료", "추정")
+RELS = ("in", "with")  # 관계(D-119). 줄에 없으면 in
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -38,6 +40,8 @@ def validate(row):
         out.append(f"모르는 근거의 종류: {row.get('basis')}")
     if not DATE.match(str(row.get("date") or "")):
         out.append("날짜(date)가 없거나 YYYY-MM-DD가 아님")
+    if row.get("rel") is not None and row.get("rel") not in RELS:
+        out.append(f"모르는 관계(rel): {row.get('rel')}")
     return out
 
 
@@ -58,7 +62,7 @@ def export(rows, known_ids):
             report["duplicate"].append(row["id"])
             continue
         picked[row["id"]] = row
-    items, dates = {}, []
+    items, dates, together = {}, [], []
     for pid in sorted(picked):
         parent = picked[pid]["parent"]
         missing = [x for x in (pid, parent) if x not in known_ids]
@@ -69,11 +73,13 @@ def export(rows, known_ids):
             report["nested"].append(pid)
             continue
         items[pid] = parent
+        if picked[pid].get("rel") == "with":
+            together.append(pid)
         dates.append(picked[pid]["date"])
     report["out"] = len(items)
     report["duplicate"] = sorted(set(report["duplicate"]))
     report["unknown"] = sorted(set(report["unknown"]))
-    return {"format": "trip01-group", "version": 1, "generated": max(dates) if dates else None, "items": items}, report
+    return {"format": "trip01-group", "version": 1, "generated": max(dates) if dates else None, "items": items, "with": together}, report
 
 
 def dumps(obj):

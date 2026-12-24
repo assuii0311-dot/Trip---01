@@ -111,7 +111,7 @@ test("한 곳이 아닌 이름(not_single): 제외 장소로 붙고 볼거리가
 });
 
 // ── 한 덩어리 검수 표(E1 4절 20항, D-118) ──
-import { applyGroup, partsView, partNote } from "../../app/src/data/places.js";
+import { applyGroup, partsView, withView, partNote } from "../../app/src/data/places.js";
 
 test("applyGroup: 안쪽 장소에 큰 장소를, 큰 장소에 안쪽 장소들을 붙인다. 입력은 바꾸지 않는다 (D-118)", () => {
   const P = (id, ko, sl) => ({ id, n: { ko, local: ko }, lat: 0, lon: 0, cat: ["heritage"], pop: { sl } });
@@ -138,4 +138,19 @@ test("partsView·partNote: 큰 장소의 안에서 볼 것과 안쪽 장소의 �
   assert.equal(partsView({ id: "B" }), null); assert.equal(partsView({ id: "B", parts: [] }), null); assert.equal(partsView(null), null);
   assert.equal(partNote({ id: "c", part: { id: "A", name: "알람브라" } }), "알람브라 안에 있는 곳입니다. 추천에는 알람브라만 나옵니다.");
   assert.equal(partNote({ id: "c" }), ""); assert.equal(partNote(null), "");
+});
+
+test("applyGroup·withView·partNote: 함께 보는 곳(언덕과 그 위의 성)은 따로 적고 말을 달리한다 (D-119)", () => {
+  const P = (id, ko, sl) => ({ id, n: { ko, local: ko }, lat: 0, lon: 0, cat: ["heritage"], pop: { sl } });
+  const list = [P("Q429562", "산타 바르바라성", 16), P("Q1123457", "베나칸틸산", 11), P("Q47476", "알람브라", 96), P("Q525811", "헤네랄리페", 47)];
+  const out = applyGroup(list, { format: "trip01-group", version: 1, items: { Q1123457: "Q429562", Q525811: "Q47476" }, with: ["Q1123457"] }), get = (id) => out.find((p) => p.id === id);
+  assert.deepEqual(get("Q1123457").part, { id: "Q429562", name: "산타 바르바라성", rel: "with" });
+  assert.deepEqual(get("Q429562").parts, [{ id: "Q1123457", name: "베나칸틸산", rel: "with" }]);
+  assert.deepEqual(get("Q525811").part, { id: "Q47476", name: "알람브라" }); // with 목록에 없는 줄은 그대로(안에 있는 곳)
+  assert.deepEqual(withView(get("Q429562")), { names: ["베나칸틸산"], more: 0 }); assert.equal(partsView(get("Q429562")), null);
+  assert.deepEqual(partsView(get("Q47476")), { names: ["헤네랄리페"], more: 0 }); assert.equal(withView(get("Q47476")), null); assert.equal(withView(null), null);
+  assert.equal(partNote(get("Q1123457")), "산타 바르바라성에 가면 함께 보는 곳입니다. 추천에는 산타 바르바라성만 나옵니다.");
+  assert.equal(partNote(get("Q525811")), "알람브라 안에 있는 곳입니다. 추천에는 알람브라만 나옵니다.");
+  // with 목록이 없는 옛 파일은 모두 안에 있는 곳으로 읽는다
+  assert.equal(applyGroup(list, { format: "trip01-group", items: { Q1123457: "Q429562" } }).find((p) => p.id === "Q1123457").part.rel, undefined);
 });

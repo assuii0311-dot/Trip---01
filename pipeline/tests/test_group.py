@@ -24,6 +24,8 @@ def test_validate_accepts_full_row_and_names_each_problem():
     assert group.validate({**GENERALIFE, "why": "  "}) == ["근거(why) 없음"]
     assert group.validate({**GENERALIFE, "basis": "사실"}) == ["모르는 근거의 종류: 사실"]
     assert group.validate({**GENERALIFE, "date": "2026-12"}) == ["날짜(date)가 없거나 YYYY-MM-DD가 아님"]
+    assert group.validate({**GENERALIFE, "rel": "near"}) == ["모르는 관계(rel): near"]
+    assert group.validate({**GENERALIFE, "rel": "with"}) == [] and group.validate({**GENERALIFE, "rel": "in"}) == []
     assert len(group.validate({})) == 5
 
 
@@ -31,7 +33,7 @@ def test_export_sorts_by_id_and_keeps_only_the_parent():
     obj, rep = group.export([GENERALIFE, CRISTAL, NASRID], KNOWN)
     assert list(obj["items"]) == ["Q2420025", "Q3361204", "Q525811"]
     assert obj["items"] == {"Q2420025": "Q1131807", "Q3361204": "Q47476", "Q525811": "Q47476"}
-    assert obj["format"] == "trip01-group" and obj["version"] == 1
+    assert obj["format"] == "trip01-group" and obj["version"] == 1 and obj["with"] == []
     assert obj["generated"] == "2026-12-24"  # 내보낸 줄의 날짜 가운데 가장 늦은 날
     assert rep == {"rows": 3, "out": 3, "invalid": [], "duplicate": [], "unknown": [], "nested": []}
 
@@ -53,9 +55,20 @@ def test_export_does_not_nest_groups():
     assert rep["nested"] == ["Q3361204"] and rep["out"] == 1
 
 
+def test_export_lists_the_rows_seen_together():
+    """관계가 with인 줄(언덕과 그 위의 성, D-119)은 items에도 들고 with 목록에도 든다. ID 순."""
+    rows = [{**CRISTAL, "rel": "with"}, {**GENERALIFE, "rel": "in"}, {**NASRID, "rel": "with"}]
+    obj, rep = group.export(rows, KNOWN)
+    assert list(obj["items"]) == ["Q2420025", "Q3361204", "Q525811"] and obj["with"] == ["Q2420025", "Q3361204"]
+    assert rep["out"] == 3 and rep["invalid"] == []
+    # 걸러진 줄은 with에도 들지 않는다
+    obj2, _ = group.export([{**CRISTAL, "rel": "with", "parent": "Q998"}], KNOWN)
+    assert obj2["items"] == {} and obj2["with"] == []
+
+
 def test_export_of_empty_table_has_no_items_and_no_date():
     obj, rep = group.export([], KNOWN)
-    assert obj == {"format": "trip01-group", "version": 1, "generated": None, "items": {}}
+    assert obj == {"format": "trip01-group", "version": 1, "generated": None, "items": {}, "with": []}
     assert rep["out"] == 0
 
 

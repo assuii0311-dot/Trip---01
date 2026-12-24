@@ -9,7 +9,7 @@ import { Icon } from "./icons.js";
 import { Tag, sparkle } from "./components.js";
 import { md5 } from "../util/hash.js";
 import { makeSpeaker } from "../util/speech.js";
-import { hasPlaceKoShard, norecNote, partNote, partsView } from "../data/places.js";
+import { hasPlaceKoShard, norecNote, partNote, partsView, withView } from "../data/places.js";
 import { reservationHint } from "../engines/e2.js";
 import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows, unfoldNames } from "./placemodel.js";
 
@@ -80,7 +80,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
   const altLine = head ? nv.alt : un.alt, fullLine = head ? nv.full : un.full;
   const checks = inBlock ? [] : topChecks(p);
   const nr = norecNote(p); // 추천 제외 표의 장소(D-090): 사유 한 줄. 블록 아래에서도 보인다(블록은 짧은 말만 보인다)
-  const pn = partNote(p), pin = partsView(p); // 한 덩어리 검수 표(D-118): 안쪽 장소의 안내, 큰 장소의 "안에서 볼 것"
+  const pn = partNote(p), pin = partsView(p), pwith = withView(p); // 한 덩어리 검수 표(D-118): 안쪽 장소의 안내, 큰 장소의 "안에서 볼 것"과 "함께 보는 곳"(D-119)
   const d = descView(ko), fb = ko === null && src ? fallbackView(p, src) : null;
   const minimal = ko === null && !!src && !fb; // 설명 재료가 하나도 없는 장소(2등급 다수, 직접 추가한 장소)
   // 영업시간 요약의 기준 날짜: 일정에 놓인 날 → 여행 첫날 → 오늘(E4 4절 6항, D-099)
@@ -125,6 +125,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
     ${checks.length > 0 && html`<p class="u2-pb-check"><${Icon} name="alert" size=${15} /><span>확인 필요 · ${checks.join(", ")}</span></p>`}
     ${pn && html`<p class="u2-pb-part">${pn}</p>`}
     ${pin && html`<p class="u2-pb-part"><b>안에서 볼 것</b> ${pin.names.join(", ")}${pin.more > 0 && ` 외 ${pin.more}곳`}</p>`}
+    ${pwith && html`<p class="u2-pb-part"><b>함께 보는 곳</b> ${pwith.names.join(", ")}${pwith.more > 0 && ` 외 ${pwith.more}곳`}</p>`}
 
     <div class="u2-pb-desc">
       ${d ? html`<p class="u2-pb-sum">${d.summary}</p>
