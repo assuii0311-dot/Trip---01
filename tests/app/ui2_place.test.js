@@ -133,6 +133,12 @@ test("ui2 place: 설명(요약, 상세 첫 단락 + 나머지, 듣기 글)과 �
   // 원문이 없으면 Wikidata 설명(한국어 → 영어)
   assert.deepEqual(fallbackView(SERVANDO, { none: true }), { text: "cultural property in Toledo, Spain", lang: "en", note: "한국어 설명이 아직 없습니다. 위는 Wikidata 설명 원문입니다." });
   assert.equal(fallbackView(PRADO, { none: true }).text, "스페인 마드리드의 국립미술관");
+  // 이름과 한 줄 표의 한 줄(D-126)이 붙은 장소: 원문보다 먼저 그 한 줄을 보이고, 옮긴 한 줄이라는 것과 자세한 설명이 없다는 것을 알린다
+  const named = { ...SERVANDO, line: "산 세르반도성은 톨레도에 있는 스페인 문화재다.", line_src: "wikidata" };
+  const lineNote = "Wikidata 설명을 한국어로 옮긴 한 줄입니다(생성). 자세한 설명은 아직 없습니다.";
+  assert.deepEqual(fallbackView(named, { none: true }), { text: "산 세르반도성은 톨레도에 있는 스페인 문화재다.", lang: "ko", note: lineNote });
+  assert.deepEqual(fallbackView(named, { en: { text: "One. Two. Three.", page: "Toledo" }, es: null }), { text: named.line, lang: "ko", note: lineNote });
+  assert.equal(fallbackView({ ...SERVANDO, line: "생성 설명의 첫 문장이다." }, { none: true }).lang, "en"); // 출처 표시가 없는 한 줄(생성 설명의 첫 문장)은 여기서 쓰지 않는다
   // 설명 재료가 없는 장소(2등급, 직접 추가): 없다고만 한다
   assert.equal(fallbackView(TXAKO, { none: true }), null);
   assert.equal(fallbackView(CUSTOM, { none: true }), null);

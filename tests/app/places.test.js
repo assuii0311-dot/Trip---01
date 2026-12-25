@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hav, filterPlaces, sortByProminence, isForeignLandmark, placeName, altNames, firstSentences, applyPlaceKo, hasPlaceKoShard, applyNorec, applyStay, norecNote, norecShort, NOREC_LEAD, NOREC_SHORT } from "../../app/src/data/places.js";
+import { hav, filterPlaces, sortByProminence, isForeignLandmark, placeName, altNames, firstSentences, applyPlaceKo, applyPlaceNames, hasPlaceKoShard, applyNorec, applyStay, norecNote, norecShort, NOREC_LEAD, NOREC_SHORT } from "../../app/src/data/places.js";
 
 const P = [
   { id: "Q160112", city: "Q2807", tier: 1, cat: ["museum"], n: { local: "Museo del Prado", es: "Museo del Prado", en: "Museo del Prado", ko: "프라도 미술관" }, pop: { sl: 80, pv: { en: 14055, es: 8710 }, en_share: 0.617 }, lat: 40.4139, lon: -3.6922 },
@@ -199,4 +199,30 @@ test("applyBoost: 표의 장소에 관심도를 넣고 2등급에서 올린 곳�
 test("boostAdded: 2등급에서 올린 장소의 ID 집합 (D-124)", () => {
   assert.deepEqual([...boostAdded({ format: "trip01-boost", items: {}, add: [{ id: "osm:w9" }, { n: {} }, null, { id: "osm:w3" }] })], ["osm:w9", "osm:w3"]);
   assert.equal(boostAdded(null).size, 0); assert.equal(boostAdded({ format: "trip01-keep", add: [{ id: "x" }] }).size, 0); assert.equal(boostAdded({ format: "trip01-boost", items: {} }).size, 0);
+});
+
+test("applyPlaceNames: 한국어 이름이 없는 곳에만 이름을, 한 줄 설명이 없는 곳에만 한 줄을 붙인다. 입력은 바꾸지 않는다 (D-126)", () => {
+  // 고정 입력: data/e5/names.json(2026-12-25)의 두 줄과 그 장소 레코드(data/places_tier1.json.gz)에서 필요한 칸만 옮겼다
+  const ANAGA = { id: "Q23988942", n: { local: "Montañas de Anaga", ko_src: null }, desc: [{ src: "wikidata", lang: "es", text: "montaña de España" }, { src: "wikidata", lang: "en", text: "mountain in Spain" }] };
+  const SANTIAGO = { id: "Q59211008", n: { local: "iglesia de Santiago (Albarracín)", ko_src: null }, desc: [] };
+  const file = { format: "trip01-e5-names", version: 1, generated: "2026-12-25", license: "CC0 1.0",
+    names: { Q23988942: "아나가산맥", Q59211008: "알바라신 산티아고 성당", [P[0].id]: "다른 이름" }, lines: { Q23988942: "아나가산맥은 테네리페섬에 있다.", [P[0].id]: "다른 이름은 다른 곳이다." } };
+  const out = applyPlaceNames([ANAGA, SANTIAGO, P[0]], file);
+  assert.equal(placeName(out[0]), "아나가산맥"); assert.equal(out[0].n.ko_src, "generated"); assert.equal(altNames(out[0]), "Montañas de Anaga");
+  assert.equal(out[0].line, "아나가산맥은 테네리페섬에 있다."); assert.equal(out[0].line_src, "wikidata");
+  assert.deepEqual(placeLine(out[0]), { text: "아나가산맥은 테네리페섬에 있다.", lang: "ko" }); // 목록 줄에는 원문(montaña de España) 대신 한국어 한 줄
+  assert.equal(placeName(out[1]), "알바라신 산티아고 성당"); assert.equal(out[1].line, undefined); assert.equal(placeLine(out[1]), null); // 한 줄이 없는 곳은 이름만
+  assert.equal(out[2], P[0]); assert.equal(placeName(out[2]), "프라도 미술관"); // 이미 한국어 이름이 있는 곳은 이름도 한 줄도 붙이지 않는다
+  assert.equal(ANAGA.n.ko, undefined); assert.equal(ANAGA.line, undefined);
+  // 이미 한 줄 설명이 있거나 한국어 Wikidata 설명이 있으면 이름만 붙이고 한 줄은 그대로 둔다
+  const kept = applyPlaceNames([{ ...ANAGA, line: "아나가산맥은 테네리페섬 북동쪽의 산지다." }], file)[0];
+  assert.equal(kept.n.ko, "아나가산맥"); assert.equal(kept.line, "아나가산맥은 테네리페섬 북동쪽의 산지다."); assert.equal(kept.line_src, undefined);
+  const koDesc = applyPlaceNames([{ ...ANAGA, desc: [{ src: "wikidata", lang: "ko", text: "테네리페섬의 산지" }] }], file)[0];
+  assert.equal(koDesc.n.ko, "아나가산맥"); assert.equal(koDesc.line, undefined); assert.deepEqual(placeLine(koDesc), { text: "테네리페섬의 산지", lang: "ko" });
+  // 표에 없는 곳, 파일이 없거나 형식이 다를 때는 그대로다
+  const other = { id: "Q1", n: { local: "X", ko_src: null } };
+  assert.equal(applyPlaceNames([other], file)[0], other);
+  const list = [ANAGA, SANTIAGO];
+  assert.equal(applyPlaceNames(list, null), list); assert.equal(applyPlaceNames(list, { format: "trip01-norec", names: file.names }), list);
+  assert.deepEqual(applyPlaceNames(list, { format: "trip01-e5-names" }), list);
 });

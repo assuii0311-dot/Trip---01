@@ -34,6 +34,7 @@ export function makeLoader(base = "data/", fetchFn = globalThis.fetch) {
     group: () => load("group.json"), // 한 덩어리 검수 표(E1 4절 20항, D-118)
     keep: () => load("keep.json"), // 추천 유지 표(E1 4절 21항, D-120)
     boost: () => load("boost.json"), // 추천 보강 표(E1 4절 22항, D-124)
+    e5Names: () => load("e5/names.json"), // 이름과 한 줄 표(E5 4절 14항, D-126)
     cities: () => load("cities.json.gz"),
     regions: () => load("regions.json.gz"),
     e5Destinations: () => load("e5/destinations.json.gz"),
