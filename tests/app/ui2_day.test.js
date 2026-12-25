@@ -214,10 +214,18 @@ test("ui2 day: 이동일의 이동 블록(타임라인 맨 앞의 구간, 머리
   assert.equal(L.segs[0].h, 120); assert.equal(L.segs[1].y, 120);
   // 블록과 이동 카드의 글
   const v = moveView(day, nameOf);
-  assert.deepEqual(v, { mode: "train", from: "마드리드", to: "바르셀로나", route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02", parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 242, tag: "추정" });
+  assert.deepEqual(v, { mode: "train", from: "마드리드", to: "바르셀로나", route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02", parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 242, tag: "추정", via: "" });
   assert.deepEqual(MOVE_ALLOW_KO, { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유" });
   assert.equal(moveView({ ...day, move: { ...mv, mode: "flight", min: 163, end: 763 } }, nameOf).parts, "비행기 2시간 43분 + 공항을 오가는 여유 1시간");
   assert.equal(moveView({ ...day, move: { ...mv, mode: "ferry", min: 400, end: 1000 } }, nameOf).parts, "배 6시간 40분 + 항구를 오가는 여유 1시간");
+  // 비행기로 가는 날: 도시 간 구간의 비행기 선택지에 두 공항이 있으면 이용 공항을 적는다(D-128). 최적안이 아니어도, 선택지 목록에만 있어도 찾는다
+  const fl = { mode: "flight", min: 163, confidence: "estimate", airports: [{ iata: "MAD", name: "마드리드 바라하스 국제공항" }, { iata: "BCN", name: "바르셀로나 엘프라트 공항" }], accessExtra: 0 };
+  const flyDay = { ...day, move: { ...mv, mode: "flight", min: 163, end: 763 } };
+  assert.equal(moveView({ ...flyDay, intercity: { ...ic, leg: { best: fl, alternatives: [] } } }, nameOf).via, "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)");
+  assert.equal(moveView({ ...flyDay, intercity: { ...ic, leg: { best: { mode: "train", min: 182, confidence: "computed" }, alternatives: [fl] } } }, nameOf).via, "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)");
+  assert.equal(moveView({ ...flyDay, intercity: { ...ic, leg: { best: { ...fl, airports: [{ iata: "MAD" }] }, alternatives: [] } } }, nameOf).via, ""); // 공항 하나만 알면 적지 않는다
+  assert.equal(moveView(flyDay, nameOf).via, ""); // 구간 값이 없는 옛 일정
+  assert.equal(moveView({ ...day, intercity: { ...ic, leg: { best: fl, alternatives: [] } } }, nameOf).via, ""); // 기차로 가는 날에는 공항을 적지 않는다
   // 여유가 없는 수단(차량): 계산 값이면 "계산", 추정 값이면 "추정". 여유가 있으면 늘 "추정"
   const car = { start: 540, end: 664, mode: "car", min: 124, allow: 0 };
   const cv = moveView({ ...day, move: car, intercity: { ...ic, leg: { best: { mode: "car", min: 124, km: 130, confidence: "computed" } } } }, nameOf);

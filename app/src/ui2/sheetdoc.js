@@ -21,7 +21,7 @@ function Row({ r }) {
   const tag = r.tag ? html`<${Tag} kind=${r.tag === "계산" ? "calc" : "est"} />` : null;
   if (r.type === "move") return html`<li class="u2-doc-row is-move"><span class="u2-doc-t">${r.time}</span><div class="u2-doc-b"><b>${r.text}</b><p class="u2-doc-x">${r.note} ${tag}</p></div></li>`;
   if (r.type === "start") return html`<li class="u2-doc-row is-start"><span class="u2-doc-t">${r.time}</span><div class="u2-doc-b">${r.text}</div></li>`;
-  if (r.type === "leg") return html`<li class="u2-doc-row is-leg"><span class="u2-doc-t" aria-hidden="true"></span><div class="u2-doc-b"><span aria-hidden="true">↓ </span>${r.text} ${tag}</div></li>`;
+  if (r.type === "leg") return html`<li class="u2-doc-row is-leg"><span class="u2-doc-t" aria-hidden="true"></span><div class="u2-doc-b"><span aria-hidden="true">↓ </span>${r.text} ${tag}${r.alt && html`<span class="u2-doc-alt"> · 대안 ${r.alt}</span>`}</div></li>`;
   if (r.type === "gap") return html`<li class="u2-doc-row is-gap"><span class="u2-doc-t" aria-hidden="true"></span><div class="u2-doc-b">${r.text}</div></li>`;
   if (r.type === "meal") return html`<li class="u2-doc-row is-meal"><span class="u2-doc-t">${r.time}</span><div class="u2-doc-b"><b>${r.text}</b><span class="u2-doc-x"> · ${r.note}</span></div></li>`;
   // 머무는 시간은 시각 아래에 둔다(좁은 화면에서 이름이 길어도 줄이 밀리지 않는다)

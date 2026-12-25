@@ -358,11 +358,12 @@ export const TIMETABLE_NOTE = "앱의 이동 시간은 계획용 값이며 실�
  * notes: 카드에 적을 자료 안내 글(carNote, gapNote. 없으면 빈 배열).
  * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link, gap, notes}. best·alts의 항목은 {mode, label, min, km, perDay, tag, via, viaShort, far}(뒤의 셋은 이용 공항을 아는 비행기만, 아니면 빈 문자열)
  */
+// 비행기의 이용 공항(E3 4절 6항, D-097): 공항 하나의 표시 "마드리드 바라하스 국제공항(MAD)", 두 공항을 다 아는 비행기 선택지의 공항 쌍(아니면 null)
+const apLabel = (a) => `${a.name || a.iata || ""}${a.name && a.iata ? `(${a.iata})` : ""}`;
+const viaOf = (o) => (o && o.mode === "flight" && Array.isArray(o.airports) && o.airports.length === 2 && o.airports.every((a) => a && (a.name || a.iata)) ? o.airports : null);
 export function intercityView(ic, cityOf = () => null) {
   if (!ic || !ic.leg || !ic.leg.best) return null;
-  // 비행기의 이용 공항(E3 4절 6항, D-097): via "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)", viaShort "MAD → BCN", far "공항이 멀어 45분을 더한 값"
-  const apLabel = (a) => `${a.name || a.iata || ""}${a.name && a.iata ? `(${a.iata})` : ""}`;
-  const viaOf = (o) => (o.mode === "flight" && Array.isArray(o.airports) && o.airports.length === 2 && o.airports.every((a) => a && (a.name || a.iata)) ? o.airports : null);
+  // via "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)", viaShort "MAD → BCN", far "공항이 멀어 45분을 더한 값"
   const opt = (o) => {
     const v = viaOf(o);
     return { mode: o.mode, label: modeKo(o.mode), min: o.min, time: dur(o.min), km: o.km ?? null, dist: o.km ? dist(o.km * 1000) : "", perDay: perDayKo(o.perDay), tag: confTag(o),
@@ -396,7 +397,8 @@ export const MOVE_NOTE = "하루 시작 시각에 떠나는 것으로 보고, �
  * 이동일의 이동 블록 표시(타임라인 맨 앞의 블록과 이동 카드의 시각 줄. 문서 03 2판 "일정 모드: 하루", 문서 04 이동 블록, D-096).
  * day: 일정 하루({move: {start, end, mode, min, allow}, intercity?: {from, to}, cityId}), cityName(id) → 여행지 이름
  * 돌려주는 값: {mode, from, to, route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02",
- *   parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 분, tag: "추정"|"계산"}. 이동 블록이 없으면 null.
+ *   parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 분, tag: "추정"|"계산",
+ *   via: 비행기로 가는 날의 이용 공항 "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)"(도시 간 구간의 비행기 선택지에 두 공항이 있을 때. 아니면 "". 일정표에 쓴다, D-128)}. 이동 블록이 없으면 null.
  * 자정을 넘는 시각은 "다음 날 01:20"으로 적는다. 여유가 들어가면 어림값이라 늘 "추정"이고, 여유가 없으면(차량) 도시 간 구간의 계산/추정을 따른다
  */
 export function moveView(day, cityName = (id) => id) {
@@ -406,11 +408,13 @@ export function moveView(day, cityName = (id) => id) {
   const allow = Number.isFinite(m.allow) && m.allow > 0 ? m.allow : 0, min = Number.isFinite(m.min) && m.min > 0 ? m.min : m.end - m.start - allow;
   const clock = (t) => (t >= 1440 ? "다음 날 " : "") + hhmm(t);
   const from = ic && ic.from ? cityName(ic.from) : "", to = cityName((ic && ic.to) || day.cityId);
+  const leg = (ic && ic.leg) || null, ap = m.mode === "flight" && leg ? viaOf([leg.best, ...(leg.alternatives || []), ...(leg.options || [])].find((o) => viaOf(o))) : null;
   return {
     mode: m.mode, from, to, route: from ? `${from} → ${to}` : `${to}까지 이동`,
     depart: clock(m.start), arrive: clock(m.end), range: `${clock(m.start)}–${clock(m.end)}`,
     parts: `${modeKo(m.mode)} ${dur(min)}` + (allow ? ` + ${MOVE_ALLOW_KO[m.mode] || "오가는 여유"} ${dur(allow)}` : ""),
     total: m.end - m.start, tag: !allow && best && best.mode === m.mode ? confTag(best) : "추정",
+    via: ap ? `${apLabel(ap[0])} → ${apLabel(ap[1])}` : "",
   };
 }
 
