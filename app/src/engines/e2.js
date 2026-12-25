@@ -129,12 +129,17 @@ export function recommend(places, { tastes = [], balance = "balance", dayCapacit
   return [...top.map(item("top")), ...fill.map(item("top")), ...taste.map(item("taste"))];
 }
 
-/** 추천에 넣는 2등급 범주(식당·카페·시장). 1등급은 모두 후보다 */
+/** 추천에 넣을 수 있는 2등급 범주(식당·카페·시장). 1등급은 모두 후보다 */
 export const RECOMMEND_TIER2_CATS = ["restaurant", "cafe", "market"];
 
-/** 여행지 하나의 추천 목록. 탐색 화면과 요약 화면이 같은 목록을 쓰도록 후보 고르기를 한곳에 둔다(D-039) */
-export function recommendForDestination(places, opts) {
-  return recommend(places.filter((p) => p.tier === 1 || p.cat.some((c) => RECOMMEND_TIER2_CATS.includes(c))), opts);
+/**
+ * 여행지 하나의 추천 목록. 탐색 화면과 요약 화면이 같은 목록을 쓰도록 후보 고르기를 한곳에 둔다(D-039).
+ * 2등급(식당·카페·시장)은 그 범주의 취향을 골랐을 때만 후보다(E2 4절 4항, D-125). 2등급은 관심도가 0이라 ID 순으로 놓이므로,
+ * 고르지 않았는데도 넣으면 추천 목록의 끝이 동네 가게와 술집으로 채워진다. 목록의 "전체"와 검색, 직접 담기는 그대로다.
+ */
+export function recommendForDestination(places, opts = {}) {
+  const sel = new Set(opts.tastes || []);
+  return recommend(places.filter((p) => p.tier === 1 || p.cat.some((c) => RECOMMEND_TIER2_CATS.includes(c) && sel.has(c))), opts);
 }
 
 /** 도시 수준 대안(R-06): 대표 명소 중심 세트와 취향 중심 세트 */
