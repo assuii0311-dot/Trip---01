@@ -1,0 +1,10 @@
+{
+ "format": "trip01-images",
+ "version": 1,
+ "generated": "2026-12-25",
+ "source": "Wikidata P18 (image) → Wikimedia Commons file name; Commons imageinfo (Artist, LicenseShortName)",
+ "license": "파일 이름은 Wikidata(CC0 1.0). 사진은 저장소에 없고 사진마다 라이선스가 다르다(조각의 셋째 값, Commons의 파일 설명 페이지)",
+ "count": 60778,
+ "credited": 4236,
+ "shards": 256
+}

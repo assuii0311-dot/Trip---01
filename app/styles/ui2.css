@@ -563,6 +563,12 @@ a { color: #1E63D6; }
 /* 한 덩어리 검수 표(D-118): 안쪽 장소의 안내와 큰 장소의 "안에서 볼 것". 경고가 아니라 알림이라 옅은 바탕에 본문 색으로 둔다 */
 .ui2 .u2-pb-part { margin-top: 8px; padding: 6px 9px; border-radius: 8px; background: var(--sky-tint); color: var(--ink-2); font-size: var(--fs-tag); line-height: 1.5; }
 .ui2 .u2-pb-part b { margin-right: 6px; font-weight: 700; color: var(--ink); }
+/* 대표 사진(D-138, 문서 04 5절 "펼친 설명"): 가로 전체, 3:2 칸에 가운데를 맞춰 채운다. 읽는 동안은 하늘(지도) 바탕만 보인다. 넓은 열에서는 높이를 280px로 막는다 */
+.ui2 .u2-pb-photo { margin: 8px 0 0; }
+.ui2 .u2-pb-photo-box { width: 100%; aspect-ratio: 3 / 2; max-height: 280px; overflow: hidden; border-radius: var(--r-card); background: var(--sky); }
+.ui2 .u2-pb-photo-box img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s; }
+.ui2 .u2-pb-photo.is-ok img { opacity: 1; }
+.ui2 .u2-pb-photo-cap { margin-top: 0; }
 .ui2 .u2-pb-desc { margin-top: 6px; }
 .ui2 .u2-pb-sum { font-size: var(--fs-desc); line-height: var(--lh-body); }
 .ui2 .u2-pb-sum.is-orig { font-size: var(--fs-sub); color: var(--ink-2); }

@@ -194,6 +194,14 @@ node scripts/names_scope.mjs --famous 10 [--chunks <루트>/e5/names/chunks] [--
 <venv>/bin/python -I pipeline/run.py e1.alias
 ```
 
+대표 사진 표(E1 4절 25항, D-138). 먼저 1등급 장소의 Wikidata 대표 사진(P18) 파일 이름을 받고(네트워크, 약 50분), 그 파일들의 저작자·라이선스를 Commons에서 받은 뒤(네트워크, 요청 제한에 따라 약 2시간), 두 결과로 조각 파일을 내보낸다(네트워크 없음). 수집은 중단되면 같은 명령으로 이어서 받는다. 사진 파일은 받지 않는다.
+
+```bash
+<venv>/bin/python -I poc/wikidata_images.py <루트>                      # <루트>/e1/images_wd.jsonl
+<venv>/bin/python -I poc/commons_imageinfo.py <루트>                    # <루트>/e1/images_meta.jsonl
+<venv>/bin/python -I pipeline/run.py e1.images <루트>/e1/images_wd.jsonl --meta <루트>/e1/images_meta.jsonl   # data/images/<조각>.json.gz 256개와 meta.json
+```
+
 ## 산출물 (`data/`)
 
 | 파일 | 내용 |
@@ -211,6 +219,7 @@ node scripts/names_scope.mjs --famous 10 [--chunks <루트>/e5/names/chunks] [--
 | e5/names.json | 글 출처가 없는 추천 장소와 널리 알려진 장소의 한글 이름과 Wikidata 설명을 옮긴 한 줄(E5 4절 14항, D-126, D-130), 한국어 이름이 없는 지자체의 한글 이름(`cities`, E5 4절 15항, D-130). 앱이 시작할 때 읽어 한국어 이름이 없는 장소와 지자체에만 붙인다 |
 | areas.json | 지역 이름 표(E1 4절 23항, D-130): 지역의 한국어·원어 이름과 그 지역에 드는 지자체 ID. 앱의 여행지 찾기가 "지역" 묶음에 쓴다 |
 | alias.json | 다른 표기 표(E1 4절 24항, D-137): 여행지와 장소의 다른 표기(세비아, 이비자, 알함브라 등). 앱의 여행지 찾기가 이름을 견줄 때만 쓴다 |
+| images/ | 대표 사진 표(E1 4절 25항, D-138): 장소 ID별 Wikimedia Commons 파일 이름과 저작자·라이선스 이름(조각 256개와 meta.json). 앱이 장소 설명을 펼칠 때 그 장소의 조각을 읽어 사진을 Commons에서 불러온다. 사진 파일은 없다 |
 | airports.json.gz | IATA 코드가 있는 공항(D-029): 영문·현지어·한국어 이름, 소속 도시, 좌표, 연 이용객 |
 | attribution.json | 출처·라이선스·생성일·건수 |
 | norec.json | 추천 제외 표(D-090): 자동 추천에서 빼는 장소의 ID와 종류(closed·not_sight·not_single·gone), 화면에 적을 말, 근거 구분. 제외 장소가 대표 명소에 든 도시의 다시 고른 대표 명소(`hl`, D-092). 표 `pipeline/e1/norec.json`에서 내보낸다 |

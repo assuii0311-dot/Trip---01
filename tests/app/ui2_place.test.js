@@ -1,7 +1,7 @@
 // 2판 장소 설명 펼침의 순수 함수(T-078 4단계): 명칭 병기, 분류, 검증, 영업시간·가격, 예약 제안, 원문 대체, 출처 표기(1판과 같은 문구), 구글맵 링크, 대안 장소
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows, unfoldNames } from "../../app/src/ui2/placemodel.js";
+import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows, unfoldNames, photoView, PHOTO_WIDTH } from "../../app/src/ui2/placemodel.js";
 import { reservationHint } from "../../app/src/engines/e2.js";
 
 // 고정 입력: data/places_tier1.json.gz·places_tier2/Q2807.json.gz(2026-11-25 기준)와 data/e5/places(2026-11-15 생성)에서 옮겼다. 필요한 칸만 남겼다
@@ -220,4 +220,27 @@ test("ui2 place: 해가 떠 있는 동안을 쓴 곳의 영업시간 줄(D-114)"
   assert.equal(fit.none, true); assert.equal(fit.check, ""); assert.equal(fit.soft, false); assert.equal(fit.sun, "08:34~17:51"); // 온전히 들면 표시 없이 해가 떠 있는 시간만
   assert.equal(hoursView(view, "closed_or_short", "2027-12-21", true).check, "해가 진 뒤까지 이어짐"); assert.equal(hoursView(view, "closed_then", "2027-12-21", true).check, "해가 떠 있지 않은 시간");
   assert.equal(hoursView(view, null, "2027-12-21").sun, undefined); assert.equal(hoursView(view, null, "2027-12-21").check, "정보 없음"); // 일정 항목이 해를 쓰지 않았으면 전과 같다
+});
+
+test("photoView(D-138): Commons 파일 이름 → 사진 주소(폭 지정)와 파일 설명 페이지. 사진 형식이 아니면 null", async () => {
+  assert.equal(PHOTO_WIDTH, 500);
+  assert.deepEqual(photoView("Alhambra detail.jpg", "알람브라"), {
+    src: "https://commons.wikimedia.org/w/index.php?title=Special:Redirect/file/Alhambra_detail.jpg&width=500",
+    page: "https://commons.wikimedia.org/wiki/File:Alhambra_detail.jpg", alt: "알람브라 사진", credit: "" });
+  // 사진 표의 값 [파일 이름, 저작자, 라이선스]: 출처 줄에 적을 글을 만든다. 빈 값은 건너뛴다
+  assert.equal(photoView(["Alhambra detail.jpg", "Jebulon", "CC0"], "알람브라").credit, "Jebulon · CC0");
+  assert.equal(photoView(["Alhambra detail.jpg", "", " CC BY-SA 4.0 "]).credit, "CC BY-SA 4.0"); assert.equal(photoView(["Alhambra detail.jpg", "Diego Delso", ""]).credit, "Diego Delso");
+  assert.equal(photoView(["Alhambra detail.jpg"]).credit, ""); assert.equal(photoView(["Alhambra detail.jpg", null, 3]).credit, ""); assert.equal(photoView(["Escudo.svg", "x", "CC0"]), null); assert.equal(photoView([]), null);
+  assert.equal(photoView(["Alhambra detail.jpg", "Jebulon", "CC0"]).src, photoView("Alhambra detail.jpg").src);
+  // 강세 부호, 쉼표, 물음표, 앰퍼샌드는 부호화한다(주소의 다른 칸으로 읽히지 않게)
+  const v = photoView(" Torre de Hércules, A Coruña & mar?.JPEG ");
+  assert.equal(v.src, "https://commons.wikimedia.org/w/index.php?title=Special:Redirect/file/Torre_de_H%C3%A9rcules%2C_A_Coru%C3%B1a_%26_mar%3F.JPEG&width=500");
+  assert.equal(v.page, "https://commons.wikimedia.org/wiki/File:Torre_de_H%C3%A9rcules%2C_A_Coru%C3%B1a_%26_mar%3F.JPEG"); assert.equal(v.alt, "장소 사진");
+  for (const bad of [null, undefined, "", "  ", 3, "Escudo.svg", "Plano.pdf", "Vista.tif", "sin extension", "a#b.jpg", "a|b.jpg", "a[b].jpg", "a<b>.png", "a\nb.jpg"]) assert.equal(photoView(bad, "x"), null, String(bad));
+  // 화면의 보안 설정: 이미지 출처에만 Wikimedia 세 곳을 더했고, 연결 대상(connect-src)과 스크립트 출처에는 없다
+  const { readFileSync } = await import("node:fs");
+  const csp = /Content-Security-Policy" content="([^"]+)"/.exec(readFileSync(new URL("../../app/index.html", import.meta.url), "utf8"))[1];
+  const part = (k) => csp.split(";").map((x) => x.trim()).find((x) => x.startsWith(k + " ")) || "";
+  for (const h of ["https://commons.wikimedia.org", "https://upload.wikimedia.org", "https://thumb.wikimedia.org"]) { assert.ok(part("img-src").split(" ").includes(h), h); assert.ok(new URL(v.src).origin === "https://commons.wikimedia.org"); }
+  assert.ok(!/wikimedia/.test(part("connect-src")) && !/wikimedia/.test(part("script-src")) && !/wikimedia/.test(part("default-src")));
 });

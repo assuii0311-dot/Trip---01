@@ -124,3 +124,13 @@ test("makeLoader: 다른 표기 표는 압축하지 않은 alias.json을 읽고,
   L2.clear();
   assert.equal(await L2.alias().catch(() => null), null);
 });
+
+test("makeLoader: 대표 사진 표는 조각 파일 images/<조각>.json.gz를 읽고, 없으면 빈 표를 준다(D-138)", async () => {
+  const seen = [];
+  const L = makeLoader("data/", async (url) => { seen.push(url); return new Response(JSON.stringify({ Q47476: ["Alhambra detail.jpg", "Jebulon", "CC0"] })); });
+  L.clear();
+  assert.deepEqual(await L.imageShard("3f"), { Q47476: ["Alhambra detail.jpg", "Jebulon", "CC0"] }); assert.deepEqual(seen, ["data/images/3f.json.gz"]);
+  const L2 = makeLoader("data/", async () => new Response("x", { status: 404 }));
+  L2.clear();
+  assert.deepEqual(await L2.imageShard("3f"), {});
+});

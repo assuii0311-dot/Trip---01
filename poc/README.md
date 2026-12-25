@@ -27,6 +27,8 @@
 | osm_extract.py | B | OSM 추출본에서 여행 관련 장소 추출과 필드 커버리지 집계 |
 | crossval_match.py | C | Wikidata, Wikivoyage, OSM을 QID와 좌표·명칭으로 교차 매칭. 일치, 불일치, 단일 출처 판정과 숙박 밀도, 가이드 미수록 장소 |
 | wikidata_sitelinks.py | C | 매칭 대상 QID의 언어별 위키 문서 존재, 라벨, 설명을 50건 묶음으로 조회. 중단 후 재개 가능 |
+| wikidata_images.py | 7단계 | 1등급 장소의 Wikidata 대표 사진(P18) 파일 이름을 250건 묶음으로 조회(E1 4절 25항, D-138). 중단 후 재개 가능 |
+| commons_imageinfo.py | 7단계 | 대표 사진의 저작자·라이선스 이름을 Commons API에 50건 묶음으로 조회(E1 4절 25항, D-138). 중단 후 재개 가능 |
 | crossval_sitelinks_report.py | C | 사이트링크 결과로 언어별 커버리지(P-03, P-08, P-10)와 D 단계 층별 도시 수 집계 |
 | pageviews_extract.py | C | 월간 페이지뷰 덤프에서 대상 문서의 en, es, ko 조회수 추출 (P-17) |
 | sample_review.py | D | 고정 난수로 층별 도시와 장소 표본을 뽑고 검수표 docs/02-review-sample.md 생성 |
