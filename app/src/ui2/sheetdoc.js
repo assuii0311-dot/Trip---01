@@ -91,6 +91,7 @@ export function SheetDoc({ doc, onClose }) {
         ${doc.days.map((d) => html`<section class="u2-doc-day" key=${d.date}>
           <h3 class="u2-doc-h2">${d.head}</h3>
           <p class="u2-doc-stat">${d.stat}</p>
+          ${d.long && html`<p class="u2-doc-ck u2-doc-long"><${Icon} name="clock" size=${14} />${d.long}</p>`}
           ${d.rows.length > 0 && html`<ol class="u2-doc-rows">${d.rows.map((r, k) => html`<${Row} r=${r} key=${k} />`)}</ol>`}
           ${d.links.length > 0 && html`<p class="u2-doc-links"><span>구글맵 경로</span>${d.links.map((l) => html`<a href=${l.url} target="_blank" rel="noopener" key=${l.url} aria-label=${`${d.n}일째 ${l.label}: ${l.route}, 구글맵에서 열기`}>${l.label}</a>`)}</p>`}
         </section>`)}

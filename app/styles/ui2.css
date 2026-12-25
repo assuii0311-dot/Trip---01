@@ -777,6 +777,7 @@ a { color: #1E63D6; }
 .ui2 .u2-pm-why { display: flex; flex-wrap: wrap; column-gap: 8px; margin-top: 1px; font-size: var(--fs-tag); line-height: 18px; }
 .ui2 .u2-pm-rs { color: var(--blue); font-weight: 600; }
 .ui2 .u2-pm-chk { display: inline-flex; align-items: center; gap: 3px; color: var(--warn); font-weight: 600; }
+.ui2 .u2-pm-far { color: var(--warn); font-weight: 600; } /* 중심에서 먼 곳(D-127) */
 /* 고른 곳의 일정 속 자리(T-119): "3일째", "날짜에 못 듦" */
 .ui2 .u2-pm-day { padding: 0 7px; border-radius: 8px; background: var(--sky-tint); color: var(--blue); font-weight: 700; }
 .ui2 .u2-pm-day.is-out { background: var(--warn-tint); color: var(--warn); }

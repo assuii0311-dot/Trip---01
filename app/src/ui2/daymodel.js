@@ -189,6 +189,26 @@ export function dayStats(day) {
     share: Number.isFinite(s.travelShare) ? s.travelShare : null, warn: !!s.warn,
   };
 }
+/** 이동이 긴 날로 알리는 기준(D-127, 추정): 도시 안 이동 합계 120분 이상, 또는 한 구간 60분 이상 */
+export const LONG_TRAVEL_DAY_MIN = 120, LONG_TRAVEL_LEG_MIN = 60;
+/**
+ * 이동이 긴 날인가(D-127). 장소로 가는 도시 안 이동의 합계(dayStats의 travelMin)가 LONG_TRAVEL_DAY_MIN 이상이거나 한 구간이 LONG_TRAVEL_LEG_MIN 이상이면
+ * {total: 합계(분), leg: {id: 닿는 장소, min} | null(기준을 넘는 구간이 없을 때)}, 아니면 null. 도시 사이 이동(이동일)은 세지 않는다. 알리기만 하고 일정은 바꾸지 않는다
+ */
+export function longTravel(day) {
+  const places = ((day && day.items) || []).filter((it) => it && it.kind === "place");
+  if (!places.length) return null;
+  const total = dayStats(day).travelMin;
+  const top = places.reduce((a, it) => { const m = (it.travel && it.travel.min) || 0; return !a || m > a.min ? { id: it.id, min: m } : a; }, null);
+  const leg = top && top.min >= LONG_TRAVEL_LEG_MIN ? top : null;
+  return total >= LONG_TRAVEL_DAY_MIN || leg ? { total, leg } : null;
+}
+/** 이동이 긴 날 알림의 글(하루 화면의 머리 아래, 일정표의 날 머리 아래). lt: longTravel의 값, nameOf(id): 장소 이름. 알릴 것이 없으면 "" */
+export function longTravelText(lt, nameOf = () => "") {
+  if (!lt) return "";
+  const nm = lt.leg ? nameOf(lt.leg.id) || "" : "";
+  return `이동이 긴 날 · 도시 안 이동 합계 ${dur(lt.total)}${lt.leg ? ` · 가장 긴 구간 ${nm ? `${nm}까지 ` : ""}${dur(lt.leg.min)}` : ""}. 먼 곳을 빼면 줄어듭니다.`;
+}
 /**
  * 그날 일정의 끝 시각(분): 일정 생성이 쓴 하루 끝(trip.dayEnd, 기본 22:00). 떠나는 날은 출발 시각에서 공항·역 여유를 뺀 값과 하루 끝 가운데 이른 쪽(e4 generate와 같은 계산, D-111).
  * bd: 날짜 배분(controller.buildDays)의 그날({edge, departAt, departMode})

@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, edgeNote, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
+import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, edgeNote, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, longTravel, longTravelText, LONG_TRAVEL_DAY_MIN, LONG_TRAVEL_LEG_MIN, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -354,4 +354,27 @@ test("도착·출발 시각을 넣지 않아 온종일로 잡은 날의 안내(D
   assert.equal(edgeNote({}, 15, 7), ""); assert.equal(edgeNote({ timeIn: "10:30" }, 15, 0), ""); assert.equal(edgeNote({ timeIn: "10:30" }, 15, 14).includes("출발 시각"), true);
   // 하루 여행: 도착과 출발이 같은 날
   assert.equal(edgeNote({}, 1, 0), "이 날을 온종일로 잡았습니다. 도착·출발 시각을 넣으면 그날 일정을 시각에 맞춥니다."); assert.equal(edgeNote({}, 1), "이 날을 온종일로 잡았습니다. 도착·출발 시각을 넣으면 그날 일정을 시각에 맞춥니다.");
+});
+
+test("이동이 긴 날: 도시 안 이동 합계 120분 이상이거나 한 구간 60분 이상이면 알린다. 표시만 한다 (D-127)", () => {
+  assert.deepEqual([LONG_TRAVEL_DAY_MIN, LONG_TRAVEL_LEG_MIN], [120, 60]);
+  assert.equal(longTravel(DAY2), null); // 합계 35분, 가장 긴 구간 17분
+  assert.equal(longTravelText(longTravel(DAY2)), "");
+  const names = { Q1140249: "데보드 신전", Q1367970: "산티아고 베르나베우", Q164027: "마드리드 왕궁" };
+  const nameOf = (id) => names[id] || "";
+  // 한 구간이 길다(측정 2026-12-25: 쿠엥카의 한 구간 148분 같은 날). 합계는 요약(summary)의 값을 쓴다
+  const far = { ...DAY2, items: DAY2.items.map((it) => (it.id === "Q1367970" ? { ...it, travel: taxi(75, 62000) } : it)), summary: { ...DAY2.summary, travelMin: 99 } };
+  assert.deepEqual(longTravel(far), { total: 99, leg: { id: "Q1367970", min: 75 } });
+  assert.equal(longTravelText(longTravel(far), nameOf), "이동이 긴 날 · 도시 안 이동 합계 1시간 39분 · 가장 긴 구간 산티아고 베르나베우까지 1시간 15분. 먼 곳을 빼면 줄어듭니다.");
+  assert.equal(longTravelText(longTravel(far)), "이동이 긴 날 · 도시 안 이동 합계 1시간 39분 · 가장 긴 구간 1시간 15분. 먼 곳을 빼면 줄어듭니다."); // 이름을 모르면 시간만
+  // 구간은 모두 짧은데 합계가 길다
+  const many = { ...DAY2, items: DAY2.items.map((it) => (it.kind === "place" ? { ...it, travel: taxi(45, 30000) } : it)), summary: { ...DAY2.summary, travelMin: 135 } };
+  assert.deepEqual(longTravel(many), { total: 135, leg: null });
+  assert.equal(longTravelText(longTravel(many), nameOf), "이동이 긴 날 · 도시 안 이동 합계 2시간 15분. 먼 곳을 빼면 줄어듭니다.");
+  // 기준 바로 아래와 기준: 합계 119분은 알리지 않고 120분은 알린다. 구간 59분은 알리지 않고 60분은 알린다
+  const at = (total, leg) => longTravel({ ...DAY2, items: DAY2.items.map((it) => (it.id === "Q1140249" ? { ...it, travel: taxi(leg, 1000) } : it)), summary: { ...DAY2.summary, travelMin: total } });
+  assert.equal(at(119, 59), null); assert.deepEqual(at(120, 59), { total: 120, leg: null }); assert.deepEqual(at(80, 60), { total: 80, leg: { id: "Q1140249", min: 60 } });
+  // 장소가 없는 날, 이동일의 도시 사이 이동은 세지 않는다
+  assert.equal(longTravel({ items: [] }), null); assert.equal(longTravel(null), null);
+  assert.equal(longTravel({ ...DAY2, move: { start: 480, end: 900 }, intercity: { leg: { best: { min: 300 } } } }), null);
 });

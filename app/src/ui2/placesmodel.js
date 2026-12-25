@@ -2,7 +2,7 @@
 // 1판에서 복사(T-078): screens/s3_explore.js의 추천 두 묶음 나누기(대표 명소·취향 추천), 전체 후보의 거르기·정렬·표시 수(상위 300), 카드의 표시(해외 대표 명소, 범주, 영업시간, 검증),
 // screens/s4_arrange.js의 직접 추가 입력 확인. 2판에서 바뀐 것: 묶음 이름은 "인기"와 "취향: 범주 이름", 점수·순위·데이터 통계(1등급·2등급 수)는 보이지 않고 근거를 말로 보인다(문서 03 4.4).
 // 범주 칩은 하나만 고른다(1판은 여럿). DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_places.test.js
-import { placeLine, isForeignLandmark, filterPlaces, norecShort } from "../data/places.js";
+import { placeLine, isForeignLandmark, filterPlaces, norecShort, hav } from "../data/places.js";
 import { inDest } from "../data/dest.js";
 import { placeTitle, placeLocal } from "./daymodel.js";
 import { dayRangeText } from "./model.js";
@@ -92,12 +92,25 @@ export function allWhy(p, categories = []) {
   return [...catNames(((p.cat || [])).slice(0, 2), categories), ...(isForeignLandmark(p) ? ["해외 대표 명소"] : []), ...(p.her && p.her.length ? ["유산 지정"] : [])];
 }
 
+/** 여행지 중심에서 먼 곳으로 표시하는 기준(D-127, 추정): 직선 30km 이상 */
+export const FAR_FROM_CENTER_M = 30000;
+/**
+ * 중심에서 먼 곳의 표시(D-127): 여행지 중심(도시 좌표)에서 직선으로 FAR_FROM_CENTER_M 이상 떨어진 곳이면 "중심에서 약 44km", 아니면 "".
+ * 섬 여행지는 섬 전체가 범위라 표시하지 않는다. 거리는 직선이고 길을 따라가는 거리가 아니다. 좌표를 모르면 ""
+ */
+export function farText(p, city) {
+  if (!p || !city || city.kind === "island" || ![p.lat, p.lon, city.lat, city.lon].every(Number.isFinite)) return "";
+  const m = hav(city.lat, city.lon, p.lat, p.lon);
+  return m >= FAR_FROM_CENTER_M ? `중심에서 약 ${Math.round(m / 1000)}km` : "";
+}
+
 /**
  * 장소 줄 하나(문서 04 5절: 이름·원어, 한 줄 설명, 근거, 확인 필요). line: 한국어 생성 설명의 첫 문장, 없으면 Wikidata 설명 원문(문서 03 4.2, 1판 placeLine).
- * 돌려주는 값: {id, p, title, local, line: {text, lang} | null, why: [], checks: []}
+ * city: 보고 있는 여행지 레코드(중심에서 먼 곳의 표시에 쓴다. 없으면 표시하지 않는다)
+ * 돌려주는 값: {id, p, title, local, line: {text, lang} | null, why: [], checks: [], far: "중심에서 약 44km" | ""}
  */
-export function rowView(p, why = []) {
-  return { id: p.id, p, title: placeTitle(p), local: placeLocal(p), line: placeLine(p), why: why.filter(Boolean), checks: listChecks(p) };
+export function rowView(p, why = [], city = null) {
+  return { id: p.id, p, title: placeTitle(p), local: placeLocal(p), line: placeLine(p), why: why.filter(Boolean), checks: listChecks(p), far: farText(p, city) };
 }
 
 /**

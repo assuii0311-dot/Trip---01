@@ -75,8 +75,8 @@ export function usePlacesView({ t, tier1 = [], cityId = null, explore = {}, acti
       extras = ex.map(getPlace).filter(Boolean);
       const keep = (r) => matchesCat(r.p, cat);
       groups = [
-        { key: "pop", title: "인기", note: "취향과 무관하게 이 도시에서 가장 알려진 곳", rows: g.pop.filter(keep).map((r) => rowView(r.p, r.why)) },
-        { key: "taste", title: g.tasteTitle, note: "고른 취향에 드는 곳, 알려진 순", rows: g.taste.filter(keep).map((r) => rowView(r.p, r.why)) },
+        { key: "pop", title: "인기", note: "취향과 무관하게 이 도시에서 가장 알려진 곳", rows: g.pop.filter(keep).map((r) => rowView(r.p, r.why, city)) },
+        { key: "taste", title: g.tasteTitle, note: "고른 취향에 드는 곳, 알려진 순", rows: g.taste.filter(keep).map((r) => rowView(r.p, r.why, city)) },
       ];
       main = recs.map((r) => r.p); chipsBase = [...main, ...extras];
     } else {
@@ -85,12 +85,12 @@ export function usePlacesView({ t, tier1 = [], cityId = null, explore = {}, acti
       const ex = extraIds({ selection: sel, listed: new Set(shown.map((p) => p.id)), getPlace, city, query: q, sticky: sticky.current.ids });
       sticky.current.ids = ex;
       extras = ex.map(getPlace).filter(Boolean);
-      groups = [{ key: "all", title: "전체 후보", small: allCountText(nMatch, shown.length), rows: shown.map((p) => rowView(p, allWhy(p, cats))) }];
+      groups = [{ key: "all", title: "전체 후보", small: allCountText(nMatch, shown.length), rows: shown.map((p) => rowView(p, allWhy(p, cats), city)) }];
       main = shown; context = sortedAll;
       const inAll = new Set(sortedAll.map((p) => p.id));
       chipsBase = sortedAll.concat(extras.filter((p) => !inAll.has(p.id)));
     }
-    groups.push({ key: "extra", title: "그 밖에 고른 곳", note: "목록에 없는, 이 도시에서 고른 곳", rows: extras.filter((p) => matchesCat(p, cat)).map((p) => rowView(p, allWhy(p, cats))) });
+    groups.push({ key: "extra", title: "그 밖에 고른 곳", note: "목록에 없는, 이 도시에서 고른 곳", rows: extras.filter((p) => matchesCat(p, cat)).map((p) => rowView(p, allWhy(p, cats), city)) });
   }
   // 칩의 수는 칩으로 거르기 전의 목록(추천 + 그 밖에 고른 곳, 전체 후보는 검색에 맞는 모든 곳)에서 센다
   const chips = useMemo(() => categoryChips(chipsBase, cats, cat), [list, loading, list === "all" ? sortedAll : recs, extras.map((p) => p.id).join(","), cat, cats]);
@@ -261,7 +261,7 @@ function PlaceRow({ t, r, i, open, shown, picked, canPick, onToggle, onShow, onP
         <span class="u2-pm-tx">
           <span class="u2-pm-nm"><b>${name}</b>${r.local && html`<span class="u2-loc" lang="es">${r.local}</span>`}</span>
           ${r.line && html`<span class=${"u2-pm-ln" + (r.line.lang === "ko" ? "" : " is-orig")} lang=${r.line.lang}>${r.line.text}</span>`}
-          ${(r.why.length > 0 || r.checks.length > 0 || picked) && html`<span class="u2-pm-why">${picked && html`<span class="u2-vh">고른 곳. </span>`}${wt && html`<span class=${"u2-pm-day" + (where && where.day ? "" : " is-out")}>${wt}</span>`}${r.why.length > 0 && html`<span class="u2-pm-rs">${r.why.join(" · ")}</span>`}${r.checks.length > 0 && html`<span class="u2-pm-chk"><${Icon} name="alert" size=${13} />확인 필요 · ${r.checks.join(", ")}</span>`}</span>`}
+          ${(r.why.length > 0 || r.checks.length > 0 || picked || r.far) && html`<span class="u2-pm-why">${picked && html`<span class="u2-vh">고른 곳. </span>`}${wt && html`<span class=${"u2-pm-day" + (where && where.day ? "" : " is-out")}>${wt}</span>`}${r.why.length > 0 && html`<span class="u2-pm-rs">${r.why.join(" · ")}</span>`}${r.far && html`<span class="u2-pm-far">${r.far}</span>`}${r.checks.length > 0 && html`<span class="u2-pm-chk"><${Icon} name="alert" size=${13} />확인 필요 · ${r.checks.join(", ")}</span>`}</span>`}
         </span>
       </button>
       ${canPick && html`<button type="button" class="u2-add" ref=${addRef} aria-pressed=${picked ? "true" : "false"} aria-label=${`${name} ${pickLabel(t.role, picked)}`} onClick=${() => onPick(r.id, addRef.current)}><i><${Icon} name=${picked ? "check" : "plus"} size=${18} /></i></button>`}

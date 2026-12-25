@@ -232,6 +232,14 @@ test("일정표: 일정이 없으면 없다. 시각이 없는 일정·읽지 못
   // 장소가 없는 날은 "장소 없음", 넣지 못한 곳과 출처가 없으면 빈 글
   const empty = sheetDoc({ plan: { ...PLAN_T, trip: { ...PLAN_T.trip, name: "  봄 여행 " }, itinerary: { days: [{ date: "2027-05-01", cityId: "Q2807", origin: null, items: [] }] } }, getPlace: getPlaceT, cityName: cityKo });
   assert.equal(empty.title, "봄 여행"); assert.deepEqual(empty.days[0].rows, []); assert.equal(empty.days[0].stat, "장소 없음"); assert.deepEqual(empty.days[0].links, []);
+  // 이동이 긴 날 알림(D-127): 고정 입력의 두 날은 기준(합계 120분, 한 구간 60분) 아래라 빈 글이고, 장소가 없는 날도 빈 글이다
+  const base = sheetDoc({ plan: PLAN_T, getPlace: getPlaceT, cityName: cityKo, cityOf });
+  assert.deepEqual(base.days.map((d) => d.long), ["", ""]); assert.equal(empty.days[0].long, "");
+  // 첫 장소로 가는 구간을 70분으로 바꾸면 그날에 알림이 붙고 장소 이름을 적는다
+  const d0 = PLAN_T.itinerary.days[0], k0 = d0.items.findIndex((x) => x.kind === "place");
+  const farDay = { ...d0, items: d0.items.map((x, k) => (k === k0 ? { ...x, travel: { ...x.travel, min: 70 } } : x)), summary: { ...(d0.summary || {}), travelMin: 114 } };
+  const far = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [farDay, PLAN_T.itinerary.days[1]] } }, getPlace: getPlaceT, cityName: cityKo, cityOf });
+  assert.equal(far.days[0].long, "이동이 긴 날 · 도시 안 이동 합계 1시간 54분 · 가장 긴 구간 프라도 미술관까지 1시간 10분. 먼 곳을 빼면 줄어듭니다."); assert.equal(far.days[1].long, "");
   assert.equal(empty.out, ""); assert.equal(empty.sources, "");
   // 장소가 없는 이동일에도 도시 사이 이동은 적는다(차량은 오가는 여유가 없다)
   const moveOnly = sheetDoc({ plan: { ...PLAN_T, itinerary: { days: [{ date: "2027-05-02", cityId: "Q5836", origin: null, move: { start: 540, end: 604, mode: "car", min: 64, allow: 0 }, intercity: { from: "Q2807", to: "Q5836" }, items: [] }] } }, getPlace: getPlaceT, cityName: cityKo });

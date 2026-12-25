@@ -1,7 +1,7 @@
 // 2판 장소 모드의 순수 함수(T-078 5단계): 머리말, 도시 소개 한 줄, 범주 칩, 추천 두 묶음과 근거, 확인 필요, 그 밖에 고른 곳, 지도 핀, 직접 추가 입력
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_LIMIT, PIN_LIMIT, BALANCE_LABEL, placesEyebrow, cityIntro, matchesCat, categoryChips, rowChecks, listChecks, recGroups, allWhy, rowView, extraIds, pinsOf, pickedCount, parseCustom, allCountText } from "../../app/src/ui2/placesmodel.js";
+import { ALL_LIMIT, PIN_LIMIT, BALANCE_LABEL, placesEyebrow, cityIntro, matchesCat, categoryChips, rowChecks, listChecks, recGroups, allWhy, rowView, farText, FAR_FROM_CENTER_M, extraIds, pinsOf, pickedCount, parseCustom, allCountText } from "../../app/src/ui2/placesmodel.js";
 import { hoursView } from "../../app/src/ui2/placemodel.js";
 import { recommend } from "../../app/src/engines/e2.js";
 import { addCustomPlace, emptyPlan } from "../../app/src/state/plan.js";
@@ -180,4 +180,19 @@ test("장소 모드: 추천 제외 표의 장소는 추천 묶음에 없고, 전
   // 직접 담은 제외 장소는 "그 밖에 고른 곳"으로 남는다(추천 목록에 없으므로)
   const get = (id) => [PRADO, REINA, PALACIO, SOL, BERNA, RAE_X].find((p) => p.id === id);
   assert.deepEqual(extraIds({ selection: [PRADO.id, RAE.id], listed: new Set(recs.map((r) => r.p.id)), getPlace: (id) => ({ ...get(id), city: "Q2807" }), city: MADRID }), [RAE.id]);
+});
+
+test("장소 줄: 여행지 중심에서 30km 넘게 떨어진 곳은 거리를 적는다. 섬 여행지와 가까운 곳에는 적지 않는다 (D-127)", () => {
+  // 고정 입력: data/cities.json.gz와 data/places_tier1.json.gz(2026-12-25 기준)의 카세레스와 그 장소 2곳, 마요르카섬의 좌표
+  const CACERES = { id: "Q15678", n: { ko: "카세레스" }, lat: 39.473056, lon: -6.371111 };
+  const SIERRA = { id: "Q15277734", n: { local: "Sierra de San Pedro" }, city: "Q15678", lat: 39.287953, lon: -6.742553, cat: ["nature"], her: [], pop: { sl: 8 } };
+  const SANTA = { id: "Q2942653", n: { local: "Iglesia de Santa María" }, city: "Q15678", lat: 39.474552, lon: -6.370051, cat: ["religious"], her: [], pop: { sl: 11 } };
+  const MALLORCA = { id: "Q8828", kind: "island", n: { ko: "마요르카섬" }, lat: 39.566667, lon: 2.649722 };
+  assert.equal(FAR_FROM_CENTER_M, 30000);
+  assert.equal(farText(SIERRA, CACERES), "중심에서 약 38km");
+  assert.equal(farText(SANTA, CACERES), ""); // 중심에서 200m쯤
+  assert.equal(farText({ ...SIERRA, lat: 39.9, lon: 3.1 }, MALLORCA), ""); // 섬 여행지는 섬 전체가 범위다
+  assert.equal(farText(SIERRA, null), ""); assert.equal(farText({ id: "x" }, CACERES), ""); assert.equal(farText(null, CACERES), "");
+  assert.equal(rowView(SIERRA, ["인기"], CACERES).far, "중심에서 약 38km");
+  assert.equal(rowView(SIERRA, ["인기"]).far, ""); assert.equal(rowView(SANTA, [], CACERES).far, "");
 });
