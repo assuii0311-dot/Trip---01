@@ -4,6 +4,7 @@ import { hav } from "../data/places.js";
 export const PARAMS = {
   walkSpeedKmh: 4.5, walkDetour: 1.24, carDetour: 1.27, cityCarKmh: 22, // 도시 안 차량 속도는 사전 계산 표본 중앙값으로 바꾼다(미측정. 추정 22km/h)
   walkCorrection: 1.12, carCorrection: 1.23, // D-025 (c)
+  walkAltMaxMin: 60, // 도보 대안의 상한(4절 7항, D-133, 추정): 걷는 시간이 이 값을 넘는 도보는 대안으로 내지 않는다("대안 도보 3시간 24분")
   walkPreferM: 2500, // 도시 안 구간의 도보 한계(4절 7항): 걷는 길이 이 값 이하면 도보가 최적안. 처음 값 1500(D-023 (e))을 2500으로 올림(D-103, 추정)
   stopRadiusM: 400, waitMin: { 1: 5, 0: 6, 3: 8, 2: 8, 7: 6 }, speedKmh: { 1: 30, 0: 18, 3: 14, 2: 40, 7: 12 }, transferMin: 6, // D-025 (d)
   taxiWaitMin: 2, flightKmh: 700, flightProcMin: 120, ferryKmh: 35, ferryProcMin: 60, // D-025 (f)
@@ -141,7 +142,8 @@ export function cityLeg(a, b, { intra, tidx, taxi, island, car = false } = {}) {
   let best;
   if (w.m <= PARAMS.walkPreferM) best = options[0]; else if (own) best = own; else best = [...options].sort((x, y) => x.min - y.min)[0];
   // 차 여행에서 걷는 것보다 빠르지 않은 차량(가까운 구간은 주차 여유가 더 길다)은 대안으로 내지 않는다(D-132)
-  const alternatives = options.filter((o) => o !== best && !(own && o === own && own.min >= best.min)).sort((x, y) => x.min - y.min).slice(0, 2);
+  // 걷는 시간이 상한(walkAltMaxMin)을 넘는 도보는 대안으로 내지 않는다(D-133). 선택지(options)에는 남는다
+  const alternatives = options.filter((o) => o !== best && !(own && o === own && own.min >= best.min) && !(o.mode === "walk" && o.min > PARAMS.walkAltMaxMin)).sort((x, y) => x.min - y.min).slice(0, 2);
   return { best, alternatives, options };
 }
 
@@ -153,11 +155,24 @@ const seaGroup = (c) => (c.kind === "island" ? c.id : c.island || OVERSEAS[c.id]
 const roadMin = (m) => m * PARAMS.carDetour / 1000 / PARAMS.roadKmh * 60;
 const airportName = (a) => (a.n && (a.n.ko || a.n.es || a.n.local || a.n.en)) || a.iata || "";
 
-/** 가장 가까운 여객 공항(연 이용객 PARAMS.airportMinPax 이상. E3 4절 6항, D-097). 돌려주는 값 {a: 공항, m: 직선거리} 또는 null */
-export function nearestPaxAirport(c, airports = []) {
+/**
+ * 공항 목록에 바다 구역을 적는다(E3 4절 6항, D-133): 공항 자료의 지자체(city.id)를 지자체 목록에서 찾아 그 지자체의 구역(섬 ID, "ceuta"·"melilla", 본토는 null)을 sea에 넣는다.
+ * 지자체를 찾지 못한 공항은 sea를 넣지 않는다(바다를 건너는 구간의 이용 공항으로 쓰지 않는다). 새 배열을 돌려준다
+ */
+export function withAirportSea(airports = [], cities = []) {
+  const by = new Map((cities || []).map((c) => [c.id, c]));
+  return (airports || []).map((a) => { const c = a && a.city && by.get(a.city.id); return c ? { ...a, sea: seaGroup(c) } : a; });
+}
+
+/**
+ * 가장 가까운 여객 공항(연 이용객 PARAMS.airportMinPax 이상. E3 4절 6항, D-097). 돌려주는 값 {a: 공항, m: 직선거리} 또는 null.
+ * sea를 넘기면(null도 값이다: 본토) 그 바다 구역에 있는 공항만 본다(D-133)
+ */
+export function nearestPaxAirport(c, airports = [], sea) {
   let best = null;
   for (const a of airports || []) {
     if (!a || a.lat == null || a.lon == null || (a.pax || 0) < PARAMS.airportMinPax) continue;
+    if (sea !== undefined && a.sea !== sea) continue;
     const m = hav(c.lat, c.lon, a.lat, a.lon);
     if (!best || m < best.m) best = { a, m };
   }
@@ -186,7 +201,10 @@ export function intercityLeg(fromCity, toCity, inter, { airports = [], car: byCa
   const link = gmapsTransitCities(fromCity, toCity);
   if (sea) {
     // 바다를 건너는 구간: 두 곳 사이의 거리로 추정한다(공항·항구 판정은 하지 않는다)
-    options.push({ mode: "flight", min: Math.round(airMin(dist)), confidence: "estimate", link, note: "거리 기반 추정(D-021 ②)" });
+    // 이용 공항 이름(D-133): 두 끝과 같은 바다 구역에 있는 가장 가까운 여객 공항. 한쪽이라도 없으면 적지 않는다. 시간은 두 곳 사이의 거리로 추정한 값 그대로다
+    const A = nearestPaxAirport(fromCity, airports, seaGroup(fromCity)), B = nearestPaxAirport(toCity, airports, seaGroup(toCity));
+    options.push({ mode: "flight", min: Math.round(airMin(dist)), confidence: "estimate", link, note: "거리 기반 추정(D-021 ②)",
+      ...(A && B && A.a.id !== B.a.id ? { airports: [{ iata: A.a.iata || "", name: airportName(A.a) }, { iata: B.a.iata || "", name: airportName(B.a) }], accessExtra: 0 } : {}) });
     options.push({ mode: "ferry", min: Math.round(dist / 1000 / PARAMS.ferryKmh * 60 + PARAMS.ferryProcMin), confidence: "estimate", link, note: "항로 존재 여부 미확인. 거리 기반 추정" });
   } else if (dist > PARAMS.flightMinM) {
     // 본토 구간의 비행기(D-097): 가장 가까운 공항끼리 잇는다. 두 공항이 같으면 내지 않고, 공항이 멀면 넘는 만큼 더한다. 배는 내지 않는다

@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, edgeNote, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, longTravel, longTravelText, LONG_TRAVEL_DAY_MIN, LONG_TRAVEL_LEG_MIN, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx, backOf, dayTripView, DAYTRIP_SHORT_MIN, BACK_NOTE } from "../../app/src/ui2/daymodel.js";
+import { hhmm, hhmmStart, hhmmSpan, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, edgeNote, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, longTravel, longTravelText, LONG_TRAVEL_DAY_MIN, LONG_TRAVEL_LEG_MIN, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx, backOf, dayTripView, DAYTRIP_SHORT_MIN, BACK_NOTE } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -265,6 +265,9 @@ test("확인 필요 이유: 예약 시각보다 늦음, 하루 마감을 넘김,
   assert.deepEqual(fixedReasons({ kind: "place", id: "x" }), []); assert.deepEqual(fixedReasons(null), []);
   assert.deepEqual(checkReasons({ kind: "place", id: "x", flag: null }, p), []);
   // 끝 시각: 자정을 넘으면 "다음 날", 자정은 24:00. 그 밖에는 hhmm과 같다
+  // 시작 시각과 범위(D-133): 자정을 넘겨 시작하면 "다음 날"을 앞에 한 번만 적는다
+  assert.equal(hhmmStart(1450), "다음 날 00:10"); assert.equal(hhmmStart(1439), "23:59"); assert.equal(hhmmStart(1440), "다음 날 00:00");
+  assert.equal(hhmmSpan(540, 630), "09:00–10:30"); assert.equal(hhmmSpan(1410, 1455), "23:30–다음 날 00:15"); assert.equal(hhmmSpan(1380, 1440), "23:00–24:00"); assert.equal(hhmmSpan(1450, 1480), "다음 날 00:10–00:40");
   assert.equal(hhmmEnd(1455), "다음 날 00:15"); assert.equal(hhmmEnd(1440), "24:00"); assert.equal(hhmmEnd(735), "12:15"); assert.equal(hhmmEnd(735), hhmm(735));
 });
 

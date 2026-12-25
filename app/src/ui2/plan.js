@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
+import { hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { holidayOn } from "../engines/holidays.js";
@@ -311,7 +311,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
   const st = it && it.items.length ? dayStats(it) : null;
   const menuOk = t.canEdit && !!t.plan.itinerary;
   const more = menuOk && html`<button type="button" class="u2-hd-more" aria-haspopup="dialog" aria-label=${`${n}일째 메뉴: 이 날 다시 만들기, 전체 다시 만들기`} disabled=${t.genBusy} onClick=${() => pui.setMenu({ kind: "day", date })}><${Icon} name="more" size=${22} /></button>`;
-  const stats = st && html`<span class="u2-stats"><${Icon} name="clock" size=${15} /><span>${hhmm(st.start)}–${hhmmEnd(st.end)}</span><span>· 장소 ${st.places}곳</span>${st.walkM > 0 && html`<span>· 도보 ${dist(st.walkM)} ${dur(st.walkMin)}</span>`}<span>· 이동 ${dur(st.travelMin)}</span><${Tag} kind="est" />${st.warn && html`<${Tag} kind="check">이동이 하루의 40%를 넘음</${Tag}>`}</span>`;
+  const stats = st && html`<span class="u2-stats"><${Icon} name="clock" size=${15} /><span>${hhmmSpan(st.start, st.end)}</span><span>· 장소 ${st.places}곳</span>${st.walkM > 0 && html`<span>· 도보 ${dist(st.walkM)} ${dur(st.walkMin)}</span>`}<span>· 이동 ${dur(st.travelMin)}</span><${Tag} kind="est" />${st.warn && html`<${Tag} kind="check">이동이 하루의 40%를 넘음</${Tag}>`}</span>`;
   // 펼친 블록이 시트 안에 보이게(확인 필요 칩·지도 핀으로 왔을 때). 시트가 목록 위치를 되돌린 뒤에 움직인다
   useEffect(() => {
     if (!place) return;
@@ -613,7 +613,7 @@ function Block({ t, g, i, open, onToggle, onLift, onMenu, onDrag = null, busy, m
   const avail = g.h - 4 - (reasons.length ? 22 : 0) - (meta.length ? 20 : 0);
   const size = avail < 60 ? "is-sm" : avail < 96 ? "is-md" : "is-lg";
   const press = useBlockPress(onMenu && (() => !busy && onMenu()), onDrag && !busy ? onDrag : null);
-  const label = `${g.no}번 ${name}, ${hhmm(g.t0)}부터 ${hhmmEnd(g.t1)}까지 ${dur(g.t1 - g.t0)}${reasons.length ? `, 확인 필요: ${reasons.join(", ")}` : ""}${meta.length ? `, ${meta.map((m) => m.text).join(", ")}` : ""}`;
+  const label = `${g.no}번 ${name}, ${hhmmStart(g.t0)}부터 ${hhmmEnd(g.t1)}까지 ${dur(g.t1 - g.t0)}${reasons.length ? `, 확인 필요: ${reasons.join(", ")}` : ""}${meta.length ? `, ${meta.map((m) => m.text).join(", ")}` : ""}`;
   const click = (e) => { if (press.consumed()) return; if (!open) sparkle(e.currentTarget.parentElement); onToggle(g.id); };
   const pressProps = onMenu || onDrag ? { onPointerDown: press.onPointerDown, onPointerMove: press.onPointerMove, onPointerUp: press.onPointerUp, onPointerCancel: press.onPointerCancel, onContextMenu: press.onContextMenu } : {};
   return html`<div class=${`u2-tb ${size}${open ? " is-open" : ""}${onMenu ? " has-more" : ""}${onDrag ? " can-drag" : ""}`} ref=${box} style=${{ "--i": Math.min(i, 8) }}>
@@ -680,7 +680,7 @@ export function PlanSide({ t, n, place, onShow, onClose, openPlace }) {
   const item = it ? it.items.find((x) => x.kind === "place" && x.id === place) : null;
   const no = it && item ? dayPlaceIds(it).indexOf(place) + 1 : 0;
   const w = whereInPlan(t, place);
-  const where = item ? `${n}일째 · ${no}번 · ${hhmm(item.start)}–${hhmmEnd(item.end)}` : w && w.day ? `${w.day}일째 일정의 장소` : w && w.overflow ? "날짜에 들지 못한 장소" : "이 날 일정에 없는 장소";
+  const where = item ? `${n}일째 · ${no}번 · ${hhmmSpan(item.start, item.end)}` : w && w.day ? `${w.day}일째 일정의 장소` : w && w.overflow ? "날짜에 들지 못한 장소" : "이 날 일정에 없는 장소";
   const from = back.current ? t.getPlace(back.current.from) : null;
   return html`<section class="u2-card u2-rplace" aria-label=${`${placeTitle(p)} 설명`}>
     <div class="u2-rplace-in" key=${place}>
@@ -720,7 +720,7 @@ function DayMenu({ t, pui, m }) {
 function BlockMenu({ t, pui, m }) {
   const p = t.getPlace(m.id), name = placeTitle(p) || "장소";
   const it = itinDayOf(t.plan, m.date), item = it && it.items.find((x) => x.kind === "place" && x.id === m.id);
-  const n = pui.dayNo(m.date), sub = item ? `${n}일째 · ${hhmm(item.start)}–${hhmmEnd(item.end)}` : `${n}일째`;
+  const n = pui.dayNo(m.date), sub = item ? `${n}일째 · ${hhmmSpan(item.start, item.end)}` : `${n}일째`;
   const canEdit = t.canEdit, canPropose = t.role === "sub", busy = t.genBusy;
   const view = m.view || "main", back = () => pui.setMenu({ ...m, view: "main" });
   if (view === "dwell") return html`<${DwellView} t=${t} pui=${pui} id=${m.id} name=${name} cur=${item ? item.dwell : Number((t.plan.dwell || {})[m.id]) || 60} propose=${canPropose} onBack=${back} />`;

@@ -10,7 +10,7 @@ import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_K
 import { modeKo } from "../engines/e3.js";
 import { openOn, openingOf, windowsKo } from "../engines/hours.js";
 import { longDate, periodTitle, tripSubline, tripLabel } from "./model.js";
-import { hhmm, hhmmEnd, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, backOf, dayTripView, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, backOf, dayTripView, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
 import { mapLinks, cityQueryName } from "./placemodel.js";
 
 /** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
@@ -126,7 +126,7 @@ export function exportView({ plan, getPlace, cityName = (id) => id, catName = (i
   const places = scope === "itinerary" && dayPlaces.length ? dayPlaces.map((x) => x.p) : selPlaces;
   const at = new Map(dayPlaces.map((x) => [x.p.id, x]));
   const descOf = (p) => [p.cat && p.cat[0] && catName(p.cat[0]), cityName(p.city), (at.get(p.id) || {}).date].filter(Boolean).join(" / ");
-  const clock = (v) => (Number.isFinite(v) ? hhmm(v) : "");
+  const clock = (v) => (Number.isFinite(v) ? hhmmStart(v) : ""); // 자정을 넘겨 시작하면 "다음 날 00:10"(D-133)
   const vals = (p) => { const x = at.get(p.id); if (!x) return ["", "", "", "", ""]; const tr = x.item.travel;
     return [x.date || "", String(x.no), clock(x.item.start), Number.isFinite(x.item.end) ? hhmmEnd(x.item.end) : "", tr && tr.min > 0 ? `${modeKo(tr.mode)} ${dur(tr.min)}` : ""]; };
   const cols = CSV_COLS.map((head, k) => ({ head, of: (p) => vals(p)[k] }));
@@ -219,7 +219,7 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
   if (!days.length) return null;
   const trip = plan.trip || {}, cities = trip.cities || [];
   const linkRows = dayLinkRows({ plan, getPlace, cityName });
-  const span = (a, b) => `${hhmm(a)}–${hhmmEnd(b)}`; // 끝이 자정을 넘으면 "다음 날 00:15"(D-109)
+  const span = hhmmSpan; // 끝이 자정을 넘으면 "다음 날 00:15"(D-109), 시작도 넘으면 "다음 날 00:10–00:40"(D-133)
   const outDays = days.map((d, i) => {
     const st = dayStats(d), rows = [];
     // 이동일의 도시 사이 이동은 맨 앞에 둔다. 그날 둔 장소가 없어도 적는다(daySegments는 항목이 없는 날에 구간을 내지 않는다)
@@ -227,7 +227,7 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
     for (const g of daySegments(d)) {
       if (g.type === "move" || g.type === "back") continue;
       if (g.type === "leg") {
-        if (g.first) rows.push({ type: "start", time: hhmm(g.t0), text: d.origin && d.origin.name ? `${d.origin.name}에서 출발` : "출발" });
+        if (g.first) rows.push({ type: "start", time: hhmmStart(g.t0), text: d.origin && d.origin.name ? `${d.origin.name}에서 출발` : "출발" });
         const v = legView(g.travel); rows.push({ type: "leg", text: v.park ? `${v.main}(${v.park})` : v.main, tag: v.tag, ...(v.mode === "taxi" && v.alts ? { alt: v.alts } : {}) }); // 택시 구간은 다른 수단의 시간도 적는다(D-128). 차 여행의 차량 구간은 주차 여유를 적는다(D-132)
       } else if (g.type === "wait") { if (g.t1 - g.t0 >= 15) rows.push({ type: "gap", text: `빈 시간 ${dur(g.t1 - g.t0)}` }); }
       else if (g.type === "meal") rows.push({ type: "meal", time: span(g.t0, g.t1), text: MEAL_SLOT_KO[g.meal] || "식사", note: "장소는 정하지 않음" });

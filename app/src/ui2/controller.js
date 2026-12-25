@@ -379,7 +379,7 @@ export function useTripController(data, loader, opts = {}) {
       setPlan((p) => asDayTrip(p, destId, hit.base));
       if (planRef.current !== before) notify(dayTripDoneText(name, baseName, !!planRef.current.itinerary), () => { setPlan(before); clearNotice(); });
     };
-    notify(dayTripAskText(n0.text, baseName, `${modeKo(hit.mode)} ${fmtMinutes(hit.min)}`, fmtMinutes(hit.total)), n0.undo, { label: "당일치기로", aria: `${josa(name, ["을", "를"])} ${baseName}에서 다녀오는 당일치기로 정하기`, run });
+    notify(dayTripAskText(n0.text, baseName, `${modeKo(hit.mode)} ${fmtMinutes(hit.min)}`, hit.allow > 0 ? fmtMinutes(hit.total) : ""), n0.undo, { label: "당일치기로", aria: `${josa(name, ["을", "를"])} ${baseName}에서 다녀오는 당일치기로 정하기`, run });
     return true;
   };
   // 마지막으로 전체를 만든 결과의 요약(T-119, daymodel.genSummary). 만들기를 시작하면 비우고, 끝나면 채운다(그날만 다시 만들 때와 실패했을 때는 비어 있다)

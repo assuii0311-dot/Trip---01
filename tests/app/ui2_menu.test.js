@@ -109,6 +109,9 @@ test("메뉴: 구글맵 파일(KML·CSV)의 내용, 범위와 한도. CSV에는 
   // 끝 시각은 일정표와 같이 적는다: 자정은 24:00, 자정을 넘으면 "다음 날 00:15"(D-109, D-129)
   const late = exportView({ plan: { trip: { start: "2027-05-01", end: "2027-05-01" }, selection: ["Q160112", "Q427163", "Q171517"], itinerary: { overflow: [], days: [{ date: "2027-05-01", cityId: "Q2807", items: [
     { kind: "place", id: "Q160112", start: 1260, end: 1350, travel: { mode: "walk", min: 10 } }, { kind: "place", id: "Q427163", start: 1350, end: 1440, travel: { mode: "walk", min: 0 } }, { kind: "place", id: "Q171517", start: 1350, end: 1455, travel: { mode: "taxi", min: 10 } }] }] } }, getPlace }).csv().trim().split("\n");
+  // 자정을 넘겨 시작하는 곳의 시작 시각도 "다음 날 00:10"(D-133)
+  const past = exportView({ plan: { trip: { start: "2027-05-01", end: "2027-05-01" }, selection: ["Q160112"], itinerary: { overflow: [], days: [{ date: "2027-05-01", cityId: "Q2807", items: [{ kind: "place", id: "Q160112", start: 1450, end: 1480, travel: { mode: "walk", min: 10 } }] }] } }, getPlace }).csv().trim().split("\n");
+  assert.equal(past[1].split(",").slice(-5).join(","), "2027-05-01,1,다음 날 00:10,다음 날 00:40,도보 10분");
   assert.deepEqual(late.slice(1).map((l) => l.split(",").slice(-5).join(",")), ["2027-05-01,1,21:00,22:30,도보 10분", "2027-05-01,2,22:30,24:00,", "2027-05-01,3,22:30,다음 날 00:15,택시 10분"]);
   assert.deepEqual(csv.slice(1), [`${v1csv[1]},2027-05-01,1,,,`, `${v1csv[2]},2027-05-01,2,,,`, `${v1csv[3]},2027-05-01,3,,,`, `${v1csv[4]},2027-05-02,1,,,`]);
   // 범주 이름을 주면 설명 칸의 범주가 한국어다(KML과 CSV가 같은 설명을 쓴다). 이름을 모르는 범주는 ID 그대로
