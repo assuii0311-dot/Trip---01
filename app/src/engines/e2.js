@@ -1,7 +1,7 @@
 // E2 추천 엔진(docs/engines/E2-recommendation.md, 설계 동의 D-025. 인기 점수와 추천의 두 묶음은 D-049).
 // 순수 함수만 둔다. 입력은 E1 기준 데이터와 여행 입력, 출력은 설계 문서 3절의 구조.
 import { hav, isForeignLandmark, placeLine } from "../data/places.js";
-import { stayKind } from "./e4.js";
+import { stayKind, dwellOf } from "./e4.js";
 
 export const W_SELECTED = 1.0, W_UNSELECTED = 0.3; // D-025 (f). 화면의 선호 표시에만 쓴다(D-049)
 export const LANDMARK_TH = { share: 0.5, sitelinks: 10 }; // D-025 (d)
@@ -30,13 +30,38 @@ export function recCounts(days = [], { dayCapacity = 6, full = 780 } = {}) {
   return Object.fromEntries(Object.entries(share).map(([id, s]) => [id, Math.max(1, Math.round(dayCapacity * s + 1e-9))]));
 }
 
+/**
+ * 여행 강도의 하루 활동 시간(4절 4항, D-141): 하루에 관람(머무는 시간)과 시내 이동에 쓰는 시간(분). 끼니와 도시 사이 이동은 들어 있지 않다.
+ * 추천으로 담는 양과 고른 장소에 필요한 일수를 이 시간으로 정한다. 값은 모두 추정이다(여유 6시간·보통 8시간·빡빡 10시간. 하루 09:00~22:00에서 끼니 2시간 45분을 빼면 10시간 15분이 남는다).
+ * 점검 120건(docs/12-itinerary-audit.md)에서 곳 수로 정하던 때 같은 강도의 온종일인 날이 5.3~12.7시간으로 벌어졌다
+ */
+export const PACE_ACTIVE_MIN = { relaxed: 360, normal: 480, packed: 600 };
+/** 추천의 양을 시간으로 잴 때 한 곳마다 더하는 시내 이동(분, 추정. 점검 120건에서 놓인 곳마다 평균 11분) */
+export const REC_TRAVEL_MIN = 15;
+/** 추천이 예산을 넘겨도 되는 시간(분, 추정): 마지막 한 곳이 예산을 이만큼까지 넘기면 담는다(예산에 못 미치게만 고르면 날마다 한 곳쯤 덜 찬다) */
+export const REC_OVER_MIN = 30;
+/** 추천 수의 상한: 온종일인 하루에 이 수를 넘겨 추천하지 않는다(추정. 스쳐 보는 곳만으로 하루를 채우지 않게) */
+export const REC_MAX_PER_DAY = 10;
+/** 그 여행의 하루 활동 시간(분) */
+export const dayActiveOf = (trip) => PACE_ACTIVE_MIN[paceOf(trip)];
+/**
+ * 그날의 활동 예산(분, D-141): 강도의 하루 활동 시간에서 그날 도시 사이를 옮기는 시간(문에서 문까지)을 빼고, 그날 쓸 수 있는 시간에서 끼니를 뺀 값을 넘지 않게 한다.
+ * active: 강도의 하루 활동 시간, usable: 그날의 창 길이(분. e4.dayWindow의 len), mealMin: 그날 끼니 칸의 합(분), moveMin: 그날의 도시 사이 이동(분. 없으면 0)
+ */
+export function dayBudget({ active, usable, mealMin = 0, moveMin = 0 }) {
+  const a = Number(active) || 0, u = Number(usable) || 0;
+  return Math.max(0, Math.round(Math.min(a - Math.max(0, Number(moveMin) || 0), u - Math.max(0, Number(mealMin) || 0))));
+}
+/** 장소 하나가 하루에서 쓰는 시간(분): 머무는 시간 + 한 곳마다의 시내 이동. dwell: 사용자가 정한 머무는 시간 {id: 분} */
+export const placeLoad = (p, dwell = {}) => dwellOf(p, dwell) + REC_TRAVEL_MIN;
+
 /** 선호 분석(R-05): 범주 가중치와 프로필 문장. budget·dayCapacity는 E6·E4 값과 맞춘다(하루 수용 수 기본 6곳, D-098). */
-export function profile(trip, categories, dayCapacity = 6) {
+export function profile(trip, categories, dayCapacity = 6, activeMin = null) {
   const sel = new Set(trip.tastes || []);
   const weights = Object.fromEntries(categories.map((c) => [c.id, sel.size === 0 ? W_SELECTED : sel.has(c.id) ? W_SELECTED : W_UNSELECTED]));
   const names = categories.filter((c) => sel.has(c.id)).map((c) => c.ko);
   const budget = { low: "저가", mid: "중가", high: "고가" }[trip.budget] || "중가";
-  const sentence = `${names.length ? names.slice(0, 3).join("·") + " 중심" : "모든 범주 고르게"}, ${budget}, 하루 ${dayCapacity}곳 안팎`;
+  const sentence = `${names.length ? names.slice(0, 3).join("·") + " 중심" : "모든 범주 고르게"}, ${budget}, ${activeMin > 0 ? `하루 활동 ${Math.floor(activeMin / 60)}시간${activeMin % 60 ? ` ${activeMin % 60}분` : ""} 안팎` : `하루 ${dayCapacity}곳 안팎`}`; // activeMin: 강도의 하루 활동 시간(D-141)
   return { weights, sentence, budget, dayCapacity, tastes: [...sel] };
 }
 
@@ -142,6 +167,23 @@ export function recommendForDestination(places, opts = {}) {
   return recommend(places.filter((p) => p.tier === 1 || p.cat.some((c) => RECOMMEND_TIER2_CATS.includes(c) && sel.has(c))), opts);
 }
 
+/**
+ * 시간에 맞춘 추천(4절 4항, D-141): 추천한 곳들의 머무는 시간과 시내 이동의 합이 그 여행지의 활동 예산(budgetMin, REC_OVER_MIN분까지 넘겨도 된다)에 드는 가장 많은 수만큼 추천한다.
+ * 곳 수를 바꿔 가며 recommendForDestination을 다시 불러, 합이 예산에 드는 가장 큰 수를 둘로 나눠 찾는다(묶음 몫과 다양성 규칙이 수에 따라 달라지므로 긴 목록을 자르지 않는다. 수가 늘면 합도 는다고 본다).
+ * 박물관처럼 오래 머무는 곳이 많으면 수가 줄고, 광장·문처럼 스쳐 보는 곳이 많으면 는다. 적어도 1곳, 많아도 max곳(없으면 예산 ÷ 30분).
+ * opts: recommendForDestination과 같다(limit은 쓰지 않는다). dwell: 사용자가 정한 머무는 시간. 돌려주는 값은 recommendForDestination과 같은 꼴
+ */
+export function recommendByTime(places, opts = {}, { budgetMin = 0, max = null, dwell = {} } = {}) {
+  const cap = Math.max(1, Math.min(places.length, max != null ? Math.round(max) : Math.ceil(Math.max(0, budgetMin) / 30)));
+  let best = recommendForDestination(places, { ...opts, limit: 1 }), lo = 1, hi = cap;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2), r = recommendForDestination(places, { ...opts, limit: mid });
+    if (r.length < mid) { hi = Math.max(lo, r.length); if (r.length <= lo) break; continue; } // 후보가 더 없다
+    if (r.reduce((s, x) => s + placeLoad(x.p, dwell), 0) <= budgetMin + REC_OVER_MIN) { lo = mid; best = r; } else hi = mid - 1;
+  }
+  return best;
+}
+
 /** 도시 수준 대안(R-06): 대표 명소 중심 세트와 취향 중심 세트 */
 export function cityAlternatives(places, opts) {
   return { landmark: recommend(places, { ...opts, balance: "landmark" }), other: recommend(places, { ...opts, balance: "other" }) };
@@ -192,13 +234,15 @@ export function splitDays(ids, weights, total) {
  * order: 여행지 순서, picked: {여행지: 고른 장소 수}, known: {여행지: 알려진 곳 수}, fixed: {여행지: 사용자가 정한 일수}.
  * min: {여행지: 적어도 받아야 하는 일수}(D-131: 당일치기를 다녀오는 본거지는 당일치기 수만큼 날이 더 있어야 한다). 고른 장소에 필요한 일수와 견주어 큰 쪽을 쓴다. 없으면 전과 같다.
  * 돌려주는 값: { days: {여행지: 일수}(합은 totalDays), need: {여행지: 고른 장소에 필요한 일수}, over: 고른 장소가 일정보다 많은가 }
+ * 고른 장소에 필요한 일수는 needDays를 주면 그 값(시간 기준, D-141), 아니면 곳 수 ÷ dayCapacity다
  */
-export function defaultDays({ order, totalDays, picked = {}, known = {}, fixed = {}, dayCapacity = 6, min = {} }) {
+export function defaultDays({ order, totalDays, picked = {}, known = {}, fixed = {}, dayCapacity = 6, min = {}, needDays = null }) {
   const days = {}, free = [];
   let remain = totalDays;
   for (const id of order) { if (fixed[id] != null) { days[id] = Math.max(0, Number(fixed[id]) || 0); remain -= days[id]; } else free.push(id); }
   remain = Math.max(0, remain);
-  const need = Object.fromEntries(order.map((id) => [id, (picked[id] || 0) > 0 ? Math.ceil(picked[id] / dayCapacity) : 0]));
+  // needDays: {여행지: 고른 장소에 필요한 일수}(D-141: 고른 곳의 머무는 시간과 시내 이동의 합 ÷ 강도의 하루 활동 시간, 올림). 주지 않은 여행지는 전처럼 곳 수 ÷ 하루 수용 수
+  const need = Object.fromEntries(order.map((id) => [id, needDays && needDays[id] != null ? Math.max(0, Math.ceil(Number(needDays[id]) || 0)) : (picked[id] || 0) > 0 ? Math.ceil(picked[id] / dayCapacity) : 0]));
   const want = Object.fromEntries(order.map((id) => [id, Math.max(need[id], Math.max(0, Number(min[id]) || 0))])); // 받아야 하는 일수(고른 장소, 당일치기 자리)
   const base = splitDays(free, known, remain); // 알려진 곳 수에 비례(여행지마다 1일 보장)
   const short = free.filter((id) => want[id] > base[id]);
@@ -274,8 +318,55 @@ export function allotDays(order = [], n = 0, nightsOf = () => 1, bases = {}) {
   return out;
 }
 
-/** 이동 시간 합이 가장 작은 여행지 순서. 첫 여행지는 그대로 둔다. legMin(a, b): 두 여행지 사이의 분. 같으면 원래 순서를 지킨다 */
-export function shortestOrder(order, legMin) {
+export const ORDER_EXACT_MAX = 13; // 양끝을 정하지 않는 순서 찾기에서 모든 경우를 따지는 여행지 수의 상한(부분집합 2^13개. 추정: 그보다 많으면 가까운 곳부터 잇고 다듬는다)
+/**
+ * 들어오는 곳과 나가는 곳까지 넣은 가장 짧은 여행지 순서(4절 5항, D-139). 첫 여행지도 마지막 여행지도 정해 두지 않는다.
+ * legMin(a, b): 두 여행지 사이의 분, startCost(id): 들어오는 공항에서 그 여행지까지의 분, endCost(id): 그 여행지에서 나가는 공항까지의 분(없으면 0).
+ * 여행지가 ORDER_EXACT_MAX곳 이하면 모든 경우를 따져(부분집합마다 가장 짧은 값을 적어 가는 방법) 가장 짧은 순서를 찾고, 넘으면 가까운 곳부터 잇고 두 구간 바꾸기와 한 곳 옮기기로 다듬는다.
+ * 원래 순서보다 짧아지지 않으면 원래 순서를 그대로 돌려준다
+ */
+export function routeOrder(order, legMin, { startCost = () => 0, endCost = () => 0 } = {}) {
+  const n = order.length; if (n <= 1) return [...order];
+  const L = order.map((a) => order.map((b) => (a === b ? 0 : Number(legMin(a, b)) || 0))), S = order.map((id) => Number(startCost(id)) || 0), E = order.map((id) => Number(endCost(id)) || 0);
+  const cost = (o) => S[o[0]] + o.slice(1).reduce((s, j, k) => s + L[o[k]][j], 0) + E[o[o.length - 1]];
+  const base = order.map((_, i) => i), c0 = cost(base);
+  let best = base, bc = c0;
+  if (n <= ORDER_EXACT_MAX) {
+    const full = (1 << n) - 1, dp = new Float64Array((full + 1) * n).fill(Infinity), from = new Int8Array((full + 1) * n).fill(-1);
+    for (let i = 0; i < n; i++) dp[(1 << i) * n + i] = S[i];
+    for (let m = 1; m <= full; m++) for (let j = 0; j < n; j++) {
+      const v = dp[m * n + j]; if (!(m & (1 << j)) || v === Infinity) continue;
+      for (let k = 0; k < n; k++) { if (m & (1 << k)) continue; const m2 = m | (1 << k), c = v + L[j][k]; if (c < dp[m2 * n + k] - 1e-9) { dp[m2 * n + k] = c; from[m2 * n + k] = j; } }
+    }
+    let end = 0, ec = Infinity; for (let j = 0; j < n; j++) { const c = dp[full * n + j] + E[j]; if (c < ec - 1e-9) { ec = c; end = j; } }
+    const o = []; for (let m = full, j = end; j >= 0;) { o.push(j); const pj = from[m * n + j]; m &= ~(1 << j); j = pj; }
+    o.reverse(); if (o.length === n && ec < bc - 1e-9) { best = o; bc = ec; }
+  } else {
+    let s = 0; for (let i = 1; i < n; i++) if (S[i] < S[s] - 1e-9) s = i;
+    let cur = [s]; const left = new Set(base); left.delete(s);
+    while (left.size) { let bi = -1; for (const i of left) if (bi < 0 || L[cur[cur.length - 1]][i] < L[cur[cur.length - 1]][bi] - 1e-9) bi = i; cur.push(bi); left.delete(bi); }
+    let cc = cost(cur);
+    for (let pass = 0, improved = true; improved && pass < 50; pass++) {
+      improved = false;
+      for (let i = 0; i < n - 1; i++) for (let j = i + 1; j < n; j++) { const cand = [...cur.slice(0, i), ...cur.slice(i, j + 1).reverse(), ...cur.slice(j + 1)], c = cost(cand); if (c < cc - 1e-9) { cur = cand; cc = c; improved = true; } }
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i === j) continue; const cand = [...cur]; const [x] = cand.splice(i, 1); cand.splice(j, 0, x); const c = cost(cand); if (c < cc - 1e-9) { cur = cand; cc = c; improved = true; } }
+    }
+    if (cc < bc - 1e-9) { best = cur; bc = cc; }
+  }
+  return best.map((i) => order[i]);
+}
+/** 순서 하나의 이동 시간 합(분): 들어오는 공항 → 첫 여행지, 여행지 사이, 마지막 여행지 → 나가는 공항. routeOrder와 같은 값을 쓴다 */
+export function routeCost(order, legMin, { startCost = () => 0, endCost = () => 0 } = {}) {
+  if (!order.length) return 0;
+  return (Number(startCost(order[0])) || 0) + order.slice(1).reduce((s, id, i) => s + (Number(legMin(order[i], id)) || 0), 0) + (Number(endCost(order[order.length - 1])) || 0);
+}
+
+/**
+ * 이동 시간 합이 가장 작은 여행지 순서. legMin(a, b): 두 여행지 사이의 분. 같으면 원래 순서를 지킨다.
+ * ends({startCost, endCost})를 주면 들어오는 공항과 나가는 공항까지 넣어 양끝을 정하지 않고 찾는다(routeOrder, D-139). 주지 않으면 전처럼 첫 여행지를 그대로 둔다
+ */
+export function shortestOrder(order, legMin, ends = null) {
+  if (ends) return routeOrder(order, legMin, ends);
   const n = order.length; if (n <= 2) return [...order];
   const cost = (o) => { let s = 0; for (let i = 1; i < o.length; i++) s += legMin(o[i - 1], o[i]); return s; };
   let best = [...order], bc = cost(best);
@@ -320,7 +411,7 @@ export function stopovers(a, b, destinations, exclude = []) {
  * 구간(legs)과 이동 시간 합은 묵는 여행지 사이만 센다(당일치기 왕복은 모든 안에서 같다). known·picked·fixed는 묵는 여행지의 값이다. 본거지의 일수에는 당일치기 날이 들어 있다(stayDays).
  * 묵는 여행지가 한 곳이면 빈 배열
  */
-export function tripAlternatives({ order: order0, totalDays, picked = {}, known = {}, tasteKnown = {}, fixed = {}, tastes = [], leg, dayCapacity = 6, destinations = [], cityOf = () => null, dayTrips = {} }) {
+export function tripAlternatives({ order: order0, totalDays, picked = {}, known = {}, tasteKnown = {}, fixed = {}, tastes = [], leg, dayCapacity = 6, destinations = [], cityOf = () => null, dayTrips = {}, ends = null, needDays = null }) {
   const order = order0.filter((id) => !(id in dayTrips)), trips = order0.filter((id) => id in dayTrips);
   if (order.length < 2) return [];
   const spread = (o) => (trips.length ? o.flatMap((id) => [id, ...trips.filter((d) => dayTrips[d] === id)]) : o); // 당일치기 여행지를 본거지 바로 뒤에
@@ -335,8 +426,8 @@ export function tripAlternatives({ order: order0, totalDays, picked = {}, known 
     const zero = Object.fromEntries(trips.map((id) => [id, 0]));
     return { key, title, basis, order: key === "base" ? order0 : spread(o), days: { ...days, ...zero }, nights: { ...daysToNights(o, days), ...zero }, balance, legs, travelMin: legs.reduce((s, l) => s + l.min, 0), estimateLegs: legs.filter((l) => l.estimate).length, longLegs, overPicked, ...(trips.length ? { dayTrips: { ...dayTrips } } : {}) };
   };
-  const baseDays = stayDays({ order, totalDays, picked, known, fixed, dayCapacity, tripCount }).days;
-  const short = shortestOrder(order, (a, b) => legC(a, b).min);
+  const baseDays = stayDays({ order, totalDays, picked, known, fixed, dayCapacity, tripCount, needDays }).days;
+  const short = shortestOrder(order, (a, b) => legC(a, b).min, ends); // ends: 들어오는 공항과 나가는 공항까지의 분(D-139). 없으면 첫 여행지를 그대로 둔다
   const byWeight = (w) => stayDays({ order: short, totalDays, known: w, tripCount }).days; // 무게에 비례(당일치기가 없으면 splitDays와 같다)
   const out = [
     make("base", "기본안", "고른 순서와 기본 일수", order, baseDays, "balance"),

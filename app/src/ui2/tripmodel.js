@@ -9,7 +9,7 @@ import { dateParts, periodTitle, localName } from "./model.js";
 import { cityIntro } from "./placesmodel.js";
 import { LICENSES } from "./placemodel.js";
 import { validateTrip } from "../state/store.js";
-import { PACE_CAPACITY, paceOf } from "../engines/e2.js";
+import { PACE_ACTIVE_MIN, paceOf } from "../engines/e2.js";
 import { isCarTrip, PARAMS as E3_PARAMS } from "../engines/e3.js";
 
 /** 기간 한도(일). state/store.js validateTrip과 같은 값(1~30일) */
@@ -32,11 +32,13 @@ export function toggleMeal(meals, k) {
   if (MEAL_SIZE.includes(k)) return cur.includes(k) ? cur : [...cur.filter((x) => !MEAL_SIZE.includes(x)), k];
   return cur.includes(k) ? cur.filter((x) => x !== k) : [...cur, k];
 }
-/** 여행 강도(E2 4절 4항, D-116): 하루에 넣는 곳 수. 추천하는 곳 수와 여행지별 날 수 제안에 쓴다 */
+/** 여행 강도(E2 4절 4항, D-116, D-141): 하루에 관람과 시내 이동에 쓰는 시간. 추천하는 양과 여행지별 날 수 제안에 쓴다 */
 export const PACE = [["relaxed", "여유"], ["normal", "보통"], ["packed", "빡빡"]];
-export const PACE_HINT = "강도는 추천하는 곳 수와 여행지별 날 수 제안에 씁니다. 이미 고른 장소는 그대로이고, 일정에는 시간이 되는 만큼 넣습니다.";
-/** 강도 단추의 글 "보통 5곳" */
-export const paceLabel = (k) => `${(PACE.find(([x]) => x === k) || [null, k])[1]} ${PACE_CAPACITY[k]}곳`;
+export const PACE_HINT = "강도는 하루에 관람과 시내 이동에 쓰는 시간입니다(식사와 도시 사이 이동은 따로). 오래 머무는 곳이 많으면 추천하는 곳 수가 줄고, 잠깐 보는 곳이 많으면 늡니다. 이미 고른 장소는 그대로이고, 일정에는 시간이 되는 만큼 넣습니다.";
+/** 시간 글 "7시간 30분" → 강도 단추에 맞게 짧게 "7.5시간" */
+const paceHours = (min) => `${Number.isInteger(min / 60) ? min / 60 : (min / 60).toFixed(1)}시간`;
+/** 강도 단추의 글 "보통 7.5시간" */
+export const paceLabel = (k) => `${(PACE.find(([x]) => x === k) || [null, k])[1]} ${paceHours(PACE_ACTIVE_MIN[k] || 0)}`;
 /** 이동 방식(E3 4절 7항, D-132): 값이 없는 여행은 대중교통·택시다 */
 export const TRANSPORT = [["transit", "대중교통·택시"], ["car", "차(렌터카·자가용)"]];
 export const transportOf = (trip) => (isCarTrip(trip) ? "car" : "transit");

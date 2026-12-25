@@ -1,7 +1,7 @@
 // 2판 일정 모드에 보일 값을 만드는 순수 함수(T-078 3단계, docs/03-screen-flow.md 2판 "일정 모드", docs/04-design-rules.md 2판 5절·9절).
 // 하루 타임라인의 구간(블록, 이동 막대, 빈 시간, 식사)과 높이 배치, 확인 필요 이유, 날·도시의 대표 장소 이름, 비용 막대, 도시 사이 이동 카드 값.
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_day.test.js
-import { toHHMM, toMin, EDGE_BUFFER_MIN, REASON_HOURS, isOutdoor } from "../engines/e4.js";
+import { toHHMM, toMin, EDGE_BUFFER_MIN, REASON_HOURS, isOutdoor, ARRIVE_PROC_MIN, AIRPORT_BEFORE_MIN } from "../engines/e4.js";
 import { modeKo, perDayKo, gmapsTransitCities } from "../engines/e3.js";
 import { timeKo, openingOf } from "../engines/hours.js";
 import { sunTimes } from "../engines/sun.js";
@@ -240,7 +240,7 @@ export function longTravelText(lt, nameOf = () => "") {
  */
 export function dayEndMin(bd, trip = {}) {
   const start = toMin(trip.dayStart || "09:00"), end = toMin(trip.dayEnd || "22:00");
-  if (bd && (bd.edge === "depart" || bd.edge === "both") && bd.departAt) return Math.max(start, Math.min(end, toMin(bd.departAt) - (EDGE_BUFFER_MIN[bd.departMode] ?? 60)));
+  if (bd && (bd.edge === "depart" || bd.edge === "both") && bd.departAt) return Math.max(start, Math.min(end, toMin(bd.departAt) - (Number.isFinite(bd.departBuffer) ? bd.departBuffer : EDGE_BUFFER_MIN[bd.departMode] ?? 60))); // departBuffer: 공항까지의 이동 + 공항에 닿아 있어야 하는 시간(D-140)
   return end;
 }
 /**
@@ -256,18 +256,39 @@ export function legMinPx(v, lines = 0, first = false) {
   const base = lines >= 2 ? 64 : lines === 1 || first ? 46 : 28;
   return v && v.link ? Math.max(50, base) : base;
 }
-export const ARRIVE_ALLOW_MIN = 60; // 입국 시각에 더하는 입국 절차 시간(분, 추정. E4 4절 3항, D-111)
+export const ARRIVE_ALLOW_MIN = ARRIVE_PROC_MIN; // 입국 시각에 더하는 입국 절차 시간(분, 추정. E4 4절 3항, D-111)
 /**
- * 첫날·마지막 날에 일정 생성으로 넘기는 도착·출발 값(E4 4절 3항, D-111). i: 날짜 번호(0부터), n: 날 수.
- * 첫날은 입국 시각 + 60분부터다. 그 값이 자정을 넘으면 23:59로 넘겨 첫날을 비운다(되감겨 00시대가 되면 도착 시각이 무시된다).
- * 마지막 날은 출국 시각(비행기 기준. 화면은 공항만 받는다). 기간이 하루면 둘 다 적용하고 edge는 "both"다.
- * 반환: {edge?: "arrive"|"depart"|"both", arriveAt?, departAt?, departMode?}(해당이 없으면 빈 객체)
+ * 첫날·마지막 날에 일정 생성으로 넘기는 도착·출발 값(E4 4절 3항, D-111, D-140). i: 날짜 번호(0부터), n: 날 수.
+ * 첫날은 입국 시각 + 입국 절차 60분 + 공항에서 여행지까지의 이동(arrive.min)부터다. 그 값이 자정을 넘으면 23:59로 넘겨 첫날을 비운다(되감겨 00시대가 되면 도착 시각이 무시된다).
+ * 마지막 날은 출국 시각(비행기 기준. 화면은 공항만 받는다)에서 공항에 닿아 있어야 하는 시간(AIRPORT_BEFORE_MIN)과 공항까지의 이동(depart.min)을 뺀 때까지다. 기간이 하루면 둘 다 적용하고 edge는 "both"다.
+ * arrive, depart: 공항과 여행지 사이의 이동(e3.airportLeg의 값 {min, iata, name, mode, via}). 주지 않으면 전과 같다(입국 + 60분, 출국 3시간 전. 블록 없음).
+ * 반환: {edge?: "arrive"|"depart"|"both", arriveAt?, departAt?, departMode?, departBuffer?, arrival?, departure?}(해당이 없으면 빈 객체).
+ *   arrival: {at: 입국 시각(분), proc: 입국 절차(분), travel: 시내까지(분), end: 여행지에 닿는 시각(분), iata, name, mode, via} — 첫날 맨 앞의 입국 블록
+ *   departure: {leave: 여행지를 떠나는 시각(분), travel: 공항까지(분), at: 공항에 닿는 시각(분), flight: 출국 시각(분), iata, name, mode, via} — 마지막 날 맨 뒤의 출국 블록
  */
-export function dayEdge(trip = {}, i, n) {
-  const out = {};
-  if (i === 0 && trip.timeIn) { out.edge = "arrive"; out.arriveAt = toHHMM(Math.min(toMin(trip.timeIn) + ARRIVE_ALLOW_MIN, 23 * 60 + 59)); }
-  if (i === n - 1 && trip.timeOut) { out.edge = out.edge ? "both" : "depart"; out.departAt = trip.timeOut; out.departMode = "flight"; }
+export function dayEdge(trip = {}, i, n, { arrive = null, depart = null } = {}) {
+  const out = {}, info = (x) => ({ iata: x.iata || "", name: x.name || "", mode: x.mode || "road", via: x.via || null });
+  if (i === 0 && trip.timeIn) {
+    const at = toMin(trip.timeIn), tr = arrive && arrive.min > 0 ? Math.round(arrive.min) : 0, end = Math.min(at + ARRIVE_ALLOW_MIN + tr, 23 * 60 + 59);
+    out.edge = "arrive"; out.arriveAt = toHHMM(end);
+    if (arrive) out.arrival = { at, proc: ARRIVE_ALLOW_MIN, travel: tr, end, ...info(arrive) };
+  }
+  if (i === n - 1 && trip.timeOut) {
+    out.edge = out.edge ? "both" : "depart"; out.departAt = trip.timeOut; out.departMode = "flight";
+    if (depart) { const flight = toMin(trip.timeOut), tr = depart.min > 0 ? Math.round(depart.min) : 0; out.departBuffer = AIRPORT_BEFORE_MIN + tr; out.departure = { leave: flight - AIRPORT_BEFORE_MIN - tr, travel: tr, at: flight - AIRPORT_BEFORE_MIN, flight, ...info(depart) }; }
+  }
   return out;
+}
+/**
+ * 입국·출국 블록의 글(D-140). day: 일정의 그날(arrival, departure), cityName(id): 여행지 이름. which: "arrival" | "departure". 블록이 없으면 null.
+ * 돌려주는 값 {title: "입국 · MAD", range: "14:00–15:36", parts: "입국 절차 1시간 + 시내까지 36분", tag: "추정", t0, t1}. 시각이 하루를 벗어나면(자정 전 출발 등) 0~24시로 자른다
+ */
+export function edgeView(day, which, cityName = (id) => id) {
+  const x = day && day[which]; if (!x) return null;
+  const ap = x.iata || x.name || "공항", clock = (t) => hhmm(Math.max(0, Math.min(24 * 60 - 1, t)));
+  const via = !x.via ? "" : x.mode === "car" ? ` · ${modeKo(x.mode)}` : ` · ${cityName(x.via)} 거쳐 ${modeKo(x.mode)}`; // 차량은 거쳐 가는 곳을 적지 않는다(같은 길이다)
+  if (which === "arrival") return { title: `입국 · ${ap}`, range: `${clock(x.at)}–${clock(x.end)}`, parts: `입국 절차 ${dur(x.proc)}` + (x.travel > 0 ? ` + 시내까지 ${dur(x.travel)}${via}` : ""), tag: "추정", t0: x.at, t1: x.end };
+  return { title: `출국 · ${ap}`, range: `${clock(x.leave)}–${clock(x.flight)}`, parts: (x.travel > 0 ? `공항까지 ${dur(x.travel)}${via} + ` : "") + `출발 ${dur(x.flight - x.at)} 전 공항 도착`, tag: "추정", t0: x.leave, t1: x.flight };
 }
 
 /**
@@ -289,7 +310,8 @@ export function edgeNote(trip = {}, n = 0, i = null) {
  * 장소마다 앞 장소(첫 장소는 출발지)에서의 이동(leg) → 기다림(wait: 영업 시작·예약 시각까지) → 머묾(place). 식사 칸(meal)은 그 자리에.
  * end를 주면 마지막 항목 뒤부터 end까지를 빈 시간(free)으로 둔다. 1분이 안 되는 틈은 버린다.
  * 이동일(day.move)은 맨 앞에 이동 블록(move) 구간을 둔다(E4 4절 3항, D-096). 그 뒤 구간은 도착 시각부터 이어진다.
- * 돌려주는 값: [{type: "move"|"leg"|"wait"|"place"|"meal"|"free", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg에는 travel·first·to, move에는 move
+ * 첫날은 맨 앞에 입국 블록(arrive: 입국 시각~여행지에 닿는 시각), 마지막 날은 맨 뒤에 출국 블록(depart: 여행지를 떠나는 시각~출국 시각)을 둔다(day.arrival, day.departure. D-140).
+ * 돌려주는 값: [{type: "arrive"|"move"|"leg"|"wait"|"place"|"meal"|"free"|"back"|"depart", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg에는 travel·first·to, move에는 move
  */
 export function daySegments(day, { end = null } = {}) {
   const items = ((day && day.items) || []).filter(Boolean);
@@ -298,6 +320,9 @@ export function daySegments(day, { end = null } = {}) {
   let t = Number.isFinite(st.start) ? Math.min(st.start, items[0].start) : items[0].start;
   const out = [];
   const gap = (a, b, type = "wait") => { if (b - a >= 1) out.push({ type, t0: a, t1: b }); };
+  // 첫날: 입국해서 여행지에 닿기까지(D-140). 그 뒤 구간은 닿은 시각부터 이어진다
+  const arr = day && day.arrival;
+  if (arr && Number.isFinite(arr.at) && Number.isFinite(arr.end) && arr.end > arr.at) { out.push({ type: "arrive", t0: arr.at, t1: arr.end, arrival: arr }); t = Math.max(t, arr.end); }
   const mv = moveOf(day);
   if (mv) { out.push({ type: "move", t0: mv.start, t1: mv.end, move: mv }); t = Math.max(t, mv.end); }
   let no = 0, firstPlace = true;
@@ -315,8 +340,28 @@ export function daySegments(day, { end = null } = {}) {
   const bk = backOf(day);
   // 당일치기 날: 본거지로 돌아오는 이동(D-131). 돌아온 뒤의 시간은 그 여행지에서 쓸 수 없으므로 빈 시간으로 적지 않는다
   if (bk) { out.push({ type: "back", t0: Math.max(t, bk.start), t1: Math.max(t, bk.end), move: bk }); return out; }
+  // 마지막 날: 여행지를 떠나 공항에 닿고 출국하기까지(D-140). 떠나는 시각까지 남는 시간은 빈 시간으로 둔다
+  const dep = day && day.departure;
+  if (dep && Number.isFinite(dep.leave) && Number.isFinite(dep.flight) && dep.flight > dep.leave) {
+    const leave = Math.max(t, dep.leave);
+    if (leave - t >= 1) out.push({ type: "free", t0: t, t1: leave });
+    out.push({ type: "depart", t0: leave, t1: Math.max(leave, dep.flight), departure: dep });
+    return out;
+  }
   if (Number.isFinite(end) && end - t >= 1) out.push({ type: "free", t0: t, t1: end });
   return out;
+}
+
+/** 한가한 시간으로 적는 가장 짧은 길이(분, 추정): 이보다 짧은 틈은 "빈 시간"으로만 적는다 */
+export const FREE_NOTE_MIN = 60;
+/**
+ * 타임라인의 빈 구간에 적는 글(D-141). 하루 끝에 남는 시간(free)은 "자유 시간"으로, 사이에 뜬 시간(wait)은 "빈 시간"으로 적고,
+ * FREE_NOTE_MIN분 이상이면 무엇을 하는 시간인지 덧붙인다(강도의 하루 활동 시간을 넘겨 채우지 않으므로 남는 시간은 쉬는 시간이다). g: daySegments의 wait·free 구간
+ */
+export function freeLabel(g) {
+  const d = g.t1 - g.t0;
+  if (g.type === "free") return `자유 시간 ${dur(d)}${d >= FREE_NOTE_MIN ? " · 쉬거나 주변 산책" : ""}`;
+  return `빈 시간 ${dur(d)}${d >= FREE_NOTE_MIN ? " · 쉬어 가기" : ""}`;
 }
 
 /** 타임라인 1분의 높이(px). 시트에 쓸 수 있는 높이(avail)에 하루가 들어가게 하되 lo~hi 사이로(추정: 시안 B1의 0.58~1.3을 폰 글자 크기에 맞춰 좁힘) */

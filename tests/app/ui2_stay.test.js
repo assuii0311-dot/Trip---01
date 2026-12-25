@@ -23,9 +23,9 @@ const ORDER = ["Q2807", "Q5836", "Q5818", "Q8717", "Q8810"]; // 마드리드, �
 test("숙박 모드: 상수(1판 숙박 일수 입력의 범위, 추천 기준 이름, 설명 한 줄)", () => {
   assert.equal(NIGHTS_MIN, 0); assert.equal(NIGHTS_MAX, 30);
   assert.deepEqual(BALANCE_KO, { landmark: "대표 명소 중심", balance: "균형", other: "취향 중심" });
-  assert.equal(stayWhy(4), "정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳이 하루 4곳씩 들지 않는 곳은 늘립니다.");
-  assert.doesNotMatch(stayWhy(4), /E2|절|D-0/); // 개발용 문구 없음
-  assert.equal(stayWhy(), stayWhy(6)); assert.match(stayWhy(), /하루 6곳씩/); // 기본값은 하루 6곳(D-098)
+  assert.equal(stayWhy(480), "정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다(하루 활동 8시간 기준).");
+  assert.doesNotMatch(stayWhy(480), /E2|절|D-0/); // 개발용 문구 없음
+  assert.equal(stayWhy(), "정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다."); assert.doesNotMatch(stayWhy(480), /곳씩/); // 강도는 곳 수가 아니라 시간이다(D-141)
   assert.match(ALT_ESTIMATE_NOTE, /^추정이 붙은 시간은/);
 });
 

@@ -823,6 +823,8 @@ a { color: #1E63D6; }
 .ui2 .u2-ovnotes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 8px 0 0; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
 .ui2 .u2-ovjump { display: inline-flex; align-items: center; gap: 3px; min-height: var(--tap); padding: 0 12px 0 14px; border-radius: 16px; background: var(--warn-tint); color: var(--warn); font-size: var(--fs-tag); font-weight: 700; }
 .ui2 .u2-ovsoft { display: inline-flex; align-items: center; gap: 4px; }
+.ui2 .u2-edgeline { display: flex; align-items: flex-start; gap: 6px; margin: 6px 0 0; } /* 장소가 없는 첫날·마지막 날의 입국·출국 줄(D-140) */
+.ui2 .u2-edgeline svg { flex: none; margin-top: 2px; }
 .ui2 .u2-edgenote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 6px 0 0; }
 .ui2 .u2-hd.is-widesub > .u2-hd-aside { grid-row: 1 / span 2; }
 .ui2 .u2-hd.is-widesub > .u2-sub { grid-column: 1 / -1; }

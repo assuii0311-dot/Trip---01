@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
+import { edgeView, freeLabel, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { holidayOn } from "../engines/holidays.js";
@@ -343,7 +343,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
     ${!side && html`<${Fold} open=${!!loose} cls="u2-ex is-loose"><${LooseCard} t=${t} id=${loose} n=${n} onShow=${onShow} onClose=${() => onToggle(loose)} openPlace=${openPlace} /></${Fold}>`}
     ${!t.plan.itinerary ? html`<${NoPlanNote} t=${t} />`
       : !it ? html`<p class="u2-note">이 날의 일정이 없습니다. 기간이나 박 수가 바뀌었으면 일정을 다시 만드세요.</p>`
-      : !it.items.length ? html`<${EmptyDayNote} t=${t} pui=${pui} cityId=${cityId} cityName=${cityName} />`
+      : !it.items.length ? html`${["arrival", "departure"].map((k) => edgeView(it, k, (id) => cityNameOf(t, id))).filter(Boolean).map((v) => html`<p class="u2-small-note u2-edgeline" key=${v.title}><${Icon} name="plane" size=${15} /><span><b>${v.title}</b> ${v.range} · ${v.parts} (추정)</span></p>`)}<${EmptyDayNote} t=${t} pui=${pui} cityId=${cityId} cityName=${cityName} />`
       : html`<${Timeline} key=${date} t=${t} n=${n} it=${it} bd=${bd} open=${anchor} shown=${place} onToggle=${onToggle} onShow=${onShow} pui=${pui} inline=${!side} />`}
     ${it && it.intercityBack && html`<${IntercityCard} t=${t} ic=${it.intercityBack} mv=${moveView(it, (id) => cityNameOf(t, id), { back: true })} back=${true} />`}
     ${it && it.items.length > 1 && t.canEdit && html`<p class="u2-small-note u2-rolenote">블록을 누른 채 움직이면 순서를 바꾸거나 날짜 띠의 다른 날로 옮길 수 있습니다. 블록 메뉴의 앞으로·뒤로, 다른 날로 옮기기도 같습니다.</p>`}
@@ -554,7 +554,7 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
     if (g.type === "place") return { min: 48 + (checkReasons(g.item, t.getPlace(g.id)).length ? 22 : 0) + (metaBits(plan, g.id, g.item).length ? 20 : 0) };
     if (g.type === "leg") { const v = legView(g.travel); return { min: legMinPx(v, legSubLines(v, g.first && it.origin && it.origin.name ? it.origin.name : "").length, !!g.first) }; }
     if (g.type === "meal") return { min: 40 };
-    if (g.type === "move" || g.type === "back") return { min: 64, max: 120 }; // 이동 블록(문서 04): 구간·시각 한 줄과 수단·여유 두 줄이 들어갈 높이, 긴 이동이 하루를 덮지 않게 위를 막는다(추정)
+    if (g.type === "move" || g.type === "back" || g.type === "arrive" || g.type === "depart") return { min: 64, max: 120 }; // 이동 블록(문서 04): 구간·시각 한 줄과 수단·여유 두 줄이 들어갈 높이, 긴 이동이 하루를 덮지 않게 위를 막는다(추정)
     if (g.type === "wait") return g.t1 - g.t0 >= 15 ? { min: 32, max: 120 } : { min: 0, max: 14 };
     if (g.type === "free") return { min: 36, max: 96 };
     return {};
@@ -583,8 +583,11 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
       if (g.type === "move" || g.type === "back") { const bk = g.type === "back", v = moveView(it, (id) => cityNameOf(t, id), { back: bk }); // 당일치기 날은 끝에 돌아오는 이동(D-131)
         return html`<div class="u2-sg u2-sg-move" style=${st} key=${bk ? "bk" : "mv"}>${ticks(g)}<div class="u2-mv" role="group" aria-label=${`${bk ? "돌아오는 이동" : "도시 사이 이동"}: ${v.route}, ${v.range}`}>
           <${Icon} name=${MODE_ICON[v.mode] || "route"} size=${16} /><b>${v.route}</b><span>${v.range}</span><small><span>${v.parts}</span><${Tag} kind=${v.tag === "계산" ? "calc" : "est"} /></small></div></div>`; }
+      if (g.type === "arrive" || g.type === "depart") { const v = edgeView(it, g.type === "arrive" ? "arrival" : "departure", (id) => cityNameOf(t, id)); // 첫날의 입국 블록, 마지막 날의 출국 블록(D-140)
+        return html`<div class="u2-sg u2-sg-move u2-sg-edge" style=${st} key=${g.type}>${ticks(g)}<div class="u2-mv" role="group" aria-label=${`${v.title}, ${v.range}, ${v.parts}`}>
+          <${Icon} name="plane" size=${16} /><b>${v.title}</b><span>${v.range}</span><small><span>${v.parts}</span><${Tag} kind="est" /></small></div></div>`; }
       if (g.type === "meal") return html`<div class="u2-sg u2-sg-meal" style=${st} key=${"m" + gi}>${ticks(g)}<div class="u2-ml"><${Icon} name="restaurant" size=${16} /><b>${MEAL_KO[g.meal] || "식사"}</b><span>${hhmm(g.t0)}–${hhmm(g.t1)}</span><small>식사 시간 · 장소는 정하지 않음</small></div></div>`;
-      if ((g.type === "wait" || g.type === "free") && g.t1 - g.t0 >= 15) return html`<div class=${"u2-sg u2-sg-" + g.type} style=${st} key=${"w" + gi}>${ticks(g)}<div class="u2-fz"><span>빈 시간 ${dur(g.t1 - g.t0)}</span></div></div>`;
+      if ((g.type === "wait" || g.type === "free") && g.t1 - g.t0 >= 15) return html`<div class=${"u2-sg u2-sg-" + g.type} style=${st} key=${"w" + gi}>${ticks(g)}<div class="u2-fz"><span>${freeLabel(g)}</span></div></div>`;
       return html`<div class="u2-sg" style=${st} key=${"g" + gi}>${ticks(g)}</div>`;
     })}
     ${dv && dv.lineY != null && html`<span class="u2-dropline" style=${{ top: dv.lineY + "px" }} aria-hidden="true"></span>`}
