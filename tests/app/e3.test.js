@@ -236,3 +236,12 @@ test("intercityLeg: 바다를 건너는 비행기에 같은 바다 구역의 가
   assert.equal(fl("마드리드", "세우타", ap).airports, undefined); // 세우타에는 여객 공항이 없다(헬기장은 이용객 기준 미달)
   assert.equal(nearestPaxAirport(cityOf("세우타"), ap, "ceuta"), null); assert.equal(nearestPaxAirport(cityOf("마요르카섬"), ap, cid("마요르카섬")).a.iata, "PMI");
 });
+
+test("intercityLeg: 기차 값만 붙인 여행지는 차량이 직선 추정이고 기차는 표의 값이다(D-135)", () => {
+  const A = { id: "a", lat: 40.4168, lon: -3.7038 }, B = { id: "b", lat: 39.8628, lon: -4.0273 }, C = { id: "c", lat: 40.95, lon: -4.12 }; // 마드리드, 톨레도, 세고비아 자리
+  const inter = { cities: [A, B], car_min: [[0, null], [null, 0]], car_km: [[0, null], [null, 0]], train_min: [[null, 34], [34, null]], trains_per_day: [[0, 13], [13, 0]] };
+  const r = intercityLeg(A, B, inter, {}); assert.equal(r.best.mode, "train"); assert.equal(r.best.min, 34); assert.equal(r.best.perDay, 13);
+  const car = r.options.find((o) => o.mode === "car"); assert.equal(car.confidence, "estimate"); assert.equal(car.rail, true); assert.ok(car.min > 34);
+  const out = intercityLeg(A, C, inter, {}).options.find((o) => o.mode === "car"); assert.equal(out.confidence, "estimate"); assert.equal("rail" in out, false); // 표에 없는 곳이 끼면 표시가 없다
+  assert.equal(intercityLeg(A, B, inter, { car: true }).best.mode, "car"); // 차 여행은 차량(직선 추정)이 최적안
+});

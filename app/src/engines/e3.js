@@ -194,7 +194,8 @@ export function intercityLeg(fromCity, toCity, inter, { airports = [], car: byCa
   const sea = seaGroup(fromCity) !== seaGroup(toCity);
   if (sea) { /* 차량 없음 */ }
   else if (car != null) options.push({ mode: "car", min: car, km: inter.car_km[ia][ib], confidence: "computed" });
-  else options.push({ mode: "car", min: Math.round(roadMin(dist)), km: Math.round(dist * PARAMS.carDetour / 1000), confidence: "estimate", note: "행렬 밖 도시. 직선 추정" });
+  // 차량 값이 없는 쌍은 직선 추정이다. 두 곳이 모두 표에 있으면(기차 값만 붙인 여행지, D-135) rail을 적어 기차 자료는 있는 구간임을 알린다
+  else options.push({ mode: "car", min: Math.round(roadMin(dist)), km: Math.round(dist * PARAMS.carDetour / 1000), confidence: "estimate", note: "행렬 밖 도시. 직선 추정", ...(ia >= 0 && ib >= 0 ? { rail: true } : {}) });
   const tr = ia >= 0 && ib >= 0 ? inter.train_min[ia][ib] : null;
   if (tr != null) options.push({ mode: "train", min: tr, perDay: inter.trains_per_day[ia][ib], confidence: "computed", note: "Renfe 직통 열차 가운데 빠른 편(역 접근 제외). 하루 운행 수는 4주 평균" });
   const airMin = (m) => m / 1000 / PARAMS.flightKmh * 60 + PARAMS.flightProcMin;

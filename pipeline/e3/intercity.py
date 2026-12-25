@@ -63,6 +63,9 @@ ACCESS_MIN_PER_KM = 3.0   # 추정: 역에서 도시 중심까지 시속 20km. �
 MAX_KMH = 350             # 두 역 사이의 직선 속도가 이보다 빠른 기록은 자료 오류로 본다
 WINDOW_DAYS = 28          # 하루 운행 수를 평균하는 기간(자료의 첫 운행 날부터)
 FAST_SHARE = 0.05         # 소요는 운행 횟수 기준 하위 5%에 닿는 운행의 값(D-058). 잘못 적힌 열차 하나가 값을 정하지 않게 한다
+ADDED_RADIUS_M = 8000     # 추정(D-135): 붙인 여행지의 역 반경. 붙인 38곳의 가장 가까운 역은 7.7km 이하이거나 10km 이상이었다(역이 없는 곳에 먼 역이 붙지 않게)
+SHORT_HOP_KM = 20         # 추정(D-135): 붙인 쌍을 계산할 때, 두 역 사이가 이보다 가까운데
+SHORT_HOP_MAX_KMH = 120   # 직선 속도가 이보다 빠른 기록은 자료 오류로 본다(레소-렌테리아 → 이룬 8.4km를 3분으로 적은 기록)
 DOW = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 
 
@@ -110,16 +113,20 @@ def window_of(dates_by_service, days=WINDOW_DAYS):
     return {start + datetime.timedelta(days=i) for i in range(days)}, start
 
 
-def assign_stops(stops, pts, radius=STOP_RADIUS_M):
-    """{stop_id: (도시 번호, 위도, 경도, 도시 중심까지 분)} 반경 안에서 가장 가까운 대상 도시. 접근 분은 직선거리 × ACCESS_MIN_PER_KM(추정)"""
+def assign_stops(stops, pts, radius=STOP_RADIUS_M, radii=None):
+    """{stop_id: (도시 번호, 위도, 경도, 도시 중심까지 분)} 반경 안에서 가장 가까운 대상 도시. 접근 분은 직선거리 × ACCESS_MIN_PER_KM(추정)
+
+    radii: 도시마다의 반경(m) 목록(D-135). 넘기면 역은 "자기 반경 안에 그 역이 드는 도시" 가운데 가장 가까운 곳에 붙는다. 없으면 모든 도시가 radius다.
+    """
     out = {}
     for s in stops:
         try:
             la, lo = float(s["stop_lat"]), float(s["stop_lon"])
         except (KeyError, ValueError):
             continue
-        j, d = min(((j, hav(la, lo, p["lat"], p["lon"])) for j, p in enumerate(pts)), key=lambda x: x[1])
-        if d <= radius:
+        near = [(d, j) for j, d in ((j, hav(la, lo, p["lat"], p["lon"])) for j, p in enumerate(pts)) if d <= (radii[j] if radii else radius)]
+        if near:
+            d, j = min(near)
             out[s["stop_id"]] = (j, la, lo, d / 1000 * ACCESS_MIN_PER_KM)
     return out
 
@@ -129,11 +136,13 @@ def sec(t):
     return int(h) * 3600 + int(m) * 60 + int(s)
 
 
-def trip_pairs(seq):
+def trip_pairs(seq, short_hop=False):
     """운행 하나 → {(출발 도시, 도착 도시): (기차 소요 + 역 접근, 기차 소요, 출발 역, 도착 역)}. 쌍마다 합이 가장 작은 역 조합 하나만 남긴다.
 
     seq: [(정차 순서, 도착 시각, 출발 시각, 도시 번호, 위도, 경도, 접근 분[, 역 ID])]. 소요는 뒤 역의 도착 − 앞 역의 출발(분). 역 ID가 없으면 None.
     소요가 0 이하이거나 두 역 사이의 직선 속도가 MAX_KMH를 넘는 조합은 버린다(자료 오류).
+    short_hop(D-135): 참이면 두 역 사이가 SHORT_HOP_KM 미만인데 직선 속도가 SHORT_HOP_MAX_KMH를 넘는 조합(자료 오류)과,
+    두 역까지 가는 거리의 합이 두 역 사이의 거리보다 긴 조합(기차로 가는 구간이 더 짧다: 이웃한 두 도시의 외곽 역끼리)도 버린다.
     """
     seq = sorted(seq)
     out = {}
@@ -146,7 +155,12 @@ def trip_pairs(seq):
                 dur = (sec(seq[b][1]) - sec(seq[a][2])) / 60
             except (ValueError, AttributeError):
                 continue
-            if dur <= 0 or hav(seq[a][4], seq[a][5], seq[b][4], seq[b][5]) / 1000 / (dur / 60) > MAX_KMH:
+            if dur <= 0:
+                continue
+            km = hav(seq[a][4], seq[a][5], seq[b][4], seq[b][5]) / 1000
+            if km / (dur / 60) > MAX_KMH or (short_hop and km < SHORT_HOP_KM and km / (dur / 60) > SHORT_HOP_MAX_KMH):
+                continue
+            if short_hop and (seq[a][6] + seq[b][6]) / ACCESS_MIN_PER_KM > km:
                 continue
             cand = (dur + seq[a][6] + seq[b][6], dur)
             if (ca, cb) not in out or cand < out[(ca, cb)][:2]:
@@ -171,17 +185,18 @@ def pick_run(cands, share=FAST_SHARE):
     return order[-1]
 
 
-def train_stats(feeds, pts, days=WINDOW_DAYS, detail=None):
+def train_stats(feeds, pts, days=WINDOW_DAYS, detail=None, radii=None, short_hop=False):
     """자료 목록 → (소요 행렬, 하루 운행 수 행렬, 기준 [{from, days}]).
 
     feeds: [{stops, calendar, calendar_dates, trips, stop_times}] 각 값은 GTFS 표의 줄(딕셔너리)을 내는 반복 가능 객체.
     소요: 운행마다 "기차 소요 + 역 접근"이 가장 작은 역 조합을 대표로 삼고, pick_run이 고른 운행(운행 횟수 기준 하위 FAST_SHARE)의 기차 소요(분, 반올림).
     하루 운행 수: 운행 하나를 쌍마다 한 번만 세고, 자료마다 첫 운행 날부터 days일 안의 운행 횟수를 모두 더해 days로 나눈다(소수 1자리).
     detail에 딕셔너리를 넘기면 쌍마다 고른 운행의 {(a, b): (자료 번호, 출발 역 ID, 도착 역 ID)}를 채운다(점검용).
+    radii·short_hop: 붙인 쌍을 계산할 때의 역 반경과 짧은 구간 속도 거르기(D-135). 넘기지 않으면 전과 같다.
     """
     n = len(pts); cands = collections.defaultdict(collections.Counter); total = collections.Counter(); basis = []
     for fi, feed in enumerate(feeds):
-        stop_city = assign_stops(feed["stops"], pts)
+        stop_city = assign_stops(feed["stops"], pts, radii=radii)
         dates = service_dates(feed.get("calendar") or (), feed.get("calendar_dates") or ())
         window, start = window_of(dates, days)
         basis.append({"from": start.isoformat() if start else None, "days": days})
@@ -193,7 +208,7 @@ def train_stats(feeds, pts, days=WINDOW_DAYS, detail=None):
                 by_trip[st["trip_id"]].append((int(st["stop_sequence"]), st.get("arrival_time") or st.get("departure_time"), st.get("departure_time") or st.get("arrival_time"), c[0], c[1], c[2], c[3], st["stop_id"]))
         for tid, seq in by_trip.items():
             active = len(dates.get(service.get(tid), set()) & window)
-            for pair, (tot, dur, sa, sb) in trip_pairs(seq).items():
+            for pair, (tot, dur, sa, sb) in trip_pairs(seq, short_hop).items():
                 cands[pair][(tot, dur, fi, sa, sb)] += active  # 같은 역 조합·같은 소요의 운행은 횟수만 더한다
                 total[pair] += active
     tr_min = [[None] * n for _ in range(n)]; tr_cnt = [[0] * n for _ in range(n)]
@@ -205,21 +220,48 @@ def train_stats(feeds, pts, days=WINDOW_DAYS, detail=None):
     return tr_min, tr_cnt, basis
 
 
-def train_times(gtfs_paths, pts):
+def train_times(gtfs_paths, pts, radii=None, short_hop=False):
     """GTFS zip들을 읽어 train_stats를 부른다."""
     def feed(path):
         z = zipfile.ZipFile(path); names = z.namelist()
         return {"stops": rows(z, "stops.txt"), "calendar": rows(z, "calendar.txt") if "calendar.txt" in names else (),
                 "calendar_dates": rows(z, "calendar_dates.txt") if "calendar_dates.txt" in names else (),
                 "trips": rows(z, "trips.txt"), "stop_times": rows(z, "stop_times.txt")}
-    return train_stats([feed(p) for p in gtfs_paths], pts)
+    return train_stats([feed(p) for p in gtfs_paths], pts, radii=radii, short_hop=short_hop)
 
 
-def intercity_file(cities, car_min, car_km, tr_min, tr_cnt, basis, generated, correction=None):
-    """내보낼 객체. cities는 [{id, n, lat, lon}]. generated는 차량 행렬을 만든 날, train_basis는 기차 값의 기준(자료의 첫날과 평균 기간)."""
+def intercity_file(cities, car_min, car_km, tr_min, tr_cnt, basis, generated, correction=None, added=None):
+    """내보낼 객체. cities는 [{id, n, lat, lon}]. generated는 차량 행렬을 만든 날, train_basis는 기차 값의 기준(자료의 첫날과 평균 기간).
+
+    added: 붙인 도시의 기준 {from_index, feeds}(D-135). 없으면 적지 않는다(전과 같은 바이트).
+    """
+    tb = {"feeds": basis, "access_min_per_km": ACCESS_MIN_PER_KM, "max_kmh": MAX_KMH, "stop_radius_m": STOP_RADIUS_M, "fast_share": FAST_SHARE}
+    if added:
+        tb["added"] = added
     return {"generated": generated, "correction": correction or {"car": 1.23}, "cities": cities, "car_min": car_min, "car_km": car_km,
-            "train_min": tr_min, "trains_per_day": tr_cnt,
-            "train_basis": {"feeds": basis, "access_min_per_km": ACCESS_MIN_PER_KM, "max_kmh": MAX_KMH, "stop_radius_m": STOP_RADIUS_M, "fast_share": FAST_SHARE}}
+            "train_min": tr_min, "trains_per_day": tr_cnt, "train_basis": tb}
+
+
+def added_cities(base, all_cities):
+    """표에 붙일 도시(D-135): 여행지 목록(dest)의 본토 도시 가운데 base(기존 도시 목록)에 없는 곳. 여행지 순위, 같으면 ID 순.
+
+    섬 여행지(kind island)와 섬 안의 지자체(island 필드)는 붙이지 않는다. 돌려주는 값은 표의 도시 꼴 [{id, n, lat, lon}].
+    """
+    have = {c["id"] for c in base}
+    picks = [c for c in all_cities if c.get("dest") and c.get("kind") != "island" and not c.get("island") and c["id"] not in have and c.get("lat") is not None and c.get("lon") is not None]
+    picks.sort(key=lambda c: ((c["dest"].get("rank") or 10 ** 9), c["id"]))
+    return [{"id": c["id"], "n": c["n"].get("ko") or c["n"].get("es") or c["n"].get("local"), "lat": c["lat"], "lon": c["lon"]} for c in picks]
+
+
+def extend_matrices(old, n_base, n_all, tr_min, tr_cnt):
+    """기존 표(old)의 앞 n_base곳은 그대로 두고 n_all곳으로 넓힌다(D-135).
+
+    차량: 기존 쌍은 old의 값, 붙인 도시가 낀 쌍은 None(자기 자신은 0). 기차: 기존 쌍은 old의 값, 붙인 도시가 낀 쌍은 새로 계산한 tr_min·tr_cnt의 값.
+    돌려주는 값 (car_min, car_km, train_min, trains_per_day).
+    """
+    def grid(name, fresh, diag):
+        return [[old[name][i][j] if i < n_base and j < n_base else (diag if i == j and fresh is None else (None if fresh is None else fresh[i][j])) for j in range(n_all)] for i in range(n_all)]
+    return grid("car_min", None, 0), grid("car_km", None, 0.0), grid("train_min", tr_min, None), grid("trains_per_day", tr_cnt, None)
 
 
 def write_gz(path, obj):
@@ -229,8 +271,23 @@ def write_gz(path, obj):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("inputs", nargs="+", help="전체: 타일 cities airports GTFS... / --reuse: GTFS..."); ap.add_argument("--reuse"); ap.add_argument("--out", required=True)
+    ap = argparse.ArgumentParser(); ap.add_argument("inputs", nargs="+", help="전체: 타일 cities airports GTFS... / --reuse: GTFS..."); ap.add_argument("--reuse"); ap.add_argument("--add", help="cities.json.gz: 여행지 목록의 본토 도시를 표 뒤에 붙이고 그 쌍의 기차 값만 계산한다(--reuse와 함께)"); ap.add_argument("--out", required=True)
     a = ap.parse_args(); t0 = time.time()
+    if a.add and not a.reuse:
+        ap.error("--add는 --reuse와 함께 쓴다")
+    if a.add:  # 기존 도시끼리의 값은 그대로, 여행지 목록의 본토 도시를 뒤에 붙여 그 쌍의 기차 값만 계산한다(D-135)
+        old = json.load(gzip.open(a.reuse, "rt", encoding="utf-8"))
+        n_base = (old["train_basis"].get("added") or {}).get("from_index", len(old["cities"]))  # 이미 붙인 파일이면 붙이기 전의 도시 수
+        base = old["cities"][:n_base]; extra = added_cities(base, json.load(gzip.open(a.add, "rt", encoding="utf-8"))); cities = base + extra
+        print(f"  기존 도시 {n_base}곳의 값은 그대로 두고 여행지 {len(extra)}곳을 붙인다", flush=True)
+        new_min, new_cnt, new_basis = train_times(a.inputs, cities, radii=[STOP_RADIUS_M] * n_base + [ADDED_RADIUS_M] * len(extra), short_hop=True)
+        car_min, car_km, tr_min, tr_cnt = extend_matrices(old, n_base, len(cities), new_min, new_cnt)
+        print(f"  붙인 도시가 낀 기차 직통 쌍 {sum(1 for i, r in enumerate(tr_min) for j, v in enumerate(r) if v is not None and (i >= n_base or j >= n_base))}개, 기준 {new_basis} ({time.time() - t0:.0f}초)", flush=True)
+        out = pathlib.Path(a.out); out.mkdir(parents=True, exist_ok=True)
+        tb = old["train_basis"]
+        write_gz(out / "intercity.json.gz", intercity_file(cities, car_min, car_km, tr_min, tr_cnt, tb["feeds"], old.get("generated"), old.get("correction"), {"from_index": n_base, "feeds": new_basis, "stop_radius_m": ADDED_RADIUS_M, "short_hop": {"km": SHORT_HOP_KM, "max_kmh": SHORT_HOP_MAX_KMH}, "access_over_rail": "drop"}))
+        print(f"  저장 {out / 'intercity.json.gz'} ({(out / 'intercity.json.gz').stat().st_size / 1e3:.0f}KB)", flush=True)
+        return
     if a.reuse:  # 도시 목록과 차량 행렬은 기존 파일 그대로, 기차 값만 다시 계산한다
         old = json.load(gzip.open(a.reuse, "rt", encoding="utf-8"))
         cities, car_min, car_km, generated, correction, gtfs = old["cities"], old["car_min"], old["car_km"], old.get("generated"), old.get("correction"), a.inputs
