@@ -3,6 +3,9 @@
  "version": 1,
  "rows": [
   {"id": "costa-brava", "ko": "코스타 브라바", "names": ["Costa Brava"], "match": "Costa Brava", "why": "여행 사례 30건 가운데 3건에 나오는데 지자체도 장소도 아니어서 찾을 수 없었다(문서 10)", "date": "2026-12-25"},
-  {"id": "picos-de-europa", "ko": "피코스 데 에우로파", "names": ["Picos de Europa"], "match": "Picos de Europa", "why": "여행 사례 30건 가운데 2건에 나오는데 국립공원 한 곳으로만 들어 있어 머물 지자체를 찾을 수 없었다(문서 10)", "date": "2026-12-25"}
+  {"id": "picos-de-europa", "ko": "피코스 데 에우로파", "names": ["Picos de Europa"], "match": "Picos de Europa", "why": "여행 사례 30건 가운데 2건에 나오는데 국립공원 한 곳으로만 들어 있어 머물 지자체를 찾을 수 없었다(문서 10)", "date": "2026-12-25"},
+  {"id": "costa-del-sol", "ko": "코스타 델 솔", "names": ["Costa del Sol"], "match": "Costa del Sol", "why": "한국어 여행 글에서 흔히 쓰는 해안 이름인데 여행지 찾기에서 아무것도 나오지 않았다(검색어 30개 점검, T-135)", "date": "2026-12-25"},
+  {"id": "costa-blanca", "ko": "코스타 블랑카", "names": ["Costa Blanca"], "match": "Costa Blanca", "why": "한국어 여행 글에서 흔히 쓰는 해안 이름인데 여행지 찾기에서 아무것도 나오지 않았다(검색어 30개 점검, T-135)", "date": "2026-12-25"},
+  {"id": "costa-daurada", "ko": "코스타 도라다", "names": ["Costa Daurada", "Costa Dorada"], "match": "Costa Daurada", "why": "한국어 여행 글에서 흔히 쓰는 해안 이름인데 여행지 찾기에서 아무것도 나오지 않았다(검색어 30개 점검, T-135). 자료에는 카탈루냐어 철자(Costa Daurada)로 적혀 있다", "date": "2026-12-25"}
  ]
 }

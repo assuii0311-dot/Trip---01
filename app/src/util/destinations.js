@@ -95,6 +95,30 @@ export function searchAreas(areas, cities, q) {
     .filter((a) => a.cities.length > 0);
 }
 
+/**
+ * 지방 이름으로 여행지 찾기(D-136): 검색어(두 글자 이상)가 자치 지방의 한국어 이름(ko: {지방 ID: 이름})이나 현지어 이름(regions: regions.json.gz의 목록)에
+ * 들어 있으면 그 지방의 여행지(여행지 목록의 곳, 인기순)를 돌려준다. 띄어쓰기·대소문자·강세 부호는 가리지 않는다. kind(도시·섬)로 거른다.
+ * 여행지가 많은 지방부터(같으면 이름순). 돌려주는 값: [{id, name, local, region: true, cities: [도시 레코드]}]. 여행지가 없는 지방은 내지 않는다
+ */
+export function searchRegions(cities, regions, q, { kind = "all", ko = {} } = {}) {
+  const nq = squash((q || "").trim());
+  if (charCount(q) < FIND_MIN_CHARS) return [];
+  const list = filterDestinations(destinationList(cities || []), { kind });
+  const byRegion = new Map();
+  for (const c of list) {
+    const id = c.region && c.region.community;
+    if (id) byRegion.set(id, (byRegion.get(id) || []).concat(c));
+  }
+  const local = new Map((regions || []).filter((r) => r && r.kind === "community").map((r) => [r.id, r.n || {}]));
+  const out = [];
+  for (const [id, items] of byRegion) {
+    const n = local.get(id) || {}, koName = ko[id] || "";
+    if (![koName, n.local, n.es, n.en].some((v) => v && squash(v).includes(nq))) continue;
+    out.push({ id, name: koName || n.local || n.es || id, local: n.local || n.es || "", region: true, cities: items });
+  }
+  return out.sort((a, b) => b.cities.length - a.cities.length || a.name.localeCompare(b.name, "ko"));
+}
+
 /** 가장 가까운 여객 공항(연 이용객 minPax 이상). 반환 {iata, km} 또는 null */
 export function nearestAirport(c, airports, { minPax = 100000 } = {}) {
   if (!c || c.lat == null) return null;

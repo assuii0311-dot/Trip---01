@@ -4,6 +4,21 @@
  "generated": "2026-12-25",
  "items": [
   {
+   "id": "costa-blanca",
+   "n": {
+    "ko": "코스타 블랑카",
+    "local": "Costa Blanca"
+   },
+   "alt": [],
+   "cities": [
+    "Q221749",
+    "Q436491",
+    "Q487981",
+    "Q671272",
+    "Q851020"
+   ]
+  },
+  {
    "id": "costa-brava",
    "n": {
     "ko": "코스타 브라바",
@@ -36,6 +51,38 @@
     "Q13592",
     "Q7126",
     "Q7165"
+   ]
+  },
+  {
+   "id": "costa-daurada",
+   "n": {
+    "ko": "코스타 도라다",
+    "local": "Costa Daurada"
+   },
+   "alt": [
+    "Costa Dorada"
+   ],
+   "cities": [
+    "Q662789"
+   ]
+  },
+  {
+   "id": "costa-del-sol",
+   "n": {
+    "ko": "코스타 델 솔",
+    "local": "Costa del Sol"
+   },
+   "alt": [],
+   "cities": [
+    "Q1248474",
+    "Q13149",
+    "Q484799",
+    "Q488869",
+    "Q492735",
+    "Q492737",
+    "Q492744",
+    "Q492748",
+    "Q8851"
    ]
   },
   {
