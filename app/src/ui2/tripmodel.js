@@ -2,7 +2,7 @@
 // 달력 띠(주 단위 줄, 두 번 눌러 범위), 기간 글, 여행지 후보(지도의 도시 점), 취향에 맞는 도시와 이유, "모든 여행지" 목록의 검색과 지역 묶음, "더 정하기"의 요약 줄, 맨 아래 단추의 동작.
 // 1판에서 복사(T-078): screens/s1_input.js의 예산·식사 선택지와 기본값, 여행지 목록·검색(util/destinations.js의 함수를 그대로 쓴다), 취향 추천 이유의 글(D-059).
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_trip.test.js
-import { destinationList, filterDestinations, searchOthers, searchByPlace, searchAreas, tasteReasons, isPopular } from "../util/destinations.js";
+import { destinationList, filterDestinations, searchOthers, searchByPlace, searchAreas, searchRegions, tasteReasons, isPopular } from "../util/destinations.js";
 import { destName, isIsland } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { dateParts, periodTitle, localName } from "./model.js";
@@ -298,15 +298,17 @@ export function tasteCityRows({ ranking, views = new Map(), tastes = [], cityByI
  * "모든 여행지" 목록(1판 S1 여행지 목록·검색과 같은 결과): 여행지 목록을 이름·대표 명소로 거르고(filterDestinations, 인기순 그대로),
  * 검색어가 있으면 세 가지를 더 찾는다(D-130): 지역 이름(searchAreas), 유명한 장소 이름(searchByPlace), 목록 밖 지자체 이름(searchOthers).
  * 같은 곳이 두 번 나오지 않게 한다: 장소로 찾은 곳은 목록에 이미 나온 여행지를 빼고, 목록 밖 지자체는 장소로 찾은 곳을 뺀다(지역의 지자체는 따로 묶어 보이므로 겹쳐도 둔다).
- * famous: 유명한 장소 목록(util/destinations.famousPlaces), areas: 지역 이름 표(data/areas.json).
- * 돌려주는 값: {list: [도시 레코드], areas: [{id, name, local, cities}], viaPlace: [{c, place}], others: [도시 레코드]}
+ * famous: 유명한 장소 목록(util/destinations.famousPlaces), areas: 지역 이름 표(data/areas.json), regions: 지방 목록(regions.json.gz).
+ * 지방 이름(D-136): regions를 넘기면 검색어가 자치 지방 이름과 맞을 때 그 지방의 여행지 묶음을 areas의 앞에 둔다(region: true. searchRegions).
+ * 돌려주는 값: {list: [도시 레코드], areas: [{id, name, local, cities[, region]}], viaPlace: [{c, place}], others: [도시 레코드]}
  */
-export function destSearch(cities = [], { q = "", kind = "all", famous = [], areas = null } = {}) {
+export function destSearch(cities = [], { q = "", kind = "all", famous = [], areas = null, regions = null } = {}) {
   const list = filterDestinations(destinationList(cities), { q, kind });
   if (!(q || "").trim()) return { list, areas: [], viaPlace: [], others: [] };
   const viaPlace = searchByPlace(cities, famous, q, { skip: list.map((c) => c.id) });
   const seen = new Set(viaPlace.map((x) => x.c.id));
-  return { list, areas: searchAreas(areas, cities, q), viaPlace, others: searchOthers(cities, q).filter((c) => !seen.has(c.id)) };
+  const byRegion = regions ? searchRegions(cities, regions, q, { kind, ko: REGION_KO }) : [];
+  return { list, areas: [...byRegion, ...searchAreas(areas, cities, q)], viaPlace, others: searchOthers(cities, q).filter((c) => !seen.has(c.id)) };
 }
 
 /**

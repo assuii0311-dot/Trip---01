@@ -287,7 +287,7 @@ function TasteRow({ categories = [], tastes = [], ro, onToggle }) {
  */
 function DestFinder({ t, v, cities, regions }) {
   const [q, setQ] = useState(""), [kind, setKind] = useState("all"), [openId, setOpenId] = useState(null);
-  const r = useMemo(() => destSearch(cities, { q, kind, famous: t.famous, areas: t.areas }), [cities, q, kind, t.famous, t.areas]);
+  const r = useMemo(() => destSearch(cities, { q, kind, famous: t.famous, areas: t.areas, regions }), [cities, q, kind, t.famous, t.areas, regions]);
   const searching = !!q.trim();
   const groups = useMemo(() => (searching ? [] : destGroups(r.list, regions)), [r, regions, searching]);
   const top = new Set(v.topIds);
@@ -315,8 +315,8 @@ function DestFinder({ t, v, cities, regions }) {
       : groups.map((g) => html`<section class="u2-rg" key=${g.id || "etc"} aria-label=${`${g.name} ${g.items.length}곳`}>
         <h3 class="u2-rg-h">${g.name}<small>${g.items.length}곳</small></h3>
         <ul class="u2-dl">${g.items.map((c) => row(c))}</ul></section>`)}
-    ${r.areas.map((a) => html`<section class="u2-find-others u2-find-area" key=${a.id} aria-label=${`${a.name} 지역 ${a.cities.length}곳`}><h3 class="u2-pgt">${a.name}<small>지역 · ${a.cities.length}곳</small></h3>
-      <p class="u2-small-note">${a.name}${a.local && a.local !== a.name ? `(${a.local})` : ""}에 드는 곳으로 자료에 적힌 지자체입니다. 이 지역의 모든 곳이 들어 있지는 않습니다.</p>
+    ${r.areas.map((a) => html`<section class=${`u2-find-others u2-find-area${a.region ? " u2-find-region" : ""}`} key=${a.id} aria-label=${`${a.name} ${a.region ? "" : "지역 "}${a.cities.length}곳`}><h3 class="u2-pgt">${a.name}<small>${a.region ? "" : "지역 · "}${a.cities.length}곳</small></h3>
+      <p class="u2-small-note">${a.name}${a.local && a.local !== a.name ? `(${a.local})` : ""}${a.region ? "에 있는 여행지입니다." : "에 드는 곳으로 자료에 적힌 지자체입니다. 이 지역의 모든 곳이 들어 있지는 않습니다."}</p>
       <ul class="u2-dl">${a.cities.map((c) => row(c, false))}</ul></section>`)}
     ${r.viaPlace.length > 0 && html`<section class="u2-find-others u2-find-place" aria-label="장소 이름으로 찾은 곳"><h3 class="u2-pgt">장소 이름으로 찾은 곳<small>${r.viaPlace.length}곳</small></h3>
       <p class="u2-small-note">검색어가 이름에 든 장소가 있는 곳입니다.</p>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { destinationList, filterDestinations, searchOthers, searchByPlace, searchAreas, famousPlaces, sightCount, FAMOUS_SL, nearestAirport, regionOptions, fmtPop } from "../../app/src/util/destinations.js";
+import { destinationList, filterDestinations, searchOthers, searchByPlace, searchAreas, searchRegions, famousPlaces, sightCount, FAMOUS_SL, nearestAirport, regionOptions, fmtPop } from "../../app/src/util/destinations.js";
 import { memberIds, inDest, makeDestOf, destName, isIsland, applyDestinationKo, applyNorecHl, applyCityNames } from "../../app/src/data/dest.js";
 
 // 고정 입력: 2026-11-14 빌드 결과의 모양을 축약
@@ -211,4 +211,30 @@ test("지자체 이름 표(D-130): 한국어 이름이 없는 지자체에만 �
   assert.equal(out.length, FIND.length); assert.equal(out.find((c) => c.id === "Q16698"), FIND.find((c) => c.id === "Q16698"));
   assert.equal(applyCityNames(FIND, null), FIND); assert.equal(applyCityNames(FIND, { format: "trip01-e5-names", names: {} }), FIND); assert.equal(applyCityNames(FIND, { format: "other", cities: { Q225515: "x" } }), FIND);
   assert.deepEqual(searchOthers(out, "캉가스").map((c) => c.id), ["Q225515"]);
+});
+
+test("searchRegions: 지방 이름으로 그 지방의 여행지를 찾는다(D-136)", () => {
+  // 고정 입력: data/cities.json.gz와 data/regions.json.gz(2026-12-25)에서 필요한 칸만 옮겼다
+  const AND = "Q5783", CLM = "Q5748", CYL = "Q5739", BAL = "Q107356467";
+  const cities = [
+    { id: "Q8717", n: { ko: "세비야" }, dest: { tier: 1, rank: 5 }, region: { community: AND } }, { id: "Q8810", n: { ko: "그라나다" }, dest: { tier: 1, rank: 6 }, region: { community: AND } },
+    { id: "Q8851", n: { ko: "말라가" }, dest: { tier: 1, rank: 9 }, region: { community: AND } }, { id: "Q5836", n: { ko: "톨레도" }, dest: { tier: 2, rank: 21 }, region: { community: CLM } },
+    { id: "Q15681", n: { ko: "세고비아" }, dest: { tier: 2, rank: 39 }, region: { community: CYL } }, { id: "Q15695", n: { ko: "살라망카" }, dest: { tier: 2, rank: 18 }, region: { community: CYL } },
+    { id: "Q8828", kind: "island", n: { ko: "마요르카섬" }, dest: { tier: 1, rank: 3 }, region: { community: BAL } }, { id: "Q8826", n: { ko: "팔마" }, island: "Q8828", region: { community: BAL } },
+    { id: "Qx", n: { local: "Osuna" }, region: { community: AND }, pop: 17000 }]; // 여행지 목록에 없는 지자체는 지방 묶음에 넣지 않는다
+  const regions = [{ id: AND, kind: "community", n: { local: "Andalucía", es: "Andalucía" } }, { id: CLM, kind: "community", n: { local: "Castilla-La Mancha", es: "Castilla-La Mancha" } },
+    { id: CYL, kind: "community", n: { local: "Castilla y León", es: "Castilla y León" } }, { id: BAL, kind: "community", n: { local: "Illes Balears", es: "Islas Baleares" } },
+    { id: "Qprov", kind: "province", n: { local: "Sevilla" } }];
+  const ko = { [AND]: "안달루시아", [CLM]: "카스티야라만차", [CYL]: "카스티야 이 레온", [BAL]: "발레아레스 제도" };
+  const ids = (q, opt = {}) => searchRegions(cities, regions, q, { ko, ...opt }).map((a) => [a.id, a.cities.map((c) => c.id)]);
+  assert.deepEqual(ids("안달루시아"), [[AND, ["Q8717", "Q8810", "Q8851"]]]);                 // 여행지 목록의 곳만, 인기순
+  const a = searchRegions(cities, regions, "안달루", { ko })[0]; assert.equal(a.name, "안달루시아"); assert.equal(a.local, "Andalucía"); assert.equal(a.region, true);
+  assert.deepEqual(ids("andalucia"), ids("안달루시아")); assert.deepEqual(ids("ANDALUCÍA"), ids("안달루시아")); // 현지어 이름, 대소문자·강세 부호를 가리지 않는다
+  assert.deepEqual(ids("카스티야").map((x) => x[0]), [CYL, CLM]);                             // 여러 지방이 맞으면 여행지가 많은 지방부터
+  assert.deepEqual(ids("라만차"), [[CLM, ["Q5836"]]]); assert.deepEqual(ids("카스티야이레온"), [[CYL, ["Q15695", "Q15681"]]]); // 띄어쓰기를 가리지 않는다
+  assert.deepEqual(ids("발레아레스"), [[BAL, ["Q8828"]]]); assert.deepEqual(ids("baleares"), [[BAL, ["Q8828"]]]);            // 스페인어 이름으로도
+  assert.deepEqual(ids("발레아레스", { kind: "city" }), []); assert.deepEqual(ids("발레아레스", { kind: "island" }), [[BAL, ["Q8828"]]]); // 종류로 거른다. 여행지가 없으면 내지 않는다
+  assert.deepEqual(ids("안"), []); assert.deepEqual(ids(""), []); assert.deepEqual(ids("세비야"), []);                       // 한 글자, 빈 검색어, 주 이름은 찾지 않는다
+  assert.deepEqual(searchRegions(cities, null, "안달루시아", { ko }).map((x) => x.id), [AND]);                                // 지방 목록이 없어도 한국어 이름으로 찾는다
+  assert.deepEqual(searchRegions(cities, regions, "andalucia").map((x) => x.name), ["Andalucía"]);                            // 한국어 이름 표가 없으면 현지어 이름을 쓴다
 });

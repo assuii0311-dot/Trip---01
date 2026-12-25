@@ -217,6 +217,13 @@ test("모든 여행지 검색(D-130): 지역 이름, 장소 이름, 목록 밖 �
   assert.deepEqual(ko.viaPlace.map((x) => x.c.id), ["Q16698", "Q16704"]); assert.deepEqual(ko.others, []);
   assert.deepEqual(destSearch(all, { q: "", famous, areas }), { list: destSearch(all).list, areas: [], viaPlace: [], others: [] }); // 검색어가 없으면 목록만
   assert.deepEqual(destSearch(all, { q: "montserrat" }).viaPlace, []); assert.deepEqual(destSearch(all, { q: "montserrat" }).areas, []); // 표를 넘기지 않으면 지금까지와 같다
+  // 지방 이름(D-136): 지방 목록을 넘기면 지방 묶음이 지역 묶음 앞에 온다. 넘기지 않으면 지금까지와 같다
+  const inMadrid = all.map((c) => (c.id === "Q2807" || c.id === "Q5836" ? { ...c, region: { community: c.id === "Q2807" ? "Q5756" : "Q5748" } } : c));
+  const regs = [{ id: "Q5756", kind: "community", n: { local: "Comunidad de Madrid" } }, { id: "Q5748", kind: "community", n: { local: "Castilla-La Mancha" } }];
+  const viaRegion = destSearch(inMadrid, { q: "라만차", famous, areas, regions: regs });
+  assert.deepEqual(viaRegion.areas.map((a) => [a.id, a.name, a.region, a.cities.map((c) => c.id)]), [["Q5748", REGION_KO.Q5748, true, ["Q5836"]]]); assert.deepEqual(viaRegion.list, []);
+  const both = destSearch(inMadrid, { q: "마드리드", regions: regs }); assert.deepEqual(both.list.map((c) => c.id), ["Q2807"]); assert.deepEqual(both.areas.map((a) => a.name), ["마드리드 자치주"]); // 도시 줄 아래에 지방 묶음도
+  assert.deepEqual(destSearch(inMadrid, { q: "라만차", famous, areas }).areas, []); assert.deepEqual(destSearch(inMadrid, { q: "", regions: regs }).areas, []);
   // 목록에 이미 나온 여행지는 장소로 다시 내지 않는다
   const mad = destSearch(all, { q: "madrid", famous: [{ id: "Qp", n: { local: "Madrid Río" }, city: "Q2807", pop: { sl: 20 } }] });
   assert.ok(mad.list.some((c) => c.id === "Q2807")); assert.deepEqual(mad.viaPlace, []);
