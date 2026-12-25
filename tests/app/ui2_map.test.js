@@ -97,6 +97,12 @@ test("경로 모양: 묵는 도시는 마디, 박 수 0인 도시는 앞 마디�
   assert.deepEqual(b.stops.map((s) => s.branch), [false, true, false, true, false]);
   // 첫 도시는 박 수와 상관없이 첫 마디
   assert.deepEqual(routePlan([{ cityId: "A", nights: 0 }, { cityId: "B", nights: 2 }]).segs.map((s) => [s.from, s.to, s.branch]), [["A", "B", false]]);
+  // 당일치기(D-131): 본거지가 적힌 줄은 어디에 있든 본거지에서 갈라지는 가지다. 마지막 도시여도 경로의 끝이 아니다
+  const c = routePlan([{ cityId: "M", nights: 4 }, { cityId: "S", nights: 0, base: "M" }, { cityId: "T", nights: 0, base: "M" }]);
+  assert.deepEqual(c.segs.map((s) => [s.from, s.to, s.branch]), [["M", "S", true], ["M", "T", true]]); assert.deepEqual(c.stops.map((s) => s.branch), [false, true, true]);
+  const d = routePlan([{ cityId: "T", nights: 0, base: "M" }, { cityId: "M", nights: 2 }, { cityId: "V", nights: 2 }, { cityId: "C", nights: 0, base: "V" }]);
+  assert.deepEqual(d.segs.map((s) => [s.from, s.to, s.branch]), [["M", "T", true], ["M", "V", false], ["V", "C", true]]); // 맨 앞의 당일치기도 뒤의 본거지에서 갈라진다
+  assert.deepEqual(routePlan([{ cityId: "A", nights: 1 }, { cityId: "B", nights: 0, base: "X" }]).segs.map((s) => [s.from, s.to, s.branch]), [["A", "B", false]]); // 본거지가 여행에 없으면 전과 같다
   assert.deepEqual(routePlan([]), { stops: [], segs: [] });
   assert.deepEqual(routePlan([{ cityId: "A", nights: 2 }]).segs, []);
 });

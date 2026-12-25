@@ -2,7 +2,7 @@
 // 달력 띠(주 단위 줄, 두 번 눌러 범위), 기간 글, 여행지 후보(지도의 도시 점), 취향에 맞는 도시와 이유, "모든 여행지" 목록의 검색과 지역 묶음, "더 정하기"의 요약 줄, 맨 아래 단추의 동작.
 // 1판에서 복사(T-078): screens/s1_input.js의 예산·식사 선택지와 기본값, 여행지 목록·검색(util/destinations.js의 함수를 그대로 쓴다), 취향 추천 이유의 글(D-059).
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_trip.test.js
-import { destinationList, filterDestinations, searchOthers, tasteReasons, isPopular } from "../util/destinations.js";
+import { destinationList, filterDestinations, searchOthers, searchByPlace, searchAreas, tasteReasons, isPopular } from "../util/destinations.js";
 import { destName, isIsland } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { dateParts, periodTitle, localName } from "./model.js";
@@ -10,6 +10,7 @@ import { cityIntro } from "./placesmodel.js";
 import { LICENSES } from "./placemodel.js";
 import { validateTrip } from "../state/store.js";
 import { PACE_CAPACITY, paceOf } from "../engines/e2.js";
+import { isCarTrip, PARAMS as E3_PARAMS } from "../engines/e3.js";
 
 /** 기간 한도(일). state/store.js validateTrip과 같은 값(1~30일) */
 export const MAX_DAYS = 30;
@@ -36,6 +37,10 @@ export const PACE = [["relaxed", "여유"], ["normal", "보통"], ["packed", "�
 export const PACE_HINT = "강도는 추천하는 곳 수와 여행지별 날 수 제안에 씁니다. 이미 고른 장소는 그대로이고, 일정에는 시간이 되는 만큼 넣습니다.";
 /** 강도 단추의 글 "보통 5곳" */
 export const paceLabel = (k) => `${(PACE.find(([x]) => x === k) || [null, k])[1]} ${PACE_CAPACITY[k]}곳`;
+/** 이동 방식(E3 4절 7항, D-132): 값이 없는 여행은 대중교통·택시다 */
+export const TRANSPORT = [["transit", "대중교통·택시"], ["car", "차(렌터카·자가용)"]];
+export const transportOf = (trip) => (isCarTrip(trip) ? "car" : "transit");
+export const TRANSPORT_HINT = `차를 고르면 도시 사이는 차량을 먼저 보이고, 도시 안의 먼 구간은 택시 대신 차량과 주차 여유 ${E3_PARAMS.parkMin}분(어림값)으로 잡습니다. 렌터카·연료·통행료·주차비는 예상 비용에 넣지 않습니다.`;
 /** "모든 여행지" 목록의 종류 거르기(1판 S1의 전체·도시·섬) */
 export const DEST_KINDS = [["all", "전체"], ["city", "도시"], ["island", "섬"]];
 /**
@@ -162,6 +167,30 @@ export function offerText(base, n) {
 export function offerDoneText(name, n, hasItinerary = false) {
   return `${name} 추천 ${n}곳을 담았습니다.${hasItinerary ? " \"일정 다시 만들기\"를 누르면 일정에 들어갑니다." : ""}`;
 }
+/** 당일치기로 다녀올지 묻는 기준(D-131, 추정): 이미 고른 묵는 여행지에서 편도(이동 + 역·공항을 오가는 여유) 120분 이내 */
+export const DAYTRIP_ASK_MIN = 120;
+/**
+ * 방금 넣은 여행지를 어느 여행지에서 당일치기로 다녀올 만한가(D-131). stays: 이미 고른 묵는 여행지(여행 순서), oneWay(id): 그 여행지에서 새 여행지까지 편도 분
+ * ({mode, min, allow}. 계산할 수 없으면 null). 편도(min + allow)가 limit분 이내인 곳 가운데 가장 가까운 곳(같으면 여행 순서가 앞선 곳). 없으면 null.
+ * 돌려주는 값: {base, mode, min, allow, total}
+ */
+export function dayTripOffer(stays = [], oneWay = () => null, limit = DAYTRIP_ASK_MIN) {
+  let best = null;
+  for (const id of stays) {
+    const l = oneWay(id); if (!l || !Number.isFinite(l.min) || !(l.min > 0)) continue;
+    const allow = Number(l.allow) > 0 ? Number(l.allow) : 0, total = Math.round(l.min) + allow;
+    if (total <= limit && (!best || total < best.total)) best = { base: id, mode: l.mode, min: Math.round(l.min), allow, total };
+  }
+  return best;
+}
+/** 당일치기를 묻는 알림의 글: 방금 띄운 "N번째 여행지로 고름 · 세고비아" 뒤에 붙인다. leg: "기차 25분"(수단과 시간), total: 여유를 넣은 편도 분의 글("1시간 25분") */
+export function dayTripAskText(base, baseName, leg, total) {
+  return `${base}. ${baseName}에서 ${leg}(역·공항을 오가는 여유를 넣어 편도 약 ${total})입니다. ${baseName}에 묵으면서 당일치기로 다녀올까요?`;
+}
+/** 당일치기로 바꾼 뒤의 알림 글 */
+export function dayTripDoneText(name, baseName, hasItinerary = false) {
+  return `${josa(name, ["을", "를"])} ${baseName}에 묵으면서 다녀오는 당일치기로 정했습니다. 숙박 모드에서 박 수를 늘리면 묵는 여행지로 바뀝니다.${hasItinerary ? " \"일정 다시 만들기\"를 누르면 일정에 들어갑니다." : ""}`;
+}
 /** 첫날만 고른 동안 맨 아래 단추를 막는 이유(문서 03 4.3·4.7절, D-105. 막을 때는 이유를 보인다: D-083 2) */
 export const PERIOD_HINT = "달력에서 끝날을 고르면 누를 수 있습니다.";
 export function periodHint({ pending = "" } = {}) {
@@ -241,11 +270,17 @@ export function tasteCityRows({ ranking, views = new Map(), tastes = [], cityByI
 
 /**
  * "모든 여행지" 목록(1판 S1 여행지 목록·검색과 같은 결과): 여행지 목록을 이름·대표 명소로 거르고(filterDestinations, 인기순 그대로),
- * 검색어가 있으면 목록 밖 지자체(searchOthers)도 찾는다. 돌려주는 값: {list: [도시 레코드], others: [도시 레코드]}
+ * 검색어가 있으면 세 가지를 더 찾는다(D-130): 지역 이름(searchAreas), 유명한 장소 이름(searchByPlace), 목록 밖 지자체 이름(searchOthers).
+ * 같은 곳이 두 번 나오지 않게 한다: 장소로 찾은 곳은 목록에 이미 나온 여행지를 빼고, 목록 밖 지자체는 장소로 찾은 곳을 뺀다(지역의 지자체는 따로 묶어 보이므로 겹쳐도 둔다).
+ * famous: 유명한 장소 목록(util/destinations.famousPlaces), areas: 지역 이름 표(data/areas.json).
+ * 돌려주는 값: {list: [도시 레코드], areas: [{id, name, local, cities}], viaPlace: [{c, place}], others: [도시 레코드]}
  */
-export function destSearch(cities = [], { q = "", kind = "all" } = {}) {
+export function destSearch(cities = [], { q = "", kind = "all", famous = [], areas = null } = {}) {
   const list = filterDestinations(destinationList(cities), { q, kind });
-  return { list, others: (q || "").trim() ? searchOthers(cities, q) : [] };
+  if (!(q || "").trim()) return { list, areas: [], viaPlace: [], others: [] };
+  const viaPlace = searchByPlace(cities, famous, q, { skip: list.map((c) => c.id) });
+  const seen = new Set(viaPlace.map((x) => x.c.id));
+  return { list, areas: searchAreas(areas, cities, q), viaPlace, others: searchOthers(cities, q).filter((c) => !seen.has(c.id)) };
 }
 
 /**
@@ -322,7 +357,7 @@ export function moreSummary(trip = {}, airports = []) {
   const ap = [side("입국", trip.airportIn, trip.timeIn), side("출국", trip.airportOut, trip.timeOut)].filter(Boolean);
   const budget = (BUDGET.find(([k]) => k === trip.budget) || [null, trip.budget || "정하지 않음"])[1];
   const meals = mealsOf(trip).map((m) => (MEALS.find(([k]) => k === m) || [null, m])[1]);
-  return [ap.length ? ap.join(" · ") : "공항 정하지 않음", `예산 ${budget}`, `하루 ${trip.dayStart || "?"}~${trip.dayEnd || "?"}`, paceLabel(paceOf(trip)), `식사 ${meals.length ? meals.join("·") : "정하지 않음"}`].join(" · ");
+  return [ap.length ? ap.join(" · ") : "공항 정하지 않음", `예산 ${budget}`, `하루 ${trip.dayStart || "?"}~${trip.dayEnd || "?"}`, paceLabel(paceOf(trip)), isCarTrip(trip) ? "차로 이동" : "", `식사 ${meals.length ? meals.join("·") : "정하지 않음"}`].filter(Boolean).join(" · ");
 }
 
 /**

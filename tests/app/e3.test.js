@@ -51,6 +51,31 @@ test("cityLeg 도보 한계의 경계(D-103): 걷는 길이 2,500m 이하면 도
   assert.deepEqual(pair(cityLeg(A, C, { tidx })), [["taxi", 10], ["transit", 27], ["walk", 39]]);
   assert.deepEqual(pair(cityLeg(A, B, { tidx })), [["walk", 22], ["taxi", 7], ["transit", 9]]);
 });
+test("cityLeg 차로 다니는 여행(D-132): 도보 한계 안은 도보, 넘으면 차량 + 주차 여유. 택시는 선택지에 없다", () => {
+  assert.equal(PARAMS.parkMin, 10);
+  // A–B(걷는 길 1.6km): 도보가 최적안, 차량이 대안
+  const mid = cityLeg(A, B, { car: true }); assert.equal(mid.best.mode, "walk"); assert.deepEqual(mid.alternatives.map((o) => o.mode), ["car"]); assert.ok(!mid.options.some((o) => o.mode === "taxi"));
+  // A–C(걷는 길 2.9km): 차량이 최적안. 시간은 택시의 값에서 대기 2분을 빼고 주차 10분을 더한 값이고 주차 여유를 적는다
+  const far = cityLeg(A, C, { car: true }), taxi = cityLeg(A, C, {}).best;
+  assert.equal(far.best.mode, "car"); assert.equal(far.best.park, 10); assert.equal(far.best.min, taxi.min - PARAMS.taxiWaitMin + PARAMS.parkMin); assert.equal(far.best.m, taxi.m); assert.equal(far.best.confidence, "estimate");
+  assert.deepEqual(far.alternatives.map((o) => o.mode), ["walk"]); assert.ok(!("fare" in far.best));
+  // 아주 가까운 구간: 차량(주차 10분)이 걷는 것보다 빠르지 않으면 대안에도 내지 않는다(선택지에는 있다)
+  const near = cityLeg(A, { id: "n", lat: 40.4140, lon: -3.6950 }, { car: true }); assert.equal(near.best.mode, "walk"); assert.ok(near.options.some((o) => o.mode === "car" && o.min >= near.best.min)); assert.deepEqual(near.alternatives, []);
+  // 대중교통 추정이 더 빨라도(차량 + 주차보다) 차 여행의 최적안은 차량이고 대중교통은 대안이다
+  const tidx = makeTransitIndex({ stops: [[40.4139, -3.6922, "S0"], [40.4155, -3.7075, "S1"], [40.4200, -3.7000, "S2"], [40.4301, -3.7101, "S3"]], routes: [{ id: "L1", name: "1", type: 1, seq: [[0, 2, 1]] }, { id: "L2", name: "27", type: 3, seq: [[2, 3]] }], fares: [] });
+  const withTransit = cityLeg(A, C, { tidx, car: true }); assert.equal(withTransit.best.mode, "car"); assert.deepEqual(withTransit.alternatives.map((o) => o.mode).sort(), ["transit", "walk"]);
+  // 넘기지 않으면 지금까지와 같다
+  assert.deepEqual(cityLeg(A, C, { car: false }), cityLeg(A, C, {}));
+});
+test("intercityLeg 차로 다니는 여행(D-132): 바다를 건너지 않으면 차량이 최적안, 기차는 대안. 바다 구간은 그대로", () => {
+  const inter = { cities: [{ id: "m", lat: 40.4, lon: -3.7 }, { id: "b", lat: 41.4, lon: 2.2 }, { id: "p", kind: "island", lat: 39.6, lon: 2.65 }], car_min: [[0, 333, null], [333, 0, null], [null, null, 0]], car_km: [[0, 620, null], [620, 0, null], [null, null, 0]], train_min: [[null, 150, null], [150, null, null], [null, null, null]], trains_per_day: [[0, 20, 0], [20, 0, 0], [0, 0, 0]] };
+  const mb = intercityLeg(inter.cities[0], inter.cities[1], inter, { car: true });
+  assert.deepEqual(mb.best, { mode: "car", min: 333, km: 620, confidence: "computed" }); assert.equal(mb.alternatives[0].mode, "train"); assert.equal(mb.alternatives[0].min, 150);
+  assert.deepEqual(mb.options, intercityLeg(inter.cities[0], inter.cities[1], inter).options); // 선택지는 같고 최적안만 다르다
+  const mp = intercityLeg(inter.cities[0], inter.cities[2], inter, { car: true }); assert.equal(mp.best.mode, "flight"); assert.deepEqual(mp.options.map((o) => o.mode), ["flight", "ferry"]);
+  // 행렬 밖 도시(차량이 직선 추정)도 차량이 최적안
+  const out = intercityLeg({ id: "x", lat: 40.0, lon: -4.0 }, { id: "y", lat: 37.4, lon: -6.0 }, inter, { car: true }); assert.equal(out.best.mode, "car"); assert.equal(out.best.confidence, "estimate");
+});
 test("intercityLeg: 행렬·기차·섬은 비행기·배 추정", () => {
   const inter = { cities: [{ id: "m", lat: 40.4, lon: -3.7 }, { id: "b", lat: 41.4, lon: 2.2 }, { id: "p", kind: "island", lat: 39.6, lon: 2.65 }], car_min: [[0, 333, null], [333, 0, null], [null, null, 0]], car_km: [[0, 620, null], [620, 0, null], [null, null, 0]], train_min: [[null, 150, null], [150, null, null], [null, null, null]], trains_per_day: [[0, 20, 0], [20, 0, 0], [0, 0, 0]] };
   const mb = intercityLeg(inter.cities[0], inter.cities[1], inter); assert.equal(mb.best.mode, "train"); assert.equal(mb.best.min, 150); assert.ok(mb.options.some((o) => o.mode === "flight"));

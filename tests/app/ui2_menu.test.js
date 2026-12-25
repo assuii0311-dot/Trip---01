@@ -233,6 +233,9 @@ test("일정표: 날 머리와 시간 순서의 줄(출발, 이동, 장소, 빈 
   const withAlt = (mode) => { const d0 = PLAN_T.itinerary.days[0]; return sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [{ ...d0, items: d0.items.map((x) => (x.id === "Q171517" ? { ...x, travel: altsOf(mode) } : x)) }] } }, getPlace: getPlaceT, cityName: cityKo, cityOf }).days[0].rows[6]; };
   assert.deepEqual(withAlt("taxi"), { type: "leg", text: "택시 17분 · 5.3km", tag: "추정", alt: "대중교통 30분 · 도보 51분" });
   assert.deepEqual(withAlt("walk"), { type: "leg", text: "도보 17분 · 5.3km", tag: "추정" });
+  // 차로 다니는 여행의 차량 구간은 주차 여유를 적는다(D-132)
+  const carRow = (() => { const d0 = PLAN_T.itinerary.days[0]; return sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [{ ...d0, items: d0.items.map((x) => (x.id === "Q171517" ? { ...x, travel: { ...altsOf("car"), park: 10 } } : x)) }] } }, getPlace: getPlaceT, cityName: cityKo, cityOf }).days[0].rows[6]; })();
+  assert.deepEqual(carRow, { type: "leg", text: "차량 17분 · 5.3km(주차 10분 포함)", tag: "추정" });
   // 비행기로 가는 이동일: 이동 줄의 끝에 이용 공항을 적는다(D-128)
   const fly = { ...PLAN_T.itinerary.days[1], move: { start: 540, end: 763, mode: "flight", min: 163, allow: 60 },
     intercity: { from: "Q2807", to: "Q5836", leg: { best: { mode: "flight", min: 163, confidence: "estimate", airports: [{ iata: "MAD", name: "마드리드 바라하스 국제공항" }, { iata: "BCN", name: "바르셀로나 엘프라트 공항" }] }, alternatives: [] } } };
@@ -360,4 +363,21 @@ test("일정표 글의 넣지 못한 곳 줄: 이유별로 묶고, 이유는 처
   // 이유가 없는 옛 항목은 이름만, 이름을 모르는 곳은 세지 않는다. 없으면 빈 글
   assert.equal(lostLine([{ id: "a" }, { id: "zz", reason: "시간 부족" }, { id: "b", reason: "" }], nameOf), "일정에 넣지 못한 곳 2곳: 프라도 미술관, 알람브라");
   assert.equal(lostLine([], nameOf), ""); assert.equal(lostLine(undefined, nameOf), ""); assert.equal(lostLine([{ id: "zz", reason: "시간 부족" }], nameOf), "");
+});
+
+test("일정표의 당일치기 날(D-131): 머리에 본거지를 적고, 맨 끝에 돌아오는 이동 줄을 둔다", () => {
+  const d0 = PLAN_T.itinerary.days[0], names = { Q2807: "마드리드", Q5836: "톨레도" }, nameOf = (id) => names[id] || id;
+  const last = d0.items[d0.items.length - 1], end = last.end;
+  const trip = { ...d0, cityId: "Q5836", base: "Q2807", move: { start: 540, end: 604, mode: "car", min: 64, allow: 0 }, intercity: { from: "Q2807", to: "Q5836", leg: { best: { mode: "car", min: 64, confidence: "estimate" }, alternatives: [] } },
+    back: { start: end, end: end + 64, mode: "car", min: 64, allow: 0, latest: 1256, room: 200 }, intercityBack: { from: "Q5836", to: "Q2807", leg: { best: { mode: "car", min: 64, confidence: "estimate" }, alternatives: [] } } };
+  const doc = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [trip] } }, getPlace: getPlaceT, cityName: nameOf, cityOf });
+  const day = doc.days[0], moves = day.rows.filter((r) => r.type === "move");
+  assert.ok(day.head.endsWith("톨레도(마드리드에서 당일치기)"), day.head);
+  assert.deepEqual(moves.map((r) => r.text), ["마드리드 → 톨레도", "톨레도 → 마드리드"]); assert.equal(day.rows[0], moves[0]); assert.equal(day.rows[day.rows.length - 1], moves[1]);
+  assert.equal(moves[1].note, "차량 1시간 4분"); assert.equal(moves[1].tag, "추정");
+  assert.ok(day.long.includes("톨레도에 머물 수 있는 시간이 약 3시간 20분뿐입니다")); // 머물 시간이 4시간에 못 미친다
+  assert.ok(sheetText(doc).split("\n").some((l) => l.includes("톨레도 → 마드리드 · 차량 1시간 4분 (추정)")));
+  // 둔 장소가 없는 당일치기 날에도 오가는 이동 줄을 적는다
+  const empty = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [{ ...trip, items: [], back: { ...trip.back, start: 604, end: 668 } }] } }, getPlace: getPlaceT, cityName: nameOf, cityOf });
+  assert.deepEqual(empty.days[0].rows.map((r) => [r.type, r.text]), [["move", "마드리드 → 톨레도"], ["move", "톨레도 → 마드리드"]]);
 });

@@ -10,6 +10,7 @@ export const PARAMS = {
   // 도시 간 수단 판정(4절 6·7항, D-097. 250km와 80km/h는 전부터 쓰던 값, 나머지는 추정): 본토 구간의 비행기는 직선 250km 초과일 때만, 공항은 연 이용객 10만 명 이상,
   // 공항까지의 도로 시간(직선 × carDetour ÷ 80km/h)이 한쪽 30분(E4 비행기 여유 60분의 절반, D-096)을 넘으면 넘는 만큼 더한다. 기차는 하루 1회 이상이고 비행기 + 60분 안이면 최적안
   flightMinM: 250000, roadKmh: 80, airportMinPax: 100000, airportNearMin: 30, trainPreferMin: 60, trainPreferPerDay: 1,
+  parkMin: 10, // 차로 다니는 여행(4절 7항, D-132)에서 도시 안 차량 구간마다 더하는 주차 여유(분, 추정)
   islandMatrixMinM: 5000, islandMuniMaxM: 15000, // 섬 안 지자체 간 행렬(T-048): 직선 5km 이상 떨어진 구간에만 쓰고, 소속을 모르는 지점은 15km 안의 가장 가까운 지자체로 본다(추정값)
 };
 const MODE_KO = { walk: "도보", transit: "대중교통", taxi: "택시", car: "차량", train: "기차", flight: "비행기", ferry: "배" };
@@ -120,17 +121,27 @@ export function gmapsCityQuery(c) {
 /** 도시 간 이동의 실제 시간표 확인 링크(D-058, D-060). 이름으로 넘겨 구글맵에 도시 이름으로 뜨게 한다 */
 export function gmapsTransitCities(a, b) { return `https://www.google.com/maps/dir/?api=1&origin=${gmapsCityQuery(a)}&destination=${gmapsCityQuery(b)}&travelmode=transit`; }
 
-/** 도시 안 구간의 수단별 선택지와 최적안(E3 4절 7항): 걷는 길이 도보 한계(walkPreferM, D-103) 이하면 도보, 넘으면 가장 빠른 수단. 대안은 나머지 가운데 시간 순 2개 */
-export function cityLeg(a, b, { intra, tidx, taxi, island } = {}) {
+/** 차로 다니는 여행인가(여행 정보의 이동 방식, D-132). 값이 없거나 다른 값이면 대중교통·택시다 */
+export const isCarTrip = (trip) => !!trip && trip.transport === "car";
+
+/**
+ * 도시 안 구간의 수단별 선택지와 최적안(E3 4절 7항): 걷는 길이 도보 한계(walkPreferM, D-103) 이하면 도보, 넘으면 가장 빠른 수단. 대안은 나머지 가운데 시간 순 2개.
+ * car: 차로 다니는 여행(D-132). 택시 대신 차량(직선 추정 + 주차 여유 parkMin, 선택지의 park에 적는다)을 넣고, 도보 한계를 넘으면 차량이 최적안이다.
+ *   도보가 최적안인 구간에서 차량이 도보보다 빠르지 않으면 대안에 넣지 않는다
+ */
+export function cityLeg(a, b, { intra, tidx, taxi, island, car = false } = {}) {
   const w = walkTime(a, b, intra);
   const options = [{ mode: "walk", min: w.min, m: w.m, confidence: w.confidence }];
   const t = transitEstimate(a, b, tidx);
   if (t) options.push({ mode: "transit", min: t.min, legs: t.legs, transfers: t.transfers, confidence: "estimate", link: gmapsTransit(a, b) });
   const c = islandCar(a, b, island) || straightCar(a, b); // 섬 안의 먼 구간은 지자체 간 사전 계산값(T-048)
-  options.push({ mode: "taxi", min: c.min + PARAMS.taxiWaitMin, m: c.m, confidence: "estimate", fare: taxi ? Math.max(taxi.min_eur, taxi.base_eur + c.m / 1000 * taxi.per_km_eur) : null });
+  const own = car ? { mode: "car", min: c.min + PARAMS.parkMin, m: c.m, confidence: "estimate", park: PARAMS.parkMin } : null;
+  if (own) options.push(own);
+  else options.push({ mode: "taxi", min: c.min + PARAMS.taxiWaitMin, m: c.m, confidence: "estimate", fare: taxi ? Math.max(taxi.min_eur, taxi.base_eur + c.m / 1000 * taxi.per_km_eur) : null });
   let best;
-  if (w.m <= PARAMS.walkPreferM) best = options[0]; else best = [...options].sort((x, y) => x.min - y.min)[0];
-  const alternatives = options.filter((o) => o !== best).sort((x, y) => x.min - y.min).slice(0, 2);
+  if (w.m <= PARAMS.walkPreferM) best = options[0]; else if (own) best = own; else best = [...options].sort((x, y) => x.min - y.min)[0];
+  // 차 여행에서 걷는 것보다 빠르지 않은 차량(가까운 구간은 주차 여유가 더 길다)은 대안으로 내지 않는다(D-132)
+  const alternatives = options.filter((o) => o !== best && !(own && o === own && own.min >= best.min)).sort((x, y) => x.min - y.min).slice(0, 2);
   return { best, alternatives, options };
 }
 
@@ -157,8 +168,9 @@ export function nearestPaxAirport(c, airports = []) {
  * 도시 간 구간(사전 계산 행렬 + 기차 + 비행기·배 추정. E3 4절 5~7항).
  * airports: 공항 목록(data.airports). 넘기면 본토 구간의 비행기를 가장 가까운 공항끼리 잇는다(D-097). 넘기지 않으면 두 곳의 좌표를 공항 자리로 본다.
  * 비행기 선택지의 추가 필드: airports [{iata, name}, {iata, name}] (떠나는 쪽, 닿는 쪽), accessExtra(공항이 멀어 더한 분. 0이면 더하지 않음)
+ * car: 차로 다니는 여행(D-132). 바다를 건너지 않는 구간은 차량이 최적안이고 기차·비행기는 대안이다
  */
-export function intercityLeg(fromCity, toCity, inter, { airports = [] } = {}) {
+export function intercityLeg(fromCity, toCity, inter, { airports = [], car: byCar = false } = {}) {
   const ia = inter.cities.findIndex((c) => c.id === fromCity.id), ib = inter.cities.findIndex((c) => c.id === toCity.id);
   const options = [];
   const car = ia >= 0 && ib >= 0 ? inter.car_min[ia][ib] : null;
@@ -190,6 +202,8 @@ export function intercityLeg(fromCity, toCity, inter, { airports = [] } = {}) {
   let best = [...options].sort((x, y) => x.min - y.min)[0];
   const train = options.find((o) => o.mode === "train");
   if (best.mode === "flight" && train && (train.perDay || 0) >= PARAMS.trainPreferPerDay && train.min <= best.min + PARAMS.trainPreferMin) best = train;
+  // 차로 다니는 여행(D-132): 차량 선택지가 있으면(바다를 건너지 않는 구간) 그것이 최적안
+  if (byCar) best = options.find((o) => o.mode === "car") || best;
   // link: 실제 시간표를 확인하는 구글맵 대중교통 경로(E3 4절 5항, D-058). 앱의 값은 계획용 어림값이라 수단과 관계없이 붙인다. 출발·도착은 이름으로 넘긴다(D-060)
   return { best, alternatives: options.filter((o) => o !== best).sort((x, y) => x.min - y.min).slice(0, 2), options, link };
 }

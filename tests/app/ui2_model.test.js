@@ -79,3 +79,19 @@ test("ui2 model: 여행 이름 칸은 예전 저장 데이터·계획 파일과 
   assert.equal(migrate(JSON.parse(JSON.stringify(p))).trip.name, "엄마와 스페인");
   assert.equal(importPlanJson(exportPlanJson(p)).trip.name, "엄마와 스페인");
 });
+
+test("ui2 model: 당일치기 날의 밤은 본거지에서 잔다 — 본거지의 박 수에 넣고, 당일치기 여행지의 줄에는 본거지를 적는다 (D-131)", () => {
+  // 5일: 마드리드, 마드리드, 세고비아(마드리드에서), 톨레도(마드리드에서), 마드리드
+  const days = [{ cityId: "M" }, { cityId: "M" }, { cityId: "S", base: "M" }, { cityId: "T", base: "M" }, { cityId: "M" }];
+  const rows = cityRows(["M", "S", "T"], days, (id) => (id === "M" ? 4 : 0));
+  assert.deepEqual(rows, [
+    { cityId: "M", first: 1, last: 5, count: 3, nights: 4 }, // 자기 날 3 + 당일치기 날 2 = 5일을 자고 마지막 날은 떠난다
+    { cityId: "S", first: 3, last: 3, count: 1, nights: 0, base: "M" }, { cityId: "T", first: 4, last: 4, count: 1, nights: 0, base: "M" },
+  ]);
+  assert.equal(rows.reduce((a, r) => a + r.nights, 0), 4); // 4박 5일
+  // 본거지가 마지막 묵는 곳이 아닐 때: 마드리드 3박(당일치기 날 포함), 세비야 2박
+  const d2 = [{ cityId: "M" }, { cityId: "M" }, { cityId: "S", base: "M" }, { cityId: "V" }, { cityId: "V" }, { cityId: "V" }];
+  assert.deepEqual(cityRows(["M", "S", "V"], d2, (id) => ({ M: 3, S: 0, V: 2 })[id]).map((r) => [r.cityId, r.nights, r.base || null]), [["M", 3, null], ["S", 0, "M"], ["V", 2, null]]);
+  // 날짜를 받지 못한 당일치기 여행지에도 본거지를 적는다(bases)
+  assert.deepEqual(cityRows(["M", "S"], [{ cityId: "M" }, { cityId: "M" }], () => 1, { S: "M" })[1], { cityId: "S", first: null, last: null, count: 0, nights: 0, base: "M" });
+});

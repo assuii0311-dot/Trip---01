@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DAYS, BUDGET, MEALS, addDays, dayDiff, weekStart, localToday, calendarWeeks, weekIndexOf, rowMonthDay, monthCaption, dateLabel, pickDay, nightsDays, periodText, josa,
-  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, PACE, PACE_HINT, paceLabel, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT, noDayHint,
-  periodChangeText, calendarNote, calendarLabel, CAL_NOTE, longPeriodText, periodHint, PERIOD_HINT, offersRecs, offerText, offerDoneText } from "../../app/src/ui2/tripmodel.js";
+  pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, PACE, PACE_HINT, paceLabel, TRANSPORT, TRANSPORT_HINT, transportOf, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT, noDayHint,
+  periodChangeText, calendarNote, calendarLabel, CAL_NOTE, longPeriodText, periodHint, PERIOD_HINT, offersRecs, offerText, offerDoneText, dayTripOffer, dayTripAskText, dayTripDoneText, DAYTRIP_ASK_MIN } from "../../app/src/ui2/tripmodel.js";
 import { pickScene, PICK_FRAME_M } from "../../app/src/ui2/mapmodel.js";
 import { destinationList, filterDestinations, searchOthers, tasteRanking, destViews, tasteReasons } from "../../app/src/util/destinations.js";
 import { emptyTrip, validateTrip } from "../../app/src/state/store.js";
@@ -200,6 +200,27 @@ test("모든 여행지 검색: 1판 S1의 filterDestinations·searchOthers와 �
   assert.deepEqual(destSearch(CITIES, { kind: "island" }).list.map((c) => c.id), ["Q8828", "Q40846"]);
   assert.deepEqual(destSearch(CITIES, { q: "alcal" }).others.map((c) => c.id), ["Q190547"]);
 });
+test("모든 여행지 검색(D-130): 지역 이름, 장소 이름, 목록 밖 지자체를 겹치지 않게 함께 찾는다", () => {
+  // 고정 입력: 문서 10의 사례(몬세라트, 코스타 브라바)를 기준 데이터(2026-12-25)에서 축약
+  const extra = [{ id: "Q16704", n: { local: "Monistrol de Montserrat", ko: "모니스트롤데몬세라트", ko_src: "generated" }, lat: 41.609444, lon: 1.841944, pop: 3250, wv: { en: null }, places: { tier1: 58 } },
+    { id: "Q16698", n: { local: "Marganell" }, lat: 41.640556, lon: 1.790752, pop: 309, wv: { en: null }, places: { tier1: 16 } },
+    { id: "Q15626", n: { local: "Olesa de Montserrat" }, lat: 41.545, lon: 1.894, pop: 24966, wv: { en: null }, places: { tier1: 55 } }];
+  const all = [...CITIES, ...extra];
+  const famous = [{ id: "Q732115", n: { local: "Macizo de Montserrat", ko: "몬세라트" }, city: "Q16698", pop: { sl: 46 } }, { id: "Q771935", n: { local: "Monestir de Montserrat", ko: "몬세라트 수도원" }, city: "Q16704", pop: { sl: 38 } }];
+  const areas = { format: "trip01-areas", version: 1, items: [{ id: "montserrat-area", n: { ko: "몬세라트 지역", local: "Montserrat" }, alt: [], cities: ["Q16704", "Q15626"] }] };
+  const r = destSearch(all, { q: "montserrat", famous, areas });
+  assert.deepEqual(r.list, []);
+  assert.deepEqual(r.viaPlace.map((x) => [x.c.id, x.place.id]), [["Q16698", "Q732115"], ["Q16704", "Q771935"]]);
+  assert.deepEqual(r.others.map((c) => c.id), ["Q15626"]); // 장소로 찾은 모니스트롤은 목록 밖 지자체에서 뺀다
+  assert.deepEqual(r.areas.map((a) => [a.id, a.cities.map((c) => c.id)]), [["montserrat-area", ["Q16704", "Q15626"]]]); // 지역 묶음은 따로 보이므로 겹쳐도 둔다
+  const ko = destSearch(all, { q: "몬세라트", famous, areas });
+  assert.deepEqual(ko.viaPlace.map((x) => x.c.id), ["Q16698", "Q16704"]); assert.deepEqual(ko.others, []);
+  assert.deepEqual(destSearch(all, { q: "", famous, areas }), { list: destSearch(all).list, areas: [], viaPlace: [], others: [] }); // 검색어가 없으면 목록만
+  assert.deepEqual(destSearch(all, { q: "montserrat" }).viaPlace, []); assert.deepEqual(destSearch(all, { q: "montserrat" }).areas, []); // 표를 넘기지 않으면 지금까지와 같다
+  // 목록에 이미 나온 여행지는 장소로 다시 내지 않는다
+  const mad = destSearch(all, { q: "madrid", famous: [{ id: "Qp", n: { local: "Madrid Río" }, city: "Q2807", pop: { sl: 20 } }] });
+  assert.ok(mad.list.some((c) => c.id === "Q2807")); assert.deepEqual(mad.viaPlace, []);
+});
 
 test("모든 여행지의 지역 묶음(T-086, D-087): 여행지가 많은 지방부터, 묶음 안은 받은 순서, 이름은 한글 표 → 현지어 → 그 밖", () => {
   // 고정 입력: data/cities.json.gz의 region.community(Q2807 마드리드·Q5836 톨레도 등)를 옮겼다. Qx는 표에 없는 지방을 흉내 낸 값
@@ -267,6 +288,11 @@ test("여행지 설명 펼침(T-087, D-088): 소개 전문, 대표 명소(장소
 
 test("더 정하기 요약: 공항 없음과 기본 여행 형태, 공항·시각을 정한 뒤", () => {
   assert.equal(moreSummary(emptyTrip(), []), "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 보통 5곳 · 식사 보통");
+  // 이동 방식(D-132): 차를 고른 여행만 요약에 적는다. 값이 없거나 다른 값이면 대중교통·택시
+  assert.equal(moreSummary({ ...emptyTrip(), transport: "car" }, []), "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 보통 5곳 · 차로 이동 · 식사 보통");
+  assert.equal(moreSummary({ ...emptyTrip(), transport: "transit" }, []), moreSummary(emptyTrip(), []));
+  assert.equal(transportOf(emptyTrip()), "transit"); assert.equal(transportOf({ transport: "car" }), "car"); assert.equal(transportOf({ transport: "bus" }), "transit"); assert.equal(transportOf(null), "transit");
+  assert.deepEqual(TRANSPORT.map(([k]) => k), ["transit", "car"]); assert.ok(TRANSPORT_HINT.includes("주차 여유 10분") && TRANSPORT_HINT.includes("렌터카·연료·통행료·주차비"));
   const ap = [{ id: "Q166276", iata: "MAD" }, { id: "Q1142", iata: "BCN" }];
   const t = { ...emptyTrip(), airportIn: "Q166276", timeIn: "10:30", airportOut: "Q1142", budget: "high", meals: ["normal", "drink"], dayStart: "08:30" };
   assert.equal(moreSummary(t, ap), "입국 MAD 10:30 · 출국 BCN · 예산 고가 · 하루 08:30~22:00 · 보통 5곳 · 식사 보통·반주");
@@ -371,4 +397,18 @@ test("식사: 가볍게와 보통은 하나만 남고, 반주와 간식은 켜�
   // 엔진도 둘 다 있으면 가볍게로 읽는다(끼니가 15분 짧다). 그래서 보이는 값과 계산이 같다
   const len = (meals) => mealSlots(meals).map((s) => s.min);
   assert.deepEqual(len(["light", "normal"]), len(["light"])); assert.notDeepEqual(len(["light"]), len(["normal"])); assert.deepEqual(len([]), len(["normal"]));
+});
+
+test("당일치기 묻기(D-131): 이미 고른 묵는 여행지에서 편도(이동 + 여유) 120분 이내인 가장 가까운 곳", () => {
+  assert.equal(DAYTRIP_ASK_MIN, 120);
+  const legs = { mad: { mode: "train", min: 25, allow: 60 }, ava: { mode: "car", min: 60, allow: 0 }, bcn: { mode: "train", min: 170, allow: 60 } };
+  assert.deepEqual(dayTripOffer(["bcn", "mad", "ava"], (id) => legs[id]), { base: "ava", mode: "car", min: 60, allow: 0, total: 60 }); // 여유를 넣은 편도가 가장 짧은 곳
+  assert.deepEqual(dayTripOffer(["bcn", "mad"], (id) => legs[id]), { base: "mad", mode: "train", min: 25, allow: 60, total: 85 });
+  assert.equal(dayTripOffer(["bcn"], (id) => legs[id]), null); // 120분을 넘는다
+  assert.equal(dayTripOffer(["x"], () => ({ mode: "train", min: 61, allow: 60 })), null); assert.equal(dayTripOffer(["x"], () => ({ mode: "train", min: 60, allow: 60 })).total, 120); // 경계
+  assert.equal(dayTripOffer(["x"], () => null), null); assert.equal(dayTripOffer([], () => legs.mad), null);
+  assert.equal(dayTripAskText("2번째 여행지로 고름 · 세고비아", "마드리드", "기차 25분", "1시간 25분"),
+    "2번째 여행지로 고름 · 세고비아. 마드리드에서 기차 25분(역·공항을 오가는 여유를 넣어 편도 약 1시간 25분)입니다. 마드리드에 묵으면서 당일치기로 다녀올까요?");
+  assert.equal(dayTripDoneText("세고비아", "마드리드"), "세고비아를 마드리드에 묵으면서 다녀오는 당일치기로 정했습니다. 숙박 모드에서 박 수를 늘리면 묵는 여행지로 바뀝니다.");
+  assert.ok(dayTripDoneText("톨레도", "마드리드", true).endsWith("\"일정 다시 만들기\"를 누르면 일정에 들어갑니다."));
 });

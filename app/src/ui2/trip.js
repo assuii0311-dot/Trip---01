@@ -13,13 +13,14 @@ import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { Fold, Sparks, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon } from "./icons.js";
 import { pickScene } from "./mapmodel.js";
-import { BUDGET, MEALS, mealsOf, toggleMeal, PACE, PACE_HINT, paceLabel, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
+import { BUDGET, MEALS, mealsOf, toggleMeal, PACE, PACE_HINT, paceLabel, TRANSPORT, TRANSPORT_HINT, transportOf, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
 import { cityIntro } from "./placesmodel.js";
 import { localName, tripLabel, TRIP_NAME_MAX } from "./model.js";
 import { driftState } from "./staymodel.js";
-import { destinationList, tasteRanking, isPopular } from "../util/destinations.js";
+import { destinationList, tasteRanking, isPopular, sightCount } from "../util/destinations.js";
 import { airportLabel, airportSub, searchAirports } from "../util/airports.js";
 import { destName, isIsland } from "../data/dest.js";
+import { placeName } from "../data/places.js";
 import { paceOf } from "../engines/e2.js";
 
 const ROW_H = 44; // 달력 한 줄(주)의 높이(px). CSS .u2-cal-row와 같은 값
@@ -72,7 +73,8 @@ export function useTripView({ t, cities = [], active = false }) {
     const c = t.cityById(id), name = c ? destName(c) : id;
     edited.current = true;
     const n0 = t.withUndo(`${cur.length + 1}번째 여행지로 고름 · ${name}`, () => t.setPlan((p) => ({ ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
-    if (n0) t.offerRecs(id, n0);
+    // 가까운 묵는 여행지가 있으면 당일치기로 다녀올지 먼저 묻고(D-131), 묻지 않았을 때만 추천을 담을지 묻는다(알림은 한 번에 하나다)
+    if (n0) Promise.resolve(t.offerDayTrip ? t.offerDayTrip(id, n0) : false).then((asked) => { if (!asked) t.offerRecs(id, n0); });
   };
   /** 고르기·빼기. 빼기는 controller.removeDest(그 여행지의 고른 장소·날짜 배치·숙박 설정도 빼고, 있으면 확인 시트) */
   const toggleCity = (id) => {
@@ -278,26 +280,35 @@ function TasteRow({ categories = [], tastes = [], ro, onToggle }) {
  * (tripmodel.destSearch: filterDestinations, 목록 밖 지자체 searchOthers). 종류(전체·도시·섬)로 거른다. "더 보기" 없이 모두 보인다.
  * 줄: 이름·원어, 한 줄 소개(한국어 여행지 소개의 첫 문장), 표시(인기 · 취향에 맞는 도시 · 섬), 오른쪽 고르기(+)·뺌(✓). 고른 곳은 고른 순서 번호.
  * 줄의 이름·소개를 누르면 그 자리 아래에 여행지 설명이 펼쳐진다(T-087, D-088. 한 목록에서 한 곳씩)
+ * 검색어가 있으면 세 묶음이 더 나온다(D-130): 지역 이름으로 찾은 곳(코스타 브라바 → 그 지역의 지자체들), 장소 이름으로 찾은 곳(몬세라트 → 그 장소가 있는 곳),
+ * 목록 밖 지자체(볼거리가 있는 모든 지자체). 목록 밖 줄에는 "볼거리 ○곳"을, 장소로 찾은 줄에는 "찾은 장소: ○○"를 적는다
  */
 function DestFinder({ t, v, cities, regions }) {
   const [q, setQ] = useState(""), [kind, setKind] = useState("all"), [openId, setOpenId] = useState(null);
-  const r = useMemo(() => destSearch(cities, { q, kind }), [cities, q, kind]);
+  const r = useMemo(() => destSearch(cities, { q, kind, famous: t.famous, areas: t.areas }), [cities, q, kind, t.famous, t.areas]);
   const searching = !!q.trim();
   const groups = useMemo(() => (searching ? [] : destGroups(r.list, regions)), [r, regions, searching]);
   const top = new Set(v.topIds);
   // row는 여행지 하나만 받아 부른다(T-119): Array.map에 그대로 넘기면 순번이 둘째 인자로 들어가 묶음의 첫 줄만 빼고 모두 "취향에 맞는 도시"가 붙었다
-  const row = (c, isTop = top.has(c.id)) => html`<${DestRow} key=${c.id} t=${t} v=${v} c=${c} top=${isTop} open=${openId === c.id} onOpen=${setOpenId} />`;
+  const row = (c, isTop = top.has(c.id), note = "") => html`<${DestRow} key=${c.id} t=${t} v=${v} c=${c} top=${isTop} note=${note} open=${openId === c.id} onOpen=${setOpenId} />`;
+  const found = r.list.length + r.areas.length + r.viaPlace.length + r.others.length;
   return html`<section class="u2-finder" id="u2-finder" aria-label="모든 여행지">
     <h2 class="u2-pgt">모든 여행지<small>${r.list.length ? `${r.list.length.toLocaleString("ko-KR")}곳 · ${searching ? "인기순" : "지역별"}` : ""}</small></h2>
     <label class="u2-search"><${Icon} name="search" size=${18} />
       <input type="search" class="u2-search-in" placeholder="도시·섬 이름, 대표 명소" aria-label="여행지 검색(도시·섬 이름, 대표 명소)" enterkeyhint="search" value=${q} onInput=${(e) => setQ(e.currentTarget.value)} />
       ${q && html`<button type="button" class="u2-search-x" aria-label="검색어 지우기" onClick=${() => setQ("")}><${Icon} name="close" size=${16} /></button>`}</label>
     <div class="u2-lseg u2-kseg" role="group" aria-label="종류">${DEST_KINDS.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k ? "true" : "false"} onClick=${() => setKind(k)}><span>${label}</span></button>`)}</div>
-    ${!r.list.length && html`<p class="u2-find-n">조건에 맞는 여행지가 없습니다.</p>`}
+    ${!found && html`<p class="u2-find-n">조건에 맞는 여행지가 없습니다.</p>`}
     ${searching ? html`<ul class="u2-dl">${r.list.map((c) => row(c))}</ul>`
       : groups.map((g) => html`<section class="u2-rg" key=${g.id || "etc"} aria-label=${`${g.name} ${g.items.length}곳`}>
         <h3 class="u2-rg-h">${g.name}<small>${g.items.length}곳</small></h3>
         <ul class="u2-dl">${g.items.map((c) => row(c))}</ul></section>`)}
+    ${r.areas.map((a) => html`<section class="u2-find-others u2-find-area" key=${a.id} aria-label=${`${a.name} 지역 ${a.cities.length}곳`}><h3 class="u2-pgt">${a.name}<small>지역 · ${a.cities.length}곳</small></h3>
+      <p class="u2-small-note">${a.name}${a.local && a.local !== a.name ? `(${a.local})` : ""}에 드는 곳으로 자료에 적힌 지자체입니다. 이 지역의 모든 곳이 들어 있지는 않습니다.</p>
+      <ul class="u2-dl">${a.cities.map((c) => row(c, false))}</ul></section>`)}
+    ${r.viaPlace.length > 0 && html`<section class="u2-find-others u2-find-place" aria-label="장소 이름으로 찾은 곳"><h3 class="u2-pgt">장소 이름으로 찾은 곳<small>${r.viaPlace.length}곳</small></h3>
+      <p class="u2-small-note">검색어가 이름에 든 장소가 있는 곳입니다.</p>
+      <ul class="u2-dl">${r.viaPlace.map((x) => row(x.c, false, `찾은 장소: ${placeName(x.place)}`))}</ul></section>`}
     ${r.others.length > 0 && html`<section class="u2-find-others" aria-label="목록 밖 지자체"><h3 class="u2-pgt">목록 밖 지자체<small>${r.others.length}곳</small></h3>
       <p class="u2-small-note">여행지 목록에는 없지만 이름으로 찾은 곳입니다. 섬에 속한 곳은 섬 여행지에 포함되어 있고, 그 밖의 곳은 데이터가 적을 수 있습니다.</p>
       <ul class="u2-dl">${r.others.map((c) => row(c, false))}</ul></section>`}
@@ -305,12 +316,13 @@ function DestFinder({ t, v, cities, regions }) {
 }
 
 /** 여행지 줄 하나(모든 여행지). 이름·소개를 누르면 그 자리 아래에 여행지 설명(T-087). 보일 설명이 없으면 누를 수 없다 */
-function DestRow({ t, v, c, top, open = false, onOpen = null }) {
+function DestRow({ t, v, c, top, note = "", open = false, onOpen = null }) {
   const ref = useRef(null);
   const order = (t.plan.trip.cities || []).indexOf(c.id) + 1, on = order > 0;
   const name = destName(c), loc = localName(c), line = cityIntro(c);
   const inIsland = !c.dest && c.island ? t.cityById(c.island) : null;
-  const tags = [isPopular(c) ? "인기" : "", top ? "취향에 맞는 도시" : "", isIsland(c) ? "섬" : "", !c.dest ? (inIsland ? `${destName(inIsland)}에 포함` : "목록 밖") : ""].filter(Boolean);
+  // 목록 밖 지자체에는 볼거리(1등급 장소) 수를 적는다(D-130): 작은 지자체는 고르기 전에 볼 것이 얼마나 있는지 알 수 있어야 한다
+  const tags = [note, isPopular(c) ? "인기" : "", top ? "취향에 맞는 도시" : "", isIsland(c) ? "섬" : "", !c.dest ? (inIsland ? `${destName(inIsland)}에 포함` : "목록 밖") : "", !c.dest && !inIsland && sightCount(c) > 0 ? `볼거리 ${sightCount(c).toLocaleString("ko-KR")}곳` : ""].filter(Boolean);
   const press = () => { const was = on; v.toggleCity(c.id); popAdd(ref.current, !was); };
   return html`<${DestLine} c=${c} t=${t} on=${on} order=${order} name=${name} open=${open} onOpen=${onOpen}
     text=${html`<span class="u2-dr-nm"><b>${name}</b>${loc && html`<span class="u2-loc">${loc}</span>`}</span>
@@ -402,6 +414,8 @@ function MoreForm({ t, v, airports, cities }) {
     <p class="u2-hint">일정은 마감 시각 전에 끝나게 짭니다. 예약 시각을 정한 곳은 마감 전에 시작하면 넣습니다.</p>
     <div class="u2-fr3" data-row="pace"><span class="u2-lb">강도<small>하루 곳 수</small></span><div class="u2-opts" role="group" aria-label="여행 강도: 하루에 넣는 곳 수">${PACE.map(([k]) => opt(paceOf(trip) === k, paceLabel(k), () => upd({ pace: k }), k))}</div></div>
     <p class="u2-hint">${PACE_HINT}</p>
+    <div class="u2-fr3" data-row="transport"><span class="u2-lb">이동<small>방식</small></span><div class="u2-opts" role="group" aria-label="이동 방식: 대중교통과 택시, 또는 차">${TRANSPORT.map(([k, label]) => opt(transportOf(trip) === k, label, () => upd({ transport: k }), k))}</div></div>
+    <p class="u2-hint">${TRANSPORT_HINT}</p>
     <div class="u2-fr3"><span class="u2-lb">식사<small>양 하나만</small></span><div class="u2-opts" role="group" aria-label="식사 형태. 가볍게와 보통은 하나만 고르고, 반주와 간식은 함께 고를 수 있음">${MEALS.map(([k, label]) => opt(meals.includes(k), label, () => upd({ meals: toggleMeal(trip.meals || [], k) }), k))}</div></div>
   </div>`;
 }

@@ -121,7 +121,7 @@ test("recommendForDestination: 2등급 카페·시장은 그 취향을 골랐을
 });
 
 // --- 전체 일정 대안과 기본 일수(E2 4절 5·6항, D-051). 고정 입력은 2026-11-16 시험 계산(마드리드·세비야·그라나다·바르셀로나)의 모양을 축약한 것.
-import { knownCount, shareOut, splitDays, defaultDays, daysToNights, shortestOrder, stopovers, tripAlternatives, KNOWN_TH, LONG_LEG_MIN } from "../../app/src/engines/e2.js";
+import { knownCount, shareOut, splitDays, defaultDays, daysToNights, shortestOrder, stopovers, tripAlternatives, KNOWN_TH, LONG_LEG_MIN, isZeroNights, dayTripBases, allotDays, stayDays } from "../../app/src/engines/e2.js";
 test("knownCount: 인기 점수 0.5 이상인 곳, 취향을 주면 그 범주만", () => {
   assert.equal(KNOWN_TH, 0.5);
   assert.equal(knownCount(P), 5); // 카페(0)와 에르미타(조회수 조금)는 빠진다
@@ -421,4 +421,70 @@ test("recommend: 범주가 숙박뿐인 곳은 숙박 취향을 골랐을 때만
   // 호텔을 빼도 다른 장소의 점수는 달라지지 않는다(인기 점수의 기준은 빼기 전의 후보)
   const sc = (r) => Object.fromEntries(r.map((x) => [x.p.id, x.score])); const a = sc(none), b = sc(stay); for (const id of Object.keys(a)) assert.equal(a[id], b[id], id);
   assert.deepEqual(recommend(all, { days: 2 }), none); // 결정적
+});
+
+// ── 근교 당일치기(4절 6항, D-131) ──
+test("dayTripBases: 박 수를 0으로 정한 여행지는 앞의 가장 가까운 묵는 여행지에 딸린다", () => {
+  assert.equal(isZeroNights(0), true); assert.equal(isZeroNights("0"), true);
+  for (const v of [null, undefined, "", 1, "2"]) assert.equal(isZeroNights(v), false, String(v));
+  const L = (o) => Object.fromEntries(Object.entries(o).map(([id, n]) => [id, { nights: n }]));
+  // 마드리드 4박, 세고비아·톨레도 당일 → 둘 다 마드리드에서 다녀온다
+  assert.deepEqual(dayTripBases(["mad", "seg", "tol"], L({ mad: 4, seg: 0, tol: 0 })), { seg: "mad", tol: "mad" });
+  // 본거지는 여행 순서에서 앞의 묵는 여행지다. 박 수를 정하지 않은 곳은 묵는 여행지다
+  assert.deepEqual(dayTripBases(["mad", "seg", "sev", "cad"], L({ seg: 0, cad: 0 })), { seg: "mad", cad: "sev" });
+  // 맨 앞이 당일이면 뒤의 첫 묵는 여행지에 딸린다
+  assert.deepEqual(dayTripBases(["tol", "mad", "seg"], L({ tol: 0, seg: 0 })), { tol: "mad", seg: "mad" });
+  // 묵는 여행지가 하나도 없으면 당일치기가 없다(전처럼 여행지마다 하루). 숙박 정보가 없어도 같다
+  assert.deepEqual(dayTripBases(["a", "b"], L({ a: 0, b: 0 })), {}); assert.deepEqual(dayTripBases(["a", "b"], {}), {}); assert.deepEqual(dayTripBases([], {}), {});
+});
+test("allotDays: 묵는 여행지에 박 수대로 날을 주고, 당일치기는 본거지의 날 가운데 첫날과 여행 마지막 날을 뺀 뒤쪽 날에 둔다", () => {
+  const ids = (a) => a.map((d) => (d.base ? `${d.cityId}<${d.base}` : d.cityId));
+  // 사례: 5일, 마드리드 4박 + 세고비아·톨레도 당일 → 마드리드, 마드리드, 세고비아, 톨레도, 마드리드
+  assert.deepEqual(ids(allotDays(["mad", "seg", "tol"], 5, () => 4, { seg: "mad", tol: "mad" })), ["mad", "mad", "seg<mad", "tol<mad", "mad"]);
+  // 본거지가 마지막 묵는 여행지가 아니면 그 구간의 끝 날에 둔다(다음 날 아침 본거지에서 떠난다)
+  const n1 = { mad: 3, sev: 2 };
+  assert.deepEqual(ids(allotDays(["mad", "seg", "sev"], 6, (id) => n1[id], { seg: "mad" })), ["mad", "mad", "seg<mad", "sev", "sev", "sev"]);
+  // 본거지의 날이 모자라면 넘치는 당일치기는 날짜를 받지 못한다(앞의 것부터 둔다)
+  assert.deepEqual(ids(allotDays(["mad", "seg", "tol"], 3, () => 2, { seg: "mad", tol: "mad" })), ["mad", "seg<mad", "mad"]);
+  assert.deepEqual(ids(allotDays(["mad", "seg"], 2, () => 1, { seg: "mad" })), ["mad", "mad"]); // 첫날과 마지막 날뿐이면 자리가 없다
+  // 당일치기가 없으면 전의 날짜 배분과 같다(박 수만큼, 남는 날은 마지막 여행지)
+  const n2 = { a: 2, b: 1, c: 3 };
+  assert.deepEqual(ids(allotDays(["a", "b", "c"], 7, (id) => n2[id])), ["a", "a", "b", "c", "c", "c", "c"]);
+  assert.deepEqual(ids(allotDays(["a", "b"], 3, () => 0)), ["a", "b", "b"]); // 묵는 여행지가 없는 여행(전과 같음): 0박에도 하루
+  assert.deepEqual(allotDays([], 3), []); assert.deepEqual(allotDays(["a"], 0), []);
+});
+test("defaultDays: 최소 일수(min)는 본거지에 당일치기 날을 보장한다", () => {
+  const known = { mad: 119, sev: 42 };
+  assert.deepEqual(defaultDays({ order: ["mad", "sev"], totalDays: 5, known }).days, { mad: 3, sev: 2 });
+  // 세비야에서 당일치기 둘(자기 날 1 + 당일치기 2 + 마지막 묵는 곳 1)
+  assert.deepEqual(defaultDays({ order: ["mad", "sev"], totalDays: 5, known, min: { sev: 4 } }).days, { mad: 1, sev: 4 });
+  assert.deepEqual(defaultDays({ order: ["mad", "sev"], totalDays: 5, known, min: {} }), defaultDays({ order: ["mad", "sev"], totalDays: 5, known }));
+  assert.deepEqual(defaultDays({ order: ["mad", "sev"], totalDays: 5, known, min: { sev: 9 } }).days, { mad: 1, sev: 4 }); // 기간보다 큰 최소 일수: 다른 여행지에 1일씩 남기고 채운다
+});
+test("stayDays: 당일치기 하루는 기간에서 먼저 떼어 본거지에 주고, 남은 날을 묵는 여행지에 나눈다", () => {
+  const order = ["sev", "cor", "gra", "mal"], known = { sev: 42, cor: 20, gra: 21, mal: 30, marb: 5 };
+  // 당일치기가 없으면 defaultDays와 같다
+  assert.deepEqual(stayDays({ order, totalDays: 8, known }), defaultDays({ order, totalDays: 8, known }));
+  assert.deepEqual(stayDays({ order, totalDays: 8, known, tripCount: { mal: 0 } }), defaultDays({ order, totalDays: 8, known }));
+  // 말라가에서 당일치기 하나: 7일을 네 곳에 나눈 값에 말라가만 하루를 더한다(다른 여행지의 몫은 7일 여행 때와 같다)
+  const d7 = defaultDays({ order, totalDays: 7, known, min: { mal: 2 } }).days, d8 = stayDays({ order, totalDays: 8, known, tripCount: { mal: 1 } }).days;
+  assert.deepEqual(d8, { ...d7, mal: d7.mal + 1 }); assert.equal(Object.values(d8).reduce((a, b) => a + b, 0), 8); assert.ok(d7.mal >= 2); // 마지막 묵는 곳은 자기 날 2일 이상
+  // 한 곳에 묵으면서 둘을 다녀오는 5일: 5일 모두 그곳의 날이다
+  assert.deepEqual(stayDays({ order: ["mad"], totalDays: 5, known: { mad: 119 }, tripCount: { mad: 2 } }).days, { mad: 5 });
+  // 일수를 정한 본거지는 정한 일수 안에서 다녀온다(날을 더 받지 않는다)
+  assert.deepEqual(stayDays({ order: ["mad", "sev"], totalDays: 6, known: { mad: 119, sev: 42 }, fixed: { mad: 4 }, tripCount: { mad: 2 } }).days, { mad: 4, sev: 2 });
+  // 본거지가 마지막이 아니면 자기 날은 1일이어도 된다
+  assert.deepEqual(stayDays({ order: ["a", "b"], totalDays: 3, known: { a: 1, b: 1 }, tripCount: { a: 1 } }).days, { a: 2, b: 1 });
+});
+test("tripAlternatives: 당일치기 여행지는 순서를 바꿀 때 본거지를 따라가고 일수·박 수는 0이다", () => {
+  const leg = (a, b) => ({ mode: "train", min: legMin(a, b) ?? 30, estimate: false });
+  const order = ["mad", "tol", "bcn", "gra", "sev"], known = { mad: 119, sev: 42, gra: 21, bcn: 99, tol: 30 };
+  const alts = tripAlternatives({ order, totalDays: 10, known, leg, dayTrips: { tol: "mad" } });
+  const [base, move] = alts;
+  assert.deepEqual(base.order, order); assert.equal(base.days.tol, 0); assert.equal(base.nights.tol, 0); assert.deepEqual(base.dayTrips, { tol: "mad" });
+  assert.equal(Object.values(base.days).reduce((a, b) => a + b, 0), 10); // 당일치기 날은 본거지의 일수에 들어 있다
+  assert.deepEqual(move.order, ["mad", "tol", "bcn", "sev", "gra"]); // 묵는 여행지의 가장 짧은 순서 + 본거지 바로 뒤의 당일치기
+  assert.equal(move.travelMin, 669); assert.deepEqual(move.legs.map((l) => [l.from, l.to]), [["mad", "bcn"], ["bcn", "sev"], ["sev", "gra"]]); // 당일치기 왕복은 이동 합에 넣지 않는다
+  // 묵는 여행지가 하나뿐이면 대안이 없다
+  assert.deepEqual(tripAlternatives({ order: ["mad", "tol"], totalDays: 4, known, leg, dayTrips: { tol: "mad" } }), []);
 });

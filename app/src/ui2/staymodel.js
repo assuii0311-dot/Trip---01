@@ -128,10 +128,11 @@ export function zoneHint(chosen, hasItinerary = false) {
 }
 
 /**
- * 도시 줄 둘째 줄의 숙박 구역 글. nights가 0이면 숙박 없음.
+ * 도시 줄 둘째 줄의 숙박 구역 글. nights가 0이면 숙박 없음. baseName(본거지 이름)을 주면 당일치기 여행지의 글이다(D-131). hasDay가 거짓이면 본거지의 날이 모자라 날짜를 받지 못한 것이다(warn).
  * 돌려주는 값: {label, name}(name은 원어 구역 이름, 없으면 null). pin이 참이면 앞에 위치 아이콘을 둔다
  */
-export function zoneLine(nights, sz) {
+export function zoneLine(nights, sz, baseName = "", hasDay = true) {
+  if (baseName) return { label: hasDay ? `${baseName}에서 당일치기` : `다녀올 날이 없음 · ${baseName}의 박 수를 늘리세요`, name: null, pin: false, warn: !hasDay }; // 당일치기 여행지(D-131)
   if (!(Number(nights) > 0)) return { label: "숙박 없음", name: null, pin: false };
   if (sz && sz.zone) return { label: sz.chosen ? "고른 구역" : "추천 구역", name: sz.zone.name || null, pin: true, map: !sz.zone.name };
   if (sz && sz.why === "far") return { label: "가까운 추천 구역 없음", name: null, pin: false };
@@ -172,11 +173,12 @@ export function itineraryZoneDrift(itinerary, days = []) {
 }
 
 /** 점을 찍은 까닭의 주어(DriftLine 문구): "고른 장소가", "고른 장소와 숙박 구역이", "고른 장소, 날짜별 여행지(박 수·순서)와 숙박 구역이" */
-export function driftSubject({ picks = false, days = false, zone = false } = {}) {
-  const items = [picks && "고른 장소", days && "날짜별 여행지(박 수·순서)", zone && "숙박 구역"].filter(Boolean);
+export function driftSubject({ picks = false, days = false, zone = false, move = false } = {}) {
+  const items = [picks && "고른 장소", days && "날짜별 여행지(박 수·순서)", zone && "숙박 구역", move && "이동 방식"].filter(Boolean);
   if (!items.length) return "";
-  const last = items[items.length - 1], mark = last === "숙박 구역" ? "이" : "가";
-  return items.length === 1 ? last + mark : `${items.slice(0, -1).join(", ")}와 ${last}${mark}`;
+  const last = items[items.length - 1], mark = last === "숙박 구역" || last === "이동 방식" ? "이" : "가";
+  const prev = items[items.length - 2]; // 끝에서 둘째 낱말의 받침에 맞춘다("숙박 구역과 이동 방식이")
+  return items.length === 1 ? last + mark : `${items.slice(0, -1).join(", ")}${prev === "숙박 구역" ? "과" : "와"} ${last}${mark}`;
 }
 /**
  * 일정을 만든 뒤 바뀐 것(문서 03 4.1: 일정 모드 칸과 "일정 다시 만들기"의 점). src: controller의 값 {drift: {missing, removed}, dayDrift, zoneDrift}.
@@ -184,8 +186,8 @@ export function driftSubject({ picks = false, days = false, zone = false } = {})
  */
 export function driftState(src = {}) {
   const d = (src && src.drift) || {};
-  const picks = (d.missing || []).length + (d.removed || []).length > 0, days = !!(src && src.dayDrift), zone = !!(src && src.zoneDrift);
-  return { picks, days, zone, any: picks || days || zone, subject: driftSubject({ picks, days, zone }) };
+  const picks = (d.missing || []).length + (d.removed || []).length > 0, days = !!(src && src.dayDrift), zone = !!(src && src.zoneDrift), move = !!(src && src.moveDrift);
+  return { picks, days, zone, move, any: picks || days || zone || move, subject: driftSubject({ picks, days, zone, move }) };
 }
 
 /**
@@ -196,11 +198,15 @@ export const altApply = (a, current = "balance") => (!a || a.key === "base" ? "n
 
 /**
  * 박 수를 바꾼 뒤의 알림 글(T-119): 박 수를 정하지 않은 다른 여행지가 기간에 맞춰 함께 달라졌으면 어디가 얼마나 바뀌었는지 적는다. 달라진 곳이 없으면 빈 글.
- * cityId: 박 수를 바꾼 여행지, before·after: {여행지 ID: 박 수}, nameOf(id): 여행지 이름
+ * cityId: 박 수를 바꾼 여행지, before·after: {여행지 ID: 박 수}, nameOf(id): 여행지 이름, baseName: 바꾼 여행지가 당일치기가 됐을 때 그 본거지의 이름(D-131. 아니면 "")
  */
-export function nightsChangeText(cityId, before = {}, after = {}, nameOf = (id) => id) {
+export function nightsChangeText(cityId, before = {}, after = {}, nameOf = (id) => id, baseName = "") {
   const others = Object.keys(after).filter((id) => id !== cityId && id in before && num(before[id]) !== num(after[id]));
-  if (!others.length || num(before[cityId]) === num(after[cityId])) return "";
+  if (num(before[cityId]) === num(after[cityId])) return "";
+  // 당일치기로 바꿨을 때(D-131): 어디에 묵으면서 다녀오는지 알린다
+  const trip = baseName && num(after[cityId]) === 0 ? `${nameOf(cityId)}${num(before[cityId]) > 0 ? ` ${nightsText(num(before[cityId]))} → 당일치기` : " 당일치기"}. ${baseName}에 묵으면서 하루 다녀옵니다.` : "";
+  if (trip) return others.length ? `${trip} 박 수를 정하지 않은 ${others.map((id) => `${nameOf(id)}(${nightsText(num(before[id]))} → ${nightsText(num(after[id]))})`).join(", ")}도 기간에 맞춰 바뀌었습니다.` : trip;
+  if (!others.length) return "";
   return `${nameOf(cityId)} ${nightsText(num(before[cityId]))} → ${nightsText(num(after[cityId]))}. 박 수를 정하지 않은 ${others.map((id) => `${nameOf(id)}(${nightsText(num(before[id]))} → ${nightsText(num(after[id]))})`).join(", ")}도 기간에 맞춰 바뀌었습니다.`;
 }
 
@@ -212,7 +218,7 @@ export function altView(a, nameOf = (id) => id, current = "balance") {
   const nights = a.nights || {};
   return {
     key: a.key, title: a.title, basis: a.basis, base: a.key === "base", same: !!a.same, apply: altApply(a, current),
-    stops: (a.order || []).map((id) => ({ id, name: nameOf(id), nights: num(nights[id]), text: nightsText(num(nights[id])), days: num((a.days || {})[id]) })),
+    stops: (a.order || []).map((id) => ({ id, name: nameOf(id), nights: num(nights[id]), text: (a.dayTrips || {})[id] ? "당일치기" : nightsText(num(nights[id])), days: num((a.days || {})[id]) })), // 당일치기 여행지(D-131)
     legs: (a.legs || []).map((l) => ({ from: l.from, to: l.to, fromName: nameOf(l.from), toName: nameOf(l.to), mode: l.mode || null, label: l.mode ? modeKo(l.mode) : "이동", time: dur(l.min), tag: l.estimate ? "추정" : "계산" })),
     total: dur(a.travelMin), estimates: Number(a.estimateLegs) || 0, balance: BALANCE_KO[a.balance] || a.balance || "",
     long: (a.longLegs || []).map((l) => ({ from: l.from, to: l.to, fromName: nameOf(l.from), toName: nameOf(l.to), time: dur(l.min), stops: (l.stopovers || []).map((id) => ({ id, name: nameOf(id) })) })),
@@ -226,9 +232,10 @@ export function altView(a, nameOf = (id) => id, current = "balance") {
  */
 export function altRows(a) {
   let n = 1;
+  const trips = a.dayTrips || {}; // 당일치기 여행지 → 본거지(D-131). 그 줄은 지도에서 본거지의 가지가 된다(날 번호는 본거지의 날에 들어 있어 따로 적지 않는다)
   return (a.order || []).map((id) => {
     const c = num((a.days || {})[id]);
-    const r = { cityId: id, first: c ? n : null, last: c ? n + c - 1 : null, count: c, nights: num((a.nights || {})[id]) };
+    const r = { cityId: id, first: c ? n : null, last: c ? n + c - 1 : null, count: c, nights: num((a.nights || {})[id]), ...(trips[id] ? { base: trips[id] } : {}) };
     n += c;
     return r;
   });

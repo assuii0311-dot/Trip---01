@@ -169,10 +169,30 @@ export function moveOf(day) {
   const m = day && day.move;
   return m && Number.isFinite(m.start) && Number.isFinite(m.end) && m.end > m.start ? m : null;
 }
+/** 당일치기 날의 돌아오는 이동 블록(E4 generate가 당일치기 날에 적는 day.back = {start, end(분), mode, min, allow, latest, room}, D-131). 없거나 읽지 못하면 null */
+export function backOf(day) {
+  const m = day && day.back;
+  return m && Number.isFinite(m.start) && Number.isFinite(m.end) && m.end > m.start ? m : null;
+}
+/** 당일치기 여행지에 머물 수 있는 시간이 이보다 짧으면 알린다(E4 DAYTRIP_MIN_STAY와 같은 값, D-131. 추정) */
+export const DAYTRIP_SHORT_MIN = 240;
+/**
+ * 당일치기 날의 머리 글(D-131). day: 일정 하루({base: 본거지, cityId, back: {room}}), cityName(id) → 여행지 이름.
+ * 돌려주는 값: 당일치기 날이 아니면 null. 맞으면 {base, line: "마드리드에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 마드리드에 돌아옵니다.",
+ *   short: 머물 수 있는 시간이 DAYTRIP_SHORT_MIN분에 못 미칠 때의 알림(없으면 "")}
+ */
+export function dayTripView(day, cityName = (id) => id) {
+  if (!day || !day.base) return null;
+  const base = cityName(day.base), here = cityName(day.cityId), bk = backOf(day), room = bk && Number.isFinite(bk.room) ? bk.room : null;
+  const short = room != null && room < DAYTRIP_SHORT_MIN
+    ? (room > 0 ? `${here}에 머물 수 있는 시간이 약 ${fmtMinutes(room)}뿐입니다(오가는 이동을 뺀 시간, 어림값). 당일치기로는 빠듯하니 하루 묵거나 더 가까운 곳에서 다녀오는 쪽을 살펴보세요.`
+      : `오가는 이동만으로 하루가 차서 ${here}에 머물 시간이 없습니다(어림값). 당일치기 대신 하루 묵는 쪽을 살펴보세요.`) : "";
+  return { base: day.base, line: `${base}에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 ${base}에 돌아옵니다.`, short };
+}
 /**
  * 하루 머리의 요약(문서 03: 시각 범위·장소 수·도보 합계). 시각은 일정 생성 요약(summary)의 시작(출발)과 끝,
  * 도보는 걷는 이동만 더한다(미터와 분). travelMin은 모든 이동 시간의 합, warn은 이동이 하루의 40%를 넘는가(E4).
- * 이동일(day.move, E4 4절 3항·D-096)의 시작은 이동 블록의 출발 시각이다. travelMin과 warn은 도시 안 이동만 본다
+ * 이동일(day.move, E4 4절 3항·D-096)의 시작은 이동 블록의 출발 시각이다. 당일치기 날(day.back, D-131)의 끝은 본거지에 돌아온 시각이다. travelMin과 warn은 도시 안 이동만 본다
  */
 export function dayStats(day) {
   const items = (day && day.items) || [], s = (day && day.summary) || {};
@@ -181,7 +201,8 @@ export function dayStats(day) {
   const first = items[0], last = items[items.length - 1];
   const start0 = Number.isFinite(s.start) ? s.start : first ? first.start - ((first.travel && first.travel.min) || 0) : null;
   const mv = moveOf(day), start = mv ? (start0 == null ? mv.start : Math.min(mv.start, start0)) : start0;
-  const end = Number.isFinite(s.end) ? s.end : last ? last.end : null;
+  const end0 = Number.isFinite(s.end) ? s.end : last ? last.end : null;
+  const bk = backOf(day), end = bk ? (end0 == null ? bk.end : Math.max(bk.end, end0)) : end0; // 당일치기 날의 끝은 본거지에 돌아온 시각(D-131)
   return {
     start, end, places: places.length,
     walkM: walks.reduce((a, t) => a + (t.m || 0), 0), walkMin: walks.reduce((a, t) => a + t.min, 0),
@@ -223,7 +244,7 @@ export function dayEndMin(bd, trip = {}) {
  * v: legView의 결과({route, alts}), originName: 그날 첫 이동의 출발지 이름(아니면 ""). 반환: 줄 글의 배열(0~2개)
  */
 export function legSubLines(v, originName = "") {
-  const rest = [v && v.route, v && v.alts ? `대안 ${v.alts}` : ""].filter(Boolean).join(" · ");
+  const rest = [v && v.route, v && v.park, v && v.alts ? `대안 ${v.alts}` : ""].filter(Boolean).join(" · ");
   return [originName ? `${originName}에서 출발` : "", rest].filter(Boolean);
 }
 /** 이동 구간의 글이 들어갈 최소 높이(px): 한 줄 28, 둘째 줄이 있거나 첫 이동이면 46, 셋째 줄까지면 64. 구글맵 링크가 있으면 50 이상 */
@@ -287,6 +308,9 @@ export function daySegments(day, { end = null } = {}) {
     out.push({ type: "place", t0: s, t1: Math.max(s, it.end), id: it.id, no, item: it });
     t = Math.max(t, it.end);
   }
+  const bk = backOf(day);
+  // 당일치기 날: 본거지로 돌아오는 이동(D-131). 돌아온 뒤의 시간은 그 여행지에서 쓸 수 없으므로 빈 시간으로 적지 않는다
+  if (bk) { out.push({ type: "back", t0: Math.max(t, bk.start), t1: Math.max(t, bk.end), move: bk }); return out; }
   if (Number.isFinite(end) && end - t >= 1) out.push({ type: "free", t0: t, t1: end });
   return out;
 }
@@ -343,7 +367,7 @@ export function legView(tr) {
   const main = `${modeKo(tr.mode)} ${dur(tr.min)}${tr.m ? ` · ${dist(tr.m)}` : ""}`;
   const route = Array.isArray(tr.legs) && tr.legs.length ? tr.legs.map((l) => l.route).filter(Boolean).join(" → ") : "";
   const alts = (tr.alternatives || []).map((a) => `${modeKo(a.mode)} ${dur(a.min)}`).join(" · ");
-  return { mode: tr.mode, main, tag: confTag(tr), route, alts, link: tr.link || null };
+  return { mode: tr.mode, main, tag: confTag(tr), route, alts, link: tr.link || null, park: tr.mode === "car" && tr.park > 0 ? `주차 ${tr.park}분 포함` : "" }; // park: 차로 다니는 여행의 차량 구간(E3 4절 7항, D-132)
 }
 
 // ── 도시 사이 이동 카드 ──
@@ -393,21 +417,24 @@ export const GAP_NOTE = {
 export const MOVE_ALLOW_KO = { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유" };
 /** 이동일 안내(이동 카드): 출발 시각과 그날 일정의 시작 */
 export const MOVE_NOTE = "하루 시작 시각에 떠나는 것으로 보고, 이 날 일정은 도착한 뒤에 시작합니다. 여유는 어림값입니다.";
+/** 당일치기 날의 돌아오는 이동 안내(이동 카드, D-131) */
+export const BACK_NOTE = "이 날 일정을 마치고 떠나는 것으로 봅니다. 하루 마감 시각까지 돌아오도록 이 날 일정의 끝을 당겼습니다. 여유는 어림값입니다.";
 /**
  * 이동일의 이동 블록 표시(타임라인 맨 앞의 블록과 이동 카드의 시각 줄. 문서 03 2판 "일정 모드: 하루", 문서 04 이동 블록, D-096).
  * day: 일정 하루({move: {start, end, mode, min, allow}, intercity?: {from, to}, cityId}), cityName(id) → 여행지 이름
  * 돌려주는 값: {mode, from, to, route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02",
  *   parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 분, tag: "추정"|"계산",
  *   via: 비행기로 가는 날의 이용 공항 "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)"(도시 간 구간의 비행기 선택지에 두 공항이 있을 때. 아니면 "". 일정표에 쓴다, D-128)}. 이동 블록이 없으면 null.
- * 자정을 넘는 시각은 "다음 날 01:20"으로 적는다. 여유가 들어가면 어림값이라 늘 "추정"이고, 여유가 없으면(차량) 도시 간 구간의 계산/추정을 따른다
+ * 자정을 넘는 시각은 "다음 날 01:20"으로 적는다. 여유가 들어가면 어림값이라 늘 "추정"이고, 여유가 없으면(차량) 도시 간 구간의 계산/추정을 따른다.
+ * back이 참이면 당일치기 날의 돌아오는 이동(day.back, day.intercityBack, D-131)을 같은 꼴로 돌려준다(그 여행지 → 본거지)
  */
-export function moveView(day, cityName = (id) => id) {
-  const m = moveOf(day);
+export function moveView(day, cityName = (id) => id, { back = false } = {}) {
+  const m = back ? backOf(day) : moveOf(day);
   if (!m) return null;
-  const ic = (day && day.intercity) || null, best = ic && ic.leg && ic.leg.best;
+  const ic = (day && (back ? day.intercityBack : day.intercity)) || null, best = ic && ic.leg && ic.leg.best;
   const allow = Number.isFinite(m.allow) && m.allow > 0 ? m.allow : 0, min = Number.isFinite(m.min) && m.min > 0 ? m.min : m.end - m.start - allow;
   const clock = (t) => (t >= 1440 ? "다음 날 " : "") + hhmm(t);
-  const from = ic && ic.from ? cityName(ic.from) : "", to = cityName((ic && ic.to) || day.cityId);
+  const from = back ? cityName((ic && ic.from) || day.cityId) : ic && ic.from ? cityName(ic.from) : "", to = cityName((ic && ic.to) || (back ? day.base : day.cityId));
   const leg = (ic && ic.leg) || null, ap = m.mode === "flight" && leg ? viaOf([leg.best, ...(leg.alternatives || []), ...(leg.options || [])].find((o) => viaOf(o))) : null;
   return {
     mode: m.mode, from, to, route: from ? `${from} → ${to}` : `${to}까지 이동`,

@@ -101,3 +101,15 @@ test("makeLoader: 이름과 한 줄 표는 압축하지 않은 e5/names.json을 
   await assert.rejects(L2.e5Names());
   assert.equal(await L2.e5Names().catch(() => null), null);
 });
+
+test("makeLoader: 지역 이름 표는 압축하지 않은 areas.json을 읽고, 없으면 실패한다(부르는 쪽이 없는 것으로 다룬다, D-130)", async () => {
+  const seen = [];
+  const file = { format: "trip01-areas", version: 1, generated: "2026-12-25", items: [{ id: "costa-brava", n: { ko: "코스타 브라바", local: "Costa Brava" }, alt: [], cities: ["Q11263"] }] };
+  const L = makeLoader("data/", async (url) => { seen.push(url); return new Response(JSON.stringify(file)); });
+  L.clear();
+  assert.deepEqual(await L.areas(), file); assert.deepEqual(seen, ["data/areas.json"]);
+  const L2 = makeLoader("data/", async () => new Response("x", { status: 404 }));
+  L2.clear();
+  await assert.rejects(L2.areas());
+  assert.equal(await L2.areas().catch(() => null), null);
+});
