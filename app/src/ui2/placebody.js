@@ -11,7 +11,7 @@ import { md5 } from "../util/hash.js";
 import { makeSpeaker } from "../util/speech.js";
 import { hasPlaceKoShard, norecNote, partNote, partsView, withView } from "../data/places.js";
 import { reservationHint } from "../engines/e2.js";
-import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows, unfoldNames } from "./placemodel.js";
+import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows, unfoldNames, photoView } from "./placemodel.js";
 
 /** 파이프라인과 같은 샤드 키: md5(id)의 앞 두 자리(1판 s6_detail.js md5Prefix와 같다) */
 const shardOf = (id) => md5(String(id)).slice(0, 2);
@@ -47,6 +47,36 @@ function usePlaceText(t, p) {
   return { ko, src };
 }
 
+/**
+ * 장소의 대표 사진(D-138): 사진 표의 조각(설명 조각과 같은 키)에서 그 장소의 값 [파일 이름, 저작자, 라이선스]을 읽는다. undefined 읽는 중, null 없음.
+ * 조각을 읽지 못하면 없는 것으로 다룬다(글만 보인다)
+ */
+function usePlacePhoto(t, p) {
+  const id = p ? p.id : null;
+  const [file, setFile] = useState(undefined);
+  useEffect(() => {
+    let alive = true; setFile(undefined);
+    if (!p || !t.loader || !t.loader.imageShard) { setFile(null); return () => { alive = false; }; }
+    t.loader.imageShard(shardOf(p.id)).then((data) => alive && setFile((data && data[p.id]) || null)).catch(() => alive && setFile(null));
+    return () => { alive = false; };
+  }, [id]);
+  return file;
+}
+
+/**
+ * 대표 사진(D-138, 문서 04 5절 "펼친 설명"): 사진 한 장과 출처 줄. Wikimedia Commons에서 불러오고 리퍼러는 보내지 않는다.
+ * 불러오지 못하면(인터넷 없음, 지워진 사진) 칸을 보이지 않는다. 출처 줄은 저작자와 라이선스를 적고 파일 설명 페이지로 잇는다(값을 받지 못한 사진은 링크만)
+ */
+function PlacePhoto({ view }) {
+  const [state, setState] = useState("wait"); // wait 읽는 중, ok 보임, fail 불러오지 못함
+  useEffect(() => { setState("wait"); }, [view.src]);
+  if (state === "fail") return null;
+  return html`<figure class=${"u2-pb-photo" + (state === "ok" ? " is-ok" : "")}>
+    <div class="u2-pb-photo-box"><img src=${view.src} alt=${view.alt} loading="lazy" decoding="async" referrerpolicy="no-referrer" onLoad=${() => setState("ok")} onError=${() => setState("fail")} /></div>
+    <figcaption class="u2-pb-src u2-pb-photo-cap">사진: ${view.credit && html`${view.credit} · `}<a href=${view.page} target="_blank" rel="noopener noreferrer" aria-label="Wikimedia Commons의 사진 설명 페이지(저작자·라이선스, 새 창)">${view.credit ? "Wikimedia Commons" : "Wikimedia Commons · 저작자·라이선스 보기"}</a></figcaption>
+  </figure>`;
+}
+
 /** 원문 글(영업시간·가격): 길면 두 줄로 접고 "원문 전체" 단추. 단추는 44px 누름 칸을 위아래로 겹쳐 줄 높이를 늘리지 않는다(시안 B1 .orig) */
 function OrigText({ text, long, label }) {
   const [all, setAll] = useState(false);
@@ -66,6 +96,7 @@ function OrigText({ text, long, label }) {
 export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, names = false, onOpen = null, children = null }) {
   const p = t.getPlace(id);
   const { ko, src } = usePlaceText(t, p);
+  const photoFile = usePlacePhoto(t, p);
   // 듣기(R-17, D-033: 기기 내장 한국어 음성만). 다른 장소로 바꾸거나 접으면 멈춘다(1판과 같다)
   const speaker = useMemo(() => makeSpeaker(), []);
   const [speaking, setSpeaking] = useState(false);
@@ -75,6 +106,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
   if (!p) return html`<div class="u2-pb"><p class="u2-pb-wait">장소 정보를 읽는 중…</p></div>`;
 
   const nv = nameView(p), cat = categoryView(p, t.categories), ver = verifyView(p);
+  const photo = photoFile ? photoView(photoFile, nv.title) : null; // 대표 사진(D-138): 사진 표에 있는 장소만
   // 원어 줄: 머리가 있으면 1판과 같은 병기(원어 / 영어). 블록 아래에서는 블록의 원어 줄에 없는 것만 — 한국어 이름이 없는 장소는 블록에서 잘릴 수 있는 원래 이름을 다시 보인다
   const un = head ? null : unfoldNames(nv, names);
   const altLine = head ? nv.alt : un.alt, fullLine = head ? nv.full : un.full;
@@ -127,6 +159,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
     ${pin && html`<p class="u2-pb-part"><b>안에서 볼 것</b> ${pin.names.join(", ")}${pin.more > 0 && ` 외 ${pin.more}곳`}</p>`}
     ${pwith && html`<p class="u2-pb-part"><b>함께 보는 곳</b> ${pwith.names.join(", ")}${pwith.more > 0 && ` 외 ${pwith.more}곳`}</p>`}
 
+    ${photo && html`<${PlacePhoto} key=${photo.src} view=${photo} />`}
     <div class="u2-pb-desc">
       ${d ? html`<p class="u2-pb-sum">${d.summary}</p>
           ${d.first && html`<p class="u2-pb-dtl">${d.first}</p>`}

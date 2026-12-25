@@ -25,7 +25,7 @@
 | 배포 | GitHub Actions의 Pages 워크플로로 `app/`와 `data/`를 올린다 | 저장소 루트를 앱으로 쓰지 않아도 됨. 공개 저장소는 Actions 무료 | 브랜치 루트 배포(저장소 구조 제약) |
 | 음성 | Web Speech API(speechSynthesis, ko-KR). 기기 내장 음성만 쓰고 원격 음성은 쓰지 않는다(D-033) | R-17 요구 그대로. 설명 글을 밖으로 보내지 않는다 | |
 
-- 외부 실행 시 호출은 세 곳뿐이다. GitHub API(E7), OpenFreeMap 타일, 구글맵 링크(사용자가 열 때). 그 외 모든 데이터는 앱 저장소의 정적 파일이다. 이 밖에 장소 설명의 위키백과 문서 링크와 라이선스 원문 링크(creativecommons.org, opendatacommons.org)는 사용자가 누를 때만 여는 링크로 허용한다. 앱이 스스로 보내는 요청은 없다(D-083 4).
+- 외부 실행 시 호출은 네 곳뿐이다. GitHub API(E7), OpenFreeMap 타일, 구글맵 링크(사용자가 열 때), 장소 설명의 대표 사진(Wikimedia Commons 이미지. 사용자가 장소 설명을 펼칠 때 그 장소의 사진 한 장, D-138). 그 외 모든 데이터는 앱 저장소의 정적 파일이다. 이 밖에 장소 설명의 위키백과 문서 링크와 라이선스 원문 링크(creativecommons.org, opendatacommons.org)는 사용자가 누를 때만 여는 링크로 허용한다. 이 링크들로 앱이 스스로 보내는 요청은 없다(D-083 4).
 
 ## 3. 저장소 구조
 
@@ -85,14 +85,15 @@ Trip---01/                       앱 저장소 (공개, GitHub Pages)
 | GitHub API 쓰기 | 인증 5,000회 | 저장·제안·승인 때만. 유휴 2분 자동 저장 | draft 보존, 재시도 안내 |
 | OpenFreeMap 타일 | 제한 없음(운영자 고지). 가용성 보장 없음 | 기본 | OSM 래스터 타일(정책: 식별 UA·Referer, 대량 금지)로 전환하고 출처 표기 교체 |
 | 구글맵 링크 | 해당 없음 | 사용자가 열 때만 | 없음 |
+| 대표 사진(Wikimedia Commons, D-138) | 사실(Commons의 재사용 안내 2026-12-25 확인): 다른 사이트가 사진 주소를 직접 불러오는 것을 허용하되 권장하지는 않는다(사진이 바뀌거나 지워질 수 있다). 라이선스 조건(저작자 표시)은 그대로다. 요청 한도는 안내에 없다(미확인) | 장소 설명을 펼칠 때 그 장소의 사진 한 장(폭 500픽셀 축소본). 주소는 Commons가 안내하는 `Special:Redirect/file/<파일 이름>&width=500`이고 리퍼러를 보내지 않는다 | 사진 칸을 보이지 않는다(글만) |
 | 위키백과 문서·라이선스 원문 링크(D-083 4) | 해당 없음 | 사용자가 누를 때만 | 없음 |
 
-- 완료 기준 대응: 앱이 호출하는 외부 서비스는 위 셋뿐이며(누를 때만 여는 링크 제외), 한도가 있는 GitHub API는 열 때 2회·저장 때 1회로 제한한다. 사용자 한 명이 하루 100회를 열어도 비인증 한도 안이다(추정).
+- 완료 기준 대응: 앱이 호출하는 외부 서비스는 위 넷뿐이며(누를 때만 여는 링크 제외), 한도가 있는 GitHub API는 열 때 2회·저장 때 1회로 제한한다. 사용자 한 명이 하루 100회를 열어도 비인증 한도 안이다(추정).
 
 ## 7. 보안
 
 - Key와 토큰은 기기 localStorage에만 둔다. 공유 링크에 Key를 넣지 않는다(E7).
-- 콘텐츠 보안 정책(CSP) 메타로 스크립트 출처를 자기 출처로 제한하고, 연결 대상은 api.github.com, raw.githubusercontent.com, tiles.openfreemap.org, tile.openstreetmap.org만 허용한다.
+- 콘텐츠 보안 정책(CSP) 메타로 스크립트 출처를 자기 출처로 제한하고, 연결 대상은 api.github.com, raw.githubusercontent.com, tiles.openfreemap.org, tile.openstreetmap.org만 허용한다. 이미지 출처는 자기 출처와 지도 타일, 그리고 대표 사진의 commons.wikimedia.org(주소를 넘겨 주는 곳)·upload.wikimedia.org·thumb.wikimedia.org(사진 파일이 오는 곳)만 허용한다(D-138).
 - 외부 스크립트 CDN을 쓰지 않는다(vendor). 라이브러리 라이선스 파일을 함께 둔다(Preact MIT, htm MIT, MapLibre BSD-3).
 
 ## 8. 테스트 전략

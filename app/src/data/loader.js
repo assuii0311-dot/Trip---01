@@ -48,6 +48,7 @@ export function makeLoader(base = "data/", fetchFn = globalThis.fetch) {
     tier1: () => load("places_tier1.json.gz"),
     tier2: (cityId) => load(`places_tier2/${cityId}.json.gz`).catch(() => []),
     sourceShard: (shard) => load(`sources/${shard}.json.gz`).catch(() => ({})),
+    imageShard: (shard) => load(`images/${shard}.json.gz`).catch(() => ({})), // 대표 사진 표(E1 4절 25항, D-138): 장소 ID → Commons 파일 이름
     clear: () => mem.clear(),
   };
 }

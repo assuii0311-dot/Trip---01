@@ -216,6 +216,25 @@ export function licenseLinks(p, { ko = null, fallbackWv = false } = {}) {
   return keys.map((k) => ({ key: k, ...LICENSES[k] }));
 }
 
+// ── 대표 사진(D-138): 장소 설명을 펼칠 때 Wikimedia Commons에서 불러오는 사진 한 장 ──
+/** 불러오는 축소본의 폭(픽셀). Commons가 만들어 두는 크기의 하나다. 추정: 330은 넓은 화면에서 흐리고, 960은 한 장이 200KB 안팎이라 500으로 정했다(실측 1장 57KB) */
+export const PHOTO_WIDTH = 500;
+const PHOTO_EXT = /\.(jpe?g|png|webp|gif)$/i;
+/**
+ * entry: 사진 표(data/images/, E1 4절 25항)의 값 [Commons 파일 이름, 저작자, 라이선스 이름]. 파일 이름만 든 글도 받는다. title: 장소 이름(대체 글에 쓴다).
+ * 돌려주는 값: {src: 사진 주소(Commons가 안내하는 Special:Redirect/file에 폭을 붙인 것), page: 파일 설명 페이지(저작자와 라이선스가 있다), alt,
+ *   credit: 출처 줄에 적을 "저작자 · 라이선스"(둘 다 없으면 빈 글)}
+ * 파일 이름이 없거나 사진 형식이 아니거나 제목에 쓸 수 없는 글자가 있으면 null
+ */
+export function photoView(entry, title = "") {
+  const [file, artist, license] = Array.isArray(entry) ? entry : [entry, "", ""];
+  const name = typeof file === "string" ? file.trim() : "";
+  if (!name || !PHOTO_EXT.test(name) || /[\u0000-\u001f<>[\]{}|#]/.test(name)) return null;
+  const enc = encodeURIComponent(name.replace(/ /g, "_"));
+  const credit = [artist, license].map((v) => (typeof v === "string" ? v.trim() : "")).filter(Boolean).join(" · ");
+  return { src: `https://commons.wikimedia.org/w/index.php?title=Special:Redirect/file/${enc}&width=${PHOTO_WIDTH}`, page: `https://commons.wikimedia.org/wiki/File:${enc}`, alt: title ? `${title} 사진` : "장소 사진", credit };
+}
+
 // ── 구글맵 링크 2개(1판과 같은 형식, D-035. 사용자가 열 때만 나가는 링크) ──
 /**
  * cityName: 장소가 든 도시의 원어 이름(1판: es → local → en). 돌려주는 값: {place: 이름 검색 링크(이름이 없으면 null), coord: 좌표 링크(좌표가 없으면 null)}
