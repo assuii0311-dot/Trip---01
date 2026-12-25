@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
 """E5 이름과 한 줄(E5 4절 14항, D-126): 글 출처가 없어 생성 설명을 만들지 못하는 추천 장소에 한국어 이름과 한 줄 설명을 붙인다.
 
-대상은 여행지마다 기본 추천 상위 30곳에 드는데 한국어 이름이 없는 장소다(scripts/names_scope.mjs가 낸다).
+대상은 여행지마다 기본 추천 상위 30곳에 드는데 한국어 이름이 없는 장소와, 여행지 찾기가 이름으로 찾는 유명한 장소(위키백과 언어판 10개 이상) 가운데 한국어 이름이 없는 장소다(D-130. scripts/names_scope.mjs가 낸다).
+지자체 이름(E5 4절 15항, D-130): 여행지 찾기에 나오는데 한국어 이름이 없는 지자체에 한국어 이름을 붙인다. 내용 파일(pipeline/e5/content/city_names_ko.jsonl): 한 줄에 {id, name_ko, src_name, generated}.
+- name_ko: 지자체의 원어 이름(src_name, 지자체 레코드의 n.local)을 E5 4절 4항의 규칙으로 옮긴 한국어 이름. 기준 데이터의 지자체 이름처럼 띄어 쓰지 않는다.
+- 내보낸 파일의 cities({지자체 ID: 이름}, ID 순)에 담는다. 지자체 파일에 없는 ID(unknown), 이미 한국어 이름이 있는 지자체(named), 원어 이름이 달라진 곳(stale_name), 검사에 걸린 줄(invalid)은 내보내지 않고 보고에 적는다.
 내용 파일(pipeline/e5/content/names_ko.jsonl): 한 줄에 {id, name_ko, line_ko, src_name, src_lang, src_text, generated}
 - name_ko: 원어 이름(src_name, 장소 레코드의 n.local)을 E5 4절 4항의 규칙으로 옮긴 한국어 이름.
 - line_ko: 장소의 Wikidata 설명(src_lang 언어의 src_text)을 옮긴 한 문장. 설명이 없거나 장소와 맞지 않으면 null이고 src_lang·src_text도 null이다.
   한 줄은 name_ko로 시작하고 "다."로 끝난다. 쓸 수 있는 사실은 그 설명과 묶음에 적힌 시 이름·유산 지정뿐이다.
-내보낸 파일(data/e5/names.json): {"format": "trip01-e5-names", "version": 1, "generated": 날짜, "license": "CC0 1.0", "names": {장소 ID: 이름}, "lines": {장소 ID: 한 줄}}
-- names와 lines는 ID 순, generated는 내보낸 줄의 날짜 가운데 가장 늦은 날(줄이 없으면 null). 같은 입력이면 같은 바이트가 나온다.
+내보낸 파일(data/e5/names.json): {"format": "trip01-e5-names", "version": 1, "generated": 날짜, "license": "CC0 1.0", "names": {장소 ID: 이름}, "lines": {장소 ID: 한 줄}, "cities": {지자체 ID: 이름}}
+- names와 lines와 cities는 ID 순, generated는 내보낸 줄(장소와 지자체)의 날짜 가운데 가장 늦은 날(줄이 없으면 null). 같은 입력이면 같은 바이트가 나온다.
 - 내보내지 않고 보고에 적는 줄: 검사에 걸린 줄(invalid), 두 번 나온 ID(duplicate), 장소 파일에 없는 ID(unknown), 이미 한국어 이름이 있는 곳(named: 기준 데이터, E5 색인의 생성 이름, 보강 표의 라벨),
   원어 이름이 만들 때와 달라진 곳(stale_name). Wikidata 설명이 만들 때와 달라진 곳(stale_line)은 이름만 내보내고 한 줄은 뺀다. 표기 사전과 다른 표기가 남은 줄(terms)은 내보내되 보고에 적는다.
-앱은 한국어 이름이 없는 곳에 이름을, 한 줄 설명이 없는 곳에 한 줄을 붙인다(app/src/data/places.js applyPlaceNames). 장소 파일과 생성 설명 파일(data/e5/places, index.json, lines.json.gz)은 바꾸지 않는다.
+앱은 한국어 이름이 없는 곳에 이름을, 한 줄 설명이 없는 곳에 한 줄을 붙인다(app/src/data/places.js applyPlaceNames). 지자체 이름은 한국어 이름이 없는 지자체에 붙인다(app/src/data/dest.js applyCityNames). 장소 파일과 생성 설명 파일(data/e5/places, index.json, lines.json.gz)은 바꾸지 않는다.
 함수는 순수 함수이며 테스트는 pipeline/tests/test_names.py.
 
 실행:
-  python -I pipeline/run.py e5.names export [--content <내용 JSONL>] [--tier1 <places_tier1.json.gz>] [--boost <boost.json>] [--index <e5/index.json>] [--terms <표기 사전>] [--cities <cities.json.gz>] [--out <names.json>]
+  python -I pipeline/run.py e5.names export [--content <내용 JSONL>] [--city-content <지자체 이름 JSONL>] [--tier1 <places_tier1.json.gz>] [--boost <boost.json>] [--index <e5/index.json>] [--terms <표기 사전>] [--cities <cities.json.gz>] [--out <names.json>]
   python -I pipeline/run.py e5.names check <부분 JSONL> <묶음 JSON>      # 한 묶음의 결과 검사. 문제가 있으면 종료 코드 1
+  python -I pipeline/run.py e5.names check-cities <부분 JSONL> <묶음 JSON>  # 지자체 이름 한 묶음의 결과 검사
   python -I pipeline/run.py e5.names merge <내용 JSONL> <부분 디렉터리>   # 검사를 통과한 부분 파일을 내용 파일에 붙인다(이미 있는 장소는 그대로)
 """
 import argparse
@@ -30,6 +34,7 @@ from . import terms as T
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NAME_MAX = 60
+CITY_NAME_MAX = 40
 LINE_MAX = 120
 LANGS = ("en", "es")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -86,6 +91,77 @@ def validate(row):
     return out
 
 
+def validate_city(row):
+    """지자체 이름 한 줄의 문제 목록. 비어 있으면 통과."""
+    out = []
+    if not isinstance(row, dict):
+        return ["줄이 객체가 아님"]
+    name = row.get("name_ko")
+    if not isinstance(row.get("id"), str) or not row.get("id"):
+        out.append("id 없음")
+    if not isinstance(name, str) or not name.strip():
+        out.append("한글 이름 없음")
+    else:
+        if name != name.strip() or "  " in name or "\t" in name or "\n" in name:
+            out.append("이름의 앞뒤나 사이에 남는 공백")
+        if len(name) > CITY_NAME_MAX:
+            out.append(f"이름 {len(name)}자({CITY_NAME_MAX}자 초과)")
+        if not HANGUL.search(name):
+            out.append("이름에 한글이 없음")
+        if re.search(r"[A-Za-zÀ-ÿ]", name):
+            out.append("이름에 로마자가 남음")
+        if "(" in name or ")" in name:
+            out.append("이름에 괄호(원어 병기 금지)")
+    if not isinstance(row.get("src_name"), str) or not row.get("src_name"):
+        out.append("src_name(원어 이름) 없음")
+    if not isinstance(row.get("generated"), str) or not DATE.match(row.get("generated") or ""):
+        out.append("generated(날짜) 없음")
+    return out
+
+
+def export_cities(rows, cities):
+    """(지자체 이름 {ID: 이름}, 날짜 목록, 보고서). cities: 지자체 레코드 목록."""
+    by_id = {c["id"]: c for c in cities}
+    names, dates, seen = {}, [], set()
+    report = {"rows": len(rows), "invalid": {}, "duplicate": [], "unknown": [], "named": [], "stale_name": []}
+    for row in rows:
+        i = row.get("id") if isinstance(row, dict) else None
+        problems = validate_city(row)
+        if problems:
+            report["invalid"][str(i)] = problems; continue
+        if i in seen:
+            report["duplicate"].append(i); continue
+        seen.add(i)
+        c = by_id.get(i)
+        if not c:
+            report["unknown"].append(i); continue
+        if (c.get("n") or {}).get("ko"):
+            report["named"].append(i); continue
+        if (c.get("n") or {}).get("local") != row["src_name"]:
+            report["stale_name"].append(i); continue
+        names[i] = row["name_ko"]; dates.append(row["generated"])
+    report["names"] = len(names)
+    return dict(sorted(names.items())), dates, report
+
+
+def check_city_part(rows, chunk, skipped=()):
+    """지자체 이름 한 묶음의 결과 검사. 문제 목록 [(지자체 ID, 문구)]. 비어 있으면 통과."""
+    want = {c["id"]: c for c in chunk}
+    out, seen = [], set()
+    for r in rows:
+        i = r.get("id") if isinstance(r, dict) else None
+        if i not in want:
+            out.append((i, "묶음에 없는 지자체")); continue
+        if i in seen:
+            out.append((i, "같은 지자체가 두 번 나옴")); continue
+        seen.add(i)
+        out += [(i, m) for m in validate_city(r)]
+        if r.get("src_name") != (want[i].get("names") or {}).get("local"):
+            out.append((i, "src_name이 묶음의 names.local과 다름"))
+    out += [(i, "결과가 없음(만들거나 skipped에 사유를 적어야 함)") for i in want if i not in seen and i not in set(skipped)]
+    return out
+
+
 def as_record(row):
     """표기 사전 함수(terms.py)가 읽는 꼴. 한 줄을 요약 자리에 둔다."""
     return {"id": row.get("id"), "name_ko": row.get("name_ko"), "summary_ko": row.get("line_ko") or "", "detail_ko": ""}
@@ -95,8 +171,9 @@ def wikidata_texts(place):
     return {(d.get("lang"), d.get("text")) for d in place.get("desc") or [] if d.get("src") == "wikidata" and d.get("text")}
 
 
-def export(rows, places, named=(), terms=None, communities=None):
-    """(내보낼 객체, 보고서). places: 1등급 장소와 보강 표가 올린 장소의 레코드 목록. named: 다른 표가 이미 한국어 이름을 붙인 장소 ID(E5 색인의 생성 이름, 보강 표의 라벨)."""
+def export(rows, places, named=(), terms=None, communities=None, city_rows=(), cities=()):
+    """(내보낼 객체, 보고서). places: 1등급 장소와 보강 표가 올린 장소의 레코드 목록. named: 다른 표가 이미 한국어 이름을 붙인 장소 ID(E5 색인의 생성 이름, 보강 표의 라벨).
+    city_rows와 cities: 지자체 이름의 줄과 지자체 레코드 목록(없으면 cities는 빈 객체로 나간다). 보고서의 cities에 지자체 쪽 보고를 담는다."""
     by_id = {p["id"]: p for p in places}
     named = set(named)
     names, lines, dates, seen = {}, {}, [], set()
@@ -128,9 +205,11 @@ def export(rows, places, named=(), terms=None, communities=None):
                 lines[i] = row["line_ko"]
             else:
                 report["stale_line"].append(i)
+    city_names, city_dates, city_report = export_cities(list(city_rows), list(cities))
+    dates += city_dates
     out = {"format": "trip01-e5-names", "version": 1, "generated": max(dates) if dates else None, "license": LICENSE,
-           "names": dict(sorted(names.items())), "lines": dict(sorted(lines.items()))}
-    report["names"] = len(names); report["lines"] = len(lines)
+           "names": dict(sorted(names.items())), "lines": dict(sorted(lines.items())), "cities": city_names}
+    report["names"] = len(names); report["lines"] = len(lines); report["cities"] = city_report
     return out, report
 
 
@@ -184,7 +263,9 @@ def dumps(obj):
 
 
 def problems_in(report):
-    return bool(report["invalid"] or report["duplicate"] or report["unknown"] or report["stale_name"] or report["terms"])
+    c = report.get("cities") or {}
+    return bool(report["invalid"] or report["duplicate"] or report["unknown"] or report["stale_name"] or report["terms"]
+                or c.get("invalid") or c.get("duplicate") or c.get("unknown") or c.get("stale_name"))
 
 
 def read_jsonl(path):
@@ -203,8 +284,9 @@ def main():
     e.add_argument("--content", default=str(content_dir / "names_ko.jsonl")); e.add_argument("--tier1", default=str(ROOT / "data" / "places_tier1.json.gz"))
     e.add_argument("--boost", default=str(ROOT / "data" / "boost.json")); e.add_argument("--index", default=str(ROOT / "data" / "e5" / "index.json"))
     e.add_argument("--terms", default=str(content_dir / "terms_ko.json")); e.add_argument("--cities", default=str(ROOT / "data" / "cities.json.gz"))
-    e.add_argument("--out", default=str(ROOT / "data" / "e5" / "names.json"))
+    e.add_argument("--out", default=str(ROOT / "data" / "e5" / "names.json")); e.add_argument("--city-content", default=str(content_dir / "city_names_ko.jsonl"))
     k = sub.add_parser("check"); [k.add_argument(x) for x in ("part", "chunk")]
+    kc = sub.add_parser("check-cities"); [kc.add_argument(x) for x in ("part", "chunk")]
     m = sub.add_parser("merge"); [m.add_argument(x) for x in ("content", "parts")]
     a = ap.parse_args()
     if a.cmd == "check":
@@ -217,6 +299,15 @@ def main():
         if no_line:
             print(f"  한 줄을 만들지 않은 곳(설명은 있음) {len(no_line)}곳: {', '.join(no_line)}")
         print(f"검사: 장소 {len(rows)}곳(묶음 {len(chunk)}곳, 건너뜀 {len(skipped)}곳), 문제 {len(problems)}건")
+        sys.exit(1 if problems else 0)
+    if a.cmd == "check-cities":
+        rows, chunk = read_jsonl(a.part), json.load(open(a.chunk, encoding="utf-8"))
+        sk = pathlib.Path(a.part.replace(".jsonl", ".skipped.json"))
+        skipped = [x["id"] for x in json.load(open(sk, encoding="utf-8"))] if sk.exists() else []
+        problems = check_city_part(rows, chunk, skipped)
+        for i, msg in problems:
+            print(f"  {i}: {msg}")
+        print(f"검사: 지자체 {len(rows)}곳(묶음 {len(chunk)}곳, 건너뜀 {len(skipped)}곳), 문제 {len(problems)}건")
         sys.exit(1 if problems else 0)
     if a.cmd == "merge":
         cp = pathlib.Path(a.content)
@@ -237,11 +328,13 @@ def main():
         named |= {i for i, v in (boost.get("items") or {}).items() if v.get("ko")}
     if pathlib.Path(a.index).exists():
         named |= set((json.load(open(a.index, encoding="utf-8")).get("names") or {}))
-    communities = {c["id"]: (c.get("region") or {}).get("community") for c in json.load(gzip.open(a.cities, "rt", encoding="utf-8"))} if pathlib.Path(a.cities).exists() else None
-    out, report = export(rows, places, named, load_terms(a.terms), communities)
+    city_recs = json.load(gzip.open(a.cities, "rt", encoding="utf-8")) if pathlib.Path(a.cities).exists() else []
+    communities = {c["id"]: (c.get("region") or {}).get("community") for c in city_recs} if city_recs else None
+    city_rows = read_jsonl(a.city_content) if pathlib.Path(a.city_content).exists() else []
+    out, report = export(rows, places, named, load_terms(a.terms), communities, city_rows, city_recs)
     pathlib.Path(a.out).write_text(dumps(out), encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items()}, ensure_ascii=False))
-    print(f"이름 {report['names']}건, 한 줄 {report['lines']}건 → {a.out}")
+    print(f"이름 {report['names']}건, 한 줄 {report['lines']}건, 지자체 이름 {report['cities']['names']}건 → {a.out}")
     sys.exit(1 if problems_in(report) else 0)
 
 

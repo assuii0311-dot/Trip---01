@@ -50,6 +50,9 @@ export function transitCost(city, transitRides, taxiRides, taxiKmTotal, people, 
   return out;
 }
 
+/** 차로 다니는 여행의 안내(E6 4절 4항, D-132): 차에 드는 비용은 자료가 없어 계산하지 않는다 */
+export const CAR_COST_NOTE = "차로 다니는 여행의 렌터카·연료·통행료·주차비는 넣지 않았습니다";
+
 /**
  * 일정 전체 비용(E6 3절). itinerary: E4 결과, getPlace, cities(map), trip, faresByCity
  * 반환 {days:[{date, entry, meals, transit, taxi}], total:{entry, meals, lodging, transit, taxi}, notes}
@@ -82,5 +85,6 @@ export function estimateCost({ itinerary, getPlace, cityOf, trip, lodging = {}, 
   }
   for (const [cid, l] of Object.entries(lodging)) { const n = Number(l.nights) || 0; if (n > 0) total.lodging = sum(total.lodging, lodgingRange(cityOf(cid), trip.budget || "mid", n, people)); }
   const grand = ["entry", "meals", "lodging", "transit", "taxi"].reduce((s, k) => sum(s, total[k]), null);
+  if (trip.transport === "car") notes.add(CAR_COST_NOTE); // 차로 다니는 여행(E6 4절 4항, D-132)
   return { days, total, grand, people, tier: mp.tier, notes: [...notes] };
 }

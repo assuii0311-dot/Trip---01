@@ -63,12 +63,13 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
   const plan = t.plan, trip = plan.trip, order = trip.cities || [];
   const dayCount = t.days.length;
   const tot = stayTotals(order, t.nightsOf, dayCount);
-  const pace = paceView(order, dayCount, t.interLeg, cityName); // 바쁜 계획 알림과 긴 이동(D-115)
-  const rows = cityRows(order, t.days, t.nightsOf); // 날짜 범위(일정 생성과 같은 날짜 배분)
+  const pace = paceView(t.stayOrder || order, dayCount, t.interLeg, cityName); // 바쁜 계획 알림과 긴 이동(D-115). 당일치기 여행지는 옮겨 다니는 곳으로 세지 않는다(D-131)
+  const rows = cityRows(order, t.days, t.nightsOf, t.dayTrips); // 날짜 범위(일정 생성과 같은 날짜 배분)
   // 박 수를 바꾸면 박 수를 정하지 않은 다른 여행지가 기간에 맞춰 함께 달라진다. 바꾸기 전 값을 적어 두었다가 다시 그린 뒤 어디가 바뀌었는지 알린다(T-119, staymodel.nightsChangeText)
   const nightsSig = order.map((id) => t.nightsOf(id)).join(","), pend = useRef(null);
   useEffect(() => { const p = pend.current; if (!p || p.sig === nightsSig) return; pend.current = null;
-    const text = nightsChangeText(p.cityId, p.before, Object.fromEntries(order.map((id) => [id, t.nightsOf(id)])), cityName); if (text) t.setNotice(text); });
+    const base = (t.dayTrips || {})[p.cityId];
+    const text = nightsChangeText(p.cityId, p.before, Object.fromEntries(order.map((id) => [id, t.nightsOf(id)])), cityName, base ? cityName(base) : ""); if (text) t.setNotice(text); });
   const noteNights = (cityId) => { pend.current = cityId ? { cityId, sig: nightsSig, before: Object.fromEntries(order.map((id) => [id, t.nightsOf(id)])) } : null; };
   // 기간과 박 수가 맞아지는 순간 기간 일치 표시에 반짝임 한 번(문서 04 7절). 처음 그릴 때는 띄우지 않는다
   const chipRef = useRef(null), okRef = useRef(null);
@@ -139,7 +140,8 @@ function NightBand({ t, order, need, intro, cityName, nights }) {
 function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {} }) {
   const c = t.cityById(r.cityId), name = cityName(r.cityId), loc = localName(c);
   const n = t.nightsOf(r.cityId), on = r.cityId === sv.cityId;
-  const zl = zoneLine(n, n > 0 ? sv.zoneOf(r.cityId) : null);
+  const zl = zoneLine(n, n > 0 ? sv.zoneOf(r.cityId) : null, r.base ? cityName(r.base) : "", r.count > 0); // 당일치기 여행지는 본거지를 적는다(D-131)
+  const nText = nightsText(n); // 당일치기도 박 수 칸은 "당일"이다(칸이 좁다). 어디에서 다녀오는지는 둘째 줄에 적는다
   const range = r.count ? dayRangeText(r.first, r.last) : "날짜 없음";
   const canEdit = t.canEdit, ord = canEdit && count > 1;
   const zoneText = `${zl.label}${zl.name ? ` ${zl.name}` : ""}`;
@@ -152,18 +154,18 @@ function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {} }) {
       <button type="button" class="u2-sr-mv" aria-label=${`${name} 순서 앞으로`} disabled=${i === 0} onClick=${() => { onNights(null); t.moveDest(r.cityId, -1); }}><${Icon} name="chevUp" size=${20} /></button>
       <button type="button" class="u2-sr-mv" aria-label=${`${name} 순서 뒤로`} disabled=${i === count - 1} onClick=${() => { onNights(null); t.moveDest(r.cityId, 1); }}><${Icon} name="chevDown" size=${20} /></button>
     </span>`}
-    <button type="button" class="u2-srm" aria-pressed=${on ? "true" : "false"} aria-label=${`${name} ${range} ${nightsText(n)}, ${zoneText}, 지도에서 보기`} onClick=${pick}>
+    <button type="button" class="u2-srm" aria-pressed=${on ? "true" : "false"} aria-label=${`${name} ${range} ${nText}, ${zoneText}, 지도에서 보기`} onClick=${pick}>
       ${!ord && html`<span class=${"u2-sr-dot" + (n > 0 ? "" : " is-day")} aria-hidden="true"></span>`}
       <span class="u2-sr-tx">
         <span class="u2-sr-nm"><b>${name}</b>${loc && html`<span class="u2-loc">${loc}</span>`}</span>
-        <span class="u2-sr-sb">${zl.pin && html`<${Icon} name="pin" size=${14} />`}<span class="u2-sr-zl">${zl.label}${zl.map ? " · 지도에서 보기" : ""}</span>${zl.name && html`<span class="u2-loc">${zl.name}</span>`}</span>
+        <span class=${"u2-sr-sb" + (zl.warn ? " is-warn" : "") + (r.base ? " is-trip" : "")}>${zl.pin && html`<${Icon} name="pin" size=${14} />`}<span class="u2-sr-zl">${zl.label}${zl.map ? " · 지도에서 보기" : ""}</span>${zl.name && html`<span class="u2-loc">${zl.name}</span>`}</span>
       </span>
     </button>
     ${canEdit ? html`<span class="u2-step" role="group" aria-label=${`${name} 박 수`}>
       <button type="button" class="u2-round" aria-label=${`${name} 1박 줄이기${stopDown ? `: ${stopDown}` : ""}`} aria-disabled=${stopDown ? "true" : null} title=${stopDown || null} onClick=${() => (stopDown ? t.setNotice(stopDown) : setN(n - 1))}><${Icon} name="minus" size=${18} /></button>
-      <span class="u2-sr-n"><b>${nightsText(n)}</b><small>${range}</small></span>
+      <span class="u2-sr-n"><b>${nText}</b><small>${range}</small></span>
       <button type="button" class="u2-round" aria-label=${`${name} 1박 늘리기${stopUp ? `: ${stopUp}` : ""}`} aria-disabled=${stopUp ? "true" : null} title=${stopUp || null} onClick=${() => (stopUp ? t.setNotice(stopUp) : setN(n + 1))}><${Icon} name="plus" size=${18} /></button>
-    </span>` : html`<span class="u2-sr-n"><b>${nightsText(n)}</b><small>${range}</small></span>`}
+    </span>` : html`<span class="u2-sr-n"><b>${nText}</b><small>${range}</small></span>`}
     <${Fold} open=${on && n > 0} cls="u2-ex u2-zfold"><${ZonePicker} t=${t} sv=${sv} cityId=${r.cityId} name=${name} /></${Fold}>
   </li>`;
 }

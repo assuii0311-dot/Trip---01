@@ -3,7 +3,7 @@
 // 화면 코드는 데이터와 함께 받는다.
 import { h, render } from "./lib.js";
 import { makeLoader, withoutPlaces } from "./data/loader.js";
-import { applyDestinationKo, applyNorecHl } from "./data/dest.js";
+import { applyDestinationKo, applyNorecHl, applyCityNames } from "./data/dest.js";
 import { applyPlaceKo, applyPlaceNames, applyNorec, applyStay, applyGroup, applyKeep, applyBoost, boostAdded } from "./data/places.js";
 
 const root = document.getElementById("app");
@@ -12,14 +12,15 @@ const appModule = import("./ui2/app2.js").then((m) => m.App2);
 appModule.catch(() => {}); // 실패는 아래에서 데이터를 다 읽은 뒤 화면에 보인다
 (async () => {
   try {
-    const [attribution, cities0, categoriesFile, airports, tier1raw, regions, e5, e5Index, e5Lines, norec, stay, group, keep, boost, e5Names] = await Promise.all([loader.attribution(), loader.cities(), loader.categories(), loader.airports(), loader.tier1(), loader.regions().catch(() => []), loader.e5Destinations().catch(() => null), loader.e5Index().catch(() => null), loader.e5Lines().catch(() => null), loader.norec().catch(() => null), loader.stay().catch(() => null), loader.group().catch(() => null), loader.keep().catch(() => null), loader.boost().catch(() => null), loader.e5Names().catch(() => null)]);
+    const [attribution, cities0, categoriesFile, airports, tier1raw, regions, e5, e5Index, e5Lines, norec, stay, group, keep, boost, e5Names, areas] = await Promise.all([loader.attribution(), loader.cities(), loader.categories(), loader.airports(), loader.tier1(), loader.regions().catch(() => []), loader.e5Destinations().catch(() => null), loader.e5Index().catch(() => null), loader.e5Lines().catch(() => null), loader.norec().catch(() => null), loader.stay().catch(() => null), loader.group().catch(() => null), loader.keep().catch(() => null), loader.boost().catch(() => null), loader.e5Names().catch(() => null), loader.areas().catch(() => null)]);
     // 여행지 한국어 소개와 생성 이름(E5). 파일이 없으면 영문 소개를 그대로 쓴다. 대표 명소는 추천 제외 표에 맞춰 바꿔 끼운다(D-092)
-    const cities = applyNorecHl(applyDestinationKo(cities0, e5), norec);
+    // 지자체 이름 표(E5 4절 15항, D-130)는 여행지 소개의 생성 이름이 붙은 뒤에, 아직 한국어 이름이 없는 지자체에만 붙인다
+    const cities = applyCityNames(applyNorecHl(applyDestinationKo(cities0, e5), norec), e5Names);
     // 장소의 생성 한글 이름과 한 줄 설명(E5), 추천 보강 표(E1 4절 22항, D-124), 이름과 한 줄 표(E5 4절 14항, D-126), 추천 제외 표(E1 4절 18항, D-090), 머무는 시간 검수 표(E1 4절 19항, D-098), 한 덩어리 검수 표(E1 4절 20항, D-118), 추천 유지 표(E1 4절 21항, D-120). 파일이 없으면 그대로 쓴다
     // 추천 보강 표는 관심도를 넣고 2등급의 몇 곳을 목록에 더하므로 다른 표보다 먼저 붙인다(그 곳들도 다른 표의 줄이 될 수 있다)
     // 이름과 한 줄 표는 생성 이름(E5 색인)과 보강 표의 이름이 붙은 뒤에, 아직 한국어 이름이 없는 곳에만 붙인다
     const tier1 = applyKeep(applyGroup(applyStay(applyNorec(applyPlaceNames(applyBoost(applyPlaceKo(tier1raw, e5Index, e5Lines), boost), e5Names), norec), stay), group), keep);
-    const data = { attribution, cities, categories: categoriesFile.categories, airports, tier1, regions, e5Index, e5Lines, tier2cache: new Map() };
+    const data = { attribution, cities, categories: categoriesFile.categories, airports, tier1, regions, e5Index, e5Lines, areas, tier2cache: new Map() }; // areas: 지역 이름 표(E1 4절 23항, D-130). 없으면 null
     let AppView;
     try { AppView = await appModule; } catch (e) {
       root.innerHTML = `<div class="boot">화면을 읽지 못했습니다. ${String(e.message || e)}</div>`;

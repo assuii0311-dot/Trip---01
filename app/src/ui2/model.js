@@ -54,18 +54,22 @@ export function dayRuns(days = []) {
 }
 
 /**
- * 개요의 도시 줄(여행 순서대로): {cityId, first, last, count, nights}.
+ * 개요의 도시 줄(여행 순서대로): {cityId, first, last, count, nights, base?}.
  * first·last는 그 여행지에 배분된 날의 번호(없으면 null), count는 날 수.
  * 박 수: 마지막 날이 든 여행지는 날 수 − 1(떠나는 날), 그 밖에는 정한 박 수(nightsOf)와 날 수 가운데 작은 값. 0이면 당일이다.
  * 일정 생성의 날짜 배분(1판 app.js buildDays)은 박 수가 0인 여행지에도 하루를 준다.
+ * 당일치기(D-131): 날에 본거지(d.base)가 적혀 있으면 그 날 밤은 본거지에서 잔다. 본거지의 박 수는 자기 날과 당일치기 날을 합쳐 세고, 당일치기 여행지의 줄에는 base(본거지)를 적는다(박 수 0).
+ * bases({당일치기 여행지: 본거지})를 주면 날짜를 받지 못한 당일치기 여행지의 줄에도 base를 적는다
  */
-export function cityRows(order = [], days = [], nightsOf = () => 1) {
-  const lastCity = days.length ? days[days.length - 1].cityId : null;
+export function cityRows(order = [], days = [], nightsOf = () => 1, bases = {}) {
+  const sleepOf = (d) => d.base || d.cityId; // 그날 밤을 보내는 곳
+  const lastCity = days.length ? sleepOf(days[days.length - 1]) : null;
   return order.map((cityId) => {
-    const ns = []; days.forEach((d, i) => { if (d.cityId === cityId) ns.push(i + 1); });
+    const ns = []; let slept = 0, base = bases[cityId] || null;
+    days.forEach((d, i) => { if (d.cityId === cityId) { ns.push(i + 1); if (d.base) base = d.base; } if (sleepOf(d) === cityId) slept++; });
     const count = ns.length;
-    const nights = !count ? 0 : cityId === lastCity ? count - 1 : Math.max(0, Math.min(Number(nightsOf(cityId)) || 0, count));
-    return { cityId, first: count ? ns[0] : null, last: count ? ns[count - 1] : null, count, nights };
+    const nights = !slept ? 0 : cityId === lastCity ? slept - 1 : Math.max(0, Math.min(Number(nightsOf(cityId)) || 0, slept));
+    return { cityId, first: count ? ns[0] : null, last: count ? ns[count - 1] : null, count, nights, ...(base ? { base } : {}) };
   });
 }
 

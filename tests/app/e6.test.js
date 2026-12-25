@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mealPlan, mealRange, lodgingRange, entryFee, transitCost, estimateCost, NATIONAL } from "../../app/src/engines/e6.js";
+import { mealPlan, mealRange, lodgingRange, entryFee, transitCost, estimateCost, NATIONAL, CAR_COST_NOTE } from "../../app/src/engines/e6.js";
 
 const city = { id: "Q2807", n: { ko: "마드리드" }, price_profile: { eat: { n: 67, median: 11, q: [8, 15] }, sleep: { n: 37, median: 30, q: [17, 55] } }, taxi_fare: null };
 test("식사 계획: 가볍게는 한 등급 아래, 간식·반주 표시", () => {
@@ -29,4 +29,16 @@ test("일정 전체 비용 합산", () => {
   const places = { a: { cat: ["museum"], price: { eur: 10, free: false, src: "wikivoyage" } }, b: { cat: ["square"], price: null } };
   const r = estimateCost({ itinerary, getPlace: (id) => places[id], cityOf: () => city, trip: { people: 2, meals: ["normal"], budget: "mid" }, lodging: { Q2807: { nights: 2 } }, faresByCity: {} });
   assert.equal(r.total.entry.min, 20); assert.equal(r.total.meals.min, 8 * 2 * 2); assert.equal(r.total.lodging.min, 17 * 2); assert.equal(r.total.transit, null); assert.ok(r.notes[0].includes("입력 전")); assert.ok(r.grand.max > r.grand.min);
+  assert.ok(!r.notes.includes(CAR_COST_NOTE));
+});
+test("차로 다니는 여행의 비용(D-132): 차량 구간은 택시비가 없고, 차에 드는 비용은 넣지 않았다고 알린다", () => {
+  const itinerary = { days: [{ date: "d1", cityId: "Q2807", items: [{ kind: "place", id: "a", travel: { mode: "walk" } }, { kind: "place", id: "b", travel: { mode: "car", m: 4300, park: 10 } }] }] };
+  const places = { a: { cat: ["museum"], price: { eur: 10, free: false, src: "wikivoyage" } }, b: { cat: ["square"], price: null } };
+  const bcn = { ...city, taxi_fare: { base_eur: 2.8, per_km_eur: 1.35, per_km_eur_night: 1.66, min_eur: 8 } };
+  const arg = { itinerary, getPlace: (id) => places[id], cityOf: () => bcn, lodging: {}, faresByCity: {} };
+  const r = estimateCost({ ...arg, trip: { people: 2, meals: ["normal"], budget: "mid", transport: "car" } });
+  assert.equal(r.total.taxi, null); assert.equal(r.days[0].taxi, null); assert.ok(r.notes.includes(CAR_COST_NOTE)); assert.ok(CAR_COST_NOTE.includes("렌터카·연료·통행료·주차비"));
+  // 같은 구간이 택시면 택시비가 든다
+  const taxiDay = { days: [{ ...itinerary.days[0], items: itinerary.days[0].items.map((i) => (i.id === "b" ? { ...i, travel: { mode: "taxi", m: 4300 } } : i)) }] };
+  const t = estimateCost({ ...arg, itinerary: taxiDay, trip: { people: 2, meals: ["normal"], budget: "mid" } }); assert.ok(t.total.taxi.min >= 8); assert.ok(!t.notes.includes(CAR_COST_NOTE));
 });

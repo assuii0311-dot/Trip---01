@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { destinationList, filterDestinations, searchOthers, nearestAirport, regionOptions, fmtPop } from "../../app/src/util/destinations.js";
-import { memberIds, inDest, makeDestOf, destName, isIsland, applyDestinationKo, applyNorecHl } from "../../app/src/data/dest.js";
+import { destinationList, filterDestinations, searchOthers, searchByPlace, searchAreas, famousPlaces, sightCount, FAMOUS_SL, nearestAirport, regionOptions, fmtPop } from "../../app/src/util/destinations.js";
+import { memberIds, inDest, makeDestOf, destName, isIsland, applyDestinationKo, applyNorecHl, applyCityNames } from "../../app/src/data/dest.js";
 
 // 고정 입력: 2026-11-14 빌드 결과의 모양을 축약
 const C = [
@@ -145,4 +145,70 @@ test("취향 추천의 이유: 추천 제외 장소의 이름은 내지 않고 �
   assert.deepEqual(names(tasteReasons(W, ["religious", "heritage"])), [["heritage", ["대성당", "탑"]], ["religious", ["수도원"]]]); // 범주의 순서는 제외 장소의 조회수를 넣은 합으로 정한다(heritage 1,700 > religious 700)
   assert.deepEqual(names(tasteReasons(W, ["museum", "beach"])), [["beach", ["해변"]]]); // 제외 장소뿐인 범주는 적지 않는다
   assert.equal(tasteRanking([{ id: "big", dest: { tier: 1, rank: 1 } }], new Map([["big", W]]), ["heritage"]).get("big").mass, 1700); // 취향 점수의 조회수 합에는 그대로 들어간다
+});
+
+// D-130의 고정 입력: 문서 10의 사례에 나온 곳을 기준 데이터(2026-12-25)에서 축약. 모니스트롤데몬세라트(인구 3,250, 1등급 58곳), 마르가넬(309명, 16곳), 카브랄레스, 캉가스데오니스, 카다케스(여행지 56위), 콜레라
+const FIND = [
+  ...C,
+  { id: "Q16704", n: { local: "Monistrol de Montserrat", es: "Monistrol de Montserrat", ko: "모니스트롤데몬세라트", ko_src: "generated" }, lat: 41.609444, lon: 1.841944, pop: 3250, wv: { en: null }, places: { tier1: 58 } },
+  { id: "Q16698", n: { local: "Marganell", es: "Marganell" }, lat: 41.640556, lon: 1.790752, pop: 309, wv: { en: null }, places: { tier1: 16 } },
+  { id: "Q58343", n: { local: "Cabrales", ko: "카브랄레스" }, lat: 43.316062, lon: -4.845833, pop: 1884, wv: { en: null }, places: { tier1: 31 } },
+  { id: "Q225515", n: { local: "Cangas de Onís" }, lat: 43.350417, lon: -5.1305, pop: 6344, wv: { en: null }, places: { tier1: 26 } },
+  { id: "Q11263", n: { local: "Cadaqués", ko: "카다케스" }, lat: 42.288611, lon: 3.277778, pop: 2918, wv: { en: "Cadaqués" }, dest: { tier: 3, rank: 56 }, focus: [], hl: [], places: { tier1: 180 } },
+  { id: "Q11296", n: { local: "Colera" }, lat: 42.406389, lon: 3.154444, pop: 494, wv: { en: "Colera" }, places: { tier1: 47 } },
+];
+const PLACES = [
+  { id: "Q732115", n: { local: "Macizo de Montserrat", ko: "몬세라트" }, city: "Q16698", pop: { sl: 46 } },
+  { id: "Q771935", n: { local: "Monestir de Montserrat", ko: "몬세라트 수도원" }, city: "Q16704", pop: { sl: 38 } },
+  { id: "Q428559", n: { local: "Museu de Montserrat", ko: "몬세라트 박물관" }, city: "Q16704", pop: { sl: 9 } },
+  { id: "Q48567", n: { local: "Parque nacional de Picos de Europa", ko: "피코스 데 에우로파 국립공원", ko_src: "generated" }, city: "Q58343", pop: { sl: 35 } },
+  { id: "Qcat", n: { local: "Catedral de Mallorca", ko: "팔마 대성당" }, city: "Q8826", pop: { sl: 60 } },
+  { id: "Qalh", n: { local: "Alhambra", ko: "알람브라" }, city: "Q8810", pop: { sl: 120 } },
+];
+const AREAS = { format: "trip01-areas", version: 1, generated: "2026-12-25", items: [
+  { id: "costa-brava", n: { ko: "코스타 브라바", local: "Costa Brava" }, alt: [], cities: ["Q11263", "Q11296", "Qnone"] },
+  { id: "picos-de-europa", n: { ko: "피코스 데 에우로파", local: "Picos de Europa" }, alt: [], cities: ["Q225515", "Q58343"] }] };
+
+test("목록 밖 지자체 검색(D-130): 볼거리가 있는 작은 지자체도 찾고, 이름이 아닌 표시 칸으로는 찾지 않는다", () => {
+  assert.equal(sightCount(FIND.find((c) => c.id === "Q16704")), 58); assert.equal(sightCount({}), 0); assert.equal(sightCount(null), 0);
+  assert.deepEqual(searchOthers(FIND, "monistrol").map((c) => c.id), ["Q16704"]);
+  assert.deepEqual(searchOthers(FIND, "모니스트롤").map((c) => c.id), ["Q16704"]);
+  assert.deepEqual(searchOthers(FIND, "cangas de onis").map((c) => c.id), ["Q225515"]); // 악센트 무시
+  assert.deepEqual(searchOthers(FIND, "rond").map((c) => c.id), ["Qsmall"]); // 볼거리도 인구도 가이드도 없는 곳(Qtiny)은 여전히 찾지 않는다
+  assert.deepEqual(searchOthers(FIND, "generated"), []); // ko_src는 이름이 아니다
+  assert.deepEqual(searchOthers(FIND, "cadaqu"), []); // 여행지 목록에 있는 곳은 목록 쪽에서 찾는다
+  assert.deepEqual(searchOthers(FIND, "c", { limit: 2 }).map((c) => c.id), ["Q225515", "Q58343"]); // 인구 순(캉가스데오니스 6,344명, 카브랄레스 1,884명), 한도
+});
+test("장소 이름으로 찾기(D-130): 유명한 장소가 있는 곳을 언어판 수 순으로, 한 곳에 한 장소", () => {
+  const famous = famousPlaces(PLACES);
+  assert.equal(FAMOUS_SL, 10); assert.deepEqual(famous.map((p) => p.id), ["Q732115", "Q771935", "Q48567", "Qcat", "Qalh"]); // 언어판 9개인 박물관은 빠진다
+  assert.deepEqual(searchByPlace(FIND, famous, "몬세라트").map((x) => [x.c.id, x.place.id]), [["Q16698", "Q732115"], ["Q16704", "Q771935"]]);
+  assert.deepEqual(searchByPlace(FIND, famous, "montserrat").map((x) => x.c.id), ["Q16698", "Q16704"]);
+  assert.deepEqual(searchByPlace(FIND, famous, "picos de europa").map((x) => [x.c.id, x.place.id]), [["Q58343", "Q48567"]]);
+  assert.deepEqual(searchByPlace(FIND, famous, "팔마 대성당").map((x) => x.c.id), ["Q8828"]); // 섬에 속한 지자체의 장소는 섬 여행지로
+  assert.deepEqual(searchByPlace(FIND, famous, "알람브라").map((x) => x.c.id), ["Q8810"]);
+  assert.deepEqual(searchByPlace(FIND, famous, "알람브라", { skip: ["Q8810"] }), []); // 이미 다른 결과에 나온 곳은 뺀다
+  assert.deepEqual(searchByPlace(FIND, famous, "몬"), []); assert.deepEqual(searchByPlace(FIND, famous, ""), []); // 한 글자와 빈 말로는 찾지 않는다
+  assert.deepEqual(searchByPlace(FIND, famous, "generated"), []);
+  assert.deepEqual(searchByPlace(FIND, famous, "몬세라트", { limit: 1 }).map((x) => x.c.id), ["Q16698"]);
+  assert.deepEqual(searchByPlace(FIND, PLACES, "몬세라트 박물관"), []); // 목록에 섞여 들어와도 기준에 못 미치면 세지 않는다
+});
+test("지역 이름으로 찾기(D-130): 띄어쓰기 무시, 여행지 목록에 있는 곳 먼저, 그다음 볼거리 순", () => {
+  const r = searchAreas(AREAS, FIND, "코스타브라바");
+  assert.deepEqual(r.map((a) => [a.id, a.name, a.local, a.cities.map((c) => c.id)]), [["costa-brava", "코스타 브라바", "Costa Brava", ["Q11263", "Q11296"]]]); // 자료에 없는 지자체(Qnone)는 뺀다
+  assert.deepEqual(searchAreas(AREAS, FIND, "Picos de Europa")[0].cities.map((c) => c.id), ["Q58343", "Q225515"]); // 볼거리 31곳 → 26곳
+  assert.deepEqual(searchAreas(AREAS, FIND, "피코스").map((a) => a.id), ["picos-de-europa"]);
+  assert.deepEqual(searchAreas(AREAS, FIND, "코"), []); assert.deepEqual(searchAreas(AREAS, FIND, ""), []);
+  assert.deepEqual(searchAreas(null, FIND, "코스타"), []); assert.deepEqual(searchAreas({ format: "other", items: AREAS.items }, FIND, "코스타"), []);
+  assert.deepEqual(searchAreas({ ...AREAS, items: [{ id: "x", n: { ko: "빈 지역" }, cities: ["Qnone"] }] }, FIND, "빈 지역"), []); // 지자체가 하나도 없으면 내지 않는다
+});
+test("지자체 이름 표(D-130): 한국어 이름이 없는 지자체에만 붙이고 생성 표시를 한다", () => {
+  const file = { format: "trip01-e5-names", version: 1, names: {}, lines: {}, cities: { Q225515: "캉가스데오니스", Q58343: "다른 이름", Qnone: "없는 곳" } };
+  const out = applyCityNames(FIND, file);
+  assert.deepEqual(out.find((c) => c.id === "Q225515").n, { local: "Cangas de Onís", ko: "캉가스데오니스", ko_src: "generated" });
+  assert.equal(out.find((c) => c.id === "Q58343").n.ko, "카브랄레스"); // 이미 이름이 있으면 그대로
+  assert.equal(FIND.find((c) => c.id === "Q225515").n.ko, undefined); // 입력은 바꾸지 않는다
+  assert.equal(out.length, FIND.length); assert.equal(out.find((c) => c.id === "Q16698"), FIND.find((c) => c.id === "Q16698"));
+  assert.equal(applyCityNames(FIND, null), FIND); assert.equal(applyCityNames(FIND, { format: "trip01-e5-names", names: {} }), FIND); assert.equal(applyCityNames(FIND, { format: "other", cities: { Q225515: "x" } }), FIND);
+  assert.deepEqual(searchOthers(out, "캉가스").map((c) => c.id), ["Q225515"]);
 });

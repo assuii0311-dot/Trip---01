@@ -44,6 +44,16 @@ export function applyDestinationKo(cities, e5) {
 }
 
 /**
+ * 지자체 이름 표(E5 4절 15항, D-130. data/e5/names.json의 cities)를 한국어 이름이 없는 지자체에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 붙인 이름은 n.ko에 넣고 n.ko_src를 "generated"로 표시한다. 이미 한국어 이름이 있는 곳(기준 데이터, 여행지 소개의 생성 이름)은 그대로 둔다. 표가 없거나 모르는 꼴이면 그대로 돌려준다
+ */
+export function applyCityNames(cities, file) {
+  const map = file && file.format === "trip01-e5-names" && file.cities && typeof file.cities === "object" ? file.cities : null;
+  if (!map) return cities;
+  return cities.map((c) => (c && !(c.n && c.n.ko) && typeof map[c.id] === "string" && map[c.id] ? { ...c, n: { ...c.n, ko: map[c.id], ko_src: "generated" } } : c));
+}
+
+/**
  * 추천 제외 표(E1 4절 18항, data/norec.json)에 따라 여행지의 대표 명소를 바꿔 끼운다(E2 4절 4-1항, D-092). 새 배열을 돌려주고 입력은 바꾸지 않는다.
  * 대표 명소(c.hl)에 제외 장소가 든 도시만 바뀐다. hl은 E1이 같은 규칙으로 다시 고른 목록(file.hl[도시 ID])이고, 그 목록이 없으면 제외 장소만 뺀 것이다.
  * 뺀 항목은 hlx에 남긴다. 화면에는 보이지 않고 여행지 검색이 그 이름으로도 찾는 데만 쓴다. 표가 없거나 모르는 종류면 그대로 둔다.

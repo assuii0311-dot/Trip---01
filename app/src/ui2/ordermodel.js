@@ -2,6 +2,7 @@
 // 문서 03 2판 4.3(날짜 배치는 블록 메뉴의 "다른 날로 옮기기"와 끌어 놓기(타임라인 안·날짜 띠로)로 고친다),
 // 문서 04 2판 10절(끌어 놓기에는 대체 동작: 블록 메뉴의 "다른 날로 옮기기", "앞으로/뒤로").
 import { josa } from "./tripmodel.js";
+import { keepLegs } from "../engines/e4.js";
 
 /** 목록에서 from 자리의 항목을 꺼내 to 자리에 넣은 새 목록. 자리가 목록 밖이거나 같으면 원래 목록을 그대로 돌려준다(1판 state/plan.js moveInDay와 같은 규칙) */
 export function moveItem(list = [], from, to) {
@@ -71,12 +72,12 @@ export function unpinView({ pinned = null, locked = false, propose = false, busy
 }
 
 /**
- * 하루만 다시 계산한 일정(newDay: E4 generate가 그날 하루로 만든 결과)을 전체 일정에 넣는다. 그날의 도시 사이 이동(intercity)은 그대로 두고,
+ * 하루만 다시 계산한 일정(newDay: E4 generate가 그날 하루로 만든 결과)을 전체 일정에 넣는다. 그날의 도시 사이 이동(intercity, 당일치기 날은 돌아오는 이동 intercityBack도)은 그대로 두고,
  * 새로 시간이 모자라 빠진 장소는 날짜에 들지 못한 장소(overflow)에 "시간 부족"으로 더한다. 다른 날과 이미 있던 overflow는 그대로다
  */
 export function mergeDay(itinerary, date, newDay) {
   if (!itinerary || !newDay) return itinerary;
-  const days = (itinerary.days || []).map((d) => (d.date === date ? { ...newDay, ...(d.intercity ? { intercity: d.intercity } : {}) } : d));
+  const days = (itinerary.days || []).map((d) => (d.date === date ? { ...newDay, ...keepLegs(d) } : d));
   const placed = new Set(((newDay.items || []).filter((x) => x && x.kind === "place")).map((x) => x.id));
   const over = (itinerary.overflow || []).filter((o) => o && !placed.has(o.id));
   const have = new Set(over.map((o) => o.id));

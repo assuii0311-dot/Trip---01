@@ -387,11 +387,12 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
 
 /**
  * 그날의 창(4절 3항): 하루 시작·마감에 첫날의 도착 시각, 마지막 날의 출발 여유, 이동일의 이동 블록을 반영한다. 일정 만들기(generate)와 추천 수(E2 4절 4항, D-116)가 같은 값을 쓴다.
- * d: {edge?, arriveAt?, departAt?, departMode?, move?: {mode, min, allow}}, dayStart·dayEnd: "HH:MM"
- * 반환 {start, end("HH:MM"), len(분. 이동 블록 뒤부터 마감까지), move: {start, end, mode, min, allow} | null}
+ * d: {edge?, arriveAt?, departAt?, departMode?, move?: {mode, min, allow}, back?: {mode, min, allow}}, dayStart·dayEnd: "HH:MM"
+ * 당일치기 날(4절 3항, D-131)은 돌아오는 이동(back)이 있다: 그 이동(시간 + 여유)이 그날의 마감까지 끝나도록 마감을 그만큼 당긴다. 당긴 마감이 시작보다 이르면 그날은 빈다.
+ * 반환 {start, end("HH:MM"), len(분. 이동 블록 뒤부터 마감까지), move: {start, end, mode, min, allow} | null, back: {min, allow, mode, latest(분. 늦어도 떠나야 하는 시각)} | null}
  */
 export function dayWindow(d, dayStart, dayEnd) {
-  let start = dayStart, end = dayEnd, move = null;
+  let start = dayStart, end = dayEnd, move = null, back = null;
   // 첫날·마지막 날(4절 3항, D-025 (c), D-111): edge "both"는 기간이 하루인 여행(도착과 출발을 모두 적용). 출발 기준 마감은 하루 마감보다 늦어지지 않는다. 시작이 마감보다 늦으면 그날은 빈다
   if ((d.edge === "arrive" || d.edge === "both") && d.arriveAt) start = toHHMM(Math.max(toMin(dayStart), toMin(d.arriveAt)));
   if ((d.edge === "depart" || d.edge === "both") && d.departAt) end = toHHMM(Math.max(toMin(dayStart), Math.min(toMin(dayEnd), toMin(d.departAt) - (EDGE_BUFFER_MIN[d.departMode] ?? 60))));
@@ -402,12 +403,34 @@ export function dayWindow(d, dayStart, dayEnd) {
     move = { start: s0, end: s0 + mm + al, mode: d.move.mode, min: mm, allow: al };
     if (e0 >= s0) start = move.end >= e0 ? end : toHHMM(move.end);
   }
-  return { start, end, len: toMin(end) - toMin(start), move };
+  // 당일치기 날의 돌아오는 이동(D-131): 마감에서 이동 시간과 여유를 뺀 시각까지만 그 여행지에 머문다
+  const bm = d.back ? Math.round(Number(d.back.min)) : NaN;
+  if (Number.isFinite(bm) && bm > 0) {
+    const al = Number(d.back.allow) > 0 ? Math.round(Number(d.back.allow)) : 0, s0 = toMin(start), e0 = toMin(end);
+    const latest = Math.max(s0, e0 - bm - al);
+    back = { min: bm, allow: al, mode: d.back.mode, latest };
+    if (e0 >= s0) end = toHHMM(latest);
+  }
+  return { start, end, len: toMin(end) - toMin(start), move, back };
+}
+
+/** 당일치기 여행지에 머무는 시간이 이보다 짧으면 알린다(D-131, 추정): 4시간 */
+export const DAYTRIP_MIN_STAY = 240;
+/**
+ * 당일치기 날의 출력(4절 3항, D-131): 본거지(base)와 돌아오는 이동 블록(back). 돌아오는 이동은 그날의 마지막 항목이 끝난 뒤에 떠난다(항목이 없으면 그날의 시작에).
+ * room은 그 여행지에 머물 수 있는 시간(도착한 뒤부터 늦어도 떠나야 하는 시각까지, 분)이다
+ */
+function backOf(d, win, res) {
+  const out = d.base ? { base: d.base } : {};
+  if (!win.back) return out;
+  const s0 = toMin(win.start), end = res && res.summary && Number.isFinite(res.summary.end) ? Math.max(s0, res.summary.end) : s0, start = Math.min(end, Math.max(s0, win.back.latest));
+  return { ...out, back: { start, end: start + win.back.min + win.back.allow, mode: win.back.mode, min: win.back.min, allow: win.back.allow, latest: win.back.latest, room: Math.max(0, win.back.latest - s0) } };
 }
 
 /**
  * 전체 일정 생성(E4 4절). days: [{date, cityId, origin, edge?: "arrive"|"depart"|"both"(하루 여행, D-111), arriveAt?, departAt?, departMode?, lockedOrder?:[id...], move?:{mode, min, allow}}]
  * move가 있는 날(이동일, 4절 3항·D-096)은 그날의 시작 시각에 떠나 이동 블록(min + allow분)이 끝난 뒤에 일정을 시작한다. 시작이 마감보다 늦으면 그날에는 장소를 넣지 않는다.
+ * 당일치기 날(4절 3항, D-131)은 base(본거지)와 back(돌아오는 이동 {mode, min, allow})이 더 있다: 가는 이동(move)이 끝난 뒤에 시작하고, 돌아오는 이동이 하루 마감까지 끝나도록 마감을 당긴다.
  * assigned: 날짜별로 사용자가 배치한 장소 id 목록(그 날에 둔다. days에 없는 날짜의 목록은 읽지 않는다, D-129). 나머지 도시 장소(자동 배정 장소)는 좌표로 묶어 날짜에 나눈 뒤 하루 배치를 해 보며 날을 고른다(4절 4·8항, D-089):
  * 넘치는 날의 장소를 가까운 날로 옮기고 → 점수가 낮은 것부터 빼고 → 뺀 곳을 점수가 높은 것부터 다시 넣고 → 빠진 곳보다 점수가 낮은 곳과 맞바꾼다.
  * 끝으로 날 사이를 고른다(4절 4항 (바), D-101): 남는 시간이 적은 날의 자동 배정 장소를 남는 시간이 많은 날로, 받는 날에 가까운 것부터 옮긴다(차이 BALANCE_GAP_MIN분 이상, 이동 증가 BALANCE_TRAVEL_MAX분 이하).
@@ -422,7 +445,8 @@ export function dayWindow(d, dayStart, dayEnd) {
  * 영업이 끝난 뒤에 닿는 곳(4절 6항, D-110): 하루 배치가 놓지 않고 들지 못한 장소로 돌려주므로 시간이 모자란 곳과 같이 위의 날 고르기를 거친다. 끝내 들지 못한 곳은, 마지막 일정의 어느 열린 날에 더해도
  * 그날 영업이 끝난 뒤에 닿으면 이유가 "영업시간에 맞는 자리 없음"이고 아니면 "시간 부족"이다.
  * 날짜를 받지 못한 여행지(4절 8항, D-108): placesByCity에는 있는데 days에 그 여행지의 날이 하나도 없으면, 사용자가 다른 날에 두지 않은 그 여행지의 곳은 모두 초과분("여행지에 날짜 없음")이 된다.
- * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary, move?:{start, end(분), mode, min, allow}}], overflow:[{id, reason}]}
+ * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary, move?:{start, end(분), mode, min, allow},
+ *   base?: 본거지 id, back?:{start, end(분), mode, min, allow, latest, room}}], overflow:[{id, reason}]}
  */
 export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0 }) {
   const memo = {}; const tf = (cid) => (memo[cid] ||= memoTravel(travelFor(cid))); // 날 고르기가 같은 날을 여러 번 다시 배치하며 같은 구간을 다시 묻는다(T-052)
@@ -594,9 +618,12 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
     if (cityId === "__all" || byCityDays[cityId] || !Array.isArray(list)) continue;
     overflow.push(...list.filter((p) => !planned.has(p.id)).sort(rank).map((p) => ({ id: p.id, reason: REASON_NO_DAY })));
   }
-  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); const { afterHours: _a, ...r0 } = res[di]; return { date: d.date, cityId: d.cityId, origin: d.origin, ...r0, overflow: first[di].filter((id) => !now.has(id)), ...(win[di].move ? { move: win[di].move } : {}) }; });
+  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); const { afterHours: _a, ...r0 } = res[di]; return { date: d.date, cityId: d.cityId, origin: d.origin, ...r0, overflow: first[di].filter((id) => !now.has(id)), ...(win[di].move ? { move: win[di].move } : {}), ...backOf(d, win[di], r0) }; });
   return { days: out, overflow };
 }
+
+/** 하루를 다시 계산해도 그대로 두는 값: 그날의 도시 사이 이동 카드(intercity)와 당일치기 날의 돌아오는 이동 카드(intercityBack, D-131) */
+export const keepLegs = (d) => ({ ...(d && d.intercity ? { intercity: d.intercity } : {}), ...(d && d.intercityBack ? { intercityBack: d.intercityBack } : {}) });
 
 const KEEP_TRIES = 64; // 머무는 시간을 늘려 넘친 날에서 뺄 곳의 조합을 살피는 상한(E4 4절 9항, D-095). 자동 배정된 다른 곳이 6곳 이하면 모든 조합이 63개 이하다
 
@@ -673,7 +700,7 @@ export function regenerateEdit(edit, { prev, days, selection, assigned = {}, get
       if (s) put(s, refill(s, members(s), candOf(mem.filter((id) => !rt.kept.includes(id)).concat(prevOver), cityOf(s)))); // 받는 날에서 밀려난 곳을 보내는 날의 빈 시간에 넣어 본다
     }
   } else throw new Error(`모르는 수정 종류: ${edit.kind}`);
-  const newDays = prev.days.map((d) => { const nd = replaced.get(d.date); return nd ? { ...nd, ...(d.intercity ? { intercity: d.intercity } : {}) } : d; });
+  const newDays = prev.days.map((d) => { const nd = replaced.get(d.date); return nd ? { ...nd, ...keepLegs(d) } : d; });
   const now = new Map(), was = new Map();
   for (const d of newDays) for (const id of idsOf(d)) now.set(id, d.date);
   for (const d of prev.days) for (const id of idsOf(d)) was.set(id, d.date);

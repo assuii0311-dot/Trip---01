@@ -10,18 +10,23 @@ import { hav } from "../data/places.js";
  * 여행 순서의 경로 모양. rows: [{cityId, nights, count}](여행 순서, model.cityRows의 결과).
  * 묵는 도시(박 수 1 이상)는 경로의 마디가 되고, 박 수가 0인 도시는 앞의 묵는 도시에서 갈라지는 가지(당일 여행지)다(문서 04 6절).
  * 다만 맨 마지막 도시는 박 수가 0이어도 경로의 끝이다(여행이 그 도시에서 끝난다). 맨 앞 도시는 박 수와 상관없이 첫 마디다.
+ * 당일치기(D-131): 줄에 본거지(base)가 적혀 있으면 그 도시는 어디에 있든 본거지에서 갈라지는 가지이고, 경로는 묵는 도시끼리 잇는다(마지막 도시여도 가지다).
  * 돌려주는 값: stops [{cityId, index, stay, branch}], segs [{from, to, branch, order}](그리는 순서)
  */
 export function routePlan(rows = []) {
-  const n = rows.length;
+  const n = rows.length, ids = new Set(rows.map((r) => r.cityId));
+  const based = (r) => !!r.base && r.base !== r.cityId && ids.has(r.base); // 본거지가 이 여행에 있는 당일치기 여행지
+  const main = rows.map((r, i) => i).filter((i) => !based(rows[i])); // 가지가 아닌 줄(여행 순서)
   const stops = rows.map((r, i) => {
-    const stay = Number(r.nights) > 0;
-    return { cityId: r.cityId, index: i, stay, branch: i > 0 && i < n - 1 && !stay };
+    const stay = Number(r.nights) > 0, k = main.indexOf(i);
+    return { cityId: r.cityId, index: i, stay, branch: based(r) || (k > 0 && k < main.length - 1 && !stay) };
   });
   const segs = [];
-  let anchor = 0;
-  for (let i = 1; i < n; i++) {
+  let anchor = main.length ? main[0] : 0;
+  for (let i = 0; i < n; i++) {
     const s = stops[i];
+    if (based(rows[i])) { segs.push({ from: rows[i].base, to: s.cityId, branch: true, order: segs.length }); continue; }
+    if (i === anchor) continue;
     segs.push({ from: stops[anchor].cityId, to: s.cityId, branch: s.branch, order: segs.length });
     if (!s.branch) anchor = i;
   }

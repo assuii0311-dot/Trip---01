@@ -94,6 +94,19 @@ export function moveCity(plan, cityId, dir) {
 }
 
 /**
+ * 여행지를 당일치기로 바꾼다(D-131): 박 수를 0으로 정하고, 여행 순서에서 본거지 바로 뒤(본거지에 이미 딸린 당일치기 여행지들 뒤)로 옮긴다.
+ * 본거지는 여행 순서에서 앞의 가장 가까운 묵는 여행지이므로(e2.dayTripBases) 자리를 옮겨야 그 본거지에 딸린다. 둘 가운데 하나라도 여행지가 아니면 그대로 둔다
+ */
+export function asDayTrip(plan, cityId, baseId) {
+  const cur = plan.trip.cities || [];
+  if (cityId === baseId || !cur.includes(cityId) || !cur.includes(baseId)) return plan;
+  const zero = (id) => { const n = (plan.lodging[id] || {}).nights; return n != null && n !== "" && Number(n) === 0; };
+  const rest = cur.filter((id) => id !== cityId); let at = rest.indexOf(baseId) + 1;
+  while (at < rest.length && zero(rest[at])) at++;
+  return { ...plan, trip: { ...plan.trip, cities: [...rest.slice(0, at), cityId, ...rest.slice(at)] }, lodging: { ...plan.lodging, [cityId]: { ...(plan.lodging[cityId] || {}), nights: 0 } } };
+}
+
+/**
  * 전체 일정 대안을 계획에 쓴다(E2 4절 5항, D-051): 여행지 순서, 여행지별 숙박 일수, 추천 기준.
  * order가 지금 여행지와 같은 집합이 아니면 아무것도 바꾸지 않는다. keepAssign이 false면 날짜 배치를 모두 푼다(고른 장소는 남는다).
  */

@@ -3,7 +3,9 @@
 import { hav } from "../data/places.js";
 
 const norm = (v) => (v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const names = (c) => Object.values(c.n || {}).filter((v) => typeof v === "string");
+/** 이름 칸의 값들(ko_src 같은 표시 칸은 이름이 아니다) */
+const names = (c) => Object.entries((c && c.n) || {}).filter(([k, v]) => typeof v === "string" && v && !k.endsWith("_src")).map(([, v]) => v);
+const squash = (v) => norm(v).replace(/\s+/g, "");
 
 /** 여행지 목록: dest가 있는 레코드를 참고 등급 → 순위 순으로 */
 export function destinationList(cities) {
@@ -29,13 +31,68 @@ export function filterDestinations(list, { q = "", kind = "all", focus = [], reg
   });
 }
 
-/** 목록 밖 지자체 검색: 이름 정확 일치 → 인구 순. 인구 2만 이상이거나 가이드 문서가 있는 지자체만(섬 레코드와 목록에 있는 여행지는 제외) */
-export function searchOthers(cities, q, { limit = 6 } = {}) {
+/** 볼거리 수: 그 지자체의 1등급 장소 수(E1이 지자체 레코드에 적어 둔 값) */
+export const sightCount = (c) => (c && c.places && c.places.tier1) || 0;
+
+/**
+ * 목록 밖 지자체 검색(D-130): 이름 정확 일치 → 인구 순. 볼거리(1등급 장소)가 있거나, 인구 2만 이상이거나, 가이드 문서가 있는 지자체(섬 레코드와 목록에 있는 여행지는 제외).
+ * 처음에는 인구 2만 이상이거나 가이드 문서가 있는 곳만 찾았다. 그 기준으로는 1등급 장소의 57%가 있는 지자체 7,744곳을 찾을 수 없었다(문서 10의 사례: 야네스, 포테스, 캉가스데오니스)
+ */
+export function searchOthers(cities, q, { limit = 10 } = {}) {
   const nq = norm((q || "").trim());
   if (!nq) return [];
-  const pool = cities.filter((c) => !c.dest && c.kind !== "island" && ((c.pop || 0) >= 20000 || c.wv?.en));
+  const pool = cities.filter((c) => !c.dest && c.kind !== "island" && (sightCount(c) > 0 || (c.pop || 0) >= 20000 || c.wv?.en));
   const exact = (c) => (names(c).some((v) => norm(v) === nq) ? 1 : 0);
-  return pool.filter((c) => names(c).some((v) => norm(v).includes(nq))).sort((a, b) => exact(b) - exact(a) || (b.pop || 0) - (a.pop || 0)).slice(0, limit);
+  return pool.filter((c) => names(c).some((v) => norm(v).includes(nq))).sort((a, b) => exact(b) - exact(a) || (b.pop || 0) - (a.pop || 0) || (a.id < b.id ? -1 : 1)).slice(0, limit);
+}
+
+export const FAMOUS_SL = 10; // 이름으로 찾는 유명한 장소의 기준(D-130, 추정): 위키백과 언어판 수
+export const FIND_MIN_CHARS = 2; // 장소 이름·지역 이름으로 찾기 시작하는 검색어 길이(추정). 한 글자는 너무 많은 이름에 걸린다
+const slOf = (p) => (p && p.pop && p.pop.sl) || 0;
+/** 검색어의 글자 수(공백 제외). norm은 한글을 자모로 풀어 길이가 달라지므로 원래 글자로 센다 */
+const charCount = (q) => [...String(q || "").replace(/\s+/g, "")].length;
+/** 유명한 장소(D-130): 1등급 장소 가운데 위키백과 언어판이 FAMOUS_SL개 이상인 곳. 한 번 뽑아 두고 searchByPlace에 넘긴다 */
+export const famousPlaces = (tier1 = []) => tier1.filter((p) => slOf(p) >= FAMOUS_SL);
+/** 장소가 든 여행지: 그 지자체가 여행지면 그곳, 섬에 속하면 섬 여행지, 아니면 지자체 */
+function homeOf(p, byId) {
+  const c = byId.get(p.city);
+  if (!c) return null;
+  if (c.dest || !c.island) return c;
+  return byId.get(c.island) || c;
+}
+/**
+ * 장소 이름으로 여행지 찾기(D-130): 검색어가 유명한 장소의 이름에 들어 있으면 그 장소가 있는 여행지(없으면 지자체)를 돌려준다.
+ * 한 곳에 맞는 장소가 여럿이면 언어판이 가장 많은 장소 하나만 적는다. 차례는 장소의 언어판 수 순. skip: 이미 다른 결과에 나온 여행지 ID.
+ * 돌려주는 값: [{c: 도시 레코드, place: 장소}]
+ */
+export function searchByPlace(cities, famous, q, { limit = 6, skip = [] } = {}) {
+  const nq = norm((q || "").trim());
+  if (charCount(q) < FIND_MIN_CHARS) return [];
+  const byId = new Map(cities.map((c) => [c.id, c])), out = new Set(skip), best = new Map();
+  for (const p of famous || []) {
+    if (slOf(p) < FAMOUS_SL || !names(p).some((v) => norm(v).includes(nq))) continue;
+    const home = homeOf(p, byId);
+    if (!home || out.has(home.id) || !Number.isFinite(home.lat) || !Number.isFinite(home.lon)) continue;
+    const cur = best.get(home.id);
+    if (!cur || slOf(p) > slOf(cur.place) || (slOf(p) === slOf(cur.place) && p.id < cur.place.id)) best.set(home.id, { c: home, place: p });
+  }
+  return [...best.values()].sort((a, b) => slOf(b.place) - slOf(a.place) || (a.c.id < b.c.id ? -1 : 1)).slice(0, limit);
+}
+/**
+ * 지역 이름으로 여행지 찾기(D-130): 검색어가 지역 이름 표(E1 4절 23항, data/areas.json)의 이름에 들어 있으면 그 지역의 지자체들을 돌려준다.
+ * 띄어쓰기는 가리지 않는다("코스타브라바"). 지자체의 차례는 여행지 목록에 있는 곳(참고 순위 순) → 볼거리가 많은 순.
+ * 돌려주는 값: [{id, name, local, cities: [도시 레코드]}]. 표가 없거나 모르는 꼴이면 빈 배열
+ */
+export function searchAreas(areas, cities, q) {
+  const nq = squash((q || "").trim());
+  const items = areas && areas.format === "trip01-areas" && Array.isArray(areas.items) ? areas.items : [];
+  if (charCount(q) < FIND_MIN_CHARS || !items.length) return [];
+  const byId = new Map(cities.map((c) => [c.id, c]));
+  const rank = (c) => (c.dest && Number.isFinite(c.dest.rank) ? c.dest.rank : Infinity);
+  return items.filter((a) => [a.n && a.n.ko, a.n && a.n.local, ...(a.alt || [])].some((v) => v && squash(v).includes(nq)))
+    .map((a) => ({ id: a.id, name: (a.n && (a.n.ko || a.n.local)) || a.id, local: (a.n && a.n.local) || "",
+      cities: (a.cities || []).map((id) => byId.get(id)).filter((c) => c && Number.isFinite(c.lat) && Number.isFinite(c.lon)).sort((x, y) => rank(x) - rank(y) || sightCount(y) - sightCount(x) || (x.id < y.id ? -1 : 1)) }))
+    .filter((a) => a.cities.length > 0);
 }
 
 /** 가장 가까운 여객 공항(연 이용객 minPax 이상). 반환 {iata, km} 또는 null */

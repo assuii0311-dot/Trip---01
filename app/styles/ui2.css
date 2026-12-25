@@ -1266,3 +1266,11 @@ a { color: #1E63D6; }
   html.is-docprint .ui2 .u2-doc-h2, html.is-docprint .ui2 .u2-doc-stat, html.is-docprint .ui2 .u2-doc-row.is-leg, html.is-docprint .ui2 .u2-doc-row.is-start, html.is-docprint .ui2 .u2-doc-row.is-gap { break-after: avoid; page-break-after: avoid; }
   html.is-docprint .ui2 .u2-doc a { text-decoration: underline; }
 }
+
+/* 당일치기(D-131): 하루 머리의 "○○에 묵으면서 다녀오는 당일치기" 줄, 머물 시간이 짧을 때의 알림, 숙박 모드에서 다녀올 날이 없는 줄, 돌아오는 이동 카드 */
+.ui2 .u2-daytrip { color: var(--ink-2); }
+.ui2 .u2-daytrip .u2-ic { color: var(--blue); }
+.ui2 .u2-daytrip-short { margin-top: 8px; }
+.ui2 .u2-sr-sb.is-warn { color: var(--warn); font-weight: 600; }
+.ui2 .u2-sr-sb.is-warn .u2-sr-zl, .ui2 .u2-sr-sb.is-trip .u2-sr-zl { white-space: normal; flex: 1 1 auto; overflow-wrap: anywhere; } /* 긴 여행지 이름은 줄을 넘긴다 */
+.ui2 .u2-xc.is-back { margin-top: 12px; }

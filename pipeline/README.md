@@ -168,6 +168,22 @@ node scripts/names_scope.mjs [--chunks <루트>/e5/names/chunks]
 <venv>/bin/python -I pipeline/run.py e5.names export
 ```
 
+지자체 이름(E5 4절 15항, D-130). 여행지 찾기에서 나오는 지자체 가운데 한국어 이름이 없는 곳에 이름을 붙인다. 같은 내보내기가 data/e5/names.json의 `cities`에 함께 쓴다.
+
+```bash
+# 범위: --famous N은 위키백과 언어판이 N개 이상인 장소도 이름·한 줄의 범위에 넣는다. --cities를 주면 이름을 만들 지자체를 40곳씩 묶음 파일로 쓴다
+node scripts/names_scope.mjs --famous 10 [--chunks <루트>/e5/names/chunks] [--cities <루트>/e5/names/cities]
+<venv>/bin/python -I pipeline/run.py e5.names check-cities <루트>/e5/names/cityparts/city_001.jsonl <루트>/e5/names/cities/city_001.json
+<venv>/bin/python -I pipeline/run.py e5.names merge pipeline/e5/content/city_names_ko.jsonl <루트>/e5/names/cityparts
+<venv>/bin/python -I pipeline/run.py e5.names export
+```
+
+지역 이름 표(E1 4절 23항, D-130). 표 `pipeline/e1/areas.json`의 지역마다 저장소의 장소·지자체 자료에서 그 지역에 드는 지자체를 찾아 내보낸다(네트워크 없음).
+
+```bash
+<venv>/bin/python -I pipeline/run.py e1.areas
+```
+
 ## 산출물 (`data/`)
 
 | 파일 | 내용 |
@@ -182,7 +198,8 @@ node scripts/names_scope.mjs [--chunks <루트>/e5/names/chunks]
 | e5/places/<xx>.json.gz | 장소 한국어 설명(D-033): 요약, 상세 단락, 생성한 한글 이름, 신뢰도, 출처 목록, 표기 문구. 샤드는 md5(장소ID)의 앞 두 자리 |
 | e5/index.json | 장소 설명이 있는 샤드 목록과 생성한 한글 이름(앱이 시작할 때 읽는다) |
 | e5/lines.json.gz | 장소의 한 줄 설명(요약의 첫 문장, D-039). 앱이 시작할 때 읽어 목록 카드에 쓴다 |
-| e5/names.json | 글 출처가 없는 추천 장소의 한글 이름과 Wikidata 설명을 옮긴 한 줄(E5 4절 14항, D-126). 앱이 시작할 때 읽어 한국어 이름이 없는 장소에만 붙인다 |
+| e5/names.json | 글 출처가 없는 추천 장소와 널리 알려진 장소의 한글 이름과 Wikidata 설명을 옮긴 한 줄(E5 4절 14항, D-126, D-130), 한국어 이름이 없는 지자체의 한글 이름(`cities`, E5 4절 15항, D-130). 앱이 시작할 때 읽어 한국어 이름이 없는 장소와 지자체에만 붙인다 |
+| areas.json | 지역 이름 표(E1 4절 23항, D-130): 지역의 한국어·원어 이름과 그 지역에 드는 지자체 ID. 앱의 여행지 찾기가 "지역" 묶음에 쓴다 |
 | airports.json.gz | IATA 코드가 있는 공항(D-029): 영문·현지어·한국어 이름, 소속 도시, 좌표, 연 이용객 |
 | attribution.json | 출처·라이선스·생성일·건수 |
 | norec.json | 추천 제외 표(D-090): 자동 추천에서 빼는 장소의 ID와 종류(closed·not_sight·not_single·gone), 화면에 적을 말, 근거 구분. 제외 장소가 대표 명소에 든 도시의 다시 고른 대표 명소(`hl`, D-092). 표 `pipeline/e1/norec.json`에서 내보낸다 |

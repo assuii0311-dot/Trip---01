@@ -10,7 +10,7 @@ import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_K
 import { modeKo } from "../engines/e3.js";
 import { openOn, openingOf, windowsKo } from "../engines/hours.js";
 import { longDate, periodTitle, tripSubline, tripLabel } from "./model.js";
-import { hhmm, hhmmEnd, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, backOf, dayTripView, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
 import { mapLinks, cityQueryName } from "./placemodel.js";
 
 /** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
@@ -207,6 +207,7 @@ export function lostLine(overflow = [], nameOf = () => "") {
  * plan: 계획(trip, itinerary, fixed, reservations), getPlace(id), cityName(id): 여행지 이름, cityOf(id): 여행지 레코드(구글맵 검색에 붙일 원어 이름), sources: 출처 문구 목록
  * 돌려주는 값: 일정이 없으면 null. 있으면
  *   {title, sub, days: [{n, date, head: "1일째 · 6월 5일(토) · 마드리드", stat: "09:00–19:20 · 장소 5곳 · 이동 1시간 28분", long: 이동이 긴 날 알림(D-127, 없으면 ""), rows, links}], out, notes, sources}
+ *   당일치기 날(D-131)은 head에 "세고비아(마드리드에서 당일치기)"를 적고, rows의 맨 끝에 본거지로 돌아오는 이동 줄(type "move")을 둔다. 머물 시간이 짧으면 long에 그 알림을 잇는다
  *   rows(시간 순서): {type: "move", time, text, note, tag}(이동일의 도시 사이 이동. 비행기면 note 끝에 이용 공항을 적는다, D-128) | {type: "start", time, text: "솔에서 출발"}
  *     | {type: "leg", text: "도보 18분 · 1.3km", tag: "추정"|"계산", alt?: "대중교통 30분 · 도보 51분"(택시 구간에 대안이 있을 때만, D-128)}
  *     | {type: "gap", text: "빈 시간 36분"}(15분 이상, 하루 화면과 같은 기준) | {type: "meal", time, text: "점심", note}
@@ -224,10 +225,10 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
     // 이동일의 도시 사이 이동은 맨 앞에 둔다. 그날 둔 장소가 없어도 적는다(daySegments는 항목이 없는 날에 구간을 내지 않는다)
     if (moveOf(d)) { const v = moveView(d, cityName); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag }); }
     for (const g of daySegments(d)) {
-      if (g.type === "move") continue;
+      if (g.type === "move" || g.type === "back") continue;
       if (g.type === "leg") {
         if (g.first) rows.push({ type: "start", time: hhmm(g.t0), text: d.origin && d.origin.name ? `${d.origin.name}에서 출발` : "출발" });
-        const v = legView(g.travel); rows.push({ type: "leg", text: v.main, tag: v.tag, ...(v.mode === "taxi" && v.alts ? { alt: v.alts } : {}) }); // 택시 구간은 다른 수단의 시간도 적는다(D-128)
+        const v = legView(g.travel); rows.push({ type: "leg", text: v.park ? `${v.main}(${v.park})` : v.main, tag: v.tag, ...(v.mode === "taxi" && v.alts ? { alt: v.alts } : {}) }); // 택시 구간은 다른 수단의 시간도 적는다(D-128). 차 여행의 차량 구간은 주차 여유를 적는다(D-132)
       } else if (g.type === "wait") { if (g.t1 - g.t0 >= 15) rows.push({ type: "gap", text: `빈 시간 ${dur(g.t1 - g.t0)}` }); }
       else if (g.type === "meal") rows.push({ type: "meal", time: span(g.t0, g.t1), text: MEAL_SLOT_KO[g.meal] || "식사", note: "장소는 정하지 않음" });
       else if (g.type === "place") {
@@ -240,9 +241,12 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
           marks, hours: p ? dayHoursText(p, d.date) : "", checks: checkReasons(it, p), link: ml.place || ml.coord || null });
       }
     }
+    // 당일치기 날(D-131): 본거지로 돌아오는 이동은 맨 끝에 둔다. 그날 둔 장소가 없어도 적는다
+    if (backOf(d)) { const v = moveView(d, cityName, { back: true }); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag }); }
     const stat = st.places ? [Number.isFinite(st.start) && Number.isFinite(st.end) ? span(st.start, st.end) : "", `장소 ${st.places}곳`, st.travelMin > 0 ? `이동 ${dur(st.travelMin)}` : ""].filter(Boolean).join(" · ") : "장소 없음"; // 이동 합계는 도시 안 이동만(dayStats)
-    return { n: i + 1, date: d.date, head: [`${i + 1}일째`, longDate(d.date), cityName(d.cityId)].filter(Boolean).join(" · "), stat,
-      long: longTravelText(longTravel(d), (id) => { const p = getPlace(id); return p ? placeTitle(p) : ""; }), rows, links: (linkRows[i] || {}).links || [] };
+    const dt = dayTripView(d, cityName);
+    return { n: i + 1, date: d.date, head: [`${i + 1}일째`, longDate(d.date), dt ? `${cityName(d.cityId)}(${cityName(d.base)}에서 당일치기)` : cityName(d.cityId)].filter(Boolean).join(" · "), stat,
+      long: [longTravelText(longTravel(d), (id) => { const p = getPlace(id); return p ? placeTitle(p) : ""; }), dt ? dt.short : ""].filter(Boolean).join(" "), rows, links: (linkRows[i] || {}).links || [] };
   });
   return {
     title: tripLabel(cities.map(cityName), days.length, trip.name),

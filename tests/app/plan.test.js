@@ -103,3 +103,13 @@ test("migrate: 여행 강도(D-116). 새 여행은 보통, 이미 시작한 여�
   // 예전 키에서 옮겨 온 여행도 같다
   assert.equal("pace" in migrate(null, { trip: { cities: ["Q2807"] } }).trip, false); assert.equal(migrate(null, {}).trip.pace, "normal");
 });
+
+import { asDayTrip } from "../../app/src/state/plan.js";
+test("asDayTrip: 박 수를 0으로 정하고 본거지 바로 뒤(이미 딸린 당일치기 뒤)로 옮긴다 (D-131)", () => {
+  const p = { ...emptyPlan(), trip: { ...emptyPlan().trip, cities: ["M", "T", "V", "S"] }, lodging: { T: { nights: 0 }, V: { nights: 2, zone: "z" } } };
+  const q = asDayTrip(p, "S", "M");
+  assert.deepEqual(q.trip.cities, ["M", "T", "S", "V"]); assert.deepEqual(q.lodging, { T: { nights: 0 }, V: { nights: 2, zone: "z" }, S: { nights: 0 } });
+  assert.deepEqual(asDayTrip(p, "S", "V").trip.cities, ["M", "T", "V", "S"]); assert.deepEqual(asDayTrip(p, "V", "M").lodging.V, { nights: 0, zone: "z" });
+  assert.equal(asDayTrip(p, "S", "S"), p); assert.equal(asDayTrip(p, "X", "M"), p); assert.equal(asDayTrip(p, "S", "X"), p);
+  assert.deepEqual(p.trip.cities, ["M", "T", "V", "S"]); assert.equal("S" in p.lodging, false); // 입력은 바꾸지 않는다
+});

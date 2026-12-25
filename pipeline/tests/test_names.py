@@ -132,7 +132,67 @@ def test_content_file_exports_cleanly_and_matches_the_data_file():
     places += [p for p in boost.get("add") or [] if p.get("id") not in have]
     named = {i for i, v in (boost.get("items") or {}).items() if v.get("ko")} | set(json.load(open(ROOT / "data" / "e5" / "index.json", encoding="utf-8")).get("names") or {})
     communities = {c["id"]: (c.get("region") or {}).get("community") for c in json.load(gzip.open(ROOT / "data" / "cities.json.gz", "rt", encoding="utf-8"))}
-    obj, rep = names.export(rows, places, named, names.load_terms(ROOT / "pipeline" / "e5" / "content" / "terms_ko.json"), communities)
-    assert not names.problems_in(rep), {k: rep[k] for k in ("invalid", "duplicate", "unknown", "stale_name", "terms")}
+    city_recs = json.load(gzip.open(ROOT / "data" / "cities.json.gz", "rt", encoding="utf-8"))
+    city_content = ROOT / "pipeline" / "e5" / "content" / "city_names_ko.jsonl"
+    city_rows = names.read_jsonl(city_content) if city_content.exists() else []
+    obj, rep = names.export(rows, places, named, names.load_terms(ROOT / "pipeline" / "e5" / "content" / "terms_ko.json"), communities, city_rows, city_recs)
+    assert not names.problems_in(rep), {k: rep[k] for k in ("invalid", "duplicate", "unknown", "stale_name", "terms", "cities")}
     assert rep["names"] == len(obj["names"]) > 0 and rep["stale_line"] == []
+    assert rep["cities"]["names"] == len(obj["cities"]) == len(city_rows) and rep["cities"]["named"] == []
     assert names.dumps(obj) == (ROOT / "data" / "e5" / "names.json").read_text(encoding="utf-8")
+
+
+# 지자체 이름(E5 4절 15항, D-130). 고정 입력: 문서 10의 사례에 나온 지자체 둘과 기준 데이터(2026-12-25)의 그 레코드에서 필요한 칸만 옮긴 것
+MONISTROL = {"id": "Q16704", "name_ko": "모니스트롤데몬세라트", "src_name": "Monistrol de Montserrat", "generated": "2026-12-25"}
+CANGAS = {"id": "Q225515", "name_ko": "캉가스데오니스", "src_name": "Cangas de Onís", "generated": "2026-12-24"}
+C_MONISTROL = {"id": "Q16704", "n": {"local": "Monistrol de Montserrat", "es": "Monistrol de Montserrat", "ko": None}}
+C_CANGAS = {"id": "Q225515", "n": {"local": "Cangas de Onís", "ko": None}}
+C_CABRALES = {"id": "Q58343", "n": {"local": "Cabrales", "ko": "카브랄레스"}}
+
+
+def test_validate_city_names_each_problem():
+    assert names.validate_city(MONISTROL) == [] and names.validate_city(CANGAS) == []
+    assert names.validate_city("x") == ["줄이 객체가 아님"]
+    assert names.validate_city({**CANGAS, "id": ""}) == ["id 없음"]
+    assert names.validate_city({**CANGAS, "name_ko": " "}) == ["한글 이름 없음"]
+    assert names.validate_city({**CANGAS, "name_ko": "Cangas de Onís"}) == ["이름에 한글이 없음", "이름에 로마자가 남음"]
+    assert names.validate_city({**CANGAS, "name_ko": "캉가스 de 오니스"}) == ["이름에 로마자가 남음"]
+    assert names.validate_city({**CANGAS, "name_ko": "캉가스데오니스(Cangas)"}) == ["이름에 로마자가 남음", "이름에 괄호(원어 병기 금지)"]
+    assert names.validate_city({**CANGAS, "name_ko": " 캉가스데오니스"}) == ["이름의 앞뒤나 사이에 남는 공백"]
+    assert names.validate_city({**CANGAS, "name_ko": "가" * 41}) == ["이름 41자(40자 초과)"]
+    assert names.validate_city({**CANGAS, "name_ko": "오 포리뇨"}) == []  # 사이의 빈칸 하나는 검사가 막지 않는다(굳은 이름)
+    assert names.validate_city({**CANGAS, "src_name": None}) == ["src_name(원어 이름) 없음"]
+    assert names.validate_city({**CANGAS, "generated": "2026-12"}) == ["generated(날짜) 없음"]
+
+
+def test_export_puts_city_names_in_id_order_and_reports_rows_it_leaves_out():
+    cities = [C_MONISTROL, C_CANGAS, C_CABRALES]
+    obj, rep = names.export([NAVAZO], PLACES, city_rows=[CANGAS, MONISTROL], cities=cities)
+    assert obj["cities"] == {"Q16704": "모니스트롤데몬세라트", "Q225515": "캉가스데오니스"} and list(obj["cities"]) == ["Q16704", "Q225515"]
+    assert list(obj) == ["format", "version", "generated", "license", "names", "lines", "cities"] and obj["generated"] == "2026-12-25"
+    assert rep["cities"] == {"rows": 2, "invalid": {}, "duplicate": [], "unknown": [], "named": [], "stale_name": [], "names": 2} and not names.problems_in(rep)
+    assert names.dumps(names.export([NAVAZO], PLACES, city_rows=[MONISTROL, CANGAS], cities=list(reversed(cities)))[0]) == names.dumps(obj)  # 줄과 레코드의 순서가 달라도 같은 바이트
+    # 지자체 줄이 없으면 빈 객체가 나가고, 날짜는 장소 줄만으로 정한다
+    obj0, rep0 = names.export([ANAGA], PLACES)
+    assert obj0["cities"] == {} and obj0["generated"] == "2026-12-24" and rep0["cities"]["rows"] == 0
+    # 지자체 줄의 날짜가 더 늦으면 그 날짜가 파일의 날짜다
+    assert names.export([ANAGA], PLACES, city_rows=[MONISTROL], cities=cities)[0]["generated"] == "2026-12-25"
+    # 내보내지 않는 줄: 검사에 걸린 줄, 두 번 나온 ID, 지자체 파일에 없는 ID, 원어 이름이 달라진 곳(문제), 이미 한국어 이름이 있는 곳(문제 아님)
+    bad = {**CANGAS, "name_ko": "Cangas"}
+    obj, rep = names.export([], PLACES, city_rows=[MONISTROL, MONISTROL, bad, {**CANGAS, "id": "Q0"}], cities=cities)
+    assert obj["cities"] == {"Q16704": "모니스트롤데몬세라트"} and rep["cities"]["duplicate"] == ["Q16704"] and rep["cities"]["unknown"] == ["Q0"] and "Q225515" in rep["cities"]["invalid"] and names.problems_in(rep)
+    obj, rep = names.export([], PLACES, city_rows=[{"id": "Q58343", "name_ko": "카브랄레스", "src_name": "Cabrales", "generated": "2026-12-25"}], cities=cities)
+    assert obj["cities"] == {} and rep["cities"]["named"] == ["Q58343"] and not names.problems_in(rep)
+    obj, rep = names.export([], PLACES, city_rows=[{**CANGAS, "src_name": "Cangas de Onis"}], cities=cities)
+    assert obj["cities"] == {} and rep["cities"]["stale_name"] == ["Q225515"] and names.problems_in(rep)
+
+
+def test_check_city_part_compares_rows_with_the_chunk():
+    chunk = [{"id": "Q16704", "names": {"local": "Monistrol de Montserrat"}, "community": "Catalunya", "pop": 3250}, {"id": "Q225515", "names": {"local": "Cangas de Onís"}, "community": "Asturias / Asturies", "pop": 6344}]
+    assert names.check_city_part([MONISTROL, CANGAS], chunk) == []
+    assert names.check_city_part([MONISTROL], chunk) == [("Q225515", "결과가 없음(만들거나 skipped에 사유를 적어야 함)")]
+    assert names.check_city_part([MONISTROL], chunk, skipped=["Q225515"]) == []
+    assert names.check_city_part([MONISTROL, MONISTROL, CANGAS], chunk) == [("Q16704", "같은 지자체가 두 번 나옴")]
+    assert names.check_city_part([MONISTROL, CANGAS, {**CANGAS, "id": "Q1"}], chunk) == [("Q1", "묶음에 없는 지자체")]
+    assert names.check_city_part([MONISTROL, {**CANGAS, "src_name": "Cangas"}], chunk) == [("Q225515", "src_name이 묶음의 names.local과 다름")]
+    assert names.check_city_part([MONISTROL, {**CANGAS, "name_ko": "Cangas"}], chunk) == [("Q225515", "이름에 한글이 없음"), ("Q225515", "이름에 로마자가 남음")]

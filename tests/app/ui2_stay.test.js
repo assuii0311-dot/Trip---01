@@ -166,7 +166,10 @@ test("숙박 모드: 숙박 구역만 바꿨을 때도 점을 찍는다(D-078 E1
 });
 
 test("일정을 만든 뒤 바뀐 것의 묶음과 문구(문서 03 4.1의 점, DriftLine)", () => {
-  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, dayDrift: false, zoneDrift: false }), { picks: false, days: false, zone: false, any: false, subject: "" });
+  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, dayDrift: false, zoneDrift: false }), { picks: false, days: false, zone: false, move: false, any: false, subject: "" });
+  // 이동 방식을 바꿨을 때(D-132)
+  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, moveDrift: true }), { picks: false, days: false, zone: false, move: true, any: true, subject: "이동 방식이" });
+  assert.equal(driftSubject({ picks: true, move: true }), "고른 장소와 이동 방식이"); assert.equal(driftSubject({ picks: true, days: true, zone: true, move: true }), "고른 장소, 날짜별 여행지(박 수·순서), 숙박 구역과 이동 방식이"); assert.equal(driftSubject({ zone: true, move: true }), "숙박 구역과 이동 방식이");
   assert.equal(driftState({ drift: { missing: ["a"], removed: [] } }).subject, "고른 장소가");
   assert.equal(driftState({ drift: { missing: [], removed: [] }, zoneDrift: true }).subject, "숙박 구역이");
   assert.equal(driftState({ drift: { missing: [], removed: [] }, zoneDrift: true }).any, true);
@@ -290,4 +293,20 @@ test("바쁜 계획 알림(D-115): 4시간 넘는 이동은 여유를 넣어 세
   assert.ok(v.note.startsWith("4시간 넘게 걸리는 이동이 3번 있습니다: 세비야 → 바르셀로나 6시간 27분, 빌바오 → 그라나다 4시간 5분 등.")); assert.ok(v.note.endsWith("그날은 도착한 뒤의 일정이 짧아집니다."));
   assert.equal(v.warn, ""); // 5곳 15일은 평균 2.8박이라 바쁜 계획이 아니다
   const one = paceView(["b", "c"], 4, () => ({ mode: "train", min: 190 }), name); assert.ok(one.note.startsWith("4시간 넘게 걸리는 이동이 1번 있습니다: 바르셀로나 → 마드리드 4시간 10분.")); assert.equal(paceView(["b", "c"], 4, () => ({ mode: "train", min: 150 }), name).note, "");
+});
+
+test("숙박 모드의 당일치기(D-131): 줄 글, 대안의 줄, 박 수를 바꾼 뒤의 알림", () => {
+  assert.deepEqual(zoneLine(0, null, "마드리드"), { label: "마드리드에서 당일치기", name: null, pin: false, warn: false });
+  assert.deepEqual(zoneLine(0, null, "마드리드", false), { label: "다녀올 날이 없음 · 마드리드의 박 수를 늘리세요", name: null, pin: false, warn: true });
+  assert.deepEqual(zoneLine(0, null), { label: "숙박 없음", name: null, pin: false }); // 본거지가 없는 0박은 전과 같다
+  // 대안의 줄: 당일치기 여행지에는 본거지를 적고(지도에서 가지), 글은 "당일치기"
+  const a = { key: "move", order: ["M", "T", "V"], days: { M: 3, T: 0, V: 2 }, nights: { M: 3, T: 0, V: 1 }, dayTrips: { T: "M" }, legs: [], travelMin: 0 };
+  assert.deepEqual(altRows(a), [{ cityId: "M", first: 1, last: 3, count: 3, nights: 3 }, { cityId: "T", first: null, last: null, count: 0, nights: 0, base: "M" }, { cityId: "V", first: 4, last: 5, count: 2, nights: 1 }]);
+  assert.deepEqual(altView(a, (id) => id).stops.map((x) => x.text), ["3박", "당일치기", "1박"]);
+  // 박 수를 0으로 내려 당일치기가 됐을 때의 알림
+  const nameOf = (id) => ({ M: "마드리드", T: "톨레도", V: "세비야" })[id];
+  assert.equal(nightsChangeText("T", { M: 3, T: 1, V: 1 }, { M: 4, T: 0, V: 1 }, nameOf, "마드리드"), "톨레도 1박 → 당일치기. 마드리드에 묵으면서 하루 다녀옵니다. 박 수를 정하지 않은 마드리드(3박 → 4박)도 기간에 맞춰 바뀌었습니다.");
+  assert.equal(nightsChangeText("T", { M: 4, T: 1 }, { M: 4, T: 0 }, nameOf, "마드리드"), "톨레도 1박 → 당일치기. 마드리드에 묵으면서 하루 다녀옵니다.");
+  assert.equal(nightsChangeText("T", { M: 4, T: 0 }, { M: 4, T: 0 }, nameOf, "마드리드"), ""); // 바뀐 것이 없으면 빈 글
+  assert.equal(nightsChangeText("T", { M: 4, T: 0 }, { M: 3, T: 1 }, nameOf, ""), "톨레도 당일 → 1박. 박 수를 정하지 않은 마드리드(4박 → 3박)도 기간에 맞춰 바뀌었습니다."); // 묵는 여행지로 되돌리면 전과 같은 글
 });

@@ -173,7 +173,7 @@ export function App2({ data, loader }) {
   const names = cityIds.map(cityName);
   const label = tripLabel(names, trip.start && trip.end ? dayCount : 0, trip.name); // 붙인 이름이 있으면 그 이름, 없으면 자동 이름(D-078 E1)
   const runs = dayRuns(t.days);
-  const rows = cityRows(cityIds, t.days, t.nightsOf);
+  const rows = cityRows(cityIds, t.days, t.nightsOf, t.dayTrips); // 당일치기 여행지의 줄에는 본거지가 적힌다(D-131)
   // 일정을 만든 뒤 고른 장소, 날짜별 여행지(박 수·순서), 숙박 구역(D-078 E11)이 달라졌다(문서 03 4.1의 점)
   const drifted = driftState(t).any;
   const overlay = nav.overlay;

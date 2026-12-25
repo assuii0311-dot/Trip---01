@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { holidayOn } from "../engines/holidays.js";
@@ -171,7 +171,7 @@ export function Overview({ t, runs, rows, cityName, pickDay, openPlace, pui, sid
   const chip = nChecks > 0 && firstDay > 0 && html`<button type="button" class="u2-chk" aria-label=${`확인 필요 ${nChecks}곳. 첫 장소 보기: ${firstDay}일째 ${placeTitle(t.getPlace(first.id))}`} onClick=${() => openPlace(firstDay, first.id)}>
     <span><${Icon} name="alert" size=${15} />확인 필요 ${nChecks}</span></button>`;
   const picksIn = (cityId) => { const c = t.cityById(cityId); return c ? plan.selection.filter((id) => inDest(t.getPlace(id), c)) : []; };
-  const pace = paceView(trip.cities || [], t.days.length, t.interLeg, cityName); // 바쁜 계획 알림(D-115)
+  const pace = paceView(t.stayOrder || trip.cities || [], t.days.length, t.interLeg, cityName); // 바쁜 계획 알림(D-115). 당일치기 여행지는 옮겨 다니는 곳으로 세지 않는다(D-131)
   return html`<${StoryHead} eyebrow="여행 이야기 차례" title=${periodTitle(trip.start, trip.end)} sub=${tripSubline({ start: trip.start, end: trip.end, people: trip.people, cityCount: (trip.cities || []).length })} aside=${chip || null} />
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${null} onSelect=${pickDay} flash=${null} />`}
     ${it && html`<${DriftLine} t=${t} pui=${pui} />`}
@@ -182,7 +182,7 @@ export function Overview({ t, runs, rows, cityName, pickDay, openPlace, pui, sid
     </p>`}
     ${it && html`<${EdgeNote} t=${t} pui=${pui} i=${null} />`}
     <ul class=${"u2-cities" + (intro ? " is-intro" : "")} aria-label="도시 차례">
-      ${rows.map((r, i) => { const c = t.cityById(r.cityId), loc = localName(c), range = dayRangeText(r.first, r.last), nt = r.count ? nightsText(r.nights) : "날짜 없음";
+      ${rows.map((r, i) => { const c = t.cityById(r.cityId), loc = localName(c), range = dayRangeText(r.first, r.last), nt = !r.count ? "날짜 없음" : r.base ? `${cityName(r.base)}에서 당일치기` : nightsText(r.nights); // 당일치기 여행지(D-131)
         // 둘째 줄: 데이터에 날 제목이 없으므로 그 도시 날들의 대표 장소 이름을 잇는다(일정이 없으면 그 도시에서 고른 장소)
         const line = cityLine(r.cityId, itDays, t.getPlace, { n: 3, fallbackIds: it ? [] : picksIn(r.cityId) });
         const inner = html`<${CityArt} cityId=${r.cityId} size=${30} /><span class="u2-crw-nm"><b>${cityName(r.cityId)}</b>${loc && html`<span class="u2-loc">${loc}</span>`}</span>${line && html`<span class="u2-crw-sm">${line}</span>`}<span class="u2-crw-nt">${range}<b>${nt}</b></span>`;
@@ -329,10 +329,13 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
   }, [place, n]);
   const holiday = holidayOn(date); // 전국 공휴일이면 머리 아래에 알린다(표시만, 일정 계산에는 쓰지 않는다. D-114)
   const longMove = it && it.items.length ? longTravelText(longTravel(it), (id) => { const p = t.getPlace(id); return p ? placeTitle(p) : ""; }) : ""; // 이동이 긴 날(표시만. D-127)
+  const trip1 = dayTripView(it || bd, cityName); // 당일치기 날(D-131): 어디에 묵으면서 다녀오는지, 머물 시간이 짧으면 알림
   return html`<${StoryHead} eyebrow=${`${n}일째 이야기`} title=${title || cityName(cityId)} small=${title ? `${longDate(date)} · ${cityName(cityId)}` : longDate(date)} sub=${stats || null} aside=${more || null} />
     ${it && html`<${EdgeNote} t=${t} pui=${pui} i=${n - 1} />`}
     ${holiday && html`<p class="u2-small-note u2-holiday"><${Icon} name="calendar" size=${14} />전국 공휴일(${holiday}) · 문을 닫거나 운영 시간이 다른 곳이 있을 수 있습니다.</p>`}
     ${longMove && html`<p class="u2-small-note u2-holiday u2-longmove"><${Icon} name="clock" size=${14} />${longMove}</p>`}
+    ${trip1 && html`<p class="u2-small-note u2-holiday u2-daytrip"><${Icon} name="route" size=${14} />${trip1.line}</p>`}
+    ${trip1 && trip1.short && html`<p class="u2-warnline u2-daytrip-short"><${Icon} name="alert" size=${16} /><span>${trip1.short}</span></p>`}
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${n} onSelect=${pickDay} flash=${flash} />`}
     ${t.plan.itinerary && html`<${DriftLine} t=${t} pui=${pui} />`}
     ${t.genBusy && html`<p class="u2-busy" role="status">일정을 만드는 중…</p>`}
@@ -342,6 +345,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
       : !it ? html`<p class="u2-note">이 날의 일정이 없습니다. 기간이나 박 수가 바뀌었으면 일정을 다시 만드세요.</p>`
       : !it.items.length ? html`<${EmptyDayNote} t=${t} pui=${pui} cityId=${cityId} cityName=${cityName} />`
       : html`<${Timeline} key=${date} t=${t} n=${n} it=${it} bd=${bd} open=${anchor} shown=${place} onToggle=${onToggle} onShow=${onShow} pui=${pui} inline=${!side} />`}
+    ${it && it.intercityBack && html`<${IntercityCard} t=${t} ic=${it.intercityBack} mv=${moveView(it, (id) => cityNameOf(t, id), { back: true })} back=${true} />`}
     ${it && it.items.length > 1 && t.canEdit && html`<p class="u2-small-note u2-rolenote">블록을 누른 채 움직이면 순서를 바꾸거나 날짜 띠의 다른 날로 옮길 수 있습니다. 블록 메뉴의 앞으로·뒤로, 다른 날로 옮기기도 같습니다.</p>`}
     ${it && it.items.length > 0 && t.role === "sub" && html`<p class="u2-small-note u2-rolenote">서브 수립자: 블록 메뉴에서 머무는 시간·날짜·빼기를 바꾸거나 블록을 날짜 띠로 끌면 제안으로 보내집니다.</p>`}
     ${it && it.items.length > 0 && t.role === "viewer" && html`<p class="u2-small-note u2-rolenote">열람만 할 수 있습니다.</p>`}`;
@@ -359,17 +363,17 @@ function EdgeNote({ t, pui, i }) {
  * 기차 값의 뜻(TRAIN_NOTE), 추정 안내, 구글맵 실제 시간표 링크(도시 이름 링크, D-058·D-060).
  * 비행기는 이용 공항 두 곳을 적는다(최적안은 이름과 코드 한 줄, 대안은 코드만. E3 4절 6항, D-097)
  */
-function IntercityCard({ t, ic, mv = null }) {
+function IntercityCard({ t, ic, mv = null, back = false }) {
   const v = intercityView(ic, t.cityById);
   if (!v) return null;
   const b = v.best;
-  return html`<section class="u2-xc" aria-label=${`도시 사이 이동: ${cityNameOf(t, v.from)}에서 ${cityNameOf(t, v.to)}`}>
+  return html`<section class=${"u2-xc" + (back ? " is-back" : "")} aria-label=${`${back ? "돌아오는 이동" : "도시 사이 이동"}: ${cityNameOf(t, v.from)}에서 ${cityNameOf(t, v.to)}`}>
     <p class="u2-xc-hd"><${Icon} name=${MODE_ICON[b.mode] || "route"} size=${20} /><b>${cityNameOf(t, v.from)} → ${cityNameOf(t, v.to)}</b></p>
     <p class="u2-xc-best"><b>${b.label} ${b.time}</b>${b.dist && html`<span> · ${b.dist}</span>`}${b.perDay && html`<span> · ${b.perDay}</span>`}<${Tag} kind=${b.tag === "계산" ? "calc" : "est"} /></p>
     ${b.via && html`<p class="u2-xc-via"><span class="u2-xc-k">공항</span><span>${b.via}${b.far && html`<span class="u2-xc-far">· ${b.far}</span>`}</span></p>`}
     ${v.alts.length > 0 && html`<ul class="u2-xc-alts" aria-label="대안">${v.alts.map((a) => html`<li><span class="u2-xc-k">대안</span><${Icon} name=${MODE_ICON[a.mode] || "route"} size=${15} /><span>${a.label} ${a.time}${a.dist ? ` · ${a.dist}` : ""}${a.perDay ? ` · ${a.perDay}` : ""}${a.viaShort ? ` · ${a.viaShort}` : ""}</span><${Tag} kind=${a.tag === "계산" ? "calc" : "est"} /></li>`)}</ul>`}
     ${mv && html`<p class="u2-xc-when"><b>${mv.depart} 출발 → ${mv.arrive}쯤 도착</b><span>${mv.parts}</span><${Tag} kind=${mv.tag === "계산" ? "calc" : "est"} /></p>
-      <p class="u2-xc-note">${MOVE_NOTE}</p>`}
+      <p class="u2-xc-note">${back ? BACK_NOTE : MOVE_NOTE}</p>`}
     ${v.hasTrain && html`<p class="u2-xc-note">${TRAIN_NOTE}</p>`}
     ${v.notes.map((n) => html`<p class="u2-xc-note" key=${n}>${n}</p>`)}
     <p class="u2-xc-note is-strong">${v.hasEstimate ? ESTIMATE_NOTE : TIMETABLE_NOTE}</p>
@@ -550,7 +554,7 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
     if (g.type === "place") return { min: 48 + (checkReasons(g.item, t.getPlace(g.id)).length ? 22 : 0) + (metaBits(plan, g.id, g.item).length ? 20 : 0) };
     if (g.type === "leg") { const v = legView(g.travel); return { min: legMinPx(v, legSubLines(v, g.first && it.origin && it.origin.name ? it.origin.name : "").length, !!g.first) }; }
     if (g.type === "meal") return { min: 40 };
-    if (g.type === "move") return { min: 64, max: 120 }; // 이동 블록(문서 04): 구간·시각 한 줄과 수단·여유 두 줄이 들어갈 높이, 긴 이동이 하루를 덮지 않게 위를 막는다(추정)
+    if (g.type === "move" || g.type === "back") return { min: 64, max: 120 }; // 이동 블록(문서 04): 구간·시각 한 줄과 수단·여유 두 줄이 들어갈 높이, 긴 이동이 하루를 덮지 않게 위를 막는다(추정)
     if (g.type === "wait") return g.t1 - g.t0 >= 15 ? { min: 32, max: 120 } : { min: 0, max: 14 };
     if (g.type === "free") return { min: 36, max: 96 };
     return {};
@@ -576,8 +580,8 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
           <div class="u2-wl"><${Icon} name=${MODE_ICON[v.mode] || "route"} size=${15} /><span class="u2-wl-main">${v.main}</span><${Tag} kind=${v.tag === "계산" ? "calc" : "est"} />
             ${subs.map((x) => html`<span class="u2-wl-sub">${x}</span>`)}
             ${v.link && html`<a class="u2-wl-link" href=${v.link} target="_blank" rel="noopener" aria-label="구글맵에서 대중교통 경로 보기">구글맵 ↗</a>`}</div></div>`; }
-      if (g.type === "move") { const v = moveView(it, (id) => cityNameOf(t, id));
-        return html`<div class="u2-sg u2-sg-move" style=${st} key="mv">${ticks(g)}<div class="u2-mv" role="group" aria-label=${`도시 사이 이동: ${v.route}, ${v.range}`}>
+      if (g.type === "move" || g.type === "back") { const bk = g.type === "back", v = moveView(it, (id) => cityNameOf(t, id), { back: bk }); // 당일치기 날은 끝에 돌아오는 이동(D-131)
+        return html`<div class="u2-sg u2-sg-move" style=${st} key=${bk ? "bk" : "mv"}>${ticks(g)}<div class="u2-mv" role="group" aria-label=${`${bk ? "돌아오는 이동" : "도시 사이 이동"}: ${v.route}, ${v.range}`}>
           <${Icon} name=${MODE_ICON[v.mode] || "route"} size=${16} /><b>${v.route}</b><span>${v.range}</span><small><span>${v.parts}</span><${Tag} kind=${v.tag === "계산" ? "calc" : "est"} /></small></div></div>`; }
       if (g.type === "meal") return html`<div class="u2-sg u2-sg-meal" style=${st} key=${"m" + gi}>${ticks(g)}<div class="u2-ml"><${Icon} name="restaurant" size=${16} /><b>${MEAL_KO[g.meal] || "식사"}</b><span>${hhmm(g.t0)}–${hhmm(g.t1)}</span><small>식사 시간 · 장소는 정하지 않음</small></div></div>`;
       if ((g.type === "wait" || g.type === "free") && g.t1 - g.t0 >= 15) return html`<div class=${"u2-sg u2-sg-" + g.type} style=${st} key=${"w" + gi}>${ticks(g)}<div class="u2-fz"><span>빈 시간 ${dur(g.t1 - g.t0)}</span></div></div>`;
