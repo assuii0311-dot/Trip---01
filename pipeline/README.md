@@ -93,8 +93,12 @@ node scripts/boost_scope.mjs [--list]
 # 전체(차량 행렬 + 기차): 스페인 추출본 타일이 필요하다
 <venv>/bin/python -I pipeline/run.py e3.intercity <스페인 타일> data/cities.json.gz data/airports.json.gz <광역 zip> <장거리 zip> --out data/travel
 # 기차만: 기존 파일의 도시 목록과 차량 행렬을 그대로 쓰고 기차 값만 다시 계산한다(타일이 없을 때). 기존 파일은 사본을 넘긴다
-<venv>/bin/python -I pipeline/run.py e3.intercity <광역 zip> <장거리 zip> --reuse <기존 intercity.json.gz의 사본> --out data/travel
+<venv>/bin/python -I pipeline/run.py e3.intercity <광역 zip> <장거리 zip> --reuse <기존 intercity.json.gz의 사본> --out data/travel# 여행지 보태기(D-135): 기존 도시끼리의 값은 그대로 두고, 여행지 목록의 본토 도시를 표 뒤에 붙여 그 도시가 낀 쌍의 기차 값만 계산한다. 붙인 도시의 차량 값은 비워 둔다
+<venv>/bin/python -I pipeline/run.py e3.intercity <광역 zip> <장거리 zip> --reuse <기존 intercity.json.gz의 사본> --add data/cities.json.gz --out data/travel
 ```
+
+지금 저장소의 파일은 2026-12-25에 여행지 보태기로 만든 것이다: 도시 93곳(차량 행렬 2026-10-25, 기차 기준 2026-11-16·17부터 28일) 뒤에 여행지 57곳(기차 기준 2026-12-23·24부터 28일)을 붙였다. 붙인 부분의 기준은 `train_basis.added`에 있다. 붙인 쌍에는 규칙 셋이 더 들어간다(E3 4절 5항): 붙인 도시의 역 반경 8km, 20km 미만 구간의 시속 120km 초과 기록 버리기, 역까지 가는 거리가 기차 구간보다 긴 역 조합 버리기. 직통 기차 값이 생긴 곳은 57곳 가운데 35곳, 붙인 쌍은 553개(방향별)다. 이미 붙인 파일을 `--reuse`로 넘겨 `--add`를 다시 돌리면 앞의 93곳은 그대로 두고 붙인 부분만 새 자료로 다시 계산한다.
+
 
 광역 자료는 매일 다시 만들어지는 30일치라서 받은 날에 따라 하루 운행 수가 조금씩 달라진다. 같은 zip으로는 같은 바이트가 나온다. 기준(자료의 첫날, 평균 기간)은 출력의 `train_basis`에 적힌다.
 

@@ -165,3 +165,51 @@ def test_repo_transit_index_matches_files():
     assert json.loads((d / "index.json").read_text(encoding="utf-8")) == transit.index_of(d)
     assert (d / "index.json").read_bytes() == (json.dumps(transit.index_of(d), ensure_ascii=False, indent=1) + "\n").encode("utf-8")
 
+
+
+# --- 여행지 보태기(E3 4절 5항, D-135): 기존 도시끼리의 값은 그대로 두고 여행지 목록의 본토 도시를 뒤에 붙인다 ---
+def test_added_cities_mainland_destinations_by_rank():
+    base = [{"id": "A", "n": "가", "lat": 40.0, "lon": -3.0}]
+    cities = [{"id": "A", "n": {"ko": "가"}, "lat": 40.0, "lon": -3.0, "dest": {"rank": 1}},
+              {"id": "T", "n": {"ko": "톨레도"}, "lat": 39.86, "lon": -4.03, "dest": {"rank": 21}},
+              {"id": "G", "n": {"es": "Girona"}, "lat": 41.98, "lon": 2.82, "dest": {"rank": 20}},
+              {"id": "S", "n": {"ko": "같은 순위"}, "lat": 41.0, "lon": 2.0, "dest": {"rank": 21}},
+              {"id": "I", "n": {"ko": "섬"}, "lat": 39.6, "lon": 2.9, "dest": {"rank": 3}, "kind": "island"},
+              {"id": "P", "n": {"ko": "섬 안"}, "lat": 39.57, "lon": 2.65, "dest": {"rank": 4}, "island": "I"},
+              {"id": "N", "n": {"ko": "여행지 아님"}, "lat": 40.5, "lon": -3.5},
+              {"id": "X", "n": {"ko": "좌표 없음"}, "lat": None, "lon": None, "dest": {"rank": 2}}]
+    got = intercity.added_cities(base, cities)
+    assert [c["id"] for c in got] == ["G", "S", "T"]  # 순위, 같으면 ID. 이미 있는 곳·섬·섬 안·여행지 아닌 곳·좌표 없는 곳은 빠진다
+    assert got[0] == {"id": "G", "n": "Girona", "lat": 41.98, "lon": 2.82} and got[2]["n"] == "톨레도"
+    assert intercity.added_cities(base + got, cities) == []
+
+
+def test_extend_matrices_keeps_base_and_fills_added_pairs():
+    old = {"car_min": [[0, 70], [70, 0]], "car_km": [[0.0, 80.1], [80.1, 0.0]], "train_min": [[None, 50], [51, None]], "trains_per_day": [[0, 9.5], [9.4, 0]]}
+    new_min = [[None, 99, 34], [98, None, None], [35, None, None]]; new_cnt = [[0, 1.0, 13.0], [1.0, 0, 0], [12.9, 0, 0]]
+    car_min, car_km, tr_min, tr_cnt = intercity.extend_matrices(old, 2, 3, new_min, new_cnt)
+    assert car_min == [[0, 70, None], [70, 0, None], [None, None, 0]] and car_km == [[0.0, 80.1, None], [80.1, 0.0, None], [None, None, 0.0]]
+    assert tr_min == [[None, 50, 34], [51, None, None], [35, None, None]]   # 기존 쌍은 새 자료의 값(99, 98)이 아니라 예전 값
+    assert tr_cnt == [[0, 9.5, 13.0], [9.4, 0, 0], [12.9, 0, 0]]
+    obj = intercity.intercity_file([{"id": "A"}], [[0]], [[0.0]], [[None]], [[0]], [{"from": "2026-11-17", "days": 28}], "2026-10-25", None, {"from_index": 1, "feeds": [{"from": "2026-12-23", "days": 28}]})
+    assert obj["train_basis"]["added"] == {"from_index": 1, "feeds": [{"from": "2026-12-23", "days": 28}]}
+    assert "added" not in intercity.intercity_file([{"id": "A"}], [[0]], [[0.0]], [[None]], [[0]], [], "2026-10-25")["train_basis"]  # 붙이지 않은 파일은 전과 같다
+
+
+def test_added_rules_radius_per_city_and_short_hop_filters():
+    # 도시마다의 반경(D-135): 가(15km)와 붙인 다(8km). 다에서 10km 떨어진 역은 다의 것이 아니고, 15km 안의 가에 붙는다(없으면 버린다)
+    pts = [{"id": "A", "lat": 40.0, "lon": -3.0}, {"id": "C", "lat": 40.0, "lon": -2.75}]   # 약 21km
+    stops = [{"stop_id": "near_c", "stop_lat": "40.0", "stop_lon": "-2.70"},    # 다에서 4km
+             {"stop_id": "mid", "stop_lat": "40.0", "stop_lon": "-2.87"},       # 다에서 10km, 가에서 11km: 다가 더 가깝지만 반경 밖
+             {"stop_id": "far", "stop_lat": "40.0", "stop_lon": "-2.60"}]       # 다에서 13km, 가에서 34km
+    old = intercity.assign_stops(stops, pts); new = intercity.assign_stops(stops, pts, radii=[intercity.STOP_RADIUS_M, intercity.ADDED_RADIUS_M])
+    assert old["mid"][0] == 1 and old["far"][0] == 1           # 예전 규칙: 15km 안의 가장 가까운 도시
+    assert new["near_c"][0] == 1 and new["mid"][0] == 0 and "far" not in new
+    # 짧은 구간의 속도 거르기: 8.5km를 3분에 가는 기록(시속 170km)은 버리고, 13분은 남긴다. 예전 규칙(short_hop 없음)은 둘 다 남긴다
+    fast = [(1, "08:00:00", "08:00:00", 0, 40.0, -3.0, 0.0), (2, "08:03:00", "08:03:00", 1, 40.0, -2.9, 0.0)]
+    slow = [(1, "08:00:00", "08:00:00", 0, 40.0, -3.0, 0.0), (2, "08:13:00", "08:13:00", 1, 40.0, -2.9, 0.0)]
+    assert intercity.trip_pairs(fast) != {} and intercity.trip_pairs(fast, True) == {} and intercity.trip_pairs(slow, True)[(0, 1)][1] == 13
+    # 역까지 가는 거리의 합(5 + 5km = 접근 30분)이 두 역 사이(약 8.5km)보다 길면 버린다. 합이 더 짧으면(2 + 2km) 남긴다
+    walk = [(1, "08:00:00", "08:00:00", 0, 40.0, -3.0, 15.0), (2, "08:13:00", "08:13:00", 1, 40.0, -2.9, 15.0)]
+    ok = [(1, "08:00:00", "08:00:00", 0, 40.0, -3.0, 6.0), (2, "08:13:00", "08:13:00", 1, 40.0, -2.9, 6.0)]
+    assert intercity.trip_pairs(walk) != {} and intercity.trip_pairs(walk, True) == {} and intercity.trip_pairs(ok, True) != {}

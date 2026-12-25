@@ -382,7 +382,7 @@ export const TIMETABLE_NOTE = "앱의 이동 시간은 계획용 값이며 실�
 /**
  * 도시 사이 이동 카드(문서 03 2판 "일정 모드: 하루"). ic: 일정 하루의 intercity({from, to, leg: {best, alternatives, options, link}}), cityOf(id).
  * 링크는 1판 S5와 같이 도시를 찾으면 늘 도시 이름 링크(gmapsTransitCities, D-058·D-060)로 다시 만들고, 못 찾으면 저장된 링크를 쓴다.
- * gap: 이 구간의 대중교통 자료가 어떤가(D-115). "nodata"(기차·버스 자료가 없는 여행지가 낀 구간: 차량이 직선 거리 추정), "notrain"(자료에 직통 기차가 없다), ""(직통 기차가 있거나 바다를 건너는 구간).
+ * gap: 이 구간의 대중교통 자료가 어떤가(D-115, D-135). "nodata"(기차·버스 자료가 없는 곳이 낀 구간: 차량이 직선 거리 추정이고 rail 표시가 없다), "notrain"(자료에 직통 기차가 없다), ""(직통 기차가 있거나 바다를 건너는 구간).
  * notes: 카드에 적을 자료 안내 글(carNote, gapNote. 없으면 빈 배열).
  * 돌려주는 값: {from, to, best, alts, hasTrain, hasEstimate, link, gap, notes}. best·alts의 항목은 {mode, label, min, km, perDay, tag, via, viaShort, far}(뒤의 셋은 이용 공항을 아는 비행기만, 아니면 빈 문자열)
  */
@@ -400,7 +400,8 @@ export function intercityView(ic, cityOf = () => null) {
   const options = ic.leg.options && ic.leg.options.length ? ic.leg.options : [ic.leg.best, ...(ic.leg.alternatives || [])];
   const a = cityOf(ic.from), b = cityOf(ic.to);
   const car = options.find((o) => o.mode === "car"), hasTrain = options.some((o) => o.mode === "train");
-  const gap = !car ? "" : car.confidence === "estimate" ? "nodata" : hasTrain ? "" : "notrain"; // 차량이 없으면 바다를 건너는 구간이다
+  // 차량이 없으면 바다를 건너는 구간이다. 직통 기차가 있으면 안내가 없다. 없으면 두 곳이 기차 자료에 있는지로 가른다(차량이 직선 추정이어도 rail이 있으면 자료에 있는 곳이다, D-135)
+  const gap = !car || hasTrain ? "" : car.confidence === "estimate" && !car.rail ? "nodata" : "notrain";
   return {
     gap, notes: [car ? CAR_NOTE : "", GAP_NOTE[gap] || ""].filter(Boolean),
     from: ic.from, to: ic.to, best: opt(ic.leg.best),

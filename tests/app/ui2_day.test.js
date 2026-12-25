@@ -352,6 +352,10 @@ test("도시 사이 이동 카드의 자료 안내(D-115): 차량의 뜻, 기차
   // 기차·버스 자료가 없는 여행지가 낀 구간: 차량이 직선 거리 추정이다. 비행기가 최적안이어도 같다(톨레도 → 세비야 "비행기 199분")
   const c = view(carE, [carE]); assert.equal(c.gap, "nodata"); assert.deepEqual(c.notes, [CAR_NOTE, GAP_NOTE.nodata]);
   const d = view(flight, [carE, flight]); assert.equal(d.gap, "nodata"); assert.deepEqual(d.notes, [CAR_NOTE, GAP_NOTE.nodata]);
+  // 기차 값만 붙인 여행지(D-135): 차량은 직선 추정이지만 기차 자료에 있는 곳이다. 직통 기차가 있으면 안내가 없고, 없으면 "직통 기차가 없는 구간"
+  const carR = { ...carE, rail: true };
+  const f = view(train, [carR, train]); assert.equal(f.gap, ""); assert.deepEqual(f.notes, [CAR_NOTE]);
+  const g = view(carR, [carR]); assert.equal(g.gap, "notrain"); assert.deepEqual(g.notes, [CAR_NOTE, GAP_NOTE.notrain]);
   // 바다를 건너는 구간에는 차량이 없다: 안내를 붙이지 않는다
   const e = view(flight, [flight, ferry]); assert.equal(e.gap, ""); assert.deepEqual(e.notes, []);
   assert.ok(CAR_NOTE.includes("자가용·렌터카·택시")); assert.ok(GAP_NOTE.nodata.includes("구글맵 시간표")); assert.ok(GAP_NOTE.notrain.includes("직통 기차가 없는"));
