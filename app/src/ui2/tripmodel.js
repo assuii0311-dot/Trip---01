@@ -183,6 +183,28 @@ export function dayTripOffer(stays = [], oneWay = () => null, limit = DAYTRIP_AS
   }
   return best;
 }
+/** "당일치기로 갈 만한 곳" 묶음이 처음 보이는 줄 수(D-134, 추정). 더 있으면 "N곳 모두 보기"로 펼친다 */
+export const DAYTRIP_CAND_SHOWN = 6;
+/**
+ * 당일치기로 갈 만한 곳(D-134): 여행지 목록의 도시 가운데 아직 고르지 않았고, 묵는 여행지에서 편도(이동 + 여유) limit분 이내인 곳. 인기순(dest.rank).
+ * dests: 여행지 목록(도시 레코드), picked: 이미 고른 여행지 ID, stays: 묵는 여행지 ID(여행 순서), oneWay(baseId, dest): 편도 {mode, min, allow} 또는 null(비행기·배는 null로 넘긴다).
+ * 섬 여행지와 섬 안의 곳은 넣지 않는다. 돌려주는 값: [{id, base, mode, min, allow, total}]
+ */
+export function dayTripCandidates({ dests = [], picked = [], stays = [], oneWay = () => null, limit = DAYTRIP_ASK_MIN } = {}) {
+  if (!stays.length) return [];
+  const taken = new Set(picked), out = [];
+  for (const c of dests) {
+    if (!c || !c.dest || taken.has(c.id) || c.kind === "island" || c.island) continue;
+    const hit = dayTripOffer(stays, (id) => oneWay(id, c), limit);
+    if (hit) out.push({ id: c.id, rank: c.dest.rank || 1e9, ...hit });
+  }
+  return out.sort((a, b) => a.rank - b.rank || a.total - b.total || (a.id < b.id ? -1 : 1)).map(({ rank, ...x }) => x);
+}
+/** 후보 줄의 표시 글: "마드리드에서 기차 25분 + 여유 1시간"(하루 화면의 이동 줄과 같은 꼴). 여유가 없는 수단은 앞부분만. leg: "기차 25분", allow: 역·공항을 오가는 여유의 글(없으면 "") */
+export function dayTripCandNote(baseName, leg, allow = "") {
+  return `${baseName}에서 ${leg}${allow ? ` + 여유 ${allow}` : ""}`;
+}
+export const DAYTRIP_CAND_NOTE = "고른 여행지에 묵으면서 편도 2시간 안에 다녀올 수 있는 곳입니다(어림값). 넣으면 당일치기로 다녀올지 묻습니다.";
 /**
  * 당일치기를 묻는 알림의 글: 방금 띄운 "N번째 여행지로 고름 · 세고비아" 뒤에 붙인다. leg: "기차 25분"(수단과 시간), total: 여유를 넣은 편도 분의 글("1시간 25분").
  * 여유가 없는 수단(차량)은 total을 비워 넘긴다: 같은 시간을 두 번 적지 않고 "차량 36분(편도)"로 적는다(D-133)

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MAX_DAYS, BUDGET, MEALS, addDays, dayDiff, weekStart, localToday, calendarWeeks, weekIndexOf, rowMonthDay, monthCaption, dateLabel, pickDay, nightsDays, periodText, josa,
   pickCandidates, tasteTopIds, reasonText, tasteCityRows, destSearch, destGroups, destDetail, REGION_KO, airportShort, moreSummary, PACE, PACE_HINT, paceLabel, TRANSPORT, TRANSPORT_HINT, transportOf, tripErrors, tripAction, ACTION_LABEL, pickHint, PICK_HINT, noDayHint,
-  periodChangeText, calendarNote, calendarLabel, CAL_NOTE, longPeriodText, periodHint, PERIOD_HINT, offersRecs, offerText, offerDoneText, dayTripOffer, dayTripAskText, dayTripDoneText, DAYTRIP_ASK_MIN } from "../../app/src/ui2/tripmodel.js";
+  periodChangeText, calendarNote, calendarLabel, CAL_NOTE, longPeriodText, periodHint, PERIOD_HINT, offersRecs, offerText, offerDoneText, dayTripOffer, dayTripAskText, dayTripDoneText, DAYTRIP_ASK_MIN, dayTripCandidates, dayTripCandNote, DAYTRIP_CAND_SHOWN, DAYTRIP_CAND_NOTE } from "../../app/src/ui2/tripmodel.js";
 import { pickScene, PICK_FRAME_M } from "../../app/src/ui2/mapmodel.js";
 import { destinationList, filterDestinations, searchOthers, tasteRanking, destViews, tasteReasons } from "../../app/src/util/destinations.js";
 import { emptyTrip, validateTrip } from "../../app/src/state/store.js";
@@ -413,4 +413,19 @@ test("당일치기 묻기(D-131): 이미 고른 묵는 여행지에서 편도(�
   assert.equal(dayTripAskText("2번째 여행지로 고름 · 모니스트롤데몬세라트", "바르셀로나", "차량 36분"), "2번째 여행지로 고름 · 모니스트롤데몬세라트. 바르셀로나에서 차량 36분(편도)입니다. 바르셀로나에 묵으면서 당일치기로 다녀올까요?");
   assert.equal(dayTripDoneText("세고비아", "마드리드"), "세고비아를 마드리드에 묵으면서 다녀오는 당일치기로 정했습니다. 숙박 모드에서 박 수를 늘리면 묵는 여행지로 바뀝니다.");
   assert.ok(dayTripDoneText("톨레도", "마드리드", true).endsWith("\"일정 다시 만들기\"를 누르면 일정에 들어갑니다."));
+});
+
+test("dayTripCandidates: 묵는 여행지에서 편도 120분 이내인 여행지 목록의 도시를 인기순으로(D-134)", () => {
+  const d = (id, rank, extra = {}) => ({ id, dest: { rank }, ...extra });
+  const dests = [d("tol", 21), d("seg", 39), d("val", 26), d("far", 5), d("mad", 1), d("isl", 3, { kind: "island" }), d("in", 8, { island: "isl" }), { id: "nodest" }];
+  const legs = { tol: { mode: "car", min: 64, allow: 0 }, seg: { mode: "train", min: 25, allow: 60 }, val: { mode: "train", min: 54, allow: 60 }, far: { mode: "train", min: 150, allow: 60 }, isl: { mode: "car", min: 10, allow: 0 }, in: { mode: "car", min: 10, allow: 0 }, nodest: { mode: "car", min: 10, allow: 0 } };
+  const oneWay = (base, c) => (base === "mad" ? legs[c.id] || null : base === "bcn" && c.id === "tol" ? { mode: "car", min: 30, allow: 0 } : null);
+  const r = dayTripCandidates({ dests, picked: ["mad"], stays: ["mad"], oneWay });
+  assert.deepEqual(r, [{ id: "tol", base: "mad", mode: "car", min: 64, allow: 0, total: 64 }, { id: "val", base: "mad", mode: "train", min: 54, allow: 60, total: 114 }, { id: "seg", base: "mad", mode: "train", min: 25, allow: 60, total: 85 }]); // 인기순(21, 26, 39위). 먼 곳·섬·섬 안의 곳·목록 밖은 빠진다
+  assert.deepEqual(dayTripCandidates({ dests, picked: ["mad", "seg"], stays: ["mad"], oneWay }).map((x) => x.id), ["tol", "val"]); // 이미 고른 곳은 빠진다
+  assert.deepEqual(dayTripCandidates({ dests, picked: ["mad", "bcn"], stays: ["mad", "bcn"], oneWay })[0], { id: "tol", base: "bcn", mode: "car", min: 30, allow: 0, total: 30 }); // 가장 가까운 묵는 여행지가 본거지
+  assert.deepEqual(dayTripCandidates({ dests, picked: ["mad"], stays: [], oneWay }), []); assert.deepEqual(dayTripCandidates({ dests, picked: [], stays: ["mad"], oneWay: () => null }), []);
+  assert.equal(dayTripCandidates({ dests, picked: ["mad"], stays: ["mad"], oneWay, limit: 70 }).length, 1);
+  assert.equal(dayTripCandNote("마드리드", "기차 25분", "1시간"), "마드리드에서 기차 25분 + 여유 1시간"); assert.equal(dayTripCandNote("마드리드", "차량 1시간 4분"), "마드리드에서 차량 1시간 4분");
+  assert.equal(DAYTRIP_CAND_SHOWN, 6); assert.ok(DAYTRIP_CAND_NOTE.includes("편도 2시간") && DAYTRIP_ASK_MIN === 120);
 });

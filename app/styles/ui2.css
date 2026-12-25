@@ -1014,6 +1014,9 @@ a { color: #1E63D6; }
 .ui2 .u2-lseg.u2-kseg { grid-template-columns: auto auto auto; margin-top: 8px; }
 .ui2 .u2-find-n { margin-top: 6px; font-size: var(--fs-tag); color: var(--ink-2); }
 .ui2 .u2-find-others { margin-top: 14px; }
+/* 당일치기로 갈 만한 곳(D-134): 지역 묶음과 같은 머리, 그 아래 안내 한 줄과 "모두 보기" */
+.ui2 .u2-find-trip .u2-small-note { margin-top: 4px; }
+.ui2 .u2-find-trip .u2-find-more { margin-top: 6px; }
 /* 여행지 줄(모든 여행지, 취향에 맞는 도시): 고른 순서 번호, 이름·원어, 한 줄 소개나 이유, 표시, 오른쪽 + / ✓ */
 .ui2 .u2-dl { list-style: none; margin-top: 4px; }
 /* 여행지 줄(T-087): 줄 = 위 칸(.u2-drr: 누르면 펼치는 글 + 고르기 단추) + 아래 펼친 여행지 설명(.u2-dex). 글 칸은 표시·글·꺾쇠 */
