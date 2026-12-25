@@ -54,6 +54,20 @@ export function applyCityNames(cities, file) {
 }
 
 /**
+ * 다른 표기 표(E1 4절 24항, D-137. data/alias.json)의 표기를 레코드의 alt에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * key: "cities"(지자체·섬 여행지) 또는 "places"(1등급 장소). alt는 여행지 찾기가 이름을 견줄 때만 쓰고 화면에는 보이지 않는다.
+ * 표가 없거나 모르는 꼴이면, 또는 그 종류의 칸이 없으면 그대로 돌려준다
+ */
+export function applyAlias(list, file, key) {
+  const map = file && file.format === "trip01-alias" && file[key] && typeof file[key] === "object" ? file[key] : null;
+  if (!map) return list;
+  return list.map((r) => {
+    const alt = r && Array.isArray(map[r.id]) ? map[r.id].filter((v) => typeof v === "string" && v.trim()) : [];
+    return alt.length ? { ...r, alt } : r;
+  });
+}
+
+/**
  * 추천 제외 표(E1 4절 18항, data/norec.json)에 따라 여행지의 대표 명소를 바꿔 끼운다(E2 4절 4-1항, D-092). 새 배열을 돌려주고 입력은 바꾸지 않는다.
  * 대표 명소(c.hl)에 제외 장소가 든 도시만 바뀐다. hl은 E1이 같은 규칙으로 다시 고른 목록(file.hl[도시 ID])이고, 그 목록이 없으면 제외 장소만 뺀 것이다.
  * 뺀 항목은 hlx에 남긴다. 화면에는 보이지 않고 여행지 검색이 그 이름으로도 찾는 데만 쓴다. 표가 없거나 모르는 종류면 그대로 둔다.
