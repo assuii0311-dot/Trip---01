@@ -152,10 +152,12 @@ export function descView(ko) {
 /** 듣기로 읽을 글(1판과 같다: 이름, 요약, 상세 전부) */
 export const speechParts = (p, ko) => [placeName(p) + ".", ko.summary, ...(ko.detail || [])];
 /**
- * 한국어 생성 설명이 없을 때 보일 원문(1판과 같은 차례): Wikivoyage 원문 앞 두 문장, 없으면 Wikidata 설명(한국어 → 영어 → 스페인어 순으로 1판은 한국어·영어만 봤다).
- * src: 원문 샤드에서 읽은 {en: {text, page}, es: {...}} 또는 {none: true}. 돌려주는 값: {text, lang, note} 또는 null(보일 원문이 없음)
+ * 한국어 생성 설명이 없을 때 보일 글: Wikidata 설명을 옮긴 한 줄(이름과 한 줄 표, E5 4절 14항·D-126. 장소 레코드의 line_src가 "wikidata")이 있으면 그것,
+ * 없으면 원문(1판과 같은 차례): Wikivoyage 원문 앞 두 문장, 없으면 Wikidata 설명(한국어 → 영어 → 스페인어 순으로 1판은 한국어·영어만 봤다).
+ * src: 원문 샤드에서 읽은 {en: {text, page}, es: {...}} 또는 {none: true}. 돌려주는 값: {text, lang, note} 또는 null(보일 글이 없음)
  */
 export function fallbackView(p, src) {
+  if (p && p.line && p.line_src === "wikidata") return { text: p.line, lang: "ko", note: "Wikidata 설명을 한국어로 옮긴 한 줄입니다(생성). 자세한 설명은 아직 없습니다." };
   if (src && !src.none && (src.en || src.es)) {
     const s = src.en || src.es;
     return { text: firstSentences(s.text, 2), lang: src.en ? "en" : "es", note: `한국어 설명이 아직 없습니다. 위는 ${src.en ? "영문" : "스페인어"} Wikivoyage 원문 앞부분입니다.` };

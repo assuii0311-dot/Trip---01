@@ -117,6 +117,25 @@ export function applyBoost(places, file) {
   return places.map(put).concat(add.map((p) => put({ ...p, tier: 1 })));
 }
 
+/**
+ * 이름과 한 줄 표(E5 4절 14항, data/e5/names.json, D-126)를 장소에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 글 출처가 없어 생성 설명을 만들지 못하는 추천 장소에, 원어 이름을 옮긴 한국어 이름과 Wikidata 설명을 옮긴 한 줄을 붙인다.
+ * - names: 한국어 이름이 없는 곳에만 붙인다(n.ko_src는 "generated"). 이미 한국어 이름이 있으면 그 장소에는 이름도 한 줄도 붙이지 않는다(한 줄이 표의 이름으로 시작하기 때문이다).
+ * - lines: 한 줄 설명(line)도 Wikidata 한국어 설명도 없는 곳에만 붙이고 line_src를 "wikidata"로 표시한다(상세 화면이 생성 설명과 구별해 보인다).
+ * 한국어 이름(applyPlaceKo)과 보강 표(applyBoost)를 붙인 뒤에 부른다. 표가 없거나 다른 파일이면 그대로 둔다.
+ */
+export function applyPlaceNames(places, file) {
+  if (!file || file.format !== "trip01-e5-names") return places;
+  const names = file.names || {}, lines = file.lines || {};
+  return places.map((p) => {
+    const name = names[p.id] || null, line = lines[p.id] || null;
+    if ((!name && !line) || (p.n && p.n.ko)) return p;
+    const useLine = line && !p.line && !(p.desc || []).some((d) => d.src === "wikidata" && d.lang === "ko" && d.text);
+    if (!name && !useLine) return p;
+    return { ...p, ...(name ? { n: { ...p.n, ko: name, ko_src: "generated" } } : {}), ...(useLine ? { line, line_src: "wikidata" } : {}) };
+  });
+}
+
 /** 추천 보강 표가 2등급에서 올린 장소의 ID 집합. 도시 파일을 읽을 때 같은 곳이 두 번 나오지 않게 빼는 데 쓴다(loader.withoutPlaces) */
 export function boostAdded(file) {
   return new Set(file && file.format === "trip01-boost" && Array.isArray(file.add) ? file.add.filter((p) => p && p.id).map((p) => p.id) : []);

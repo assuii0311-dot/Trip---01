@@ -101,6 +101,25 @@ test("recommendForDestination: 1등급 전부와 2등급의 식당·카페·시�
   assert.deepEqual(ids, ["a", "b", "d"]); assert.ok(RECOMMEND_TIER2_CATS.includes("market"));
 });
 
+test("recommendForDestination: 2등급 카페·시장은 그 취향을 골랐을 때만 후보다 (D-125)", () => {
+  // 고정 입력: 베니도름의 모양(2026-12-25 측정). 관심도가 있는 1등급 2곳, 관심도 0인 1등급 2곳(안내서에 실린 전망대와 시장), 2등급 술집·가게·식당
+  const mk = (id, tier, cat, sl) => ({ id, tier, cat, pop: { sl, pv: null, en_share: null }, lat: 38.5, lon: -0.1, her: [] });
+  const places = [mk("Q1", 1, ["beach"], 12), mk("Q2", 1, ["heritage"], 3), mk("wv:en:Benidorm:7", 1, ["nature"], 0), mk("wv:en:Benidorm:9", 1, ["market"], 0),
+    mk("osm:n1", 2, ["cafe"], 0), mk("osm:n2", 2, ["market"], 0), mk("osm:n3", 2, ["cafe", "market"], 0), mk("osm:n4", 2, ["restaurant"], 0), mk("osm:n5", 2, ["park"], 0)];
+  const ids = (tastes) => recommendForDestination(places, { tastes, limit: 30 }).map((r) => r.p.id);
+  // 취향을 고르지 않으면 1등급만: 2등급 가게가 관심도 0인 1등급보다 ID 순으로 앞서 끼어들지 않는다. 목록은 후보 수만큼만 나온다
+  assert.deepEqual(ids([]), ["Q1", "Q2", "wv:en:Benidorm:7", "wv:en:Benidorm:9"]);
+  assert.deepEqual(ids(undefined), ids([])); assert.deepEqual(recommendForDestination(places).map((r) => r.p.id), ids([]).slice(0, 6));
+  // 다른 취향을 골라도 2등급 카페·시장은 들지 않는다
+  assert.deepEqual(ids(["heritage"]).filter((id) => id.startsWith("osm:")), []);
+  // 카페를 고르면 2등급 카페(범주가 둘이면 하나만 맞아도)가, 시장을 고르면 2등급 시장이 후보다. 2등급 식당은 식당 취향일 때만(D-100), 그 밖의 2등급 범주는 늘 빠진다
+  assert.deepEqual(ids(["cafe"]).filter((id) => id.startsWith("osm:")).sort(), ["osm:n1", "osm:n3"]);
+  assert.deepEqual(ids(["market"]).filter((id) => id.startsWith("osm:")).sort(), ["osm:n2", "osm:n3"]);
+  assert.deepEqual(ids(["cafe", "market", "restaurant", "park"]).filter((id) => id.startsWith("osm:")).sort(), ["osm:n1", "osm:n2", "osm:n3", "osm:n4"]);
+  // 1등급은 범주와 상관없이 그대로 후보다(안내서에 실린 시장)
+  assert.ok(ids([]).includes("wv:en:Benidorm:9"));
+});
+
 // --- 전체 일정 대안과 기본 일수(E2 4절 5·6항, D-051). 고정 입력은 2026-11-16 시험 계산(마드리드·세비야·그라나다·바르셀로나)의 모양을 축약한 것.
 import { knownCount, shareOut, splitDays, defaultDays, daysToNights, shortestOrder, stopovers, tripAlternatives, KNOWN_TH, LONG_LEG_MIN } from "../../app/src/engines/e2.js";
 test("knownCount: 인기 점수 0.5 이상인 곳, 취향을 주면 그 범주만", () => {

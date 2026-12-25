@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { holidayOn } from "../engines/holidays.js";
@@ -328,9 +328,11 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
     return () => clearTimeout(tm);
   }, [place, n]);
   const holiday = holidayOn(date); // 전국 공휴일이면 머리 아래에 알린다(표시만, 일정 계산에는 쓰지 않는다. D-114)
+  const longMove = it && it.items.length ? longTravelText(longTravel(it), (id) => { const p = t.getPlace(id); return p ? placeTitle(p) : ""; }) : ""; // 이동이 긴 날(표시만. D-127)
   return html`<${StoryHead} eyebrow=${`${n}일째 이야기`} title=${title || cityName(cityId)} small=${title ? `${longDate(date)} · ${cityName(cityId)}` : longDate(date)} sub=${stats || null} aside=${more || null} />
     ${it && html`<${EdgeNote} t=${t} pui=${pui} i=${n - 1} />`}
     ${holiday && html`<p class="u2-small-note u2-holiday"><${Icon} name="calendar" size=${14} />전국 공휴일(${holiday}) · 문을 닫거나 운영 시간이 다른 곳이 있을 수 있습니다.</p>`}
+    ${longMove && html`<p class="u2-small-note u2-holiday u2-longmove"><${Icon} name="clock" size=${14} />${longMove}</p>`}
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${n} onSelect=${pickDay} flash=${flash} />`}
     ${t.plan.itinerary && html`<${DriftLine} t=${t} pui=${pui} />`}
     ${t.genBusy && html`<p class="u2-busy" role="status">일정을 만드는 중…</p>`}

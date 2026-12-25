@@ -1265,3 +1265,22 @@ test("generate 모으기: 받는 날이 차 있으면 큰 장소를 옮기거나
   assert.deepEqual(balDays(sib), ["e4", "e1 e2 w1", "e3"]); assert.deepEqual(sib.overflow, []);
 });
 
+
+test("generate: 여행 기간에 없는 날짜에 둔 장소는 자동 배정 장소로 다룬다. 일정에도 초과분에도 없는 곳이 생기지 않는다(D-129)", () => {
+  // 고정 입력: 마드리드 중심가의 다섯 점(위 날 고르기 테스트와 같은 좌표). "old"는 기간을 바꾸기 전의 날짜(05-01)에 둔 곳이다
+  const sel = [mk("a", 40.4150, -3.6840, "park"), mk("b", 40.4154, -3.7074, "square"), mk("c", 40.4180, -3.7143, "heritage"), mk("d", 40.4169, -3.7033, "square"), mk("old", 40.4138, -3.6921, "museum")];
+  const gen = (assigned, dates = ["2027-06-08", "2027-06-09"], byCity = { M: sel }) => generate({ days: dates.map((date) => ({ date, cityId: "M", origin: HOME })), placesByCity: { __all: new Map(sel.map((p) => [p.id, p])), ...byCity }, travelFor: () => travel, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", assigned });
+  const placed = (r) => r.days.flatMap((d) => d.items.filter((i) => i.kind === "place").map((i) => i.id)).sort();
+  const dayOf = (r, id) => (r.days.find((d) => d.items.some((i) => i.id === id)) || {}).date || null;
+  const none = gen({}), stale = gen({ "2027-05-01": ["old"] });
+  assert.deepEqual(placed(stale), ["a", "b", "c", "d", "old"]); assert.deepEqual(stale.overflow, []);
+  assert.deepEqual(stale.days.map((d) => d.items.map((i) => i.id || i.meal)), none.days.map((d) => d.items.map((i) => i.id || i.meal))); // 배치가 없을 때와 같은 일정이다
+  // 기간 안의 날짜에 둔 곳은 그대로 그 날에 놓인다(옛 날짜의 목록이 함께 있어도)
+  const mixed = gen({ "2027-05-01": ["old"], "2027-06-08": ["a"] });
+  assert.equal(dayOf(mixed, "a"), "2027-06-08"); assert.deepEqual(placed(mixed), ["a", "b", "c", "d", "old"]);
+  assert.equal(dayOf(gen({ "2027-06-09": ["old"] }), "old"), "2027-06-09");
+  // 그 여행지가 날짜를 받지 못했으면 옛 날짜에 둔 곳도 초과분("날짜를 받지 못한 여행지")에 남는다
+  const other = mk("far", 41.3874, 2.1686, "heritage");
+  const r = generate({ days: [{ date: "2027-06-08", cityId: "M", origin: HOME }], placesByCity: { __all: new Map([...sel, other].map((p) => [p.id, p])), M: sel, B: [other] }, travelFor: () => travel, meals: ["normal"], dayStart: "09:00", dayEnd: "22:00", assigned: { "2027-05-01": ["far"] } });
+  assert.ok(r.overflow.some((o) => o.id === "far")); assert.ok(!placed(r).includes("far"));
+});

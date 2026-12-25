@@ -62,8 +62,8 @@ export function dayRouteLinks(dayItems, getPlace, origin, mode = "walking", limi
 
 /**
  * 일정표를 꾸밈 없는 글로(D-104, 메신저에 붙여 넣는 글). doc: 일정표 값(ui2/menumodel.js sheetDoc이 만든다. 이 함수는 글자만 다룬다)
- *   {title, sub, days: [{head, stat, rows: [...]}], out: "일정에 넣지 못한 곳 …"(없으면 ""), notes: [안내 문구]}
- *   rows: {type: "move", time, text, note, tag} | {type: "start", time, text} | {type: "leg", text, tag} | {type: "gap", text}
+ *   {title, sub, days: [{head, stat, long: 이동이 긴 날 알림(없으면 ""), rows: [...]}], out: "일정에 넣지 못한 곳 …"(없으면 ""), notes: [안내 문구]}
+ *   rows: {type: "move", time, text, note, tag} | {type: "start", time, text} | {type: "leg", text, tag, alt?: 택시 구간의 대안} | {type: "gap", text}
  *       | {type: "meal", time, text, note} | {type: "place", no, time, name, local, dwell, marks: [], hours, checks: [], link}
  * 장소마다 구글맵 링크 한 줄을 넣고 날의 경로 링크는 넣지 않는다. 출처 줄도 넣지 않는다(인쇄용 일정표에만 있다)
  */
@@ -71,11 +71,11 @@ export function sheetText(doc) {
   if (!doc) return "";
   const out = [doc.title, doc.sub].filter(Boolean);
   for (const d of doc.days || []) {
-    out.push("", `■ ${d.head}`); if (d.stat) out.push(d.stat);
+    out.push("", `■ ${d.head}`); if (d.stat) out.push(d.stat); if (d.long) out.push(`※ ${d.long}`);
     for (const r of d.rows || []) {
       if (r.type === "move") out.push(`${r.time} ${r.text}${r.note ? ` · ${r.note}` : ""}${r.tag ? ` (${r.tag})` : ""}`);
       else if (r.type === "start") out.push(`${r.time} ${r.text}`);
-      else if (r.type === "leg") out.push(`  ↓ ${r.text}${r.tag ? ` (${r.tag})` : ""}`);
+      else if (r.type === "leg") out.push(`  ↓ ${r.text}${r.tag ? ` (${r.tag})` : ""}${r.alt ? ` · 대안 ${r.alt}` : ""}`);
       else if (r.type === "gap") out.push(`  ${r.text}`);
       else if (r.type === "meal") out.push(`${r.time} ${r.text}${r.note ? ` (${r.note})` : ""}`);
       else if (r.type === "place") {

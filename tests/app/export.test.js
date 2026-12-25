@@ -113,6 +113,12 @@ test("일정표를 글로(D-104): 날 머리, 출발, 이동, 장소(표시·영
     "",
   ].join("\n"));
   assert.ok(!sheetText(doc).includes("출처")); // 출처 줄은 인쇄용 일정표에만 있다
+  // 택시 구간의 대안은 이동 줄 끝에 적는다(D-128)
+  assert.ok(sheetText({ ...doc, days: [{ ...doc.days[0], rows: [{ type: "leg", text: "택시 17분 · 5.3km", tag: "추정", alt: "대중교통 30분 · 도보 51분" }] }] }).includes("  ↓ 택시 17분 · 5.3km (추정) · 대안 대중교통 30분 · 도보 51분\n"));
+  // 이동이 긴 날 알림(D-127)은 그날의 요약 줄 아래에 ※로 적는다. 알림이 없는 날에는 줄이 없다
+  const long = sheetText({ ...doc, days: [{ ...doc.days[0], long: "이동이 긴 날 · 도시 안 이동 합계 2시간 15분. 먼 곳을 빼면 줄어듭니다." }, doc.days[1]] }).split("\n");
+  assert.deepEqual(long.slice(3, 6), ["■ 1일째 · 5월 1일(토) · 마드리드", "09:00–21:00 · 장소 2곳 · 이동 45분", "※ 이동이 긴 날 · 도시 안 이동 합계 2시간 15분. 먼 곳을 빼면 줄어듭니다."]);
+  assert.equal(sheetText(doc).split("\n").filter((l) => l.startsWith("※ 이동이 긴 날")).length, 0);
   assert.equal(sheetText(null), "");
   assert.equal(sheetText({ title: "여행", days: [] }), "여행\n"); // 날이 없고 덧붙일 글이 없으면 제목만
 });

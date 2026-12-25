@@ -383,6 +383,8 @@ export function useTripController(data, loader, opts = {}) {
       const all = new Map(); const byCity = { __all: all };
       for (const cid of plan0.trip.cities) byCity[cid] = []; // 여행 순서대로 둔다: 날짜를 받지 못한 여행지의 고른 곳이 초과분에 이 순서로 남는다(E4 4절 8항, D-108)
       const destOf = makeDestOf(data.cities, plan0.trip.cities); // 장소의 지자체 → 여행지(섬 포함)
+      // 식당·카페처럼 도시 파일에 있는 고른 곳: 아직 읽지 않았으면 먼저 읽는다(하루 순서 바꾸기·한 곳 고치기와 같다). 읽지 않고 만들면 그 곳이 일정에도 초과분에도 없었다(D-129)
+      if (plan0.selection.some((id) => !getPlace(id))) for (const cid of plan0.trip.cities) { try { await loaderWithCache.tier2(cid); } catch {} }
       for (const id of plan0.selection) { const p = getPlace(id); if (!p) continue; all.set(id, p); (byCity[destOf(p) || p.city || days0[0]?.cityId] ||= []).push(p); }
       const travelFns = {}; for (const cid of new Set(days0.map((d) => d.cityId))) travelFns[cid] = await travelFor(cid, [...new Set((byCity[cid] || []).map((p) => p.city).filter(Boolean))]);
       const prev = plan0.itinerary;

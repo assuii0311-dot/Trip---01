@@ -157,6 +157,17 @@ node scripts/boost_scope.mjs [--list]
 python3 -I scripts/places_review.py pipeline/e5/content/places_ko.jsonl <루트>/e5/sample_sources.json <루트>/e5/sample.json data/cities.json.gz <출력.md>
 ```
 
+이름과 한 줄(E5 4절 14항, D-126). 글 출처가 없어 위 단계로 만들지 못하는 추천 장소에 한글 이름과 Wikidata 설명을 옮긴 한 줄을 붙인다. 저장소 안의 파일만 읽는다(네트워크 없음).
+
+```bash
+# 범위: 여행지마다 기본 추천 30곳 가운데 한국어 이름이 없는 장소. --chunks를 주면 40곳씩 묶음 파일을 쓴다
+node scripts/names_scope.mjs [--chunks <루트>/e5/names/chunks]
+# 묶음의 결과 검사 → 내용 파일에 붙이기 → 내보내기(문제가 있으면 종료 코드 1)
+<venv>/bin/python -I pipeline/run.py e5.names check <루트>/e5/names/parts/chunk_001.jsonl <루트>/e5/names/chunks/chunk_001.json
+<venv>/bin/python -I pipeline/run.py e5.names merge pipeline/e5/content/names_ko.jsonl <루트>/e5/names/parts
+<venv>/bin/python -I pipeline/run.py e5.names export
+```
+
 ## 산출물 (`data/`)
 
 | 파일 | 내용 |
@@ -171,6 +182,7 @@ python3 -I scripts/places_review.py pipeline/e5/content/places_ko.jsonl <루트>
 | e5/places/<xx>.json.gz | 장소 한국어 설명(D-033): 요약, 상세 단락, 생성한 한글 이름, 신뢰도, 출처 목록, 표기 문구. 샤드는 md5(장소ID)의 앞 두 자리 |
 | e5/index.json | 장소 설명이 있는 샤드 목록과 생성한 한글 이름(앱이 시작할 때 읽는다) |
 | e5/lines.json.gz | 장소의 한 줄 설명(요약의 첫 문장, D-039). 앱이 시작할 때 읽어 목록 카드에 쓴다 |
+| e5/names.json | 글 출처가 없는 추천 장소의 한글 이름과 Wikidata 설명을 옮긴 한 줄(E5 4절 14항, D-126). 앱이 시작할 때 읽어 한국어 이름이 없는 장소에만 붙인다 |
 | airports.json.gz | IATA 코드가 있는 공항(D-029): 영문·현지어·한국어 이름, 소속 도시, 좌표, 연 이용객 |
 | attribution.json | 출처·라이선스·생성일·건수 |
 | norec.json | 추천 제외 표(D-090): 자동 추천에서 빼는 장소의 ID와 종류(closed·not_sight·not_single·gone), 화면에 적을 말, 근거 구분. 제외 장소가 대표 명소에 든 도시의 다시 고른 대표 명소(`hl`, D-092). 표 `pipeline/e1/norec.json`에서 내보낸다 |

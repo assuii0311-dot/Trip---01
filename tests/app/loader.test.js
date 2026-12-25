@@ -89,3 +89,15 @@ test("withoutPlaces: 도시 파일을 읽을 때 1등급 목록에 올린 곳을
   assert.deepEqual(await L.tier2("Q2"), []); assert.equal(await L.tier2("bad"), null); assert.equal(L.tier1(), "t1");
   assert.equal(withoutPlaces(base, new Set()), base); assert.equal(withoutPlaces(base, null), base); // 뺄 곳이 없으면 적재기를 그대로 쓴다
 });
+
+test("makeLoader: 이름과 한 줄 표는 압축하지 않은 e5/names.json을 읽고, 없으면 실패한다(부르는 쪽이 없는 것으로 다룬다, D-126)", async () => {
+  const seen = [];
+  const file = { format: "trip01-e5-names", version: 1, generated: "2026-12-25", license: "CC0 1.0", names: { Q23988942: "아나가산맥" }, lines: { Q23988942: "아나가산맥은 테네리페섬에 있다." } };
+  const L = makeLoader("data/", async (url) => { seen.push(url); return new Response(JSON.stringify(file)); });
+  L.clear();
+  assert.deepEqual(await L.e5Names(), file); assert.deepEqual(seen, ["data/e5/names.json"]);
+  const L2 = makeLoader("data/", async () => new Response("x", { status: 404 }));
+  L2.clear();
+  await assert.rejects(L2.e5Names());
+  assert.equal(await L2.e5Names().catch(() => null), null);
+});

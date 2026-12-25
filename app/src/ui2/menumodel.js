@@ -10,7 +10,7 @@ import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_K
 import { modeKo } from "../engines/e3.js";
 import { openOn, openingOf, windowsKo } from "../engines/hours.js";
 import { longDate, periodTitle, tripSubline, tripLabel } from "./model.js";
-import { hhmm, hhmmEnd, dur, daySegments, dayStats, legView, moveView, moveOf, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
+import { hhmm, hhmmEnd, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
 import { mapLinks, cityQueryName } from "./placemodel.js";
 
 /** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
@@ -116,7 +116,8 @@ export const CSV_COLS = ["날짜", "순서", "시작", "끝", "이동 수단"];
  * 구글맵에 장소 한꺼번에 저장(1판 S7 "구글맵 일괄 저장"에서 복사): Google My Maps가 읽는 KML·CSV.
  * scope "itinerary"(일정에 든 장소, 일정이 없으면 고른 장소 전체) | "selection"(고른 장소 전체).
  * 설명 칸은 "범주 / 도시 / 날짜"이고 범주는 catName(범주 ID → 한국어 이름)으로 적는다(D-104. 이름을 모르면 ID 그대로).
- * CSV에는 일정의 날짜, 그날의 순서(지도 핀과 같은 번호), 시작·끝 시각, 앞 장소나 출발점에서 오는 수단과 분을 덧붙인다(D-104). 일정에 없는 장소는 빈칸
+ * CSV에는 일정의 날짜, 그날의 순서(지도 핀과 같은 번호), 시작·끝 시각, 앞 장소나 출발점에서 오는 수단과 분을 덧붙인다(D-104). 일정에 없는 장소는 빈칸.
+ * 끝 시각은 일정표와 같이 적는다: 자정은 "24:00", 자정을 넘으면 "다음 날 00:15"(D-109. "00:15"만 적으면 그날 새벽으로 읽힌다, D-129)
  * 돌려주는 값: {dayCount, selCount, places, kml, csv(), lim: {rows, rowsOk, kmlBytes, kmlOk}}
  */
 export function exportView({ plan, getPlace, cityName = (id) => id, catName = (id) => id, scope = "itinerary" }) {
@@ -127,7 +128,7 @@ export function exportView({ plan, getPlace, cityName = (id) => id, catName = (i
   const descOf = (p) => [p.cat && p.cat[0] && catName(p.cat[0]), cityName(p.city), (at.get(p.id) || {}).date].filter(Boolean).join(" / ");
   const clock = (v) => (Number.isFinite(v) ? hhmm(v) : "");
   const vals = (p) => { const x = at.get(p.id); if (!x) return ["", "", "", "", ""]; const tr = x.item.travel;
-    return [x.date || "", String(x.no), clock(x.item.start), clock(x.item.end), tr && tr.min > 0 ? `${modeKo(tr.mode)} ${dur(tr.min)}` : ""]; };
+    return [x.date || "", String(x.no), clock(x.item.start), Number.isFinite(x.item.end) ? hhmmEnd(x.item.end) : "", tr && tr.min > 0 ? `${modeKo(tr.mode)} ${dur(tr.min)}` : ""]; };
   const cols = CSV_COLS.map((head, k) => ({ head, of: (p) => vals(p)[k] }));
   const kml = toKML(places, { name: `Trip01 ${(plan.trip && plan.trip.start) || ""}`, descOf });
   return { dayCount: dayPlaces.length, selCount: selPlaces.length, places, kml, csv: () => toCSV(places, { descOf, cols }), lim: checkLimits(places, kml) };
@@ -156,6 +157,16 @@ export function dayLinkRows({ plan, getPlace, cityName = (id) => id }) {
 // ── 일정표(T-111, D-104. 문서 03 4.6절) ──
 /** 일정표의 안내 문구(글과 인쇄에 같이 쓴다) */
 export const SHEET_NOTES = [TIMETABLE_NOTE, "영업시간은 참고값입니다. 가기 전에 확인하세요."];
+/** 일정표에 쓰인 표시의 뜻(D-128). 그 표시가 일정표에 나올 때만 아래쪽 안내에 덧붙인다 */
+export const SHEET_TAG_NOTE = "이동 시간 뒤의 \"추정\"은 거리로 어림한 값이고 \"계산\"은 길이나 열차 시간표로 미리 계산한 값입니다.";
+export const SHEET_CHECK_NOTE = "\"확인 필요\"는 가기 전에 직접 확인할 것을 적은 줄입니다.";
+export const SHEET_UNVERIFIED_NOTE = "\"검증되지 않은 장소\"는 한 가지 자료에만 있어, 지금도 있는 곳인지 다른 자료로 확인하지 못한 곳입니다.";
+/** 일정표 아래쪽 안내: 늘 적는 둘(SHEET_NOTES)과, 날들의 줄에 나온 표시의 뜻. days: sheetDoc이 만든 날 목록 */
+export function sheetNotes(days = []) {
+  const rows = (days || []).flatMap((d) => (d && d.rows) || []);
+  const checks = rows.flatMap((r) => (r.type === "place" && r.checks) || []);
+  return [...SHEET_NOTES, ...(rows.some((r) => r.tag) ? [SHEET_TAG_NOTE] : []), ...(checks.length ? [SHEET_CHECK_NOTE] : []), ...(checks.includes("검증되지 않은 장소") ? [SHEET_UNVERIFIED_NOTE] : [])];
+}
 const RESERVE_MARK = { required: "예약 필요", recommended: "예약 권장" }; // plan.js의 블록 표시와 같은 글
 const MEAL_SLOT_KO = { lunch: "점심", dinner: "저녁", snack: "간식" }; // plan.js의 끼니 칸과 같은 글
 const RAW_HOURS_MAX = 60; // 읽지 못한 영업시간 글은 이 글자 수까지만 보인다
@@ -195,8 +206,9 @@ export function lostLine(overflow = [], nameOf = () => "") {
  * 일정표에 보일 값(문서 03 4.6절). 화면(sheetdoc.js)과 글(export.js sheetText)이 같은 값을 쓴다.
  * plan: 계획(trip, itinerary, fixed, reservations), getPlace(id), cityName(id): 여행지 이름, cityOf(id): 여행지 레코드(구글맵 검색에 붙일 원어 이름), sources: 출처 문구 목록
  * 돌려주는 값: 일정이 없으면 null. 있으면
- *   {title, sub, days: [{n, date, head: "1일째 · 6월 5일(토) · 마드리드", stat: "09:00–19:20 · 장소 5곳 · 이동 1시간 28분", rows, links}], out, notes, sources}
- *   rows(시간 순서): {type: "move", time, text, note, tag}(이동일의 도시 사이 이동) | {type: "start", time, text: "솔에서 출발"} | {type: "leg", text: "도보 18분 · 1.3km", tag: "추정"|"계산"}
+ *   {title, sub, days: [{n, date, head: "1일째 · 6월 5일(토) · 마드리드", stat: "09:00–19:20 · 장소 5곳 · 이동 1시간 28분", long: 이동이 긴 날 알림(D-127, 없으면 ""), rows, links}], out, notes, sources}
+ *   rows(시간 순서): {type: "move", time, text, note, tag}(이동일의 도시 사이 이동. 비행기면 note 끝에 이용 공항을 적는다, D-128) | {type: "start", time, text: "솔에서 출발"}
+ *     | {type: "leg", text: "도보 18분 · 1.3km", tag: "추정"|"계산", alt?: "대중교통 30분 · 도보 51분"(택시 구간에 대안이 있을 때만, D-128)}
  *     | {type: "gap", text: "빈 시간 36분"}(15분 이상, 하루 화면과 같은 기준) | {type: "meal", time, text: "점심", note}
  *     | {type: "place", no(지도 핀과 같은 번호), id, time, name, local, dwell, marks: [끼니, 예약 시각, 예약 필요·권장], hours, checks: [확인 필요 이유], link(구글맵: 이름 검색, 이름이 없으면 좌표)}
  *   links: 그날의 구글맵 경로 링크(dayLinkRows의 links), out: "일정에 넣지 못한 곳 2곳: 시간 부족(…)"(이유별로 묶는다, lostLine. 없으면 ""), sources: "출처: …"(없으면 "")
@@ -210,12 +222,12 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
   const outDays = days.map((d, i) => {
     const st = dayStats(d), rows = [];
     // 이동일의 도시 사이 이동은 맨 앞에 둔다. 그날 둔 장소가 없어도 적는다(daySegments는 항목이 없는 날에 구간을 내지 않는다)
-    if (moveOf(d)) { const v = moveView(d, cityName); rows.push({ type: "move", time: v.range, text: v.route, note: v.parts, tag: v.tag }); }
+    if (moveOf(d)) { const v = moveView(d, cityName); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag }); }
     for (const g of daySegments(d)) {
       if (g.type === "move") continue;
       if (g.type === "leg") {
         if (g.first) rows.push({ type: "start", time: hhmm(g.t0), text: d.origin && d.origin.name ? `${d.origin.name}에서 출발` : "출발" });
-        const v = legView(g.travel); rows.push({ type: "leg", text: v.main, tag: v.tag });
+        const v = legView(g.travel); rows.push({ type: "leg", text: v.main, tag: v.tag, ...(v.mode === "taxi" && v.alts ? { alt: v.alts } : {}) }); // 택시 구간은 다른 수단의 시간도 적는다(D-128)
       } else if (g.type === "wait") { if (g.t1 - g.t0 >= 15) rows.push({ type: "gap", text: `빈 시간 ${dur(g.t1 - g.t0)}` }); }
       else if (g.type === "meal") rows.push({ type: "meal", time: span(g.t0, g.t1), text: MEAL_SLOT_KO[g.meal] || "식사", note: "장소는 정하지 않음" });
       else if (g.type === "place") {
@@ -229,13 +241,14 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
       }
     }
     const stat = st.places ? [Number.isFinite(st.start) && Number.isFinite(st.end) ? span(st.start, st.end) : "", `장소 ${st.places}곳`, st.travelMin > 0 ? `이동 ${dur(st.travelMin)}` : ""].filter(Boolean).join(" · ") : "장소 없음"; // 이동 합계는 도시 안 이동만(dayStats)
-    return { n: i + 1, date: d.date, head: [`${i + 1}일째`, longDate(d.date), cityName(d.cityId)].filter(Boolean).join(" · "), stat, rows, links: (linkRows[i] || {}).links || [] };
+    return { n: i + 1, date: d.date, head: [`${i + 1}일째`, longDate(d.date), cityName(d.cityId)].filter(Boolean).join(" · "), stat,
+      long: longTravelText(longTravel(d), (id) => { const p = getPlace(id); return p ? placeTitle(p) : ""; }), rows, links: (linkRows[i] || {}).links || [] };
   });
   return {
     title: tripLabel(cities.map(cityName), days.length, trip.name),
     sub: [periodTitle(trip.start, trip.end), tripSubline({ start: trip.start, end: trip.end, people: trip.people, cityCount: cities.length })].filter(Boolean).join(" · "),
     days: outDays, out: lostLine(((itin && itin.overflow) || []).map((o) => (o && o.id ? { ...o, reason: reasonKo(o.reason, getPlace(o.id)) } : o)), (id) => { const p = getPlace(id); return p ? placeTitle(p) : ""; }),
-    notes: SHEET_NOTES, sources: sources.length ? `출처: ${sources.join(" · ")}` : "",
+    notes: sheetNotes(outDays), sources: sources.length ? `출처: ${sources.join(" · ")}` : "",
   };
 }
 

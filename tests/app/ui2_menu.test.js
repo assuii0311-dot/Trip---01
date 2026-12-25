@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { GROUP_INFO, menuGroups, roleText, menuAccess, proposalNote, syncStatus, shareUrl, dataDate, stampText, sourceRows, v1CityName, exportView, limitText, MYMAPS_NOTE, dayLinkRows, CSV_COLS, dayHoursText, sheetDoc, lostLine, SHEET_NOTES, proposalRows, noteRows, subError, repoButtons, versionView, rateText, resultText, APP_NAME, ROLE_HELP, DEV_TEXT } from "../../app/src/ui2/menumodel.js";
+import { GROUP_INFO, menuGroups, roleText, menuAccess, proposalNote, syncStatus, shareUrl, dataDate, stampText, sourceRows, v1CityName, exportView, limitText, MYMAPS_NOTE, dayLinkRows, CSV_COLS, dayHoursText, sheetDoc, lostLine, SHEET_NOTES, sheetNotes, SHEET_TAG_NOTE, SHEET_CHECK_NOTE, SHEET_UNVERIFIED_NOTE, proposalRows, noteRows, subError, repoButtons, versionView, rateText, resultText, APP_NAME, ROLE_HELP, DEV_TEXT } from "../../app/src/ui2/menumodel.js";
 import { toKML, toCSV, sheetText } from "../../app/src/engines/export.js";
 import { makeProposal, decideProposal } from "../../app/src/engines/e7/proposals.js";
 import { GitHubError } from "../../app/src/engines/e7/github.js";
@@ -106,6 +106,10 @@ test("메뉴: 구글맵 파일(KML·CSV)의 내용, 범위와 한도. CSV에는 
   assert.deepEqual(CSV_COLS, ["날짜", "순서", "시작", "끝", "이동 수단"]);
   const csv = ex.csv().trim().split("\n"), v1csv = toCSV(places, { descOf: (p) => v1desc[p.id] }).trim().split("\n");
   assert.equal(csv[0], "name,description,latitude,longitude,날짜,순서,시작,끝,이동 수단");
+  // 끝 시각은 일정표와 같이 적는다: 자정은 24:00, 자정을 넘으면 "다음 날 00:15"(D-109, D-129)
+  const late = exportView({ plan: { trip: { start: "2027-05-01", end: "2027-05-01" }, selection: ["Q160112", "Q427163", "Q171517"], itinerary: { overflow: [], days: [{ date: "2027-05-01", cityId: "Q2807", items: [
+    { kind: "place", id: "Q160112", start: 1260, end: 1350, travel: { mode: "walk", min: 10 } }, { kind: "place", id: "Q427163", start: 1350, end: 1440, travel: { mode: "walk", min: 0 } }, { kind: "place", id: "Q171517", start: 1350, end: 1455, travel: { mode: "taxi", min: 10 } }] }] } }, getPlace }).csv().trim().split("\n");
+  assert.deepEqual(late.slice(1).map((l) => l.split(",").slice(-5).join(",")), ["2027-05-01,1,21:00,22:30,도보 10분", "2027-05-01,2,22:30,24:00,", "2027-05-01,3,22:30,다음 날 00:15,택시 10분"]);
   assert.deepEqual(csv.slice(1), [`${v1csv[1]},2027-05-01,1,,,`, `${v1csv[2]},2027-05-01,2,,,`, `${v1csv[3]},2027-05-01,3,,,`, `${v1csv[4]},2027-05-02,1,,,`]);
   // 범주 이름을 주면 설명 칸의 범주가 한국어다(KML과 CSV가 같은 설명을 쓴다). 이름을 모르는 범주는 ID 그대로
   const catName = (id) => ({ museum: "박물관·미술관", square: "광장·거리", heritage: "역사 유적" })[id] || id;
@@ -216,7 +220,24 @@ test("일정표: 날 머리와 시간 순서의 줄(출발, 이동, 장소, 빈 
   assert.deepEqual(m[1], { type: "start", time: "10:30", text: "톨레도에서 출발" });
   assert.equal(m[3].hours, "그날 영업 10:00~18:00"); assert.equal(m[3].link, "https://www.google.com/maps/search/?api=1&query=Catedral%20de%20Toledo");
   assert.equal(doc.out, "일정에 넣지 못한 곳 1곳: 시간 부족(소피아 왕비 미술관)"); // 이유별로 묶는다(D-108)
-  assert.equal(doc.notes, SHEET_NOTES); assert.equal(doc.notes.length, 2); assert.match(doc.notes[0], /실제 시간표가 아닙니다/); assert.match(doc.notes[1], /영업시간은 참고값/);
+  // 아래쪽 안내: 늘 적는 둘 뒤에, 이 일정표에 나온 표시(추정·계산, 확인 필요, 검증되지 않은 장소)의 뜻을 적는다(D-128)
+  assert.deepEqual(doc.notes, [...SHEET_NOTES, SHEET_TAG_NOTE, SHEET_CHECK_NOTE, SHEET_UNVERIFIED_NOTE]); assert.equal(SHEET_NOTES.length, 2);
+  assert.match(doc.notes[0], /실제 시간표가 아닙니다/); assert.match(doc.notes[1], /영업시간은 참고값/);
+  assert.match(SHEET_TAG_NOTE, /"추정"은 거리로 어림한 값이고 "계산"은/); assert.match(SHEET_CHECK_NOTE, /"확인 필요"는 가기 전에/); assert.match(SHEET_UNVERIFIED_NOTE, /"검증되지 않은 장소"는 한 가지 자료에만/);
+  // 나오지 않은 표시의 뜻은 적지 않는다
+  assert.deepEqual(sheetNotes([]), SHEET_NOTES); assert.deepEqual(sheetNotes([{ rows: [{ type: "start", time: "09:00", text: "출발" }, { type: "place", checks: [] }] }]), SHEET_NOTES);
+  assert.deepEqual(sheetNotes([{ rows: [{ type: "leg", text: "도보 5분", tag: "계산" }] }]), [...SHEET_NOTES, SHEET_TAG_NOTE]);
+  assert.deepEqual(sheetNotes([{ rows: [{ type: "place", checks: ["쉬는 날일 수 있음"] }] }]), [...SHEET_NOTES, SHEET_CHECK_NOTE]);
+  // 택시 구간에 다른 수단의 시간이 있으면 대안으로 적는다. 걷는 구간에는 적지 않는다(D-128)
+  const altsOf = (mode) => ({ mode, min: 17, m: 5330, confidence: "estimate", alternatives: [{ mode: "transit", min: 30, confidence: "estimate" }, { mode: "walk", min: 51, m: 5330, confidence: "estimate" }] });
+  const withAlt = (mode) => { const d0 = PLAN_T.itinerary.days[0]; return sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [{ ...d0, items: d0.items.map((x) => (x.id === "Q171517" ? { ...x, travel: altsOf(mode) } : x)) }] } }, getPlace: getPlaceT, cityName: cityKo, cityOf }).days[0].rows[6]; };
+  assert.deepEqual(withAlt("taxi"), { type: "leg", text: "택시 17분 · 5.3km", tag: "추정", alt: "대중교통 30분 · 도보 51분" });
+  assert.deepEqual(withAlt("walk"), { type: "leg", text: "도보 17분 · 5.3km", tag: "추정" });
+  // 비행기로 가는 이동일: 이동 줄의 끝에 이용 공항을 적는다(D-128)
+  const fly = { ...PLAN_T.itinerary.days[1], move: { start: 540, end: 763, mode: "flight", min: 163, allow: 60 },
+    intercity: { from: "Q2807", to: "Q5836", leg: { best: { mode: "flight", min: 163, confidence: "estimate", airports: [{ iata: "MAD", name: "마드리드 바라하스 국제공항" }, { iata: "BCN", name: "바르셀로나 엘프라트 공항" }] }, alternatives: [] } } };
+  const flyDoc = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [PLAN_T.itinerary.days[0], fly] } }, getPlace: getPlaceT, cityName: cityKo, cityOf });
+  assert.equal(flyDoc.days[1].rows[0].note, "비행기 2시간 43분 + 공항을 오가는 여유 1시간 · 마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)");
   assert.equal(doc.sources, "출처: © OpenStreetMap contributors · Wikidata");
   // 글로 옮기면 같은 내용이 그대로 든다(export.js sheetText)
   const text = sheetText(doc);
@@ -232,6 +253,14 @@ test("일정표: 일정이 없으면 없다. 시각이 없는 일정·읽지 못
   // 장소가 없는 날은 "장소 없음", 넣지 못한 곳과 출처가 없으면 빈 글
   const empty = sheetDoc({ plan: { ...PLAN_T, trip: { ...PLAN_T.trip, name: "  봄 여행 " }, itinerary: { days: [{ date: "2027-05-01", cityId: "Q2807", origin: null, items: [] }] } }, getPlace: getPlaceT, cityName: cityKo });
   assert.equal(empty.title, "봄 여행"); assert.deepEqual(empty.days[0].rows, []); assert.equal(empty.days[0].stat, "장소 없음"); assert.deepEqual(empty.days[0].links, []);
+  // 이동이 긴 날 알림(D-127): 고정 입력의 두 날은 기준(합계 120분, 한 구간 60분) 아래라 빈 글이고, 장소가 없는 날도 빈 글이다
+  const base = sheetDoc({ plan: PLAN_T, getPlace: getPlaceT, cityName: cityKo, cityOf });
+  assert.deepEqual(base.days.map((d) => d.long), ["", ""]); assert.equal(empty.days[0].long, "");
+  // 첫 장소로 가는 구간을 70분으로 바꾸면 그날에 알림이 붙고 장소 이름을 적는다
+  const d0 = PLAN_T.itinerary.days[0], k0 = d0.items.findIndex((x) => x.kind === "place");
+  const farDay = { ...d0, items: d0.items.map((x, k) => (k === k0 ? { ...x, travel: { ...x.travel, min: 70 } } : x)), summary: { ...(d0.summary || {}), travelMin: 114 } };
+  const far = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [farDay, PLAN_T.itinerary.days[1]] } }, getPlace: getPlaceT, cityName: cityKo, cityOf });
+  assert.equal(far.days[0].long, "이동이 긴 날 · 도시 안 이동 합계 1시간 54분 · 가장 긴 구간 프라도 미술관까지 1시간 10분. 먼 곳을 빼면 줄어듭니다."); assert.equal(far.days[1].long, "");
   assert.equal(empty.out, ""); assert.equal(empty.sources, "");
   // 장소가 없는 이동일에도 도시 사이 이동은 적는다(차량은 오가는 여유가 없다)
   const moveOnly = sheetDoc({ plan: { ...PLAN_T, itinerary: { days: [{ date: "2027-05-02", cityId: "Q5836", origin: null, move: { start: 540, end: 604, mode: "car", min: 64, allow: 0 }, intercity: { from: "Q2807", to: "Q5836" }, items: [] }] } }, getPlace: getPlaceT, cityName: cityKo });

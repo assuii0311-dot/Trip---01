@@ -408,7 +408,7 @@ export function dayWindow(d, dayStart, dayEnd) {
 /**
  * 전체 일정 생성(E4 4절). days: [{date, cityId, origin, edge?: "arrive"|"depart"|"both"(하루 여행, D-111), arriveAt?, departAt?, departMode?, lockedOrder?:[id...], move?:{mode, min, allow}}]
  * move가 있는 날(이동일, 4절 3항·D-096)은 그날의 시작 시각에 떠나 이동 블록(min + allow분)이 끝난 뒤에 일정을 시작한다. 시작이 마감보다 늦으면 그날에는 장소를 넣지 않는다.
- * assigned: 날짜별로 사용자가 배치한 장소 id 목록(그 날에 둔다). 나머지 도시 장소(자동 배정 장소)는 좌표로 묶어 날짜에 나눈 뒤 하루 배치를 해 보며 날을 고른다(4절 4·8항, D-089):
+ * assigned: 날짜별로 사용자가 배치한 장소 id 목록(그 날에 둔다. days에 없는 날짜의 목록은 읽지 않는다, D-129). 나머지 도시 장소(자동 배정 장소)는 좌표로 묶어 날짜에 나눈 뒤 하루 배치를 해 보며 날을 고른다(4절 4·8항, D-089):
  * 넘치는 날의 장소를 가까운 날로 옮기고 → 점수가 낮은 것부터 빼고 → 뺀 곳을 점수가 높은 것부터 다시 넣고 → 빠진 곳보다 점수가 낮은 곳과 맞바꾼다.
  * 끝으로 날 사이를 고른다(4절 4항 (바), D-101): 남는 시간이 적은 날의 자동 배정 장소를 남는 시간이 많은 날로, 받는 날에 가까운 것부터 옮긴다(차이 BALANCE_GAP_MIN분 이상, 이동 증가 BALANCE_TRAVEL_MAX분 이하).
  * 그 뒤에 한 덩어리를 모은다(4절 4항 (사), D-121): 큰 장소와 그 안쪽 장소(장소 레코드의 part)가 서로 다른 날에 놓였으면 자동 배정인 쪽을 다른 쪽의 날로 옮기거나 그날의 다른 곳과 맞바꾼다(두 날이 넘치지 않고 운영 시간 표시가 늘지 않을 때).
@@ -428,7 +428,9 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   const memo = {}; const tf = (cid) => (memo[cid] ||= memoTravel(travelFor(cid))); // 날 고르기가 같은 날을 여러 번 다시 배치하며 같은 구간을 다시 묻는다(T-052)
   const all = placesByCity.__all;
   const byCityDays = {}; days.forEach((d, i) => { (byCityDays[d.cityId] ||= []).push(i); });
-  const planned = new Set(Object.values(assigned).flat());
+  // 사용자가 날짜에 둔 장소. 이번 일정에 없는 날짜의 배치(기간을 바꿔 없어진 날)는 없는 것으로 본다: 그 장소는 자동 배정 장소가 된다(4절 4항, D-129)
+  const dateSet = new Set(days.map((d) => d.date));
+  const planned = new Set(Object.entries(assigned).flatMap(([date, ids]) => (dateSet.has(date) ? ids || [] : [])));
   const dwell = (p) => dwellOf(p, dwellOverrides);
   const scores = new Map(); const score = (p) => { let v = scores.get(p.id); if (v === undefined) { v = Number(scoreOf(p)); if (!Number.isFinite(v)) v = 0; scores.set(p.id, v); } return v; };
   const rank = (a, b) => score(b) - score(a) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); // 점수가 높은 것 먼저, 같으면 ID 순(4절 10항)
