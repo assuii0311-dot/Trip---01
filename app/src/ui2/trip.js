@@ -13,7 +13,7 @@ import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { Fold, Sparks, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon } from "./icons.js";
 import { pickScene } from "./mapmodel.js";
-import { BUDGET, MEALS, mealsOf, toggleMeal, PACE, PACE_HINT, paceLabel, TRANSPORT, TRANSPORT_HINT, transportOf, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
+import { BUDGET, MEALS, mealsOf, toggleMeal, PACE, PACE_HINT, paceLabel, TRANSPORT, TRANSPORT_HINT, transportOf, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, DAYTRIP_CAND_SHOWN, DAYTRIP_CAND_NOTE, dayTripCandNote, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
 import { cityIntro } from "./placesmodel.js";
 import { localName, tripLabel, TRIP_NAME_MAX } from "./model.js";
 import { driftState } from "./staymodel.js";
@@ -22,6 +22,8 @@ import { airportLabel, airportSub, searchAirports } from "../util/airports.js";
 import { destName, isIsland } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { paceOf } from "../engines/e2.js";
+import { modeKo } from "../engines/e3.js";
+import { fmtMinutes } from "../util/format.js";
 
 const ROW_H = 44; // 달력 한 줄(주)의 높이(px). CSS .u2-cal-row와 같은 값
 
@@ -292,6 +294,11 @@ function DestFinder({ t, v, cities, regions }) {
   // row는 여행지 하나만 받아 부른다(T-119): Array.map에 그대로 넘기면 순번이 둘째 인자로 들어가 묶음의 첫 줄만 빼고 모두 "취향에 맞는 도시"가 붙었다
   const row = (c, isTop = top.has(c.id), note = "") => html`<${DestRow} key=${c.id} t=${t} v=${v} c=${c} top=${isTop} note=${note} open=${openId === c.id} onOpen=${setOpenId} />`;
   const found = r.list.length + r.areas.length + r.viaPlace.length + r.others.length;
+  // 당일치기로 갈 만한 곳(D-134): 검색하지 않을 때, 종류가 "섬"이 아닐 때만. 처음에는 6곳, 누르면 모두
+  const [allCands, setAllCands] = useState(false);
+  const cands = !searching && kind !== "island" ? (t.tripCands || []).map((x) => ({ x, c: t.cityById(x.id), b: t.cityById(x.base) })).filter((o) => o.c && o.b) : [];
+  const shownCands = allCands ? cands : cands.slice(0, DAYTRIP_CAND_SHOWN);
+  const candNote = ({ x, b }) => dayTripCandNote(destName(b), `${modeKo(x.mode)} ${fmtMinutes(x.min)}`, x.allow > 0 ? fmtMinutes(x.allow) : "");
   return html`<section class="u2-finder" id="u2-finder" aria-label="모든 여행지">
     <h2 class="u2-pgt">모든 여행지<small>${r.list.length ? `${r.list.length.toLocaleString("ko-KR")}곳 · ${searching ? "인기순" : "지역별"}` : ""}</small></h2>
     <label class="u2-search"><${Icon} name="search" size=${18} />
@@ -299,6 +306,11 @@ function DestFinder({ t, v, cities, regions }) {
       ${q && html`<button type="button" class="u2-search-x" aria-label="검색어 지우기" onClick=${() => setQ("")}><${Icon} name="close" size=${16} /></button>`}</label>
     <div class="u2-lseg u2-kseg" role="group" aria-label="종류">${DEST_KINDS.map(([k, label]) => html`<button type="button" key=${k} aria-pressed=${kind === k ? "true" : "false"} onClick=${() => setKind(k)}><span>${label}</span></button>`)}</div>
     ${!found && html`<p class="u2-find-n">조건에 맞는 여행지가 없습니다.</p>`}
+    ${cands.length > 0 && html`<section class="u2-rg u2-find-trip" aria-label=${`당일치기로 갈 만한 곳 ${cands.length}곳`}>
+      <h3 class="u2-rg-h">당일치기로 갈 만한 곳<small>${cands.length}곳 · 인기순</small></h3>
+      <p class="u2-small-note">${DAYTRIP_CAND_NOTE}</p>
+      <ul class="u2-dl">${shownCands.map((o) => row(o.c, top.has(o.c.id), candNote(o)))}</ul>
+      ${cands.length > DAYTRIP_CAND_SHOWN && html`<button type="button" class="u2-btn is-quiet is-sm u2-find-more" aria-expanded=${allCands ? "true" : "false"} onClick=${() => setAllCands(!allCands)}>${allCands ? "접기" : `${cands.length}곳 모두 보기`}</button>`}</section>`}
     ${searching ? html`<ul class="u2-dl">${r.list.map((c) => row(c))}</ul>`
       : groups.map((g) => html`<section class="u2-rg" key=${g.id || "etc"} aria-label=${`${g.name} ${g.items.length}곳`}>
         <h3 class="u2-rg-h">${g.name}<small>${g.items.length}곳</small></h3>

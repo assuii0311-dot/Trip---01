@@ -26,7 +26,7 @@ import { itineraryDaysDrift, itineraryZoneDrift } from "./staymodel.js";
 import { reorderPinned, mergeDay } from "./ordermodel.js";
 import { dayEdge, genSummary } from "./daymodel.js";
 import { fmtMinutes } from "../util/format.js";
-import { josa, offersRecs, offerText, offerDoneText, dayTripOffer, dayTripAskText, dayTripDoneText } from "./tripmodel.js";
+import { josa, offersRecs, offerText, offerDoneText, dayTripOffer, dayTripAskText, dayTripDoneText, dayTripCandidates } from "./tripmodel.js";
 
 // 1판 app.js에서 복사(T-078): 기기 저장 키와 상수. 1판과 같은 키를 써서 두 판이 같은 여행·설정을 본다
 const CFG_KEY = "trip01.sync.v1";
@@ -149,15 +149,23 @@ export function useTripController(data, loader, opts = {}) {
   const dViews = useMemo(() => destViews(data.cities, data.tier1), [data.cities, data.tier1]); // 여행지의 취향 추천에 쓰는 조회수 표
   const car = isCarTrip(plan.trip); // 차로 다니는 여행(E3 4절 7항, D-132): 도시 간은 차량이 최적안, 도시 안의 먼 구간은 택시 대신 차량
   const famous = useMemo(() => famousPlaces(data.tier1), [data.tier1]); // 여행지 찾기가 이름으로 찾는 유명한 장소(D-130)
-  // 전체 일정 대안(E2 4절 5항, D-051). 도시 간 자료는 여행지가 둘 이상일 때 한 번 읽는다
+  // 전체 일정 대안(E2 4절 5항, D-051). 도시 간 자료는 여행지를 하나라도 고르면 한 번 읽는다(여행지가 하나일 때도 "당일치기로 갈 만한 곳"에 쓴다, D-134)
   const [inter, setInter] = useState(null);
-  useEffect(() => { if (tripOrder.length >= 2 && !inter) loader.load("travel/intercity.json.gz").then(setInter).catch(() => setInter({ cities: [], car_min: [], car_km: [], train_min: [], trains_per_day: [] })); }, [tripOrder.length >= 2]);
+  useEffect(() => { if (tripOrder.length >= 1 && !inter) loader.load("travel/intercity.json.gz").then(setInter).catch(() => setInter({ cities: [], car_min: [], car_km: [], train_min: [], trains_per_day: [] })); }, [tripOrder.length >= 1]);
   const tripAlts = useMemo(() => {
     if (!inter || tripOrder.length < 2 || totalDays < 1) return null;
     const cityOf = (id) => data.cities.find((c) => c.id === id);
     const leg = (a, b) => { const A = cityOf(a), B = cityOf(b); if (!A || !B) return null; const l = intercityLeg(A, B, inter, { airports: data.airports || [], car }).best; return { mode: l.mode, min: l.min, estimate: l.confidence === "estimate" }; };
     return tripAlternatives({ order: tripOrder, totalDays, picked: pickedBy, known: knownBy, tasteKnown: tasteKnownBy, fixed: fixedDays, tastes: prof.tastes, leg, dayCapacity: cap, destinations: data.cities, cityOf, dayTrips });
   }, [inter, tripOrder.join(","), totalDays, JSON.stringify(pickedBy), JSON.stringify(fixedDays), JSON.stringify(dayTrips), destStats, prof.tastes.join(","), cap, car]);
+  // 당일치기로 갈 만한 곳(D-134): 묵는 여행지(섬이 아닌 곳)에서 편도 120분 이내인 여행지 목록의 도시. 계산과 기준은 넣은 뒤의 묻기(offerDayTrip)와 같다
+  const destList = useMemo(() => data.cities.filter((c) => c.dest), [data.cities]);
+  const tripCands = useMemo(() => {
+    if (!inter || !inter.cities || !inter.cities.length) return [];
+    const stays = stayOrder.filter((id) => { const c = cityById(id); return c && c.kind !== "island" && !c.island; });
+    const oneWay = (id, c) => { try { const l = intercityLeg(cityById(id), c, inter, { airports: data.airports || [], car }).best; return l && l.mode !== "flight" && l.mode !== "ferry" ? { ...l, allow: (moveBlock(l) || {}).allow || 0 } : null; } catch { return null; } };
+    return dayTripCandidates({ dests: destList, picked: tripOrder, stays, oneWay });
+  }, [inter, tripOrder.join(","), stayOrder.join(","), car, destList]);
   /**
    * 두 여행지 사이의 이동(2판 추가: 개요 지도의 이동 시간 이름표, 문서 04 6절). 위 tripAlts의 leg와 같은 계산(E3 intercityLeg의 최적안. 가장 빠른 수단과 다를 수 있다, D-097)이다.
    * 돌려주는 값 {mode, min, km, perDay, confidence("computed" 계산 | "estimate" 추정)}. 도시 간 자료를 읽는 중이면 undefined, 계산할 수 없으면 null
@@ -679,7 +687,7 @@ export function useTripController(data, loader, opts = {}) {
     getPlan: () => planRef.current, // 2판 추가(T-078 3단계): 기다리는 동작이 끝난 뒤 다시 그리기 전의 최신 계획을 읽는다(알림 글)
     // 2판 추가(T-078 4단계): 장소 설명 펼침이 쓰는 기준 데이터(범주 이름, E5 색인)와 제안 대상(1판 app.js의 placeTarget, 메모 제안)
     categories: data.categories, e5Index: data.e5Index, placeTarget,
-    famous, areas: data.areas || null, // 여행지 찾기(D-130): 유명한 장소 목록과 지역 이름 표
+    famous, areas: data.areas || null, tripCands, // 여행지 찾기(D-130): 유명한 장소 목록과 지역 이름 표
     // 계획 편집
     setPlan, setTrip, toggleSelect, assignPlace, assignPlaces, setDwell, addMany, removeDest, clearPicks, autoAssign, moveDest, applyAlt, addDest, offerRecs, offerDayTrip,
     moveInDay: moveInDayAt, setLodging: setLodgingOf, addCustom, setFixed, toggleLock, setReservation, importPlan, moveToDay, withUndo, withUndoAsync,
