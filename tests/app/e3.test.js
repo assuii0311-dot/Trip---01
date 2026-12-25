@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { straightWalk, makeIntraIndex, walkTime, makeTransitIndex, transitCities, transitEstimate, cityLeg, intercityLeg, nearestPaxAirport, PARAMS, makeIslandIndex, islandCar, perDayKo, TRAIN_NOTE, TIMETABLE_LINK_LABEL, gmapsCityQuery, gmapsTransitCities } from "../../app/src/engines/e3.js";
+import { straightWalk, makeIntraIndex, walkTime, makeTransitIndex, transitCities, transitEstimate, cityLeg, intercityLeg, nearestPaxAirport, withAirportSea, PARAMS, makeIslandIndex, islandCar, perDayKo, TRAIN_NOTE, TIMETABLE_LINK_LABEL, gmapsCityQuery, gmapsTransitCities } from "../../app/src/engines/e3.js";
 
 const A = { id: "a", lat: 40.4138, lon: -3.6921 }, B = { id: "b", lat: 40.4154, lon: -3.7074 }, C = { id: "c", lat: 40.4300, lon: -3.7100 };
 test("직선 추정: 우회 1.24, 4.5km/h", () => { const w = straightWalk(A, B); assert.ok(w.m > 1500 && w.m < 1800); assert.ok(w.min >= 20 && w.min <= 24); assert.equal(w.confidence, "estimate"); });
@@ -213,4 +213,26 @@ test("대중교통 추정: 가까운 정류장은 지점마다 한 번만 찾고
   assert.equal(tidx.near({ lat: lat0, lon: lon0 }), got); // 같은 지점은 다시 계산하지 않는다
   assert.deepEqual(tidx.near({ lat: lat0 - dLat(1000), lon: lon0 }).map(([i]) => i), [5]);
   assert.deepEqual(tidx.near({ lat: lat0 + 1, lon: lon0 }), []);
+});
+
+test("cityLeg: 걷는 시간이 60분을 넘는 도보는 대안으로 내지 않는다(D-133)", () => {
+  assert.equal(PARAMS.walkAltMaxMin, 60);
+  const A = { lat: 40.4168, lon: -3.7038 }, at = (km) => ({ lat: 40.4168 + km / 111.19, lon: -3.7038 }); // 북쪽으로 km만큼
+  const ok = cityLeg(A, at(3.5), {}); assert.equal(ok.best.mode, "taxi"); assert.ok(ok.options[0].min <= 60); assert.deepEqual(ok.alternatives.map((o) => o.mode), ["walk"]); // 3.5km × 1.24 ÷ 4.5km/h = 58분
+  const far = cityLeg(A, at(12), {}); assert.equal(far.best.mode, "taxi"); assert.ok(far.options[0].min > 60);
+  assert.deepEqual(far.alternatives, []); assert.deepEqual(far.options.map((o) => o.mode), ["walk", "taxi"]); // 선택지에는 남는다
+  const car = cityLeg(A, at(12), { car: true }); assert.equal(car.best.mode, "car"); assert.deepEqual(car.alternatives, []); // 차 여행의 "대안 도보 3시간 24분"도 같다
+});
+
+test("intercityLeg: 바다를 건너는 비행기에 같은 바다 구역의 가까운 공항 이름을 적는다. 시간은 그대로다(D-133)", () => {
+  const cid = (ko) => cityOf(ko).id, at = { MAD: cid("마드리드"), PMI: cid("팔마데마요르카"), MLN: cid("멜리야"), BCN: cid("바르셀로나"), AGP: cid("말라가") };
+  const raw = FX.airports.map((a) => (at[a.iata] ? { ...a, city: { id: at[a.iata] } } : a)), ap = withAirportSea(raw, FX.cities);
+  const sea = Object.fromEntries(ap.filter((a) => at[a.iata]).map((a) => [a.iata, a.sea]));
+  assert.deepEqual(sea, { MAD: null, BCN: null, AGP: null, PMI: cid("마요르카섬"), MLN: "melilla" }); assert.equal("sea" in ap.find((a) => a.iata === "IBZ"), false); // 지자체를 찾지 못한 공항은 구역이 없다
+  const fl = (a, b, list) => intercityLeg(cityOf(a), cityOf(b), FX.inter, { airports: list }).options.find((o) => o.mode === "flight");
+  const f = fl("마드리드", "마요르카섬", ap); assert.deepEqual(f.airports.map((x) => x.iata), ["MAD", "PMI"]); assert.equal(f.accessExtra, 0);
+  assert.equal(f.min, fl("마드리드", "마요르카섬", FX.airports).min); assert.equal(fl("마드리드", "마요르카섬", FX.airports).airports, undefined); // 구역을 모르는 공항 목록이면 적지 않는다(시간은 같다)
+  assert.deepEqual(fl("마요르카섬", "바르셀로나", ap).airports.map((x) => x.iata), ["PMI", "BCN"]); assert.deepEqual(fl("말라가", "멜리야", ap).airports.map((x) => x.iata), ["AGP", "MLN"]);
+  assert.equal(fl("마드리드", "세우타", ap).airports, undefined); // 세우타에는 여객 공항이 없다(헬기장은 이용객 기준 미달)
+  assert.equal(nearestPaxAirport(cityOf("세우타"), ap, "ceuta"), null); assert.equal(nearestPaxAirport(cityOf("마요르카섬"), ap, cid("마요르카섬")).a.iata, "PMI");
 });

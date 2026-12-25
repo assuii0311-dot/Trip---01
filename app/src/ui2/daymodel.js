@@ -14,6 +14,10 @@ import { needsCheck, shortName } from "./mapmodel.js";
 export const hhmm = (min) => toHHMM(Math.max(0, Math.round(min)));
 /** 끝 시각 "12:15". 자정은 "24:00", 자정을 넘으면 "다음 날 00:15"(예약 시각을 정한 곳이 밤늦게 끝날 때, E4 4절 2항·D-109) */
 export const hhmmEnd = (min) => timeKo(Math.max(0, Math.round(min)));
+/** 시작 시각. 자정을 넘으면 "다음 날 00:10"("00:10"만 적으면 그날 새벽으로 읽힌다, D-133) */
+export const hhmmStart = (min) => (Math.round(min) >= 1440 ? `다음 날 ${hhmm(min - 1440)}` : hhmm(min));
+/** 시각 범위 "09:00–10:30". 끝이 자정을 넘으면 "23:30–다음 날 00:15"(D-109), 시작도 자정을 넘으면 "다음 날 00:10–00:40"(D-133) */
+export const hhmmSpan = (a, b) => (Math.round(a) >= 1440 ? `다음 날 ${hhmm(a - 1440)}–${hhmm(b - 1440)}` : `${hhmm(a)}–${hhmmEnd(b)}`);
 /** 걸리는 시간 "12분", "1시간 20분", "2시간" */
 export const dur = (min) => fmtMinutes(Math.max(0, Math.round(min)));
 /** 거리 "850m", "1.2km" */

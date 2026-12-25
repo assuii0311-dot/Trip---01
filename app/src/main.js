@@ -4,6 +4,7 @@
 import { h, render } from "./lib.js";
 import { makeLoader, withoutPlaces } from "./data/loader.js";
 import { applyDestinationKo, applyNorecHl, applyCityNames } from "./data/dest.js";
+import { withAirportSea } from "./engines/e3.js";
 import { applyPlaceKo, applyPlaceNames, applyNorec, applyStay, applyGroup, applyKeep, applyBoost, boostAdded } from "./data/places.js";
 
 const root = document.getElementById("app");
@@ -20,7 +21,7 @@ appModule.catch(() => {}); // 실패는 아래에서 데이터를 다 읽은 뒤
     // 추천 보강 표는 관심도를 넣고 2등급의 몇 곳을 목록에 더하므로 다른 표보다 먼저 붙인다(그 곳들도 다른 표의 줄이 될 수 있다)
     // 이름과 한 줄 표는 생성 이름(E5 색인)과 보강 표의 이름이 붙은 뒤에, 아직 한국어 이름이 없는 곳에만 붙인다
     const tier1 = applyKeep(applyGroup(applyStay(applyNorec(applyPlaceNames(applyBoost(applyPlaceKo(tier1raw, e5Index, e5Lines), boost), e5Names), norec), stay), group), keep);
-    const data = { attribution, cities, categories: categoriesFile.categories, airports, tier1, regions, e5Index, e5Lines, areas, tier2cache: new Map() }; // areas: 지역 이름 표(E1 4절 23항, D-130). 없으면 null
+    const data = { attribution, cities, categories: categoriesFile.categories, airports: withAirportSea(airports, cities), tier1, regions, e5Index, e5Lines, areas, tier2cache: new Map() }; // areas: 지역 이름 표(E1 4절 23항, D-130). 없으면 null
     let AppView;
     try { AppView = await appModule; } catch (e) {
       root.innerHTML = `<div class="boot">화면을 읽지 못했습니다. ${String(e.message || e)}</div>`;

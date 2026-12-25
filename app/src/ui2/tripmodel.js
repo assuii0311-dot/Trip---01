@@ -183,9 +183,13 @@ export function dayTripOffer(stays = [], oneWay = () => null, limit = DAYTRIP_AS
   }
   return best;
 }
-/** 당일치기를 묻는 알림의 글: 방금 띄운 "N번째 여행지로 고름 · 세고비아" 뒤에 붙인다. leg: "기차 25분"(수단과 시간), total: 여유를 넣은 편도 분의 글("1시간 25분") */
-export function dayTripAskText(base, baseName, leg, total) {
-  return `${base}. ${baseName}에서 ${leg}(역·공항을 오가는 여유를 넣어 편도 약 ${total})입니다. ${baseName}에 묵으면서 당일치기로 다녀올까요?`;
+/**
+ * 당일치기를 묻는 알림의 글: 방금 띄운 "N번째 여행지로 고름 · 세고비아" 뒤에 붙인다. leg: "기차 25분"(수단과 시간), total: 여유를 넣은 편도 분의 글("1시간 25분").
+ * 여유가 없는 수단(차량)은 total을 비워 넘긴다: 같은 시간을 두 번 적지 않고 "차량 36분(편도)"로 적는다(D-133)
+ */
+export function dayTripAskText(base, baseName, leg, total = "") {
+  const how = total ? `${leg}(역·공항을 오가는 여유를 넣어 편도 약 ${total})` : `${leg}(편도)`;
+  return `${base}. ${baseName}에서 ${how}입니다. ${baseName}에 묵으면서 당일치기로 다녀올까요?`;
 }
 /** 당일치기로 바꾼 뒤의 알림 글 */
 export function dayTripDoneText(name, baseName, hasItinerary = false) {
