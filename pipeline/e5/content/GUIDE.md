@@ -89,7 +89,7 @@
 
 ## 이름과 한 줄 (글 출처가 없는 추천 장소, D-126)
 
-여행지의 기본 추천에 드는데 한국어 이름이 없고, 글 출처(위키보이지 본문, 위키백과)가 없어 요약을 만들 수 없는 장소에 쓴다(E5 4절 14항).
+여행지의 기본 추천에 드는데 한국어 이름이 없고, 글 출처(위키보이지 본문, 위키백과)가 없어 요약을 만들 수 없는 장소에 쓴다(E5 4절 14항). 여행지 찾기가 이름으로 찾는 유명한 장소(위키백과 언어판 10개 이상) 가운데 한국어 이름이 없는 곳도 같은 방식으로 만든다(D-130. `--famous 10`). 이때 묶음의 `city`는 그 장소가 든 여행지나 지자체의 이름이다.
 요약·상세는 만들지 않는다. 한국어 이름과, Wikidata 설명이 있을 때 그것을 옮긴 한 줄만 만든다. 묶음은 `node scripts/names_scope.mjs --chunks <디렉터리>`가 낸다.
 
 묶음의 한 장소: `{"id", "names": {"local", "es", "en", …}, "cat", "city": 그 장소가 든 여행지의 이름, "heritage": ["bic" | "unesco"], "wikidata": [{"lang": "es" | "en", "text"}], "need_line": true | false}`
@@ -116,6 +116,30 @@
 
 - `src_name`은 묶음의 `names.local`을 그대로 옮긴다. `src_lang`·`src_text`는 옮긴 Wikidata 설명이고 한 줄이 없으면 둘 다 `null`이다.
 - 검사: `<venv>/bin/python -I pipeline/run.py e5.names check <부분 JSONL> <묶음 JSON>`. 문제가 0건이 될 때까지 고친다. 검사는 형식과 표기 사전만 본다. 이름이 맞게 옮겨졌는지와 한 줄이 설명과 맞는지는 다 쓴 뒤 무작위 5곳을 다시 대조한다.
+
+## 지자체 이름 (여행지 찾기, D-130)
+
+여행지 찾기에 나오는데 한국어 이름이 없는 지자체에 쓴다(E5 4절 15항). 이름만 짓는다. 묶음은 `node scripts/names_scope.mjs --cities <디렉터리>`가 낸다.
+
+묶음의 한 지자체: `{"id", "names": {"local", "es", "en", …}, "community": 자치 지방의 원어 이름, "pop"}`
+
+- 소리대로 적고 **띄어 쓰지 않는다**(기준 데이터의 지자체 이름과 같은 꼴). 보통명사와 관사도 번역하지 않고 소리대로 붙여 적는다: `Santillana del Mar` → `산티야나델마르`, `San Millán de la Cogolla` → `산미얀데라코고야`, `Palma del Río` → `팔마델리오`, `La Acebeda` → `라아세베다`.
+- 붙임표, 쉼표, "y"·"i"로 이은 이름도 붙여 적는다(붙임표와 쉼표는 뺀다): `Vélez-Málaga` → `벨레스말라가`.
+- 현지어가 공식인 곳(`community`가 Catalunya, Comunitat Valenciana, Illes Balears, Galicia, Euskadi, 그리고 Navarra / Nafarroa에서 바스크어 이름이 공식인 곳)은 **현지어 이름의 발음**으로 적는다(E5 4절 4항). `names.local`은 카스티야어 꼴일 수 있고, 현지어 꼴은 `names.en`에 있는 경우가 많다.
+  - `Rosas` / `Roses` → `로제스`, `Játiva` / `Xàtiva` → `샤티바`, `Calpe` / `Calp` → `칼프`, `La Estrada` / `A Estrada` → `아에스트라다`, `Villagarcía de Arosa` / `Vilagarcía de Arousa` → `빌라가르시아데아로우사`, `Zarauz` / `Zarautz` → `사라우츠`
+  - `names.en`이 `names.local`과 같거나 영어식 이름이면 `names.local`을 그 지방의 현지 발음으로 옮긴다. 현지어 공식 이름을 확실히 알 때만 그 이름을 쓰고 보고에 적는다.
+- 앱에 이미 있는 이름의 꼴을 따른다(같은 낱말은 같은 표기): 지로나, 피게레스, 시체스, 비크, 베르가, 테라사, 사바델, 마타로, 팔라프루젤, 팔라모스, 블라네스, 칼레야, 포르트보우, 카다케스, 토사데마르, 요렛데마르, 산쿠가트델발례스, 산펠리우데기숄스, 산타콜로마데세르베요, 발데보이, 세르베라, 알코이, 사군토, 간디아, 데니아, 샤비아, 온다리비아, 게르니카, 캉가스데오니스(Cangas de Onís), 모니스트롤데몬세라트(Monistrol de Montserrat).
+- 널리 쓰이는 한국어 이름이 확실히 있으면 그것을 쓴다. 이름에 원어나 괄호를 넣지 않는다.
+- 모든 지자체에 짓는다(건너뛰지 않는다).
+
+결과 파일은 묶음 하나에 부분 파일 하나, 한 줄에 지자체 하나:
+
+```json
+{"id": "Q16704", "name_ko": "모니스트롤데몬세라트", "src_name": "Monistrol de Montserrat", "generated": "2026-12-25"}
+```
+
+- `src_name`은 묶음의 `names.local`을 그대로 옮긴다(현지어 이름으로 옮겼더라도).
+- 검사: `<venv>/bin/python -I pipeline/run.py e5.names check-cities <부분 JSONL> <묶음 JSON>`. 문제가 0건이 될 때까지 고친다. 검사는 형식만 본다. 발음이 맞게 옮겨졌는지는 다 쓴 뒤 무작위 5곳을 다시 대조한다.
 
 ## 건너뛰기
 

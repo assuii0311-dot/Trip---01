@@ -1,0 +1,8 @@
+{
+ "format": "trip01-e1-areas",
+ "version": 1,
+ "rows": [
+  {"id": "costa-brava", "ko": "코스타 브라바", "names": ["Costa Brava"], "match": "Costa Brava", "why": "여행 사례 30건 가운데 3건에 나오는데 지자체도 장소도 아니어서 찾을 수 없었다(문서 10)", "date": "2026-12-25"},
+  {"id": "picos-de-europa", "ko": "피코스 데 에우로파", "names": ["Picos de Europa"], "match": "Picos de Europa", "why": "여행 사례 30건 가운데 2건에 나오는데 국립공원 한 곳으로만 들어 있어 머물 지자체를 찾을 수 없었다(문서 10)", "date": "2026-12-25"}
+ ]
+}
