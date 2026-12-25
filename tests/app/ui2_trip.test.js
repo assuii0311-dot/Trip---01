@@ -294,19 +294,19 @@ test("여행지 설명 펼침(T-087, D-088): 소개 전문, 대표 명소(장소
 });
 
 test("더 정하기 요약: 공항 없음과 기본 여행 형태, 공항·시각을 정한 뒤", () => {
-  assert.equal(moreSummary(emptyTrip(), []), "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 보통 5곳 · 식사 보통");
+  assert.equal(moreSummary(emptyTrip(), []), "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 보통 8시간 · 식사 보통");
   // 이동 방식(D-132): 차를 고른 여행만 요약에 적는다. 값이 없거나 다른 값이면 대중교통·택시
-  assert.equal(moreSummary({ ...emptyTrip(), transport: "car" }, []), "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 보통 5곳 · 차로 이동 · 식사 보통");
+  assert.equal(moreSummary({ ...emptyTrip(), transport: "car" }, []), "공항 정하지 않음 · 예산 중가 · 하루 09:00~22:00 · 보통 8시간 · 차로 이동 · 식사 보통");
   assert.equal(moreSummary({ ...emptyTrip(), transport: "transit" }, []), moreSummary(emptyTrip(), []));
   assert.equal(transportOf(emptyTrip()), "transit"); assert.equal(transportOf({ transport: "car" }), "car"); assert.equal(transportOf({ transport: "bus" }), "transit"); assert.equal(transportOf(null), "transit");
   assert.deepEqual(TRANSPORT.map(([k]) => k), ["transit", "car"]); assert.ok(TRANSPORT_HINT.includes("주차 여유 10분") && TRANSPORT_HINT.includes("렌터카·연료·통행료·주차비"));
   const ap = [{ id: "Q166276", iata: "MAD" }, { id: "Q1142", iata: "BCN" }];
   const t = { ...emptyTrip(), airportIn: "Q166276", timeIn: "10:30", airportOut: "Q1142", budget: "high", meals: ["normal", "drink"], dayStart: "08:30" };
-  assert.equal(moreSummary(t, ap), "입국 MAD 10:30 · 출국 BCN · 예산 고가 · 하루 08:30~22:00 · 보통 5곳 · 식사 보통·반주");
-  assert.equal(moreSummary({ ...emptyTrip(), timeOut: "18:00", meals: [] }, ap), "출국 18:00 · 예산 중가 · 하루 09:00~22:00 · 보통 5곳 · 식사 정하지 않음");
+  assert.equal(moreSummary(t, ap), "입국 MAD 10:30 · 출국 BCN · 예산 고가 · 하루 08:30~22:00 · 보통 8시간 · 식사 보통·반주");
+  assert.equal(moreSummary({ ...emptyTrip(), timeOut: "18:00", meals: [] }, ap), "출국 18:00 · 예산 중가 · 하루 09:00~22:00 · 보통 8시간 · 식사 정하지 않음");
   // 여행 강도(D-116): 값이 없는 저장된 여행은 빡빡(6곳)으로 읽는다
-  const { pace: _p, ...old } = emptyTrip(); assert.ok(moreSummary(old, ap).includes(" · 빡빡 6곳 · ")); assert.ok(moreSummary({ ...emptyTrip(), pace: "relaxed" }, ap).includes(" · 여유 4곳 · "));
-  assert.deepEqual(PACE.map(([k]) => paceLabel(k)), ["여유 4곳", "보통 5곳", "빡빡 6곳"]); assert.ok(PACE_HINT.includes("추천하는 곳 수"));
+  const { pace: _p, ...old } = emptyTrip(); assert.ok(moreSummary(old, ap).includes(" · 빡빡 10시간 · ")); assert.ok(moreSummary({ ...emptyTrip(), pace: "relaxed" }, ap).includes(" · 여유 6시간 · "));
+  assert.deepEqual(PACE.map(([k]) => paceLabel(k)), ["여유 6시간", "보통 8시간", "빡빡 10시간"]); assert.ok(PACE_HINT.includes("관람과 시내 이동에 쓰는 시간")); // 강도는 하루 활동 시간이다(D-141)
   assert.equal(airportShort("XYZ", ap), "XYZ"); // 목록에 없는 값
   assert.equal(airportShort(null, ap), "");
 });

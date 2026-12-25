@@ -78,10 +78,10 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
     <span ref=${chipRef}>${tot.ok ? html`<${Icon} name="check" size=${15} />기간과 맞음` : html`<${Icon} name="alert" size=${15} />확인 필요: 기간은 ${tot.need}박`}</span></div>`;
   return html`<${StoryHead} eyebrow="머무는 곳 이야기" title=${`숙박 ${tot.nights}박`} sub=${staySubline(periodTitle(trip.start, trip.end), dayCount)} aside=${chip} wideSub=${true} />
     <${NightBand} t=${t} order=${order} need=${tot.need} intro=${intro} cityName=${cityName} nights=${tot.nights} />
-    <p class="u2-stay-why">${stayWhy(t.prof.dayCapacity)}</p>
+    <p class="u2-stay-why">${stayWhy(t.activeMin)}</p>
     ${pace.warn && html`<p class="u2-warnline u2-pace"><${Icon} name="alert" size=${16} /><span>${pace.warn}</span></p>`}
     ${pace.note && html`<p class="u2-small-note u2-pace-note">${pace.note}</p>`}
-    ${t.dayPlan && t.dayPlan.over && html`<p class="u2-warnline u2-stay-over"><${Icon} name="alert" size=${16} /><span>고른 장소가 일정보다 많습니다. 하루 ${t.prof.dayCapacity}곳을 넘는 장소는 일정을 만들 때 날짜에 들지 못한 장소로 남습니다.</span></p>`}
+    ${t.dayPlan && t.dayPlan.over && html`<p class="u2-warnline u2-stay-over"><${Icon} name="alert" size=${16} /><span>고른 장소를 다 보기에는 날이 모자랍니다. 넘치는 장소는 일정을 만들 때 날짜에 들지 못한 장소로 남습니다.</span></p>`}
     <ul class=${"u2-sl" + (intro ? " is-intro" : "")} aria-label="여행지별 숙박">
       ${rows.map((r, i) => html`<${StayRow} key=${r.cityId} t=${t} sv=${sv} go=${go} r=${r} i=${i} count=${order.length} cityName=${cityName} onNights=${noteNights} />`)}
     </ul>

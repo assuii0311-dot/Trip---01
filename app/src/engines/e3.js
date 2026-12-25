@@ -11,6 +11,9 @@ export const PARAMS = {
   // 도시 간 수단 판정(4절 6·7항, D-097. 250km와 80km/h는 전부터 쓰던 값, 나머지는 추정): 본토 구간의 비행기는 직선 250km 초과일 때만, 공항은 연 이용객 10만 명 이상,
   // 공항까지의 도로 시간(직선 × carDetour ÷ 80km/h)이 한쪽 30분(E4 비행기 여유 60분의 절반, D-096)을 넘으면 넘는 만큼 더한다. 기차는 하루 1회 이상이고 비행기 + 60분 안이면 최적안
   flightMinM: 250000, roadKmh: 80, airportMinPax: 100000, airportNearMin: 30, trainPreferMin: 60, trainPreferPerDay: 1,
+  // 공항과 여행지 사이(4절 6항, D-140. 모두 추정): 도로 거리(직선 × carDetour)의 처음 20km는 시속 40km(시내와 공항 진입로), 그 뒤는 시속 80km로 달리고 탈것을 기다리는 10분을 더한다.
+  // 직선 60km를 넘으면 그 공항의 도시에서 여행지까지의 도시 간 구간(비행기 제외)을 거치는 값과 견주어 짧은 쪽을 쓴다
+  airportSlowKm: 20, airportSlowKmh: 40, airportWaitMin: 10, airportViaM: 60000,
   parkMin: 10, // 차로 다니는 여행(4절 7항, D-132)에서 도시 안 차량 구간마다 더하는 주차 여유(분, 추정)
   islandMatrixMinM: 5000, islandMuniMaxM: 15000, // 섬 안 지자체 간 행렬(T-048): 직선 5km 이상 떨어진 구간에만 쓰고, 소속을 모르는 지점은 15km 안의 가장 가까운 지자체로 본다(추정값)
 };
@@ -177,6 +180,33 @@ export function nearestPaxAirport(c, airports = [], sea) {
     if (!best || m < best.m) best = { a, m };
   }
   return best;
+}
+
+/** 공항에서 가까운 곳까지의 도로 이동(분, 추정): 처음 airportSlowKm는 느리게, 그 뒤는 roadKmh로, 기다리는 시간을 더한다 */
+const airportRoadMin = (m) => { const km = m * PARAMS.carDetour / 1000; return Math.round(PARAMS.airportWaitMin + Math.min(km, PARAMS.airportSlowKm) / PARAMS.airportSlowKmh * 60 + Math.max(0, km - PARAMS.airportSlowKm) / PARAMS.roadKmh * 60); };
+/**
+ * 공항과 여행지 사이의 이동(4절 6항, D-140). 첫날 입국한 뒤 시내로 들어오는 구간과 마지막 날 공항으로 가는 구간에 쓴다. 값은 모두 추정이다.
+ * 가까운 공항은 도로 거리로 어림한다(airportRoadMin). 직선 PARAMS.airportViaM을 넘게 떨어져 있고 공항의 도시(airport.city.id)를 지자체 목록에서 찾으면,
+ * 공항 → 그 도시(도로 어림) + 그 도시 → 여행지(도시 간 구간에서 비행기와 배를 뺀 가장 빠른 수단 + 수단별 여유 allow[mode])와 견주어 짧은 쪽을 쓴다. 바다 건너(섬과 본토 사이)면 비행기와 배도 넣어 견준다.
+ * airport: {lat, lon, iata, n, city: {id}}, city: 여행지 레코드, inter: 도시 간 자료(없으면 도로 어림만), cities: 지자체 목록, allow: 수단별 여유(분. E4 MOVE_ALLOW_MIN), car: 차 여행
+ * 돌려주는 값 {min, m(직선 m), mode: "road" | 거치는 구간의 수단, via: 거치는 도시 id | null, iata, name, confidence: "estimate"} 또는 null(좌표가 없을 때)
+ */
+export function airportLeg(airport, city, { inter = null, cities = [], airports = [], allow = {}, car = false } = {}) {
+  if (!airport || !city || airport.lat == null || airport.lon == null || city.lat == null || city.lon == null) return null;
+  const m = hav(airport.lat, airport.lon, city.lat, city.lon);
+  const out = { min: airportRoadMin(m), m: Math.round(m), mode: "road", via: null, iata: airport.iata || "", name: airportName(airport), confidence: "estimate" };
+  const hubId = airport.city && airport.city.id;
+  if (m > PARAMS.airportViaM && inter && hubId && hubId !== city.id) {
+    const hub = (cities || []).find((c) => c.id === hubId);
+    if (hub && hub.lat != null) {
+      try {
+        const sameSea = seaGroup(hub) === seaGroup(city); // 바다 건너(섬·본토 사이)면 비행기와 배도 본다. 같은 땅이면 지상 수단만
+        const ground = intercityLeg(hub, city, inter, { airports, car }).options.filter((o) => !sameSea || (o.mode !== "flight" && o.mode !== "ferry")).sort((x, y) => x.min + (Number(allow[x.mode]) || 0) - y.min - (Number(allow[y.mode]) || 0))[0];
+        if (ground) { const via = airportRoadMin(hav(airport.lat, airport.lon, hub.lat, hub.lon)) + Math.round(ground.min) + (Number(allow[ground.mode]) || 0); if (via < out.min) { out.min = via; out.mode = ground.mode; out.via = hubId; } }
+      } catch { /* 도시 간 자료를 읽지 못하면 도로 어림을 쓴다 */ }
+    }
+  }
+  return out;
 }
 
 /**

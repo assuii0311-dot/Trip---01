@@ -16,7 +16,7 @@ import { PlaceBody } from "./placebody.js";
 import { ALL_LIMIT, BALANCE_LABEL, placesEyebrow, cityIntro, matchesCat, categoryChips, recGroups, allWhy, rowView, extraIds, pinsOf, pickedCount, parseCustom, allCountText } from "./placesmodel.js";
 import { tripAction, ACTION_LABEL, pickHint, noDayHint } from "./tripmodel.js";
 import { driftState } from "./staymodel.js";
-import { recommendForDestination } from "../engines/e2.js";
+import { recommendForDestination, recommendByTime } from "../engines/e2.js";
 import { filterPlaces, sortByProminence } from "../data/places.js";
 import { inDest, destName } from "../data/dest.js";
 
@@ -54,8 +54,10 @@ export function usePlacesView({ t, tier1 = [], cityId = null, explore = {}, acti
   // 추천 수 = 하루 수용 × 이 여행지의 일수(E2 4절 4항, D-049). 1판 S3와 같은 값(recDays → nights → 1)
   const days = (cityId && (t.recDays[cityId] || t.nights[cityId])) || 1;
   const balance = explore.balance || t.plan.trip.foreignBalance || "balance";
-  const limit = cityId ? t.recLimit(cityId) : undefined; // 추천 수는 날마다 쓸 수 있는 시간에 맞춘 값(controller.recLimit, D-116)
-  const recs = useMemo(() => (all.length ? recommendForDestination(all, { tastes: prof.tastes, dayCapacity: prof.dayCapacity, days, limit, balance }) : []), [all, tasteKey, prof.dayCapacity, days, limit, balance]);
+  // 추천하는 양은 그 여행지 날들의 활동 예산(강도의 하루 활동 시간, 이동일·첫날·마지막 날은 줄어든다)에 드는 만큼이다(controller.recPlan, e2.recommendByTime. D-141)
+  const rp = cityId && t.recPlan ? t.recPlan(cityId) : null, dwellSet = t.plan.dwell || null;
+  const recs = useMemo(() => (!all.length ? [] : rp ? recommendByTime(all, { tastes: prof.tastes, dayCapacity: prof.dayCapacity, days, balance }, { budgetMin: rp.budgetMin, max: rp.max, dwell: dwellSet || {} })
+    : recommendForDestination(all, { tastes: prof.tastes, dayCapacity: prof.dayCapacity, days, balance })), [all, tasteKey, prof.dayCapacity, days, rp && rp.budgetMin, rp && rp.max, balance, dwellSet]);
   const list = explore.list === "all" ? "all" : "rec", q = explore.q || "", cat = explore.cat || null;
   // 1판에서 복사(T-078): S3 전체 후보 = 알려진 순(사이트링크, 조회수) 정렬, 이름 검색. 범주는 아래에서 거른다(거른 뒤 정렬과 같은 차례)
   const sortedAll = useMemo(() => (list === "all" && all.length ? sortByProminence(filterPlaces(all, { query: q })) : []), [all, list, q]);

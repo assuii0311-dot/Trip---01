@@ -74,7 +74,10 @@ export function useTripView({ t, cities = [], active = false }) {
     const cur = t.getPlan().trip.cities || []; if (cur.includes(id)) return;
     const c = t.cityById(id), name = c ? destName(c) : id;
     edited.current = true;
-    const n0 = t.withUndo(`${cur.length + 1}번째 여행지로 고름 · ${name}`, () => t.setPlan((p) => ({ ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
+    // 순서를 직접 정하지 않은 여행은 넣은 뒤 이동이 짧은 순서로 맞춘다(controller.withCity, D-139). 알림에는 맞춘 뒤의 차례를 적는다
+    const next = t.withCity ? t.withCity(t.getPlan(), id) : { ...t.getPlan(), trip: { ...t.getPlan().trip, cities: [...cur, id] } };
+    const at = next.trip.cities.indexOf(id) + 1, moved = next.trip.cities.filter((x) => x !== id).join(",") !== cur.join(",") || at !== cur.length + 1;
+    const n0 = t.withUndo(`${at}번째 여행지로 고름 · ${name}${moved ? " · 이동이 짧게 순서를 맞춤" : ""}`, () => t.setPlan((p) => (t.withCity ? t.withCity(p, id) : { ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
     // 가까운 묵는 여행지가 있으면 당일치기로 다녀올지 먼저 묻고(D-131), 묻지 않았을 때만 추천을 담을지 묻는다(알림은 한 번에 하나다)
     if (n0) Promise.resolve(t.offerDayTrip ? t.offerDayTrip(id, n0) : false).then((asked) => { if (!asked) t.offerRecs(id, n0); });
   };
@@ -415,7 +418,7 @@ function MoreForm({ t, v, airports, cities }) {
     <h3>공항</h3>
     <${AirportField} label="입국" sub="첫날 도착" value=${trip.airportIn} time=${trip.timeIn} airports=${airports} cities=${cities} cityIds=${trip.cities} ro=${ro} onPick=${(id) => upd({ airportIn: id })} onTime=${(x) => upd({ timeIn: x })} />
     <${AirportField} label="출국" sub="마지막 날" value=${trip.airportOut} time=${trip.timeOut} airports=${airports} cities=${cities} cityIds=${trip.cities} ro=${ro} onPick=${(id) => upd({ airportOut: id })} onTime=${(x) => upd({ timeOut: x })} />
-    <p class="u2-hint">고른 여행지 근처 공항을 먼저 보입니다. 시각을 적으면 첫날은 도착 60분 뒤부터, 마지막 날은 출발 3시간 전까지로 일정을 잡습니다.</p>
+    <p class="u2-hint">고른 여행지 근처 공항을 먼저 보입니다. 시각을 적으면 첫날은 입국 절차 1시간과 공항에서 시내까지의 이동 뒤부터, 마지막 날은 공항까지의 이동과 출발 2시간 30분 전 공항 도착에 맞춰 일정을 잡습니다(이동 시간은 추정).</p>
     <h3>여행 형태</h3>
     <div class="u2-fr3"><span class="u2-lb">예산</span><div class="u2-opts" role="group" aria-label="예산 수준">${BUDGET.map(([k, label]) => opt(trip.budget === k, label, () => upd({ budget: k }), k))}</div></div>
     <div class="u2-fr3" data-row="day"><span class="u2-lb">하루</span><div class="u2-opts u2-times">
@@ -424,7 +427,7 @@ function MoreForm({ t, v, airports, cities }) {
       <input type="time" class="u2-input u2-time" aria-label="하루 마감 시각" value=${trip.dayEnd} disabled=${ro} onInput=${(e) => upd({ dayEnd: e.currentTarget.value })} /></div></div>
     ${err.day && html`<p class="u2-warnline u2-ferr"><${Icon} name="alert" size=${16} /><span>${err.day}</span></p>`}
     <p class="u2-hint">일정은 마감 시각 전에 끝나게 짭니다. 예약 시각을 정한 곳은 마감 전에 시작하면 넣습니다.</p>
-    <div class="u2-fr3" data-row="pace"><span class="u2-lb">강도<small>하루 곳 수</small></span><div class="u2-opts" role="group" aria-label="여행 강도: 하루에 넣는 곳 수">${PACE.map(([k]) => opt(paceOf(trip) === k, paceLabel(k), () => upd({ pace: k }), k))}</div></div>
+    <div class="u2-fr3" data-row="pace"><span class="u2-lb">강도<small>하루 활동</small></span><div class="u2-opts" role="group" aria-label="여행 강도: 하루에 관람과 시내 이동에 쓰는 시간">${PACE.map(([k]) => opt(paceOf(trip) === k, paceLabel(k), () => upd({ pace: k }), k))}</div></div>
     <p class="u2-hint">${PACE_HINT}</p>
     <div class="u2-fr3" data-row="transport"><span class="u2-lb">이동<small>방식</small></span><div class="u2-opts" role="group" aria-label="이동 방식: 대중교통과 택시, 또는 차">${TRANSPORT.map(([k, label]) => opt(transportOf(trip) === k, label, () => upd({ transport: k }), k))}</div></div>
     <p class="u2-hint">${TRANSPORT_HINT}</p>

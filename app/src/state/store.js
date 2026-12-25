@@ -23,7 +23,7 @@ export function emptyTrip() {
     start: "", end: "", cities: [], airportOut: null, airportIn: null, timeOut: "", timeIn: "", people: 2,
     budget: "mid", dayStart: "09:00", dayEnd: "22:00", meals: ["normal"], tastes: [],
     foreignBalance: "balance",
-    pace: "normal", // 여행 강도(E2 4절 4항, D-116): 새 여행은 보통(하루 5곳). 값이 없는 저장된 여행은 6곳으로 읽는다(e2.paceOf, plan.migrate)
+    pace: "normal", // 여행 강도(E2 4절 4항, D-116): 새 여행은 보통(하루 활동 8시간, D-141). 값이 없는 저장된 여행은 빡빡으로 읽는다(e2.paceOf, plan.migrate)
   };
 }
 
