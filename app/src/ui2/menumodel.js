@@ -116,7 +116,8 @@ export const CSV_COLS = ["날짜", "순서", "시작", "끝", "이동 수단"];
  * 구글맵에 장소 한꺼번에 저장(1판 S7 "구글맵 일괄 저장"에서 복사): Google My Maps가 읽는 KML·CSV.
  * scope "itinerary"(일정에 든 장소, 일정이 없으면 고른 장소 전체) | "selection"(고른 장소 전체).
  * 설명 칸은 "범주 / 도시 / 날짜"이고 범주는 catName(범주 ID → 한국어 이름)으로 적는다(D-104. 이름을 모르면 ID 그대로).
- * CSV에는 일정의 날짜, 그날의 순서(지도 핀과 같은 번호), 시작·끝 시각, 앞 장소나 출발점에서 오는 수단과 분을 덧붙인다(D-104). 일정에 없는 장소는 빈칸
+ * CSV에는 일정의 날짜, 그날의 순서(지도 핀과 같은 번호), 시작·끝 시각, 앞 장소나 출발점에서 오는 수단과 분을 덧붙인다(D-104). 일정에 없는 장소는 빈칸.
+ * 끝 시각은 일정표와 같이 적는다: 자정은 "24:00", 자정을 넘으면 "다음 날 00:15"(D-109. "00:15"만 적으면 그날 새벽으로 읽힌다, D-129)
  * 돌려주는 값: {dayCount, selCount, places, kml, csv(), lim: {rows, rowsOk, kmlBytes, kmlOk}}
  */
 export function exportView({ plan, getPlace, cityName = (id) => id, catName = (id) => id, scope = "itinerary" }) {
@@ -127,7 +128,7 @@ export function exportView({ plan, getPlace, cityName = (id) => id, catName = (i
   const descOf = (p) => [p.cat && p.cat[0] && catName(p.cat[0]), cityName(p.city), (at.get(p.id) || {}).date].filter(Boolean).join(" / ");
   const clock = (v) => (Number.isFinite(v) ? hhmm(v) : "");
   const vals = (p) => { const x = at.get(p.id); if (!x) return ["", "", "", "", ""]; const tr = x.item.travel;
-    return [x.date || "", String(x.no), clock(x.item.start), clock(x.item.end), tr && tr.min > 0 ? `${modeKo(tr.mode)} ${dur(tr.min)}` : ""]; };
+    return [x.date || "", String(x.no), clock(x.item.start), Number.isFinite(x.item.end) ? hhmmEnd(x.item.end) : "", tr && tr.min > 0 ? `${modeKo(tr.mode)} ${dur(tr.min)}` : ""]; };
   const cols = CSV_COLS.map((head, k) => ({ head, of: (p) => vals(p)[k] }));
   const kml = toKML(places, { name: `Trip01 ${(plan.trip && plan.trip.start) || ""}`, descOf });
   return { dayCount: dayPlaces.length, selCount: selPlaces.length, places, kml, csv: () => toCSV(places, { descOf, cols }), lim: checkLimits(places, kml) };
