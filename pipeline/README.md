@@ -188,6 +188,12 @@ node scripts/names_scope.mjs --famous 10 [--chunks <루트>/e5/names/chunks] [--
 <venv>/bin/python -I pipeline/run.py e1.areas
 ```
 
+다른 표기 표(E1 4절 24항, D-137). 표 `pipeline/e1/alias.json`의 줄마다 대상 ID와 이름이 저장소의 장소·지자체 자료와 맞는지, 표기가 이미 있는 이름과 겹치지 않는지 검사해 내보낸다(네트워크 없음). 걸린 것이 있으면 보고에 적고 실패로 끝난다.
+
+```bash
+<venv>/bin/python -I pipeline/run.py e1.alias
+```
+
 ## 산출물 (`data/`)
 
 | 파일 | 내용 |
@@ -204,6 +210,7 @@ node scripts/names_scope.mjs --famous 10 [--chunks <루트>/e5/names/chunks] [--
 | e5/lines.json.gz | 장소의 한 줄 설명(요약의 첫 문장, D-039). 앱이 시작할 때 읽어 목록 카드에 쓴다 |
 | e5/names.json | 글 출처가 없는 추천 장소와 널리 알려진 장소의 한글 이름과 Wikidata 설명을 옮긴 한 줄(E5 4절 14항, D-126, D-130), 한국어 이름이 없는 지자체의 한글 이름(`cities`, E5 4절 15항, D-130). 앱이 시작할 때 읽어 한국어 이름이 없는 장소와 지자체에만 붙인다 |
 | areas.json | 지역 이름 표(E1 4절 23항, D-130): 지역의 한국어·원어 이름과 그 지역에 드는 지자체 ID. 앱의 여행지 찾기가 "지역" 묶음에 쓴다 |
+| alias.json | 다른 표기 표(E1 4절 24항, D-137): 여행지와 장소의 다른 표기(세비아, 이비자, 알함브라 등). 앱의 여행지 찾기가 이름을 견줄 때만 쓴다 |
 | airports.json.gz | IATA 코드가 있는 공항(D-029): 영문·현지어·한국어 이름, 소속 도시, 좌표, 연 이용객 |
 | attribution.json | 출처·라이선스·생성일·건수 |
 | norec.json | 추천 제외 표(D-090): 자동 추천에서 빼는 장소의 ID와 종류(closed·not_sight·not_single·gone), 화면에 적을 말, 근거 구분. 제외 장소가 대표 명소에 든 도시의 다시 고른 대표 명소(`hl`, D-092). 표 `pipeline/e1/norec.json`에서 내보낸다 |

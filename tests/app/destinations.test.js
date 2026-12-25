@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { destinationList, filterDestinations, searchOthers, searchByPlace, searchAreas, searchRegions, famousPlaces, sightCount, FAMOUS_SL, nearestAirport, regionOptions, fmtPop } from "../../app/src/util/destinations.js";
-import { memberIds, inDest, makeDestOf, destName, isIsland, applyDestinationKo, applyNorecHl, applyCityNames } from "../../app/src/data/dest.js";
+import { memberIds, inDest, makeDestOf, destName, isIsland, applyDestinationKo, applyNorecHl, applyCityNames, applyAlias } from "../../app/src/data/dest.js";
 
 // 고정 입력: 2026-11-14 빌드 결과의 모양을 축약
 const C = [
@@ -237,4 +237,37 @@ test("searchRegions: 지방 이름으로 그 지방의 여행지를 찾는다(D-
   assert.deepEqual(ids("안"), []); assert.deepEqual(ids(""), []); assert.deepEqual(ids("세비야"), []);                       // 한 글자, 빈 검색어, 주 이름은 찾지 않는다
   assert.deepEqual(searchRegions(cities, null, "안달루시아", { ko }).map((x) => x.id), [AND]);                                // 지방 목록이 없어도 한국어 이름으로 찾는다
   assert.deepEqual(searchRegions(cities, regions, "andalucia").map((x) => x.name), ["Andalucía"]);                            // 한국어 이름 표가 없으면 현지어 이름을 쓴다
+});
+
+test("다른 표기 표(D-137): 표기를 alt에 붙이고 입력은 바꾸지 않는다. 표가 없거나 모르는 꼴이면 그대로다", () => {
+  const file = { format: "trip01-alias", version: 1, generated: "2026-12-25", cities: { Q8810: ["그라나다시"], Q8828: ["마요르까", " ", 3], Qnone: ["없는 곳"] }, places: { a: ["알함브라", "알함브라 궁전"] } };
+  const out = applyAlias(C, file, "cities");
+  assert.deepEqual(out.find((c) => c.id === "Q8810").alt, ["그라나다시"]);
+  assert.deepEqual(out.find((c) => c.id === "Q8828").alt, ["마요르까"]); // 글이 아닌 값과 빈 값은 버린다
+  assert.equal(out.find((c) => c.id === "Q1492"), C.find((c) => c.id === "Q1492")); // 표에 없는 곳은 같은 객체
+  assert.equal(C.find((c) => c.id === "Q8810").alt, undefined);
+  assert.deepEqual(applyAlias([{ id: "a", n: { ko: "알람브라" } }, { id: "b" }], file, "places").map((p) => p.alt), [["알함브라", "알함브라 궁전"], undefined]);
+  assert.equal(applyAlias(C, null, "cities"), C); assert.equal(applyAlias(C, { format: "other", cities: {} }, "cities"), C); assert.equal(applyAlias(C, { format: "trip01-alias" }, "cities"), C);
+});
+
+test("여행지 찾기(D-137): 띄어쓰기를 가리지 않고, 다른 표기로도 찾는다", () => {
+  const cities = applyAlias(C.concat([
+    { id: "Qsdc", n: { ko: "산티아고데콤포스텔라", en: "Santiago de Compostela" }, lat: 42.88, lon: -8.54, pop: 98000, region: { community: "Q3908" }, wv: { en: "Santiago de Compostela" }, dest: { tier: 2, rank: 20 }, focus: [], hl: [{ id: "g", n: { ko: "구엘 공원" } }] },
+    { id: "Qlin", n: { ko: "라리네아데라콘셉시온", es: "La Línea de la Concepción" }, lat: 36.16, lon: -5.35, pop: 63000, region: { community: "Q5783" } },
+  ]), { format: "trip01-alias", cities: { Q8810: ["그라나다 시티"], Q8828: ["마요르까"], Qlin: ["라 리네아"] } }, "cities");
+  const list = destinationList(cities), ids = (q) => filterDestinations(list, { q }).map((c) => c.id);
+  assert.deepEqual(ids("산티아고 데 콤포스텔라"), ["Qsdc"]); // 붙여 쓴 이름을 띄어 쓴 검색어로
+  assert.deepEqual(ids("santiagode"), ["Qsdc"]);            // 띄어 쓴 이름을 붙여 쓴 검색어로
+  assert.deepEqual(ids("구엘공원"), ["Qsdc"]);               // 대표 명소 이름도 같다
+  assert.deepEqual(ids("마요르까"), ["Q8828"]); assert.deepEqual(ids("그라나다시티"), ["Q8810"]); // 다른 표기
+  assert.deepEqual(ids("마요르"), ["Q8828"]); assert.deepEqual(ids("세비아"), []);
+  assert.deepEqual(searchOthers(cities, "라리네아").map((c) => c.id), ["Qlin"]); assert.deepEqual(searchOthers(cities, "la linea de la").map((c) => c.id), ["Qlin"]);
+  assert.deepEqual(searchOthers(cities, "라 리네아 데 라 콘셉시온").map((c) => c.id), ["Qlin"]);
+  // 띄어쓰기까지 맞는 곳이 인구가 적어도 앞에 온다(낱말 경계를 넘어 걸린 곳은 뒤)
+  const sant = [{ id: "Qa", n: { local: "Sant Adrià de Besòs" }, pop: 37000 }, { id: "Qb", n: { local: "Santa Fe" }, pop: 21000 }, { id: "Qc", n: { local: "Santa" }, pop: 20000 }];
+  assert.deepEqual(searchOthers(sant, "santa").map((c) => c.id), ["Qc", "Qb", "Qa"]); assert.deepEqual(searchOthers(sant, "sant a").map((c) => c.id), ["Qc", "Qa", "Qb"]); // 이름 전체가 같은 곳(띄어쓰기 무시) → 띄어쓰기까지 맞는 곳 → 나머지
+  const famous = [{ id: "a", city: "Q8810", n: { ko: "알람브라", local: "Alhambra" }, alt: ["알함브라", "알함브라 궁전"], pop: { sl: 96 } }, { id: "s", city: "Q1492", n: { ko: "사그라다 파밀리아" }, pop: { sl: 110 } }];
+  assert.deepEqual(searchByPlace(cities, famous, "알함브라궁전").map((x) => [x.c.id, x.place.id]), [["Q8810", "a"]]);
+  assert.deepEqual(searchByPlace(cities, famous, "사그라다파밀리아").map((x) => x.c.id), ["Q1492"]);
+  assert.deepEqual(searchByPlace(cities, famous.map(({ alt, ...p }) => p), "알함브라"), []); // 표기를 붙이지 않으면 찾지 못한다
 });

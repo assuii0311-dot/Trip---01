@@ -113,3 +113,14 @@ test("makeLoader: 지역 이름 표는 압축하지 않은 areas.json을 읽고,
   await assert.rejects(L2.areas());
   assert.equal(await L2.areas().catch(() => null), null);
 });
+
+test("makeLoader: 다른 표기 표는 압축하지 않은 alias.json을 읽고, 없으면 실패한다(부르는 쪽이 없는 것으로 다룬다, D-137)", async () => {
+  const seen = [];
+  const file = { format: "trip01-alias", version: 1, generated: "2026-12-25", cities: { Q8717: ["세비아"] }, places: { Q47476: ["알함브라"] } };
+  const L = makeLoader("data/", async (url) => { seen.push(url); return new Response(JSON.stringify(file)); });
+  L.clear();
+  assert.deepEqual(await L.alias(), file); assert.deepEqual(seen, ["data/alias.json"]);
+  const L2 = makeLoader("data/", async () => new Response("x", { status: 404 }));
+  L2.clear();
+  assert.equal(await L2.alias().catch(() => null), null);
+});

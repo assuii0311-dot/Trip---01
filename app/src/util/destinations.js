@@ -3,8 +3,8 @@
 import { hav } from "../data/places.js";
 
 const norm = (v) => (v || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-/** 이름 칸의 값들(ko_src 같은 표시 칸은 이름이 아니다) */
-const names = (c) => Object.entries((c && c.n) || {}).filter(([k, v]) => typeof v === "string" && v && !k.endsWith("_src")).map(([, v]) => v);
+/** 이름 칸의 값들(ko_src 같은 표시 칸은 이름이 아니다)과 다른 표기(alt. E1 4절 24항, D-137: 찾기에만 쓰는 이름) */
+const names = (c) => Object.entries((c && c.n) || {}).filter(([k, v]) => typeof v === "string" && v && !k.endsWith("_src")).map(([, v]) => v).concat(c && Array.isArray(c.alt) ? c.alt : []);
 const squash = (v) => norm(v).replace(/\s+/g, "");
 
 /** 여행지 목록: dest가 있는 레코드를 참고 등급 → 순위 순으로 */
@@ -17,14 +17,14 @@ export function destinationList(cities) {
  * focus: 취향 범주 ID 배열(하나라도 중심이면 통과), region: 자치주 ID.
  */
 export function filterDestinations(list, { q = "", kind = "all", focus = [], region = "" } = {}) { // focus: 취향 중심 범주로 거를 때만 넣는다(화면의 거르기는 onlyDestinations)
-  const nq = norm(q.trim());
+  const nq = squash(q.trim()); // 띄어쓰기를 가리지 않는다(D-137: "산티아고 데 콤포스텔라", "구엘공원")
   return list.filter((c) => {
     if (kind === "island" && c.kind !== "island") return false;
     if (kind === "city" && c.kind === "island") return false;
     if (region && (c.region?.community || "") !== region) return false;
     if (focus.length && !focus.some((f) => (c.focus || []).includes(f))) return false;
     if (nq) {
-      const hay = names(c).concat((c.hl || []).concat(c.hlx || []).flatMap((h) => Object.values(h.n || {}))).map(norm);
+      const hay = names(c).concat((c.hl || []).concat(c.hlx || []).flatMap((h) => Object.values(h.n || {}))).map(squash);
       if (!hay.some((v) => v.includes(nq))) return false;
     }
     return true;
@@ -35,15 +35,17 @@ export function filterDestinations(list, { q = "", kind = "all", focus = [], reg
 export const sightCount = (c) => (c && c.places && c.places.tier1) || 0;
 
 /**
- * 목록 밖 지자체 검색(D-130): 이름 정확 일치 → 인구 순. 볼거리(1등급 장소)가 있거나, 인구 2만 이상이거나, 가이드 문서가 있는 지자체(섬 레코드와 목록에 있는 여행지는 제외).
+ * 목록 밖 지자체 검색(D-130): 이름 정확 일치 → 띄어쓰기까지 맞는 곳(D-137) → 인구 순. 볼거리(1등급 장소)가 있거나, 인구 2만 이상이거나, 가이드 문서가 있는 지자체(섬 레코드와 목록에 있는 여행지는 제외).
  * 처음에는 인구 2만 이상이거나 가이드 문서가 있는 곳만 찾았다. 그 기준으로는 1등급 장소의 57%가 있는 지자체 7,744곳을 찾을 수 없었다(문서 10의 사례: 야네스, 포테스, 캉가스데오니스)
  */
 export function searchOthers(cities, q, { limit = 10 } = {}) {
-  const nq = norm((q || "").trim());
+  const nq = squash((q || "").trim());
   if (!nq) return [];
   const pool = cities.filter((c) => !c.dest && c.kind !== "island" && (sightCount(c) > 0 || (c.pop || 0) >= 20000 || c.wv?.en));
-  const exact = (c) => (names(c).some((v) => norm(v) === nq) ? 1 : 0);
-  return pool.filter((c) => names(c).some((v) => norm(v).includes(nq))).sort((a, b) => exact(b) - exact(a) || (b.pop || 0) - (a.pop || 0) || (a.id < b.id ? -1 : 1)).slice(0, limit);
+  const exact = (c) => (names(c).some((v) => squash(v) === nq) ? 1 : 0);
+  // 띄어쓰기를 가리지 않으면 낱말 경계를 넘어 걸리는 이름이 생긴다("santa" → "Sant Adrià"). 띄어쓰기까지 맞는 곳을 앞에 둔다(D-137)
+  const ns = norm((q || "").trim()), spaced = (c) => (names(c).some((v) => norm(v).includes(ns)) ? 1 : 0);
+  return pool.filter((c) => names(c).some((v) => squash(v).includes(nq))).sort((a, b) => exact(b) - exact(a) || spaced(b) - spaced(a) || (b.pop || 0) - (a.pop || 0) || (a.id < b.id ? -1 : 1)).slice(0, limit);
 }
 
 export const FAMOUS_SL = 10; // 이름으로 찾는 유명한 장소의 기준(D-130, 추정): 위키백과 언어판 수
@@ -66,11 +68,11 @@ function homeOf(p, byId) {
  * 돌려주는 값: [{c: 도시 레코드, place: 장소}]
  */
 export function searchByPlace(cities, famous, q, { limit = 6, skip = [] } = {}) {
-  const nq = norm((q || "").trim());
+  const nq = squash((q || "").trim());
   if (charCount(q) < FIND_MIN_CHARS) return [];
   const byId = new Map(cities.map((c) => [c.id, c])), out = new Set(skip), best = new Map();
   for (const p of famous || []) {
-    if (slOf(p) < FAMOUS_SL || !names(p).some((v) => norm(v).includes(nq))) continue;
+    if (slOf(p) < FAMOUS_SL || !names(p).some((v) => squash(v).includes(nq))) continue;
     const home = homeOf(p, byId);
     if (!home || out.has(home.id) || !Number.isFinite(home.lat) || !Number.isFinite(home.lon)) continue;
     const cur = best.get(home.id);
