@@ -17,8 +17,12 @@ export const nightsStop = (n, dir) => (dir < 0 && Number(n) <= NIGHTS_MIN ? "당
 export const BALANCE_KO = { landmark: "대표 명소 중심", balance: "균형", other: "취향 중심" };
 /** 대안의 추정 시간 안내(1판 trip_alts.js의 ESTIMATE_NOTE를 2판 태그 표기에 맞춤. 문서 03 4절: 대안에도 적는다) */
 export const ALT_ESTIMATE_NOTE = "추정이 붙은 시간은 거리로 어림한 값이며 실제 시간표가 아닙니다. 운행 여부와 시간을 직접 확인하세요.";
-/** 1판 S4 숙박 탭의 제안 일수 설명을 한 줄로(개발용 문구 없이). 강도의 하루 활동 시간(activeMin, 분. D-141)을 받는다. 숫자가 아니면(전의 하루 곳 수) 시간 없이 적는다 */
-export const stayWhy = (activeMin = 0) => `정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다${activeMin >= 60 ? `(하루 활동 ${fmtMinutes(activeMin)} 기준)` : ""}.`;
+/**
+ * 1판 S4 숙박 탭의 제안 일수 설명을 한 줄로(개발용 문구 없이). 강도의 하루 활동 시간(activeMin, 분. D-141)을 받는다. 숫자가 아니면(전의 하루 곳 수) 시간 없이 적는다.
+ * edge: 이 여행에서 첫·마지막 여행지의 최소 일수(D-151) 때문에 제안 박 수가 달라졌으면 그 까닭을 한 문장 더한다
+ */
+export const stayWhy = (activeMin = 0, edge = false) => `정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다${activeMin >= 60 ? `(하루 활동 ${fmtMinutes(activeMin)} 기준)` : ""}.`
+  + (edge ? " 입국한 날이나 출국하는 날 하루만으로는 볼 시간이 없는 첫·마지막 여행지에는 하루를 더 두었습니다." : "");
 
 const num = (v) => Math.max(0, Number(v) || 0);
 const dur = (min) => fmtMinutes(Math.max(0, Math.round(Number(min) || 0)));
@@ -244,6 +248,19 @@ export function altRows(a) {
   });
 }
 
+/**
+ * 받은 날이 하루뿐이라 볼 시간이 거의 없는 첫·마지막 여행지의 알림(D-151). 남는 날이 없거나 박 수를 직접 정해 2일을 주지 못했을 때다.
+ * short: e2.stayDays가 돌려준 여행지 목록(short), order: 묵는 여행지 순서, must: 그날 옮겨 와서는 공항으로 떠날 수 없는 마지막 여행지(edgeMust), nameOf(id) → 이름.
+ * 돌려주는 값: [{id, where: "first" | "last", text}](여행 순서대로). 없으면 빈 배열
+ */
+export function edgeShortNotes(short = [], order = [], must = null, nameOf = (id) => id) {
+  const first = order[0], last = order[order.length - 1], set = new Set(short || []);
+  return order.filter((id) => set.has(id) && (id === first || id === last)).map((id) => (id === last
+    ? { id, where: "last", text: must === id
+      ? `${nameOf(id)}: 출국하는 날에 옮겨 와서는 비행기를 탈 수 없습니다(어림값). 박 수를 1박 이상으로 늘려 전날에 닿게 하거나 출국 시각을 확인하세요.`
+      : `${nameOf(id)}: 옮겨 와서 바로 출국하는 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 1박 이상으로 늘리면 전날에 닿습니다.` }
+    : { id, where: "first", text: `${nameOf(id)}: 입국한 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 2박 이상으로 늘리면 다음 날을 온종일 씁니다.` }));
+}
 /** 숙박 모드 머리의 보조 줄: "5월 1일(토) – 10일(월) · 9박 10일"(하루면 "당일"). period는 model.periodTitle의 결과 */
 export function staySubline(period, dayCount = 0) {
   const n = Number(dayCount) || 0;
