@@ -1,10 +1,12 @@
 // 2판 숙박 모드의 순수 함수(T-078 6단계): 숙박 합계와 기간 일치, 박 수 띠, 숙박 구역, 도시 줄의 구역 글, 일정을 만든 뒤 날짜별 여행지 바뀜, 전체 일정 대안 표기, 대안 경로의 줄
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, nightsStop, altApply, nightsChangeText, paceView, PACE_MIN_AVG_NIGHTS, PACE_MIN_MOVES, LONG_MOVE_MIN } from "../../app/src/ui2/staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, BALANCE_KO, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, itineraryDaysDrift, itineraryZoneDrift, itineraryBasis, itinerarySetupDrift, BASIS_MEALS, driftSubject, driftState, altView, altRows, staySubline, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, nightsStop, altApply, nightsChangeText, paceView, PACE_MIN_AVG_NIGHTS, PACE_MIN_MOVES, LONG_MOVE_MIN } from "../../app/src/ui2/staymodel.js";
 import { lodgingCheck, setLodging, emptyPlan } from "../../app/src/state/plan.js";
 import { tripAlternatives, daysToNights, lodgingZones } from "../../app/src/engines/e2.js";
 import { cityRows } from "../../app/src/ui2/model.js";
+import { mealSlots } from "../../app/src/engines/e4.js";
+import { MEALS } from "../../app/src/ui2/tripmodel.js";
 
 // 고정 입력: data/cities.json.gz(2026-11-25 기준)의 마드리드 구역 가운데 숙박 수 상위 6곳(id, 이름, 좌표, 종류, 숙박 수)
 const MADRID = { id: "Q2807", lat: 40.416775, lon: -3.70379, n: { ko: "마드리드", local: "Madrid" }, districts: [
@@ -169,9 +171,9 @@ test("숙박 모드: 숙박 구역만 바꿨을 때도 점을 찍는다(D-078 E1
 });
 
 test("일정을 만든 뒤 바뀐 것의 묶음과 문구(문서 03 4.1의 점, DriftLine)", () => {
-  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, dayDrift: false, zoneDrift: false }), { picks: false, days: false, zone: false, move: false, any: false, subject: "" });
+  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, dayDrift: false, zoneDrift: false }), { picks: false, days: false, zone: false, move: false, edge: false, hours: false, meals: false, any: false, subject: "" });
   // 이동 방식을 바꿨을 때(D-132)
-  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, moveDrift: true }), { picks: false, days: false, zone: false, move: true, any: true, subject: "이동 방식이" });
+  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, moveDrift: true }), { picks: false, days: false, zone: false, move: true, edge: false, hours: false, meals: false, any: true, subject: "이동 방식이" });
   assert.equal(driftSubject({ picks: true, move: true }), "고른 장소와 이동 방식이"); assert.equal(driftSubject({ picks: true, days: true, zone: true, move: true }), "고른 장소, 날짜별 여행지(박 수·순서), 숙박 구역과 이동 방식이"); assert.equal(driftSubject({ zone: true, move: true }), "숙박 구역과 이동 방식이");
   assert.equal(driftState({ drift: { missing: ["a"], removed: [] } }).subject, "고른 장소가");
   assert.equal(driftState({ drift: { missing: [], removed: [] }, zoneDrift: true }).subject, "숙박 구역이");
@@ -180,6 +182,61 @@ test("일정을 만든 뒤 바뀐 것의 묶음과 문구(문서 03 4.1의 점, 
   assert.equal(driftSubject({ days: true, zone: true }), "날짜별 여행지(박 수·순서)와 숙박 구역이");
   assert.equal(driftSubject({ picks: true, days: true, zone: true }), "고른 장소, 날짜별 여행지(박 수·순서)와 숙박 구역이");
   assert.equal(driftState(null).any, false);
+  // 여행 설정을 바꿨을 때(D-160)
+  assert.deepEqual(driftState({ drift: { missing: [], removed: [] }, setupDrift: { edge: true, hours: false, meals: false } }), { picks: false, days: false, zone: false, move: false, edge: true, hours: false, meals: false, any: true, subject: "입국·출국(공항·시각)이" });
+  assert.equal(driftSubject({ hours: true }), "하루 시작·마감 시각이"); assert.equal(driftSubject({ meals: true }), "식사가");
+  assert.equal(driftSubject({ edge: true, hours: true }), "입국·출국(공항·시각)과 하루 시작·마감 시각이"); assert.equal(driftSubject({ hours: true, meals: true }), "하루 시작·마감 시각과 식사가");
+  assert.equal(driftSubject({ picks: true, edge: true }), "고른 장소와 입국·출국(공항·시각)이"); assert.equal(driftSubject({ move: true, edge: true, meals: true }), "이동 방식, 입국·출국(공항·시각)과 식사가");
+  assert.equal(driftSubject({ picks: true, days: true, zone: true, move: true, edge: true, hours: true, meals: true }), "고른 장소, 날짜별 여행지(박 수·순서), 숙박 구역, 이동 방식, 입국·출국(공항·시각), 하루 시작·마감 시각과 식사가");
+  assert.equal(driftSubject(null), ""); assert.equal(driftSubject(), "");
+});
+
+test("일정을 만들 때 쓴 여행 설정을 적어 두고, 뒤에 바뀌면 알린다(D-160)", () => {
+  const trip = { timeIn: "18:00", airportIn: "Q166276", timeOut: "", airportOut: "Q56973", dayStart: "09:00", dayEnd: "22:00", meals: ["normal", "drink"] };
+  // 적어 두는 값: 빈 값은 ""로, 하루 시간이 없으면 생성이 쓰는 기본값으로, 식사는 일정이 읽는 값만
+  assert.deepEqual(itineraryBasis(trip), { timeIn: "18:00", airportIn: "Q166276", timeOut: "", airportOut: "Q56973", dayStart: "09:00", dayEnd: "22:00", meals: [] });
+  assert.deepEqual(itineraryBasis({}), { timeIn: "", airportIn: "", timeOut: "", airportOut: "", dayStart: "09:00", dayEnd: "22:00", meals: [] });
+  assert.deepEqual(itineraryBasis({ meals: ["snack", "normal", "light"], dayStart: "", dayEnd: "20:30" }).meals, ["light", "snack"]); assert.equal(itineraryBasis({ dayStart: "", dayEnd: "20:30" }).dayEnd, "20:30");
+  assert.deepEqual(itineraryBasis(null), itineraryBasis({}));
+  // 일정이 읽는 식사 값은 엔진(e4.mealSlots)이 실제로 다르게 다루는 값과 같아야 한다: 하나라도 어긋나면 알림이 빠지거나 잘못 뜬다
+  for (const [k] of MEALS) assert.equal(JSON.stringify(mealSlots([k])) !== JSON.stringify(mealSlots([])), BASIS_MEALS.includes(k), k);
+  const none = { edge: false, hours: false, meals: false };
+  const it = { days: [{ date: "2027-04-30", cityId: "Q2807", items: [] }, { date: "2027-05-01", cityId: "Q1492", items: [] }], basis: itineraryBasis(trip) };
+  assert.deepEqual(itinerarySetupDrift(null, trip, []), none); assert.deepEqual(itinerarySetupDrift({}, trip, []), none);
+  assert.deepEqual(itinerarySetupDrift(it, trip, []), none);
+  // 일정에 쓰이지 않는 값(식사의 "보통"·"반주", 강도, 예산)은 바꿔도 알리지 않는다
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, meals: ["drink"], pace: "tight", budget: "high" }, []), none);
+  // 입국·출국: 시각을 넣거나 바꾸거나 지웠을 때, 공항을 바꾸거나 지웠을 때
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, timeOut: "15:30" }, []), { ...none, edge: true });
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, timeIn: "19:10" }, []), { ...none, edge: true });
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, timeIn: "" }, []), { ...none, edge: true });
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, airportIn: "Q56973" }, []), { ...none, edge: true });
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, airportOut: null }, []), { ...none, edge: true });
+  // 하루 시작·마감 시각과 식사
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, dayEnd: "21:00" }, []), { ...none, hours: true });
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, dayStart: "10:00", meals: ["light"] }, []), { ...none, hours: true, meals: true });
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, meals: ["normal", "snack"] }, []), { ...none, meals: true });
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip, dayStart: "" }, []), none); // 지운 값은 기본값 09:00으로 읽는다
+  // 되돌리면 알림이 사라진다
+  assert.deepEqual(itinerarySetupDrift(it, { ...trip }, []), none);
+
+  // basis가 없는 일정(전에 만든 일정): 일정의 날에 붙은 입국·출국 값과 지금의 날짜 배분이 만든 값의 시각·공항을 견준다
+  const arr = { at: 1080, proc: 60, travel: 40, end: 1180, iata: "MAD", name: "마드리드 바라하스", mode: "road", via: null };
+  const dep = { leave: 746, travel: 34, at: 780, flight: 930, iata: "BCN", name: "바르셀로나 엘프라트", mode: "road", via: null };
+  const old = (a, d) => ({ days: [{ date: "2027-04-30", cityId: "Q2807", items: [], ...(a ? { arrival: a } : {}) }, { date: "2027-05-01", cityId: "Q1492", items: [], ...(d ? { departure: d } : {}) }] });
+  const now = (a, d) => [{ date: "2027-04-30", cityId: "Q2807", ...(a ? { arrival: a } : {}) }, { date: "2027-05-01", cityId: "Q1492", ...(d ? { departure: d } : {}) }];
+  assert.deepEqual(itinerarySetupDrift(old(arr, dep), trip, now(arr, dep)), none);
+  assert.deepEqual(itinerarySetupDrift(old(arr, dep), trip, now({ ...arr, travel: 55, end: 1195, mode: "train", via: "Q2807" }, { ...dep, travel: 20, leave: 760 })), none); // 걸리는 시간과 수단은 견주지 않는다
+  assert.deepEqual(itinerarySetupDrift(old(arr, null), trip, now(arr, dep)), { ...none, edge: true }); // 일정을 만든 뒤 출국 시각을 넣었다
+  assert.deepEqual(itinerarySetupDrift(old(arr, dep), trip, now(arr, null)), { ...none, edge: true }); // 출국 시각을 지웠다
+  assert.deepEqual(itinerarySetupDrift(old(arr, dep), trip, now(arr, { ...dep, flight: 1020, at: 870, leave: 836 })), { ...none, edge: true }); // 출국 시각을 바꿨다
+  assert.deepEqual(itinerarySetupDrift(old(arr, dep), trip, now({ ...arr, iata: "BCN" }, dep)), { ...none, edge: true }); // 입국 공항을 바꿨다
+  assert.deepEqual(itinerarySetupDrift(old({ ...arr, guess: true }, dep), trip, now(arr, dep)), { ...none, edge: true }); // 어림하던 공항을 골랐다
+  assert.deepEqual(itinerarySetupDrift(old(arr, dep), trip, now({ ...arr, iata: "TOJ", guess: true }, dep)), none); // 지금 공항을 고르지 않았으면 공항은 견주지 않는다
+  assert.deepEqual(itinerarySetupDrift(old(null, null), trip, now(null, null)), none);
+  assert.deepEqual(itinerarySetupDrift(old(arr, dep), trip, []), none); // 날짜 배분이 없으면 견주지 않는다
+  // 하루 시간과 식사는 basis가 없으면 알 수 없으므로 알리지 않는다
+  assert.deepEqual(itinerarySetupDrift(old(arr, dep), { ...trip, dayEnd: "20:00", meals: ["light"] }, now(arr, dep)), none);
 });
 
 // 대안: 마드리드 → 세비야 → 그라나다, 6일. 구간 분은 고정값(마드리드→세비야 250분 기차 계산, 세비야→그라나다 180분 차 추정, 그 밖은 직선 비례)

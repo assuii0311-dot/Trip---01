@@ -176,22 +176,65 @@ export function itineraryZoneDrift(itinerary, days = []) {
   });
 }
 
-/** 점을 찍은 까닭의 주어(DriftLine 문구): "고른 장소가", "고른 장소와 숙박 구역이", "고른 장소, 날짜별 여행지(박 수·순서)와 숙박 구역이" */
-export function driftSubject({ picks = false, days = false, zone = false, move = false } = {}) {
-  const items = [picks && "고른 장소", days && "날짜별 여행지(박 수·순서)", zone && "숙박 구역", move && "이동 방식"].filter(Boolean);
-  if (!items.length) return "";
-  const last = items[items.length - 1], mark = last === "숙박 구역" || last === "이동 방식" ? "이" : "가";
-  const prev = items[items.length - 2]; // 끝에서 둘째 낱말의 받침에 맞춘다("숙박 구역과 이동 방식이")
-  return items.length === 1 ? last + mark : `${items.slice(0, -1).join(", ")}${prev === "숙박 구역" ? "과" : "와"} ${last}${mark}`;
+/** 일정이 읽는 식사 값(e4.mealSlots): "가볍게"는 끼니의 길이를 줄이고 "간식 포함"은 간식 칸을 넣는다. "보통"과 "반주"는 일정에 쓰이지 않는다 */
+export const BASIS_MEALS = ["light", "snack"];
+/**
+ * 일정을 만들 때 쓴 여행 설정(D-160). 일정에 적어 두고(itinerary.basis) 뒤에 설정이 바뀌었는지 견준다(itinerarySetupDrift).
+ * 입국·출국의 시각과 공항(첫날·마지막 날의 시간과 여행지 순서에 쓰인다), 하루 시작·마감 시각(없으면 09:00, 22:00), 식사(일정이 읽는 값만).
+ * 일정 생성이 읽는 여행 설정을 늘리면 여기에도 넣는다. 이동 방식은 itinerary.transport가 따로 적는다(D-132).
+ */
+export function itineraryBasis(trip = {}) {
+  const t = trip || {}, meals = Array.isArray(t.meals) ? t.meals : [];
+  return { timeIn: t.timeIn || "", airportIn: t.airportIn || "", timeOut: t.timeOut || "", airportOut: t.airportOut || "", dayStart: t.dayStart || "09:00", dayEnd: t.dayEnd || "22:00", meals: BASIS_MEALS.filter((k) => meals.includes(k)) };
 }
 /**
- * 일정을 만든 뒤 바뀐 것(문서 03 4.1: 일정 모드 칸과 "일정 다시 만들기"의 점). src: controller의 값 {drift: {missing, removed}, dayDrift, zoneDrift}.
- * 돌려주는 값: {picks: 고른 장소, days: 날짜별 여행지, zone: 숙박 구역(D-078 E11), any, subject: DriftLine 문구의 주어}
+ * basis가 없는 일정의 입국·출국 값 하나를 지금의 날짜 배분이 만든 값과 견준다. was: 일정의 날에 붙은 값, now: 날짜 배분의 값, key: "at"(입국 시각) | "flight"(출국 시각).
+ * 한쪽에만 있으면 시각을 새로 넣었거나 지운 것이다. 공항은 지금 고른 공항이 있을 때만 견준다(고르지 않아 어림한 값은 guess 표시가 없던 때의 일정과 구분할 수 없다).
+ */
+const edgeChanged = (was, now, key) => {
+  if (!was || !now) return !!was !== !!now;
+  if (was[key] !== now[key]) return true;
+  return !now.guess && (!!was.guess || (was.iata || "") !== (now.iata || ""));
+};
+/**
+ * 일정을 만든 뒤 여행 설정이 바뀌었는가(문서 03 4.1의 점, D-160). 돌려주는 값 {edge: 입국·출국의 공항·시각, hours: 하루 시작·마감 시각, meals: 식사}.
+ * 일정에 적어 둔 값(itinerary.basis)과 지금의 여행 설정을 견준다.
+ * basis가 없는 일정(이 값을 적기 전에 만든 일정)은 입국·출국만 본다: 일정의 첫날·마지막 날에 붙은 입국·출국 값(D-140)과 지금의 날짜 배분(days, controller.buildDays)이 만든 값의
+ * 시각과 공항을 견준다. 걸리는 시간은 자료를 읽는 때에 따라 달라질 수 있어 견주지 않는다. 하루 시간과 식사는 알 수 없으므로 바뀌지 않은 것으로 둔다.
+ * itinerary: plan.itinerary(없으면 모두 거짓), trip: plan.trip, days: [{arrival?, departure?}]
+ */
+export function itinerarySetupDrift(itinerary, trip = {}, days = []) {
+  const none = { edge: false, hours: false, meals: false };
+  if (!itinerary || !Array.isArray(itinerary.days)) return none;
+  if (itinerary.basis) {
+    const was = itineraryBasis(itinerary.basis), now = itineraryBasis(trip);
+    return { edge: ["timeIn", "airportIn", "timeOut", "airportOut"].some((k) => was[k] !== now[k]), hours: was.dayStart !== now.dayStart || was.dayEnd !== now.dayEnd, meals: was.meals.join() !== now.meals.join() };
+  }
+  const a = itinerary.days, b = days || [];
+  if (!a.length || !b.length) return none;
+  const first = a[0] || {}, last = a[a.length - 1] || {}, first1 = b[0] || {}, last1 = b[b.length - 1] || {};
+  return { ...none, edge: edgeChanged(first.arrival, first1.arrival, "at") || edgeChanged(last.departure, last1.departure, "flight") };
+}
+
+/** 점을 찍은 까닭의 낱말과 그 낱말이 받침으로 끝나는가(조사 "이/가", "과/와"를 고른다). 적힌 순서가 문구의 순서다 */
+const DRIFT_WORDS = [["picks", "고른 장소", false], ["days", "날짜별 여행지(박 수·순서)", false], ["zone", "숙박 구역", true], ["move", "이동 방식", true], ["edge", "입국·출국(공항·시각)", true], ["hours", "하루 시작·마감 시각", true], ["meals", "식사", false]];
+/** 점을 찍은 까닭의 주어(DriftLine 문구): "고른 장소가", "고른 장소와 숙박 구역이", "고른 장소, 날짜별 여행지(박 수·순서)와 숙박 구역이", "입국·출국(공항·시각)이" */
+export function driftSubject(flags = {}) {
+  const items = DRIFT_WORDS.filter(([k]) => flags && flags[k]);
+  if (!items.length) return "";
+  const [, last, final] = items[items.length - 1], mark = final ? "이" : "가";
+  if (items.length === 1) return last + mark;
+  const prevFinal = items[items.length - 2][2]; // 끝에서 둘째 낱말의 받침에 맞춘다("숙박 구역과 이동 방식이")
+  return `${items.slice(0, -1).map((x) => x[1]).join(", ")}${prevFinal ? "과" : "와"} ${last}${mark}`;
+}
+/**
+ * 일정을 만든 뒤 바뀐 것(문서 03 4.1: 일정 모드 칸과 "일정 다시 만들기"의 점). src: controller의 값 {drift: {missing, removed}, dayDrift, zoneDrift, moveDrift, setupDrift: {edge, hours, meals}}.
+ * 돌려주는 값: {picks: 고른 장소, days: 날짜별 여행지, zone: 숙박 구역(D-078 E11), move: 이동 방식(D-132), edge: 입국·출국의 공항·시각, hours: 하루 시작·마감 시각, meals: 식사(D-160), any, subject: DriftLine 문구의 주어}
  */
 export function driftState(src = {}) {
-  const d = (src && src.drift) || {};
-  const picks = (d.missing || []).length + (d.removed || []).length > 0, days = !!(src && src.dayDrift), zone = !!(src && src.zoneDrift), move = !!(src && src.moveDrift);
-  return { picks, days, zone, move, any: picks || days || zone || move, subject: driftSubject({ picks, days, zone, move }) };
+  const d = (src && src.drift) || {}, s = (src && src.setupDrift) || {};
+  const flags = { picks: (d.missing || []).length + (d.removed || []).length > 0, days: !!(src && src.dayDrift), zone: !!(src && src.zoneDrift), move: !!(src && src.moveDrift), edge: !!s.edge, hours: !!s.hours, meals: !!s.meals };
+  return { ...flags, any: Object.values(flags).some(Boolean), subject: driftSubject(flags) };
 }
 
 /**
