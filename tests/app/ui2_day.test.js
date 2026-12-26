@@ -485,3 +485,40 @@ test("입국·출국 카드: 공항과 여행지 사이를 어떻게 가는지, 
   assert.equal(edgeCardView(d1, "arrival", name).link, null); assert.equal(edgeCardView({ cityId: "Q5836", items: [] }, "arrival", name), null);
   assert.equal(edgeCardView({ cityId: "Q5836", arrival: { ...d1.arrival, travel: 0, end: 1140 } }, "arrival", name, { airport: mad, city: tol }).how, ""); // 이동 시간이 없으면(공항을 어림하지 못함) 기준 글도 없다
 });
+
+// ── 시각을 넣지 않은 첫날·마지막 날의 입국·출국(D-159) ──
+import { edgeRough, edgeView as edgeViewOf, EDGE_ROUGH_NOTE, EDGE_STALE_NOTE } from "../../app/src/ui2/daymodel.js";
+test("시각을 넣지 않았어도 공항을 골랐으면 걸리는 시간만 든 입국·출국 값을 만든다(D-159)", () => {
+  const name = (id) => ({ Q2807: "마드리드", Q1492: "바르셀로나", Q15684: "세고비아" })[id] || id;
+  // 사용자 사례(2026-12-26): 입국 공항 마드리드(시내까지 36분, 직선 13.4km), 출국 공항 바르셀로나(공항까지 34분, 직선 12.4km). 출국 시각은 넣지 않았다
+  const legIn = { min: 36, m: 13414, mode: "road", via: null, iata: "MAD", name: "마드리드 바라하스 국제공항", confidence: "estimate" };
+  const legOut = { min: 34, m: 12436, mode: "road", via: null, iata: "BCN", name: "바르셀로나 엘프라트 공항", confidence: "estimate" };
+  const trip = { timeIn: "18:00", timeOut: "", airportIn: "Q166276", airportOut: "Q56973" };
+  // 시각을 넣은 쪽은 내지 않는다(그쪽은 일정의 입국·출국 값이 있다). 넣지 않은 쪽만 낸다
+  assert.equal(edgeRough(trip, "arrival", legIn), null);
+  assert.deepEqual(edgeRough(trip, "departure", legOut), { rough: true, travel: 34, before: 150, iata: "BCN", name: "바르셀로나 엘프라트 공항", mode: "road", via: null, m: 12436 });
+  assert.deepEqual(edgeRough({ ...trip, timeIn: "" }, "arrival", legIn), { rough: true, proc: 60, travel: 36, iata: "MAD", name: "마드리드 바라하스 국제공항", mode: "road", via: null, m: 13414 });
+  // 공항을 고르지 않았거나, 구간을 어림하지 못했거나, 가까운 공항으로 어림한 값이면 내지 않는다
+  assert.equal(edgeRough({ ...trip, airportOut: "" }, "departure", legOut), null);
+  assert.equal(edgeRough(trip, "departure", null), null); assert.equal(edgeRough(trip, "departure", { ...legOut, guess: true }), null);
+  // 블록의 글: 시각 칸이 비고 걸리는 시간만 적는다
+  const dN = { cityId: "Q1492", departure: edgeRough(trip, "departure", legOut) }, d1 = { cityId: "Q2807", arrival: edgeRough({ ...trip, timeIn: "" }, "arrival", legIn) };
+  assert.deepEqual(edgeViewOf(dN, "departure", name), { title: "출국 · BCN", range: "", parts: "공항까지 34분 + 출발 2시간 30분 전 공항 도착", tag: "추정", rough: true });
+  assert.deepEqual(edgeViewOf(d1, "arrival", name), { title: "입국 · MAD", range: "", parts: "입국 절차 1시간 + 시내까지 36분", tag: "추정", rough: true });
+  // 카드의 글: 시각 대신 걸리는 시간을 적고, 일정에 넣은 시간이 아님을 알린다. 기준 글·택시 요금·링크는 시각이 있을 때와 같다
+  const bcn = { id: "Q56973", iata: "BCN", n: { es: "Aeropuerto Josep Tarradellas Barcelona-El Prat" }, city: { id: "Q1492" }, lat: 41.2969, lon: 2.0783 }, barcelona = { id: "Q1492", n: { es: "Barcelona" }, lat: 41.3828, lon: 2.1769 };
+  const taxi = { base_eur: 2.8, per_km_eur: 1.35, per_km_eur_night: 1.66, min_eur: 8.0, airport_eur: 4.6 };
+  const out = edgeCardView(dN, "departure", name, { airport: bcn, city: barcelona, taxi });
+  assert.equal(out.title, "출국 · 바르셀로나 → BCN"); assert.equal(out.when, "비행기 출발 약 3시간 4분 전에 바르셀로나에서 출발"); assert.equal(out.parts, "공항까지 34분 + 출발 2시간 30분 전 공항 도착");
+  assert.equal(out.note, EDGE_ROUGH_NOTE.departure); assert.equal(out.note, "출발 시각을 넣지 않아 일정에는 반영하지 않은 시간입니다."); assert.equal(out.rough, true);
+  assert.equal(out.how, "택시·차량으로 가는 시간의 어림입니다. 대중교통은 더 걸릴 수 있습니다."); assert.equal(out.fare, "택시 요금 약 €29~34(추정, 공항 할증 포함)"); assert.ok(out.link.endsWith("&travelmode=transit"));
+  const inn = edgeCardView(d1, "arrival", name);
+  assert.equal(inn.title, "입국 · MAD → 마드리드"); assert.equal(inn.when, "도착한 뒤 마드리드까지 약 1시간 36분"); assert.equal(inn.note, "도착 시각을 넣지 않아 일정에는 반영하지 않은 시간입니다.");
+  // 다른 도시를 거치는 구간도 같은 글이다. 시각이 있는 카드에는 알림 글이 없다
+  assert.equal(edgeViewOf({ cityId: "Q15684", arrival: edgeRough({ ...trip, timeIn: "" }, "arrival", { ...legIn, min: 121, mode: "train", via: "Q2807" }) }, "arrival", name).parts, "입국 절차 1시간 + 시내까지 2시간 1분 · 마드리드 거쳐 기차");
+  const timed = edgeCardView({ cityId: "Q1492", departure: { leave: 746, travel: 34, at: 780, flight: 930, iata: "BCN", name: "바르셀로나 엘프라트 공항", mode: "road", via: null, m: 12436 } }, "departure", name);
+  assert.equal(timed.note, ""); assert.equal(timed.rough, false);
+  // 일정을 만든 뒤에 넣은 시각으로 센 값(stale): 시각은 그대로 적고, 그날 일정이 아직 맞춰지지 않았음을 알린다
+  const stale = edgeCardView({ cityId: "Q1492", departure: { leave: 746, travel: 34, at: 780, flight: 930, iata: "BCN", name: "바르셀로나 엘프라트 공항", mode: "road", via: null, m: 12436, stale: true } }, "departure", name);
+  assert.equal(stale.when, "12:26쯤 출발 → 13:00 공항 도착 → 15:30 비행기"); assert.equal(stale.note, EDGE_STALE_NOTE); assert.equal(stale.note, "이 시각은 지금 일정에 반영되어 있지 않습니다. 일정을 다시 만들면 이 날 일정을 시각에 맞춥니다.");
+});

@@ -24,7 +24,7 @@ import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews, famousPlaces } from "../util/destinations.js";
 import { itineraryDaysDrift, itineraryZoneDrift } from "./staymodel.js";
 import { reorderPinned, mergeDay } from "./ordermodel.js";
-import { dayEdge, genSummary } from "./daymodel.js";
+import { dayEdge, edgeRough, genSummary } from "./daymodel.js";
 import { fmtMinutes } from "../util/format.js";
 import { josa, offersRecs, offerText, offerDoneText, dayTripOffer, dayTripAskText, dayTripDoneText, dayTripCandidates, orderNoteText } from "./tripmodel.js";
 
@@ -410,6 +410,15 @@ export function useTripController(data, loader, opts = {}) {
     return legs;
   }
   const days = buildDays(plan);
+  /**
+   * 시각을 넣지 않은 첫날·마지막 날의 입국·출국 값(D-159. daymodel.edgeRough): 공항을 골랐으면 그 공항과 그날의 여행지 사이에 걸리는 시간만 든 값.
+   * day: 그날(날짜 배분이나 일정의 그날). 입국은 첫날, 출국은 마지막 날일 때만 낸다. 해당이 없으면 null. 일정 계산에는 쓰지 않는다(화면에만 적는다)
+   */
+  const edgeRoughOf = (which, day) => {
+    const out = which === "departure", edgeDay = out ? days[days.length - 1] : days[0];
+    if (!day || !edgeDay || edgeDay.date !== day.date) return null;
+    return edgeRough(plan.trip, which, airportLegOf(plan.trip, out ? "out" : "in", out ? day.base || day.cityId : day.cityId));
+  };
   // 추천 수는 하루 수용 × 그 여행지의 일수다(E2 4절 4항, D-049). 일수는 일정이 쓰는 날짜 배분에서 센다
   const recDays = {}; for (const d of days) recDays[d.cityId] = (recDays[d.cityId] || 0) + 1;
   // 추천 수(E2 4절 4항, D-116): 날마다 쓸 수 있는 시간의 비율(첫날의 도착 시각, 마지막 날의 출발 여유, 이동일의 이동 블록을 뺀 하루 창)을 여행지별로 더해 하루 수용 수를 곱한다.
@@ -777,7 +786,7 @@ export function useTripController(data, loader, opts = {}) {
     // 상태
     plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift, zoneDrift, moveDrift,
     // 계산값
-    prof, activeMin, tripOrder, totalDays, tripDests, dayPlan, edgeMust: edge.edgeMust, edgeApplied, edgeCtxOf, nights, nightsOf, days, recDays, recCount, recLimit, recPlan, withCity, dViews, tripAlts, pickedBy, interLeg, dayTrips, stayOrder,
+    prof, activeMin, tripOrder, totalDays, tripDests, dayPlan, edgeMust: edge.edgeMust, edgeApplied, edgeCtxOf, edgeRoughOf, nights, nightsOf, days, recDays, recCount, recLimit, recPlan, withCity, dViews, tripAlts, pickedBy, interLeg, dayTrips, stayOrder,
     getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, pvTopOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
     getPlan: () => planRef.current, // 2판 추가(T-078 3단계): 기다리는 동작이 끝난 뒤 다시 그리기 전의 최신 계획을 읽는다(알림 글)
     // 2판 추가(T-078 4단계): 장소 설명 펼침이 쓰는 기준 데이터(범주 이름, E5 색인)와 제안 대상(1판 app.js의 placeTarget, 메모 제안)

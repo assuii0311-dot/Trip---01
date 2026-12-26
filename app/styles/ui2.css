@@ -428,6 +428,9 @@ a { color: #1E63D6; }
 /* 도시 줄의 둘째 줄(그 도시 날들의 대표 장소) */
 .ui2 .u2-crw.has-line { grid-template-rows: auto auto; row-gap: 1px; padding: 8px 0; }
 .ui2 .u2-crw.has-line .u2-art { grid-row: 1 / span 2; }
+.ui2 .u2-crw-ic { grid-row: 1 / span 2; display: grid; place-items: center; width: 30px; height: 30px; color: var(--blue); } /* 전체 일정의 입국·출국 줄(D-159): 여행지 그림 자리에 비행기 아이콘 */
+.ui2 .u2-crw.is-edge .u2-crw-nt { align-items: center; }
+.ui2 .u2-crw.is-edge .u2-crw-sm { white-space: normal; overflow: visible; } /* 시각이 든 글이라 자르지 않고 줄을 바꾼다 */
 .ui2 .u2-crw.has-line .u2-crw-nt { grid-column: 3; grid-row: 1 / span 2; }
 .ui2 .u2-crw-sm { grid-column: 2; grid-row: 2; min-width: 0; font-size: var(--fs-sub); line-height: 20px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* 고른 장소가 바뀐 줄(파랑 점, 문서 03 4.1) */

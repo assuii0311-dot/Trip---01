@@ -274,6 +274,8 @@ export function legMinPx(v, lines = 0, first = false) {
   return v && v.link ? Math.max(50, base) : base;
 }
 export const ARRIVE_ALLOW_MIN = ARRIVE_PROC_MIN; // 입국 시각에 더하는 입국 절차 시간(분, 추정. E4 4절 3항, D-111)
+/** 입국·출국 값에 옮겨 적는 공항 구간의 값. guess: 공항을 고르지 않아 가까운 공항으로 어림했다(D-150). m: 공항과 여행지의 직선거리(택시 요금 어림에 쓴다, D-156) */
+const edgeInfo = (x) => ({ iata: x.iata || "", name: x.name || "", mode: x.mode || "road", via: x.via || null, ...(x.m > 0 ? { m: Math.round(x.m) } : {}), ...(x.guess ? { guess: true } : {}) });
 /**
  * 첫날·마지막 날에 일정 생성으로 넘기는 도착·출발 값(E4 4절 3항, D-111, D-140). i: 날짜 번호(0부터), n: 날 수.
  * 첫날은 입국 시각 + 입국 절차 60분 + 공항에서 여행지까지의 이동(arrive.min)부터다. 그 값이 자정을 넘으면 23:59로 넘겨 첫날을 비운다(되감겨 00시대가 되면 도착 시각이 무시된다).
@@ -284,7 +286,7 @@ export const ARRIVE_ALLOW_MIN = ARRIVE_PROC_MIN; // 입국 시각에 더하는 �
  *   departure: {leave: 여행지를 떠나는 시각(분), travel: 공항까지(분), at: 공항에 닿는 시각(분), flight: 출국 시각(분), iata, name, mode, via, m?} — 마지막 날 맨 뒤의 출국 블록
  */
 export function dayEdge(trip = {}, i, n, { arrive = null, depart = null } = {}) {
-  const out = {}, info = (x) => ({ iata: x.iata || "", name: x.name || "", mode: x.mode || "road", via: x.via || null, ...(x.m > 0 ? { m: Math.round(x.m) } : {}), ...(x.guess ? { guess: true } : {}) }); // guess: 공항을 고르지 않아 가까운 공항으로 어림했다(D-150). m: 공항과 여행지의 직선거리(택시 요금 어림에 쓴다, D-156)
+  const out = {}, info = edgeInfo;
   if (i === 0 && trip.timeIn) {
     const at = toMin(trip.timeIn), tr = arrive && arrive.min > 0 ? Math.round(arrive.min) : 0, end = Math.min(at + ARRIVE_ALLOW_MIN + tr, 23 * 60 + 59);
     out.edge = "arrive"; out.arriveAt = toHHMM(end);
@@ -297,9 +299,24 @@ export function dayEdge(trip = {}, i, n, { arrive = null, depart = null } = {}) 
   return out;
 }
 /**
+ * 시각을 넣지 않은 첫날·마지막 날의 입국·출국 값(E3 4절 6항, D-159): 공항을 골랐으면 걸리는 시간만 든 값을 만든다. 시각이 없으므로 일정에는 넣지 않고 화면에만 적는다.
+ * trip: {timeIn, timeOut, airportIn, airportOut}, which: "arrival" | "departure", leg: 공항과 여행지 사이의 이동(e3.airportLeg의 값 {min, iata, name, mode, via, m}).
+ * 돌려주는 값: 입국 {rough: true, proc: 입국 절차(분), travel: 시내까지(분), iata, name, mode, via, m?} | 출국 {rough: true, travel: 공항까지(분), before: 출발 전에 공항에 닿아 있어야 하는 시간(분), iata, …}
+ * 또는 null(그쪽 시각을 넣었을 때, 공항을 고르지 않았을 때, 구간을 어림하지 못했거나 가까운 공항으로 어림한 값일 때)
+ */
+export function edgeRough(trip = {}, which, leg = null) {
+  const out = which === "departure";
+  if (out ? trip.timeOut || !trip.airportOut : trip.timeIn || !trip.airportIn) return null;
+  if (!leg || leg.guess || !(leg.min >= 0)) return null;
+  const travel = Math.round(leg.min), info = edgeInfo(leg);
+  return out ? { rough: true, travel, before: AIRPORT_BEFORE_MIN, ...info } : { rough: true, proc: ARRIVE_ALLOW_MIN, travel, ...info };
+}
+
+/**
  * 입국·출국 블록의 글(D-140). day: 일정의 그날(arrival, departure), cityName(id): 여행지 이름. which: "arrival" | "departure". 블록이 없으면 null.
  * 돌려주는 값 {title: "입국 · MAD", range: "14:00–15:36", parts: "입국 절차 1시간 + 시내까지 36분", tag: "추정", t0, t1}. 시각이 하루를 벗어나면(자정 전 출발 등) 0~24시로 자른다.
- * 공항을 고르지 않아 가까운 공항으로 어림한 블록(x.guess)은 parts 끝에 EDGE_GUESS_NOTE를 붙인다(D-150)
+ * 공항을 고르지 않아 가까운 공항으로 어림한 블록(x.guess)은 parts 끝에 EDGE_GUESS_NOTE를 붙인다(D-150).
+ * 시각을 넣지 않아 걸리는 시간만 든 값(x.rough, edgeRough)은 range가 ""이고 t0·t1이 없으며 rough가 true다(D-159)
  */
 export const EDGE_GUESS_NOTE = "(가까운 공항으로 어림)";
 export function edgeView(day, which, cityName = (id) => id) {
@@ -307,22 +324,32 @@ export function edgeView(day, which, cityName = (id) => id) {
   const ap = x.iata || x.name || "공항", clock = (t) => hhmm(Math.max(0, Math.min(24 * 60 - 1, t)));
   const via = !x.via ? "" : x.mode === "car" || x.mode === "bus" ? ` · ${modeKo(x.mode)}` : ` · ${cityName(x.via)} 거쳐 ${modeKo(x.mode)}`; // 차량과 버스 등은 거쳐 가는 곳을 적지 않는다(같은 길이다)
   const guess = x.guess ? ` ${EDGE_GUESS_NOTE}` : "";
-  if (which === "arrival") return { title: `입국 · ${ap}`, range: `${clock(x.at)}–${clock(x.end)}`, parts: `입국 절차 ${dur(x.proc)}` + (x.travel > 0 ? ` + 시내까지 ${dur(x.travel)}${via}` : "") + guess, tag: "추정", t0: x.at, t1: x.end };
-  return { title: `출국 · ${ap}`, range: `${clock(x.leave)}–${clock(x.flight)}`, parts: (x.travel > 0 ? `공항까지 ${dur(x.travel)}${via} + ` : "") + `출발 ${dur(x.flight - x.at)} 전 공항 도착` + guess, tag: "추정", t0: x.leave, t1: x.flight };
+  const title = `${which === "arrival" ? "입국" : "출국"} · ${ap}`;
+  const parts = which === "arrival" ? `입국 절차 ${dur(x.proc)}` + (x.travel > 0 ? ` + 시내까지 ${dur(x.travel)}${via}` : "") + guess
+    : (x.travel > 0 ? `공항까지 ${dur(x.travel)}${via} + ` : "") + `출발 ${dur(x.rough ? x.before : x.flight - x.at)} 전 공항 도착` + guess;
+  if (x.rough) return { title, range: "", parts, tag: "추정", rough: true };
+  return which === "arrival" ? { title, range: `${clock(x.at)}–${clock(x.end)}`, parts, tag: "추정", t0: x.at, t1: x.end } : { title, range: `${clock(x.leave)}–${clock(x.flight)}`, parts, tag: "추정", t0: x.leave, t1: x.flight };
 }
 
 export const EDGE_LINK_LABEL = "구글맵에서 경로·시간표 확인 ↗";
+/** 시각을 넣지 않아 걸리는 시간만 적은 입국·출국 카드에 붙이는 글(D-159): 일정에 넣은 시간이 아님을 알린다 */
+export const EDGE_ROUGH_NOTE = { arrival: "도착 시각을 넣지 않아 일정에는 반영하지 않은 시간입니다.", departure: "출발 시각을 넣지 않아 일정에는 반영하지 않은 시간입니다." };
+/** 일정의 그날에는 없고 지금 설정으로 센 입국·출국 값을 적은 카드에 붙이는 글(D-159. 값의 stale): 일정을 만든 뒤에 시각을 넣었거나 입국·출국 값을 적기 전에 만든 일정이라 그날의 일정이 이 시각에 맞춰져 있지 않다 */
+export const EDGE_STALE_NOTE = "이 시각은 지금 일정에 반영되어 있지 않습니다. 일정을 다시 만들면 이 날 일정을 시각에 맞춥니다.";
 /**
  * 입국·출국 카드의 글(D-156): 하루 화면 위쪽에 공항과 여행지 사이를 어떻게 가는지 적는다. 시간은 블록과 같은 어림값이고, 실제 경로와 시간표는 구글맵 링크로 본다(누를 때만 연다).
  * day: 일정의 그날, which: "arrival" | "departure", cityName(id): 여행지 이름.
  * ctx: {airport: 공항 레코드(없으면 링크 없음), city: 그 구간의 여행지 레코드, car: 차 여행, taxi: 공항의 도시가 그 여행지일 때 그 도시의 택시 요금표(없으면 null)}
- * 돌려주는 값 {key, title: "입국 · MAD → 마드리드", parts, tag: "추정", when: "18:00 도착 → 19:36쯤 마드리드 도착", how: 무엇을 기준으로 한 시간인지, fare: 택시 요금 어림 | "", link, label} 또는 null(블록이 없을 때)
+ * 돌려주는 값 {key, title: "입국 · MAD → 마드리드", parts, tag: "추정", when: "18:00 도착 → 19:36쯤 마드리드 도착", how: 무엇을 기준으로 한 시간인지, fare: 택시 요금 어림 | "", link, label, note, rough} 또는 null(블록이 없을 때).
+ * 시각을 넣지 않아 걸리는 시간만 든 값(edgeRough, D-159)이면 when이 "도착한 뒤 마드리드까지 약 1시간 36분"(출국은 "비행기 출발 약 3시간 4분 전에 바르셀로나에서 출발")이고 note에 EDGE_ROUGH_NOTE를 적는다.
+ * 일정을 만든 뒤에 넣은 시각으로 센 값(x.stale)이면 note에 EDGE_STALE_NOTE를 적는다. 전체 일정 화면의 입국·출국 줄도 이 값의 title과 when을 쓴다
  */
 export function edgeCardView(day, which, cityName = (id) => id, { airport = null, city = null, car = false, taxi = null } = {}) {
   const v = edgeView(day, which, cityName); if (!v) return null;
   const x = day[which], out = which === "departure", ap = x.iata || x.name || "공항", name = city ? cityName(city.id) : cityName(day.base || day.cityId);
   const clock = (t) => hhmm(Math.max(0, Math.min(24 * 60 - 1, t)));
-  const when = out ? `${clock(x.leave)}쯤 출발 → ${clock(x.at)} 공항 도착 → ${clock(x.flight)} 비행기` : `${clock(x.at)} 도착 → ${clock(x.end)}쯤 ${name} 도착`;
+  const when = x.rough ? (out ? `비행기 출발 약 ${dur(x.travel + x.before)} 전에 ${name}에서 출발` : `도착한 뒤 ${name}까지 약 ${dur(x.proc + x.travel)}`)
+    : out ? `${clock(x.leave)}쯤 출발 → ${clock(x.at)} 공항 도착 → ${clock(x.flight)} 비행기` : `${clock(x.at)} 도착 → ${clock(x.end)}쯤 ${name} 도착`;
   let how = "";
   if (x.travel > 0) {
     if (x.via && x.mode !== "car" && x.mode !== "bus") how = out ? `${cityName(x.via)}까지 ${modeKo(x.mode)}로 간 뒤 공항까지 차량으로 가는 시간입니다(역을 오가는 여유 포함).` : `공항에서 ${cityName(x.via)} 시내까지 차량으로 간 뒤 ${modeKo(x.mode)}로 가는 시간입니다(역을 오가는 여유 포함).`;
@@ -337,7 +364,7 @@ export function edgeCardView(day, which, cityName = (id) => id, { airport = null
     const lo = f(Number(taxi.per_km_eur)), hi = f(Number(taxi.per_km_eur_night) || Number(taxi.per_km_eur));
     fare = `택시 요금 약 €${lo}${hi > lo ? `~${hi}` : ""}(추정${add > 0 ? ", 공항 할증 포함" : ""})`;
   }
-  return { key: which, title: out ? `출국 · ${name} → ${ap}` : `입국 · ${ap} → ${name}`, parts: v.parts, tag: v.tag, when, how, fare, link: gmapsAirportLink(airport, city, { toAirport: out, car }), label: EDGE_LINK_LABEL };
+  return { key: which, title: out ? `출국 · ${name} → ${ap}` : `입국 · ${ap} → ${name}`, parts: v.parts, tag: v.tag, when, how, fare, link: gmapsAirportLink(airport, city, { toAirport: out, car }), label: EDGE_LINK_LABEL, note: x.rough ? EDGE_ROUGH_NOTE[which] : x.stale ? EDGE_STALE_NOTE : "", rough: !!x.rough };
 }
 
 /**
