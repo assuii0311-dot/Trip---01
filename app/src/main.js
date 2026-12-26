@@ -2,7 +2,7 @@
 // 화면은 2판(ui2/app2.js)뿐이다(T-083: 1판 화면 코드와 ?ui=1 분기를 지웠다. 예전 주소의 ?ui=1은 읽지 않고 2판을 연다).
 // 화면 코드는 데이터와 함께 받는다.
 import { h, render } from "./lib.js";
-import { makeLoader, withoutPlaces } from "./data/loader.js";
+import { makeLoader, withoutPlaces, withRows } from "./data/loader.js";
 import { applyDestinationKo, applyNorecHl, applyCityNames, applyAlias } from "./data/dest.js";
 import { withAirportSea } from "./engines/e3.js";
 import { applyPlaceKo, applyPlaceNames, applyNorec, applyStay, applyGroup, applyKeep, applyBoost, applyHighlights, boostAdded } from "./data/places.js";
@@ -28,7 +28,7 @@ appModule.catch(() => {}); // 실패는 아래에서 데이터를 다 읽은 뒤
       root.innerHTML = `<div class="boot">화면을 읽지 못했습니다. ${String(e.message || e)}</div>`;
       return;
     }
-    render(h(AppView, { data, loader: withoutPlaces(loader, boostAdded(boost)) }), root); // 1등급 목록에 올린 곳은 도시 파일에서 뺀다
+    render(h(AppView, { data, loader: withRows(withoutPlaces(loader, boostAdded(boost)), (rows) => applyHighlights(rows, highlights)) }), root); // 1등급 목록에 올린 곳은 도시 파일에서 뺀다
   } catch (e) {
     root.innerHTML = `<div class="boot">데이터를 읽지 못했습니다. ${String(e.message || e)}<br><span class="note">기준 데이터(data/)가 배포되어 있는지 확인하세요.</span></div>`;
   }

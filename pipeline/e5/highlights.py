@@ -1,11 +1,11 @@
 """E5 장소의 매력과 평(E5 4절 16항, D-154): 여행 글과 생성 설명에서 요약한 짧은 소개를 앱이 읽는 파일로 내보낸다.
 
 내용 파일(pipeline/e5/content/highlights_ko.jsonl): 한 줄에 장소(또는 여행지) 하나
-  {"id", "title": 매력 한 줄, "charm": 매력 1~2문장, "say"?: 다녀온 사람들의 평, "tip"?: 팁, "ev": {"charm": [출처], "say": [출처], "tip": [출처]}, "date": 만든 날짜}
+  {"id", "name"?: 한국어 이름이 없는 곳에 붙일 이름, "title": 매력 한 줄, "charm": 매력 1~2문장, "say"?: 다녀온 사람들의 평, "tip"?: 팁, "ev": {"charm": [출처], "say": [출처], "tip": [출처]}, "date": 만든 날짜}
   출처는 "app"(그 장소의 E5 생성 설명) 또는 글 주소. say와 tip은 글 주소가 하나 이상 있어야 한다(평을 지어내지 않는다).
 글 목록(pipeline/e5/content/highlight_sources.json): {"글 주소": {"title": 글 제목, "date": 읽은 날짜}}
   글의 문장, 사진, 별점, 글쓴이 이름은 저장하지 않는다.
-내보낸 파일(data/e5/highlights.json.gz): {"format": "trip01-e5-highlights", "version": 1, "generated", "sources": [[주소, 제목]], "items": {ID: {"t", "c", "s"?, "p"?, "u": [글 번호], "app"?: 1}}}
+내보낸 파일(data/e5/highlights.json.gz): {"format": "trip01-e5-highlights", "version": 1, "generated", "sources": [[주소, 제목]], "items": {ID: {"t", "c", "s"?, "p"?, "n"?: 이름, "u": [글 번호], "app"?: 1}}}
 같은 입력에 같은 바이트가 나온다. 검사에 걸린 줄은 내보내지 않고 보고한다.
 
 실행: python -I pipeline/run.py e5.highlights [--content <jsonl>] [--sources <json>] [--out <json.gz>]
@@ -19,7 +19,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-LIMITS = {"title": 26, "charm": 130, "say": 130, "tip": 60}
+LIMITS = {"name": 30, "title": 26, "charm": 130, "say": 130, "tip": 60}
 TEXTS = ("charm", "say", "tip")
 END = re.compile(r"요[.!]?$")
 BANNED = re.compile(r"강력 추천|인생샷|꼭 가야|별점|€|유로|https?:|[—–]")
@@ -84,6 +84,8 @@ def export(records, sources):
             if rec.get(f):
                 item[key] = rec[f].strip()
                 report[f] += 1
+        if rec.get("name"):
+            item["n"] = rec["name"].strip()
         item["u"] = sorted({num[r] for r in refs if r != "app"})
         if "app" in refs:
             item["app"] = 1

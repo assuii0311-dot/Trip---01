@@ -253,4 +253,8 @@ test("매력과 평(D-154): 붙이기, 화면 값, 듣기 순서, 표가 없을 
   assert.equal(PRADO.charm, undefined); assert.equal(placeLine(p).text, "벨라스케스의 방");
   assert.deepEqual(speechParts(p, null), ["프라도 미술관.", "벨라스케스의 방.", "그림이 많아요.", "붐빈다는 평이 있어요.", "아침에 가세요."]);
   assert.equal(applyHighlights([PRADO], null)[0], PRADO); assert.equal(charmView(PRADO), null);
+  // 표의 이름은 한국어 이름이 없는 곳에만 붙는다
+  const named = { ...file, items: { [PRADO.id]: { ...file.items[PRADO.id], n: "다른 이름" } } };
+  assert.equal(applyHighlights([PRADO], named)[0].n.ko, "프라도 미술관");
+  assert.deepEqual(applyHighlights([{ ...PRADO, n: { local: "Museo del Prado", ko_src: null } }], named)[0].n, { local: "Museo del Prado", ko: "다른 이름", ko_src: "generated" });
 });

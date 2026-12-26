@@ -139,7 +139,7 @@ export function applyPlaceNames(places, file) {
 /**
  * 매력과 평 표(E5 4절 16항, data/e5/highlights.json.gz, D-154)를 레코드(장소나 여행지)에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
  * 붙는 필드 charm: {title 매력 한 줄, text 매력, say 다녀온 사람들의 평, tip 팁, links [{url, label}] 읽은 글, app 생성 설명도 바탕으로 썼는가, date 만든 날짜}
- * 표가 없거나 모르는 꼴이면 그대로 둔다
+ * 표에 이름(n)이 있고 레코드에 한국어 이름이 없으면 그 이름을 붙인다(n.ko_src는 "generated"). 표가 없거나 모르는 꼴이면 그대로 둔다
  */
 export function applyHighlights(rows, file) {
   const items = file && file.format === "trip01-e5-highlights" && file.items && typeof file.items === "object" ? file.items : null;
@@ -149,7 +149,8 @@ export function applyHighlights(rows, file) {
     const x = r && items[r.id];
     if (!x || !x.t || !x.c) return r;
     const links = (x.u || []).map((i) => src[i]).filter((s) => Array.isArray(s) && /^https?:\/\//.test(s[0] || "")).map(([url, label]) => ({ url, label: label || url }));
-    return { ...r, charm: { title: x.t, text: x.c, say: x.s || "", tip: x.p || "", links, app: !!x.app, date: file.generated || "" } };
+    const named = x.n && !(r.n && r.n.ko) ? { n: { ...r.n, ko: x.n, ko_src: "generated" } } : {};
+    return { ...r, ...named, charm: { title: x.t, text: x.c, say: x.s || "", tip: x.p || "", links, app: !!x.app, date: file.generated || "" } };
   });
 }
 

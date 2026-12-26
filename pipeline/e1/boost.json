@@ -166,6 +166,570 @@
    "date": "2026-12-24",
    "name": "La Giralda",
    "tier2": "Q8717"
+  },
+  {
+   "id": "Q849711",
+   "wd": "Q849711",
+   "sl": 44,
+   "pv": {
+    "en": 4545,
+    "es": 4437,
+    "ko": 70
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q849711의 이름과 좌표를 옮겼다. 사이트링크 44개, 조회수는 영어판 \"Almudena Cathedral\", 스페인어판 \"Catedral de la Almudena\", 한국어판 \"알무데나 대성당\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "catedral de la Almudena",
+   "ko": "알무데나 대성당",
+   "new": {
+    "n": {
+     "local": "catedral de la Almudena",
+     "es": "catedral de la Almudena",
+     "en": "Almudena Cathedral",
+     "ca": "Catedral de l'Almudena",
+     "eu": "La Almudena katedrala"
+    },
+    "lat": 40.415556,
+    "lon": -3.714444,
+    "cat": [
+     "religious",
+     "heritage"
+    ],
+    "city": "Q2807",
+    "links": {
+     "enwiki": "Almudena Cathedral",
+     "eswiki": "Catedral de la Almudena",
+     "kowiki": "알무데나 대성당",
+     "web": "http://www.catedraldelaalmudena.es/"
+    },
+    "hours_of": "Q107611898"
+   }
+  },
+  {
+   "id": "Q3049748",
+   "wd": "Q3049748",
+   "sl": 6,
+   "pv": {
+    "en": 0,
+    "es": 386,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q3049748의 이름과 좌표를 옮겼다. 사이트링크 6개, 조회수는 스페인어판 \"El Borne\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "El Borne",
+   "ko": "엘 보른 지구",
+   "new": {
+    "n": {
+     "local": "El Borne",
+     "es": "El Borne",
+     "en": "El Born",
+     "ca": "el Born",
+     "eu": "El Born"
+    },
+    "lat": 41.385556,
+    "lon": 2.184167,
+    "cat": [
+     "square"
+    ],
+    "city": "Q1492",
+    "links": {
+     "eswiki": "El Borne"
+    }
+   }
+  },
+  {
+   "id": "Q2741611",
+   "wd": "Q2741611",
+   "sl": 12,
+   "pv": {
+    "en": 494,
+    "es": 541,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q2741611의 이름과 좌표를 옮겼다. 사이트링크 12개, 조회수는 영어판 \"Vila de Gràcia\", 스페인어판 \"Villa de Gracia\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Villa de Gracia",
+   "ko": "그라시아 지구",
+   "new": {
+    "n": {
+     "local": "Villa de Gracia",
+     "es": "Villa de Gracia",
+     "en": "Vila de Gràcia",
+     "ca": "Vila de Gràcia",
+     "eu": "Vila de Gràcia"
+    },
+    "lat": 41.404047,
+    "lon": 2.155894,
+    "cat": [
+     "square"
+    ],
+    "city": "Q1492",
+    "links": {
+     "enwiki": "Vila de Gràcia",
+     "eswiki": "Villa de Gracia"
+    }
+   }
+  },
+  {
+   "id": "Q1419892",
+   "wd": "Q1419892",
+   "sl": 19,
+   "pv": {
+    "en": 1792,
+    "es": 1020,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q1419892의 이름과 좌표를 옮겼다. 사이트링크 19개, 조회수는 영어판 \"Passeig de Gràcia\", 스페인어판 \"Paseo de Gracia\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Paseo de Gracia",
+   "ko": "파세이그 데 그라시아",
+   "new": {
+    "n": {
+     "local": "Paseo de Gracia",
+     "es": "Paseo de Gracia",
+     "en": "Passeig de Gràcia",
+     "ca": "passeig de Gràcia",
+     "eu": "Gràcia pasealekua"
+    },
+    "lat": 41.393044,
+    "lon": 2.163786,
+    "cat": [
+     "square"
+    ],
+    "city": "Q1492",
+    "links": {
+     "enwiki": "Passeig de Gràcia",
+     "eswiki": "Paseo de Gracia"
+    }
+   }
+  },
+  {
+   "id": "Q5737802",
+   "wd": "Q5737802",
+   "sl": 9,
+   "pv": {
+    "en": 86,
+    "es": 144,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q5737802의 이름과 좌표를 옮겼다. 사이트링크 9개, 조회수는 영어판 \"Royal Stables of Córdoba\", 스페인어판 \"Caballerizas Reales de Córdoba\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Caballerizas Reales de Córdoba",
+   "ko": "코르도바 왕립 마구간",
+   "new": {
+    "n": {
+     "local": "Caballerizas Reales de Córdoba",
+     "es": "Caballerizas Reales de Córdoba",
+     "en": "Royal Stables of Córdoba",
+     "ca": "Caballerizas Reales"
+    },
+    "lat": 37.876496,
+    "lon": -4.782671,
+    "cat": [
+     "heritage",
+     "activity"
+    ],
+    "city": "Q5818",
+    "links": {
+     "enwiki": "Royal Stables of Córdoba",
+     "eswiki": "Caballerizas Reales de Córdoba"
+    }
+   }
+  },
+  {
+   "id": "Q957828",
+   "wd": "Q957828",
+   "sl": 18,
+   "pv": {
+    "en": 896,
+    "es": 1193,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q957828의 이름과 좌표를 옮겼다. 사이트링크 18개, 조회수는 영어판 \"Triana, Seville\", 스페인어판 \"Triana (Sevilla)\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Triana",
+   "ko": "트리아나 지구",
+   "new": {
+    "n": {
+     "local": "Triana"
+    },
+    "lat": 37.383581,
+    "lon": -6.0052,
+    "cat": [
+     "square"
+    ],
+    "city": "Q8717",
+    "links": {
+     "enwiki": "Triana, Seville",
+     "eswiki": "Triana (Sevilla)"
+    }
+   }
+  },
+  {
+   "id": "Q43569543",
+   "wd": "Q43569543",
+   "sl": 2,
+   "pv": {
+    "en": 0,
+    "es": 123,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q43569543의 이름과 좌표를 옮겼다. 사이트링크 2개, 조회수는 스페인어판 \"Calle Betis\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "calle Betis",
+   "ko": "베티스 거리",
+   "new": {
+    "n": {
+     "local": "calle Betis",
+     "es": "calle Betis",
+     "en": "Calle Betis"
+    },
+    "lat": 37.38327,
+    "lon": -5.999765,
+    "cat": [
+     "square"
+    ],
+    "city": "Q8717",
+    "links": {
+     "eswiki": "Calle Betis"
+    }
+   }
+  },
+  {
+   "id": "Q9077065",
+   "wd": "Q9077065",
+   "sl": 3,
+   "pv": {
+    "en": 0,
+    "es": 348,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q9077065의 이름과 좌표를 옮겼다. 사이트링크 3개, 조회수는 스페인어판 \"Sierpes (Sevilla)\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Sierpes",
+   "ko": "시에르페스 거리",
+   "new": {
+    "n": {
+     "local": "Sierpes",
+     "es": "Sierpes",
+     "en": "Sierpes"
+    },
+    "lat": 37.390739,
+    "lon": -5.994444,
+    "cat": [
+     "square"
+    ],
+    "city": "Q8717",
+    "links": {
+     "eswiki": "Sierpes (Sevilla)"
+    }
+   }
+  },
+  {
+   "id": "Q2842387",
+   "wd": "Q2842387",
+   "sl": 9,
+   "pv": {
+    "en": 913,
+    "es": 787,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q2842387의 이름과 좌표를 옮겼다. 사이트링크 9개, 조회수는 영어판 \"Sacromonte\", 스페인어판 \"Sacromonte\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Sacromonte",
+   "ko": "사크로몬테 동네",
+   "new": {
+    "n": {
+     "local": "Sacromonte",
+     "es": "Sacromonte",
+     "en": "Sacromonte"
+    },
+    "lat": 37.180833,
+    "lon": -3.592778,
+    "cat": [
+     "square"
+    ],
+    "city": "Q8810",
+    "links": {
+     "enwiki": "Sacromonte",
+     "eswiki": "Sacromonte"
+    }
+   }
+  },
+  {
+   "id": "Q6102193",
+   "wd": "Q6102193",
+   "sl": 2,
+   "pv": {
+    "en": 0,
+    "es": 494,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q6102193의 이름과 좌표를 옮겼다. 사이트링크 2개, 조회수는 스페인어판 \"Realejo-San Matías\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Realejo-San Matías",
+   "ko": "레알레호 동네",
+   "new": {
+    "n": {
+     "local": "Realejo-San Matías",
+     "es": "Realejo-San Matías",
+     "en": "Realejo-San Matías"
+    },
+    "lat": 37.173333,
+    "lon": -3.593889,
+    "cat": [
+     "square"
+    ],
+    "city": "Q8810",
+    "links": {
+     "eswiki": "Realejo-San Matías"
+    }
+   }
+  },
+  {
+   "id": "Q2975344",
+   "wd": "Q2975344",
+   "sl": 12,
+   "pv": {
+    "en": 374,
+    "es": 692,
+    "ko": 2
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q2975344의 이름과 좌표를 옮겼다. 사이트링크 12개, 조회수는 영어판 \"Miguelete Tower\", 스페인어판 \"El Miguelete\", 한국어판 \"미겔레테탑\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Torre del Miguelete",
+   "ko": "미겔레테 탑",
+   "new": {
+    "n": {
+     "local": "Torre del Miguelete",
+     "es": "Torre del Miguelete",
+     "en": "El Micalet",
+     "ca": "El Micalet",
+     "eu": "Micalet"
+    },
+    "lat": 39.474969,
+    "lon": -0.375497,
+    "cat": [
+     "heritage",
+     "religious"
+    ],
+    "city": "Q8818",
+    "links": {
+     "enwiki": "Miguelete Tower",
+     "eswiki": "El Miguelete",
+     "kowiki": "미겔레테탑"
+    }
+   }
+  },
+  {
+   "id": "Q9071485",
+   "wd": "Q9071485",
+   "sl": 5,
+   "pv": {
+    "en": 64,
+    "es": 564,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q9071485의 이름과 좌표를 옮겼다. 사이트링크 5개, 조회수는 영어판 \"Ruzafa\", 스페인어판 \"Ruzafa\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Ruzafa",
+   "ko": "루사파",
+   "new": {
+    "n": {
+     "local": "Ruzafa",
+     "es": "Ruzafa",
+     "en": "Russafa",
+     "ca": "Russafa",
+     "eu": "Ruzafa"
+    },
+    "lat": 39.4625,
+    "lon": -0.371944,
+    "cat": [
+     "square"
+    ],
+    "city": "Q8818",
+    "links": {
+     "enwiki": "Ruzafa",
+     "eswiki": "Ruzafa"
+    }
+   }
+  },
+  {
+   "id": "Q5851678",
+   "wd": "Q5851678",
+   "sl": 2,
+   "pv": {
+    "en": 0,
+    "es": 202,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q5851678의 이름과 좌표를 옮겼다. 사이트링크 2개, 조회수는 스페인어판 \"Soho (Málaga)\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Soho",
+   "ko": "소호 거리예술 동네",
+   "new": {
+    "n": {
+     "local": "Soho",
+     "es": "Soho",
+     "en": "Soho"
+    },
+    "lat": 36.7158,
+    "lon": -4.42364,
+    "cat": [
+     "square"
+    ],
+    "city": "Q8851",
+    "links": {
+     "eswiki": "Soho (Málaga)"
+    }
+   }
+  },
+  {
+   "id": "Q2521757",
+   "wd": "Q2521757",
+   "sl": 5,
+   "pv": {
+    "en": 1710,
+    "es": 0,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q2521757의 이름과 좌표를 옮겼다. 사이트링크 5개, 조회수는 영어판 \"Malasaña\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Malasaña",
+   "ko": "말라사냐",
+   "new": {
+    "n": {
+     "local": "Malasaña",
+     "es": "Malasaña",
+     "en": "Malasaña",
+     "ca": "Malasaña"
+    },
+    "lat": 40.425131,
+    "lon": -3.703922,
+    "cat": [
+     "square"
+    ],
+    "city": "Q2807",
+    "links": {
+     "enwiki": "Malasaña"
+    }
+   }
+  },
+  {
+   "id": "Q284642",
+   "wd": "Q284642",
+   "sl": 21,
+   "pv": {
+    "en": 822,
+    "es": 712,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q284642의 이름과 좌표를 옮겼다. 사이트링크 21개, 조회수는 영어판 \"Chueca, Madrid\", 스페인어판 \"Chueca\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Chueca",
+   "ko": "추에카",
+   "new": {
+    "n": {
+     "local": "Chueca",
+     "es": "Chueca",
+     "en": "Chueca",
+     "ca": "Chueca",
+     "eu": "Chueca"
+    },
+    "lat": 40.421667,
+    "lon": -3.698056,
+    "cat": [
+     "square"
+    ],
+    "city": "Q2807",
+    "links": {
+     "enwiki": "Chueca, Madrid",
+     "eswiki": "Chueca"
+    }
+   }
+  },
+  {
+   "id": "Q2110273",
+   "wd": "Q2110273",
+   "sl": 5,
+   "pv": {
+    "en": 0,
+    "es": 196,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q2110273의 이름과 좌표를 옮겼다. 사이트링크 5개, 조회수는 스페인어판 \"Gros (San Sebastián)\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Gros",
+   "ko": "그로스",
+   "new": {
+    "n": {
+     "local": "Gros",
+     "es": "Gros",
+     "en": "Gros",
+     "ca": "Gros",
+     "eu": "Gros"
+    },
+    "lat": 43.3236,
+    "lon": -1.97351,
+    "cat": [
+     "square"
+    ],
+    "city": "Q10313",
+    "links": {
+     "eswiki": "Gros (San Sebastián)"
+    }
+   }
+  },
+  {
+   "id": "Q9081343",
+   "wd": "Q9081343",
+   "sl": 6,
+   "pv": {
+    "en": 164,
+    "es": 321,
+    "ko": 0
+   },
+   "why": "여행 글에 자주 나오는데 장소 파일에 없던 곳(D-155). Wikidata 항목 Q9081343의 이름과 좌표를 옮겼다. 사이트링크 6개, 조회수는 영어판 \"Tabakalera\", 스페인어판 \"Tabakalera\"의 2026-07~09 월평균.",
+   "basis": "자료",
+   "date": "2026-12-26",
+   "name": "Tabakalera",
+   "ko": "타바칼레라",
+   "new": {
+    "n": {
+     "local": "Tabakalera",
+     "es": "Tabakalera",
+     "en": "Tabakalera",
+     "ca": "Tabakalera",
+     "eu": "Tabakalera"
+    },
+    "lat": 43.316583,
+    "lon": -1.975833,
+    "cat": [
+     "museum",
+     "activity"
+    ],
+    "city": "Q10313",
+    "links": {
+     "enwiki": "Tabakalera",
+     "eswiki": "Tabakalera",
+     "web": "https://www.tabakalera.eus/eu/"
+    }
+   }
   }
  ]
 }

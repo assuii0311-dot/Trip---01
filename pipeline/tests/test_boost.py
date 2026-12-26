@@ -103,7 +103,7 @@ def test_repo_table_exports_to_the_committed_file():
     """저장소의 표를 내보내면 저장소의 data/boost.json과 같은 바이트가 나오고, 걸린 줄이 없다."""
     table = json.loads((ROOT / "pipeline" / "e1" / "boost.json").read_text(encoding="utf-8"))
     with gzip.open(ROOT / "data" / "places_tier1.json.gz", "rt", encoding="utf-8") as fh:
-        tier1_ids = {p["id"] for p in json.load(fh)}
+        tier1 = {p["id"]: p for p in json.load(fh)}
 
     def repo_tier2(city):
         path = ROOT / "data" / "places_tier2" / f"{city}.json.gz"
@@ -112,7 +112,7 @@ def test_repo_table_exports_to_the_committed_file():
         with gzip.open(path, "rt", encoding="utf-8") as fh:
             return {p["id"]: p for p in json.load(fh)}
 
-    obj, rep = boost.export(table["rows"], tier1_ids, repo_tier2)
+    obj, rep = boost.export(table["rows"], set(tier1), repo_tier2, tier1.get)
     assert not boost.problems_in(rep), rep
     assert boost.dumps(obj) == (ROOT / "data" / "boost.json").read_text(encoding="utf-8")
     assert all(p["tier"] == 1 and p["id"] in obj["items"] for p in obj["add"])

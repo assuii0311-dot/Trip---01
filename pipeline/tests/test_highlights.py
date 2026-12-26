@@ -43,3 +43,9 @@ def test_same_bytes(tmp_path):
     obj, _ = H.export([REC], SRC)
     H.write_gz(tmp_path / "a", obj); H.write_gz(tmp_path / "b", obj)
     assert (tmp_path / "a").read_bytes() == (tmp_path / "b").read_bytes()
+
+
+def test_name_for_places_without_korean_name():
+    obj, _ = H.export([{**REC, "name": " 황금의 탑 "}], SRC)
+    assert obj["items"]["Q943873"]["n"] == "황금의 탑"
+    assert any("name" in x for x in H.validate({**REC, "name": "가" * 31}, SRC))
