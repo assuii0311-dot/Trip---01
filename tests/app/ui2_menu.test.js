@@ -211,8 +211,12 @@ test("일정표: 날 머리와 시간 순서의 줄(출발, 이동, 장소, 빈 
   assert.deepEqual(r[7], { type: "gap", text: "빈 시간 45분" }); // 14:30 + 17분 = 14:47, 15:32 시작
   assert.equal(r[8].name, "마드리드 왕궁"); assert.equal(r[8].hours, "영업시간(원문) 미사 시간에는 관람할 수 없음"); assert.deepEqual(r[8].marks, []); // 예약 "불필요"는 적지 않는다
   assert.equal(r[8].link, "https://www.google.com/maps/search/?api=1&query=Palacio%20Real%20de%20Madrid"); // 이름에 도시가 들어 있으면 도시를 다시 붙이지 않는다
-  assert.deepEqual(r[9], { type: "gap", text: "빈 시간 2시간 28분" }); // 17:02에 끝나 저녁 칸 19:30까지
+  assert.deepEqual(r[9], { type: "gap", text: "쉬는 시간 2시간 28분 · 저녁 전" }); // 17:02에 끝나 저녁 칸 19:30까지. 저녁 앞의 기다림은 쉬는 시간으로 적는다(D-143)
   assert.deepEqual(r[10], { type: "meal", time: "19:30–21:00", text: "저녁", note: "장소는 정하지 않음" });
+  // 돌아가는 이동(D-148): 하루 끝에 시작점으로 돌아가는 구간을 그날의 마지막 줄 뒤에 적는다. 어림값이라 늘 추정이다
+  const dRet = PLAN_T.itinerary.days[0], retTr = { mode: "taxi", min: 25, m: 9000, confidence: "computed" };
+  const withRet = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [{ ...dRet, ret: { start: 1260, end: 1285, from: "Q171517", travel: retTr } }, PLAN_T.itinerary.days[1]] } }, getPlace: getPlaceT, cityName: cityKo, cityOf, sources: [] });
+  assert.deepEqual(withRet.days[0].rows.slice(0, 11), r); assert.deepEqual(withRet.days[0].rows.slice(11), [{ type: "leg", text: "돌아가는 이동 · 택시 25분 · 9.0km · 솔까지", tag: "추정" }]);
   // 그날의 구글맵 경로 링크: 수단을 따른다(도보 두 구간을 묶고 택시 구간은 따로)
   assert.deepEqual(doc.days[0].links.map((l) => [l.label, l.mode, l.route]), [["구간 1 · 도보", "도보", "솔 → 프라도 미술관 → 보틴 (식당)"], ["구간 2 · 택시", "택시", "보틴 (식당) → 마드리드 왕궁"]]);
   assert.ok(doc.days[0].links[0].url.endsWith("&travelmode=walking")); assert.ok(doc.days[0].links[1].url.endsWith("&travelmode=driving"));

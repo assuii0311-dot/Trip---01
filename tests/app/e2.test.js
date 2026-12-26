@@ -210,6 +210,10 @@ test("tripAlternatives: 기준별 조합 네 가지 안, 기본안과 같은지,
   // 기본값은 하루 6곳이다(D-098): 그라나다 9곳은 2일, 대표 명소안의 1일(6곳)에는 3곳이 넘친다
   const alts6 = tripAlternatives({ order, totalDays: 10, picked: { gra: 9 }, known, tasteKnown, tastes: ["religious"], leg });
   assert.deepEqual(alts6[0].days, { gra: 2, mad: 3, bcn: 3, sev: 2 }); assert.deepEqual(alts6[2].days, alts[2].days); assert.deepEqual(alts6[2].overPicked, { gra: 3 });
+  // 넘침을 시간으로 잰다(D-150): 고른 곳에 필요한 일수(needDays, D-141)를 주면 그 안이 준 날보다 모자라는 날 수를 적고(overDays) 곳 수 기준(overPicked)은 비운다
+  const altsT = tripAlternatives({ order, totalDays: 10, picked: { gra: 9 }, known, tasteKnown, tastes: ["religious"], leg, dayCapacity: 4, needDays: { gra: 2.2 } }); // 2.2일 → 3일이 필요하다
+  assert.deepEqual(altsT.map((a) => [a.key, a.days.gra, a.overDays, a.overPicked]), [["base", 3, {}, {}], ["move", 3, {}, {}], ["landmark", 1, { gra: 2 }, {}], ["taste", 3, {}, {}]]);
+  assert.ok(alts.every((a) => !("overDays" in a))); // 주지 않으면 전과 같다(곳 수 기준)
 });
 
 test("recommend: 추천 제외 표의 장소는 두 묶음 어디에도 없고 그 자리는 다음 순위가 채운다. 다른 장소의 점수는 그대로다 (D-090)", () => {

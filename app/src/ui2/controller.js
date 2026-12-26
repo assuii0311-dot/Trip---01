@@ -165,10 +165,10 @@ export function useTripController(data, loader, opts = {}) {
   const airportLegOf = (trip0, which, cityId) => {
     const c = cityById(cityId); if (!c || c.lat == null || c.lon == null) return null;
     const aps = data.airports || [], sel = which === "in" ? trip0.airportIn : trip0.airportOut;
-    const ap = (sel && aps.find((a) => a.id === sel || a.iata === sel)) || (nearestPaxAirport(c, aps) || {}).a || null;
+    const picked = (sel && aps.find((a) => a.id === sel || a.iata === sel)) || null, ap = picked || (nearestPaxAirport(c, aps) || {}).a || null;
     if (!ap) return null;
     const it0 = interRef.current;
-    try { return airportLeg(ap, c, { inter: it0 && it0.cities && it0.cities.length ? it0 : null, cities: data.cities, airports: aps, allow: MOVE_ALLOW_MIN, car: isCarTrip(trip0) }); } catch { return null; }
+    try { const leg = airportLeg(ap, c, { inter: it0 && it0.cities && it0.cities.length ? it0 : null, cities: data.cities, airports: aps, allow: MOVE_ALLOW_MIN, car: isCarTrip(trip0) }); return leg && !picked ? { ...leg, guess: true } : leg; } catch { return null; } // guess: 고른 공항이 없어 가까운 공항으로 어림했다(화면에 알린다, D-150)
   };
   /** 순서 찾기에 쓰는 양끝 값(D-139): 입국 공항에서 첫 여행지까지, 마지막 여행지에서 출국 공항까지(분). 공항을 고르지 않은 쪽은 0이다(어느 여행지에서 시작하고 끝나도 같다) */
   const orderEnds = (trip0) => ({ startCost: (id) => (trip0.airportIn ? (airportLegOf(trip0, "in", id) || {}).min || 0 : 0), endCost: (id) => (trip0.airportOut ? (airportLegOf(trip0, "out", id) || {}).min || 0 : 0) });

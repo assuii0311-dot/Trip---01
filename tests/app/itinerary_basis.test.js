@@ -79,7 +79,8 @@ test("여행 강도(D-141): 하루 활동 시간은 여유 6시간·보통 8시�
   assert.equal(dayBudget({ active: 570, usable: 300, mealMin: 90 }), 210); // 늦게 닿은 첫날: 쓸 수 있는 시간이 먼저 막는다
   assert.equal(dayBudget({ active: 330, usable: 780, mealMin: 165, moveMin: 400 }), 0); assert.equal(dayBudget({ active: 450, usable: 0 }), 0);
   // 끼니 칸: 창이 칸의 범위와 칸 길이만큼 겹칠 때만 센다
-  assert.equal(mealLoad(540, 1320, []), 165); assert.equal(mealLoad(540, 1320, ["light"]), 135); assert.equal(mealLoad(900, 1020, []), 0);
+  assert.equal(mealLoad(540, 1320, []), 165); assert.equal(mealLoad(540, 1320, ["light"]), 135); assert.equal(mealLoad(915, 1020, []), 0);
+  assert.equal(mealLoad(900, 1020, []), 75); // 점심은 15:00까지 시작할 수 있다(D-143): 15:00에 시작하는 창에는 점심이 든다
   assert.equal(mealLoad(1200, 1320, []), 90); assert.equal(mealLoad(540, 1020, []), 75); assert.equal(mealLoad(1260, 1320, []), 0);
   assert.match(profile({ pace: "normal", tastes: [] }, [], 5, 450).sentence, /하루 활동 7시간 30분 안팎$/); assert.match(profile({ tastes: [] }, [], 6).sentence, /하루 6곳 안팎$/);
 });
@@ -150,6 +151,18 @@ test("edgeView·daySegments: 첫날 맨 앞에 입국 블록, 마지막 날 맨 
   assert.deepEqual(segs.map((g) => [g.type, g.t0, g.t1]), [["arrive", 790, 886], ["leg", 886, 896], ["wait", 896, 900], ["place", 900, 945], ["free", 945, 986], ["depart", 986, 1170]]);
   assert.equal(freeLabel({ type: "free", t0: 945, t1: 986 }), "자유 시간 41분"); assert.equal(freeLabel({ type: "free", t0: 900, t1: 900 + FREE_NOTE_MIN }), "자유 시간 1시간 · 쉬거나 주변 산책");
   assert.equal(freeLabel({ type: "wait", t0: 900, t1: 930 }), "빈 시간 30분"); assert.equal(freeLabel({ type: "wait", t0: 900, t1: 1020 }), "빈 시간 2시간 · 쉬어 가기");
+  // 저녁 앞에서 기다리는 구간은 쉬는 시간으로 적는다(저녁이 20:00부터라 생긴다, D-143)
+  assert.equal(freeLabel({ type: "wait", t0: 1100, t1: 1200, rest: true }), "쉬는 시간 1시간 40분 · 저녁 전"); assert.equal(freeLabel({ type: "wait", t0: 1180, t1: 1200, rest: true }), "쉬는 시간 20분 · 저녁 전");
+  const eve = daySegments({ items: [{ kind: "place", id: "p1", start: 900, end: 1100, travel: { mode: "walk", min: 10, m: 700 } }, { kind: "meal", meal: "dinner", start: 1200, end: 1290 }] }, { end: 1320 });
+  assert.deepEqual(eve.map((g) => [g.type, g.t0, g.t1, !!g.rest]), [["leg", 890, 900, false], ["place", 900, 1100, false], ["wait", 1100, 1200, true], ["meal", 1200, 1290, false], ["free", 1290, 1320, false]]);
+  const eat = daySegments({ items: [{ kind: "place", id: "p1", start: 900, end: 1100, travel: { mode: "walk", min: 10, m: 700 } }, { kind: "place", id: "r1", meal: "dinner", start: 1200, end: 1335, travel: { mode: "walk", min: 5, m: 300 } }] });
+  assert.deepEqual(eat.filter((g) => g.type === "wait").map((g) => [g.t0, g.t1, g.rest]), [[1105, 1200, true]]); // 저녁이 된 식당 앞의 기다림도 같다
+  // 공항을 고르지 않아 가까운 공항으로 어림한 블록에는 그 말을 붙인다(D-150). 버스 등은 거쳐 가는 곳을 적지 않는다(D-146)
+  assert.equal(edgeView({ arrival: { ...arrival, guess: true } }, "arrival").parts, "입국 절차 1시간 + 시내까지 36분 (가까운 공항으로 어림)");
+  assert.equal(edgeView({ departure: { ...departure, guess: true } }, "departure").parts, "공항까지 34분 + 출발 2시간 30분 전 공항 도착 (가까운 공항으로 어림)");
+  assert.match(edgeView({ arrival: { ...arrival, travel: 125, end: 975, mode: "bus", via: "Q1" } }, "arrival", () => "Villanubla").parts, /시내까지 2시간 5분 · 버스 등$/);
+  assert.equal(dayEdge({ start: "2027-05-01", end: "2027-05-03", timeIn: "13:10" }, 0, 3, { arrive: { min: 36, iata: "MAD", name: "", guess: true } }).arrival.guess, true);
+  assert.ok(!("guess" in dayEdge({ start: "2027-05-01", end: "2027-05-03", timeIn: "13:10" }, 0, 3, { arrive: { min: 36, iata: "MAD", name: "" } }).arrival));
   // 입국·출국 값이 없는 날은 전과 같다
   const { arrival: _a, departure: _d, ...plain } = day;
   assert.deepEqual(daySegments(plain, { end: 986 }).map((g) => g.type), ["leg", "wait", "place", "free"]);

@@ -2,7 +2,7 @@
 // 하루 타임라인의 구간(블록, 이동 막대, 빈 시간, 식사)과 높이 배치, 확인 필요 이유, 날·도시의 대표 장소 이름, 비용 막대, 도시 사이 이동 카드 값.
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_day.test.js
 import { toHHMM, toMin, EDGE_BUFFER_MIN, REASON_HOURS, isOutdoor, ARRIVE_PROC_MIN, AIRPORT_BEFORE_MIN } from "../engines/e4.js";
-import { modeKo, perDayKo, gmapsTransitCities } from "../engines/e3.js";
+import { modeKo, perDayKo, gmapsTransitCities, PARAMS as E3_PARAMS } from "../engines/e3.js";
 import { timeKo, openingOf } from "../engines/hours.js";
 import { sunTimes } from "../engines/sun.js";
 import { fmtDistance, fmtMinutes } from "../util/format.js";
@@ -251,6 +251,11 @@ export function legSubLines(v, originName = "") {
   const rest = [v && v.route, v && v.park, v && v.alts ? `대안 ${v.alts}` : ""].filter(Boolean).join(" · ");
   return [originName ? `${originName}에서 출발` : "", rest].filter(Boolean);
 }
+/** 돌아가는 이동 구간(D-148)의 아랫줄: 어디로 돌아가는지와 경로·대안. originName: 그날의 시작점 이름(숙박 구역이나 여행지) */
+export function retSubLines(v, originName = "") {
+  const rest = [v && v.route, v && v.park, v && v.alts ? `대안 ${v.alts}` : ""].filter(Boolean).join(" · ");
+  return [originName ? `돌아가는 이동 · ${originName}까지` : "돌아가는 이동", rest].filter(Boolean);
+}
 /** 이동 구간의 글이 들어갈 최소 높이(px): 한 줄 28, 둘째 줄이 있거나 첫 이동이면 46, 셋째 줄까지면 64. 구글맵 링크가 있으면 50 이상 */
 export function legMinPx(v, lines = 0, first = false) {
   const base = lines >= 2 ? 64 : lines === 1 || first ? 46 : 28;
@@ -267,7 +272,7 @@ export const ARRIVE_ALLOW_MIN = ARRIVE_PROC_MIN; // 입국 시각에 더하는 �
  *   departure: {leave: 여행지를 떠나는 시각(분), travel: 공항까지(분), at: 공항에 닿는 시각(분), flight: 출국 시각(분), iata, name, mode, via} — 마지막 날 맨 뒤의 출국 블록
  */
 export function dayEdge(trip = {}, i, n, { arrive = null, depart = null } = {}) {
-  const out = {}, info = (x) => ({ iata: x.iata || "", name: x.name || "", mode: x.mode || "road", via: x.via || null });
+  const out = {}, info = (x) => ({ iata: x.iata || "", name: x.name || "", mode: x.mode || "road", via: x.via || null, ...(x.guess ? { guess: true } : {}) }); // guess: 공항을 고르지 않아 가까운 공항으로 어림했다(D-150)
   if (i === 0 && trip.timeIn) {
     const at = toMin(trip.timeIn), tr = arrive && arrive.min > 0 ? Math.round(arrive.min) : 0, end = Math.min(at + ARRIVE_ALLOW_MIN + tr, 23 * 60 + 59);
     out.edge = "arrive"; out.arriveAt = toHHMM(end);
@@ -281,14 +286,17 @@ export function dayEdge(trip = {}, i, n, { arrive = null, depart = null } = {}) 
 }
 /**
  * 입국·출국 블록의 글(D-140). day: 일정의 그날(arrival, departure), cityName(id): 여행지 이름. which: "arrival" | "departure". 블록이 없으면 null.
- * 돌려주는 값 {title: "입국 · MAD", range: "14:00–15:36", parts: "입국 절차 1시간 + 시내까지 36분", tag: "추정", t0, t1}. 시각이 하루를 벗어나면(자정 전 출발 등) 0~24시로 자른다
+ * 돌려주는 값 {title: "입국 · MAD", range: "14:00–15:36", parts: "입국 절차 1시간 + 시내까지 36분", tag: "추정", t0, t1}. 시각이 하루를 벗어나면(자정 전 출발 등) 0~24시로 자른다.
+ * 공항을 고르지 않아 가까운 공항으로 어림한 블록(x.guess)은 parts 끝에 EDGE_GUESS_NOTE를 붙인다(D-150)
  */
+export const EDGE_GUESS_NOTE = "(가까운 공항으로 어림)";
 export function edgeView(day, which, cityName = (id) => id) {
   const x = day && day[which]; if (!x) return null;
   const ap = x.iata || x.name || "공항", clock = (t) => hhmm(Math.max(0, Math.min(24 * 60 - 1, t)));
-  const via = !x.via ? "" : x.mode === "car" ? ` · ${modeKo(x.mode)}` : ` · ${cityName(x.via)} 거쳐 ${modeKo(x.mode)}`; // 차량은 거쳐 가는 곳을 적지 않는다(같은 길이다)
-  if (which === "arrival") return { title: `입국 · ${ap}`, range: `${clock(x.at)}–${clock(x.end)}`, parts: `입국 절차 ${dur(x.proc)}` + (x.travel > 0 ? ` + 시내까지 ${dur(x.travel)}${via}` : ""), tag: "추정", t0: x.at, t1: x.end };
-  return { title: `출국 · ${ap}`, range: `${clock(x.leave)}–${clock(x.flight)}`, parts: (x.travel > 0 ? `공항까지 ${dur(x.travel)}${via} + ` : "") + `출발 ${dur(x.flight - x.at)} 전 공항 도착`, tag: "추정", t0: x.leave, t1: x.flight };
+  const via = !x.via ? "" : x.mode === "car" || x.mode === "bus" ? ` · ${modeKo(x.mode)}` : ` · ${cityName(x.via)} 거쳐 ${modeKo(x.mode)}`; // 차량과 버스 등은 거쳐 가는 곳을 적지 않는다(같은 길이다)
+  const guess = x.guess ? ` ${EDGE_GUESS_NOTE}` : "";
+  if (which === "arrival") return { title: `입국 · ${ap}`, range: `${clock(x.at)}–${clock(x.end)}`, parts: `입국 절차 ${dur(x.proc)}` + (x.travel > 0 ? ` + 시내까지 ${dur(x.travel)}${via}` : "") + guess, tag: "추정", t0: x.at, t1: x.end };
+  return { title: `출국 · ${ap}`, range: `${clock(x.leave)}–${clock(x.flight)}`, parts: (x.travel > 0 ? `공항까지 ${dur(x.travel)}${via} + ` : "") + `출발 ${dur(x.flight - x.at)} 전 공항 도착` + guess, tag: "추정", t0: x.leave, t1: x.flight };
 }
 
 /**
@@ -311,7 +319,9 @@ export function edgeNote(trip = {}, n = 0, i = null) {
  * end를 주면 마지막 항목 뒤부터 end까지를 빈 시간(free)으로 둔다. 1분이 안 되는 틈은 버린다.
  * 이동일(day.move)은 맨 앞에 이동 블록(move) 구간을 둔다(E4 4절 3항, D-096). 그 뒤 구간은 도착 시각부터 이어진다.
  * 첫날은 맨 앞에 입국 블록(arrive: 입국 시각~여행지에 닿는 시각), 마지막 날은 맨 뒤에 출국 블록(depart: 여행지를 떠나는 시각~출국 시각)을 둔다(day.arrival, day.departure. D-140).
- * 돌려주는 값: [{type: "arrive"|"move"|"leg"|"wait"|"place"|"meal"|"free"|"back"|"depart", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg에는 travel·first·to, move에는 move
+ * 저녁(저녁 칸이나 저녁이 된 식당) 앞에서 기다리는 구간은 wait에 rest: true를 붙인다(저녁이 20:00부터라 생기는 쉬는 시간, D-143).
+ * 돌아가는 이동(day.ret, D-148)은 마지막 항목 뒤에 ret 구간으로 둔다. 그 뒤부터 end까지가 빈 시간(free)이다.
+ * 돌려주는 값: [{type: "arrive"|"move"|"leg"|"wait"|"place"|"meal"|"ret"|"free"|"back"|"depart", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg와 ret에는 travel, leg에는 first·to, move에는 move
  */
 export function daySegments(day, { end = null } = {}) {
   const items = ((day && day.items) || []).filter(Boolean);
@@ -319,7 +329,7 @@ export function daySegments(day, { end = null } = {}) {
   const st = dayStats(day);
   let t = Number.isFinite(st.start) ? Math.min(st.start, items[0].start) : items[0].start;
   const out = [];
-  const gap = (a, b, type = "wait") => { if (b - a >= 1) out.push({ type, t0: a, t1: b }); };
+  const gap = (a, b, rest = false) => { if (b - a >= 1) out.push({ type: "wait", t0: a, t1: b, ...(rest ? { rest: true } : {}) }); };
   // 첫날: 입국해서 여행지에 닿기까지(D-140). 그 뒤 구간은 닿은 시각부터 이어진다
   const arr = day && day.arrival;
   if (arr && Number.isFinite(arr.at) && Number.isFinite(arr.end) && arr.end > arr.at) { out.push({ type: "arrive", t0: arr.at, t1: arr.end, arrival: arr }); t = Math.max(t, arr.end); }
@@ -327,16 +337,19 @@ export function daySegments(day, { end = null } = {}) {
   if (mv) { out.push({ type: "move", t0: mv.start, t1: mv.end, move: mv }); t = Math.max(t, mv.end); }
   let no = 0, firstPlace = true;
   for (const it of items) {
-    if (it.kind === "meal") { gap(t, it.start); out.push({ type: "meal", t0: Math.max(t, it.start), t1: it.end, meal: it.meal }); t = Math.max(t, it.end); continue; }
+    if (it.kind === "meal") { gap(t, it.start, it.meal === "dinner"); out.push({ type: "meal", t0: Math.max(t, it.start), t1: it.end, meal: it.meal }); t = Math.max(t, it.end); continue; }
     if (it.kind !== "place") continue;
     const tr = it.travel || null, tm = tr && tr.min > 0 ? tr.min : 0;
     if (tm > 0) { const t1 = Math.max(t, Math.min(t + tm, it.start)); out.push({ type: "leg", t0: t, t1, travel: tr, first: firstPlace, to: it.id }); t = t1; }
-    gap(t, it.start);
+    gap(t, it.start, it.meal === "dinner");
     no += 1; firstPlace = false;
     const s = Math.max(t, it.start);
     out.push({ type: "place", t0: s, t1: Math.max(s, it.end), id: it.id, no, item: it });
     t = Math.max(t, it.end);
   }
+  // 돌아가는 이동(D-148): 마지막 장소에서 그날의 시작점까지. 일정 생성이 붙였을 때만 있다
+  const rt = day && day.ret;
+  if (rt && rt.travel && Number.isFinite(rt.start) && Number.isFinite(rt.end) && rt.end > rt.start) { const a = Math.max(t, rt.start), b = a + (rt.end - rt.start); out.push({ type: "ret", t0: a, t1: b, travel: rt.travel }); t = b; }
   const bk = backOf(day);
   // 당일치기 날: 본거지로 돌아오는 이동(D-131). 돌아온 뒤의 시간은 그 여행지에서 쓸 수 없으므로 빈 시간으로 적지 않는다
   if (bk) { out.push({ type: "back", t0: Math.max(t, bk.start), t1: Math.max(t, bk.end), move: bk }); return out; }
@@ -356,10 +369,12 @@ export function daySegments(day, { end = null } = {}) {
 export const FREE_NOTE_MIN = 60;
 /**
  * 타임라인의 빈 구간에 적는 글(D-141). 하루 끝에 남는 시간(free)은 "자유 시간"으로, 사이에 뜬 시간(wait)은 "빈 시간"으로 적고,
- * FREE_NOTE_MIN분 이상이면 무엇을 하는 시간인지 덧붙인다(강도의 하루 활동 시간을 넘겨 채우지 않으므로 남는 시간은 쉬는 시간이다). g: daySegments의 wait·free 구간
+ * FREE_NOTE_MIN분 이상이면 무엇을 하는 시간인지 덧붙인다(강도의 하루 활동 시간을 넘겨 채우지 않으므로 남는 시간은 쉬는 시간이다). g: daySegments의 wait·free 구간.
+ * 저녁 앞에서 기다리는 구간(g.rest)은 "쉬는 시간 … · 저녁 전"으로 적는다(D-143)
  */
 export function freeLabel(g) {
   const d = g.t1 - g.t0;
+  if (g.rest) return `쉬는 시간 ${dur(d)} · 저녁 전`;
   if (g.type === "free") return `자유 시간 ${dur(d)}${d >= FREE_NOTE_MIN ? " · 쉬거나 주변 산책" : ""}`;
   return `빈 시간 ${dur(d)}${d >= FREE_NOTE_MIN ? " · 쉬어 가기" : ""}`;
 }
@@ -444,11 +459,12 @@ export function intercityView(ic, cityOf = () => null) {
   };
   const options = ic.leg.options && ic.leg.options.length ? ic.leg.options : [ic.leg.best, ...(ic.leg.alternatives || [])];
   const a = cityOf(ic.from), b = cityOf(ic.to);
-  const car = options.find((o) => o.mode === "car"), hasTrain = options.some((o) => o.mode === "train");
-  // 차량이 없으면 바다를 건너는 구간이다. 직통 기차가 있으면 안내가 없다. 없으면 두 곳이 기차 자료에 있는지로 가른다(차량이 직선 추정이어도 rail이 있으면 자료에 있는 곳이다, D-135)
-  const gap = !car || hasTrain ? "" : car.confidence === "estimate" && !car.rail ? "nodata" : "notrain";
+  // 도로 구간: 차로 다니는 여행은 차량, 차 없이 다니는 여행은 "버스 등"(차량 시간에서 어림한 값, D-146)
+  const car = options.find((o) => o.mode === "car" || o.mode === "bus"), hasTrain = options.some((o) => o.mode === "train"), bus = !!car && car.mode === "bus";
+  // 도로 구간이 없으면 바다를 건너는 구간이다. 직통 기차가 있으면 안내가 없다. 없으면 두 곳이 기차 자료에 있는지로 가른다(차량이 직선 추정이어도 rail이 있으면 자료에 있는 곳이다, D-135). 버스 등은 바탕이 된 차량 값(road)으로 본다
+  const gap = !car || hasTrain ? "" : (car.road || car.confidence) === "estimate" && !car.rail ? "nodata" : "notrain";
   return {
-    gap, notes: [car ? CAR_NOTE : "", GAP_NOTE[gap] || ""].filter(Boolean),
+    gap, notes: [car ? (bus ? BUS_NOTE : CAR_NOTE) : "", (bus ? GAP_NOTE_BUS : GAP_NOTE)[gap] || ""].filter(Boolean),
     from: ic.from, to: ic.to, best: opt(ic.leg.best),
     alts: options.filter((o) => o !== ic.leg.best && !(o.mode === ic.leg.best.mode && o.min === ic.leg.best.min)).sort((x, y) => x.min - y.min).map(opt),
     hasTrain: options.some((o) => o.mode === "train"), hasEstimate: options.some((o) => o.confidence === "estimate"),
@@ -463,10 +479,17 @@ export const GAP_NOTE = {
   nodata: "이 구간은 기차·버스 자료가 없어 기차·버스 시간을 보이지 못합니다. 실제로는 다닐 수 있으니 구글맵 시간표에서 확인하세요.",
   notrain: "자료에 직통 기차가 없는 구간입니다. 버스 자료는 없어, 갈아타는 기차나 버스는 구글맵 시간표에서 확인하세요.",
 };
-/** 이동 블록의 여유가 뜻하는 것(E4 4절 3항, D-096): 떠나는 곳에서 역·공항·항구까지와 도착한 뒤 시내까지 */
-export const MOVE_ALLOW_KO = { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유" };
-/** 이동일 안내(이동 카드): 출발 시각과 그날 일정의 시작 */
-export const MOVE_NOTE = "하루 시작 시각에 떠나는 것으로 보고, 이 날 일정은 도착한 뒤에 시작합니다. 여유는 어림값입니다.";
+/** 버스 등의 뜻(D-146): 차 없이 다니는 여행의 도로 구간. 버스 시간표 자료가 없어 차량 시간에서 어림한다 */
+export const BUS_NOTE = `버스 등은 시간표 자료가 없어 차량 시간의 ${E3_PARAMS.busFactor}배로 어림한 값입니다. 실제 수단과 시간은 구글맵 시간표에서 확인하세요.`;
+/** 버스 등으로 적은 구간의 기차 자료 안내(D-146). GAP_NOTE와 같은 갈래다 */
+export const GAP_NOTE_BUS = {
+  nodata: "기차 자료가 없는 곳이 낀 구간이라 기차 시간은 보이지 못합니다.",
+  notrain: "자료에 직통 기차가 없는 구간입니다. 갈아타는 기차는 구글맵 시간표에서 확인하세요.",
+};
+/** 이동 블록의 여유가 뜻하는 것(E4 4절 3항, D-096, D-146): 떠나는 곳에서 역·공항·항구·정류장까지와 도착한 뒤 시내까지 */
+export const MOVE_ALLOW_KO = { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유", bus: "정류장을 오가는 여유" };
+/** 이동일 안내(이동 카드): 출발 시각과 그날 일정의 시작. 떠나는 시각은 하루 시작 시각이고, 그날 일정에 뜬 시간이 줄면 1시간까지 늦춘다(E4 LATE_START_MOVE_MAX, D-145) */
+export const MOVE_NOTE = "이 날 일정은 도착한 뒤에 시작합니다. 떠나는 시각은 하루 시작 시각이며, 도착한 뒤의 일정에 빈 시간이 줄면 1시간까지 늦춥니다. 여유는 어림값입니다.";
 /** 당일치기 날의 돌아오는 이동 안내(이동 카드, D-131) */
 export const BACK_NOTE = "이 날 일정을 마치고 떠나는 것으로 봅니다. 하루 마감 시각까지 돌아오도록 이 날 일정의 끝을 당겼습니다. 여유는 어림값입니다.";
 /**

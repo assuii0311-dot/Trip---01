@@ -230,7 +230,8 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
       if (g.type === "leg") {
         if (g.first) rows.push({ type: "start", time: hhmmStart(g.t0), text: d.origin && d.origin.name ? `${d.origin.name}에서 출발` : "출발" });
         const v = legView(g.travel); rows.push({ type: "leg", text: v.park ? `${v.main}(${v.park})` : v.main, tag: v.tag, ...(v.mode === "taxi" && v.alts ? { alt: v.alts } : {}) }); // 택시 구간은 다른 수단의 시간도 적는다(D-128). 차 여행의 차량 구간은 주차 여유를 적는다(D-132)
-      } else if (g.type === "wait") { if (g.t1 - g.t0 >= 15) rows.push({ type: "gap", text: `빈 시간 ${dur(g.t1 - g.t0)}` }); }
+      } else if (g.type === "ret") { const v = legView(g.travel); rows.push({ type: "leg", text: `돌아가는 이동 · ${v.main}` + (d.origin && d.origin.name ? ` · ${d.origin.name}까지` : ""), tag: "추정" }); } // 하루 끝에 시작점으로 돌아가는 이동(D-148)
+      else if (g.type === "wait") { if (g.t1 - g.t0 >= 15) rows.push({ type: "gap", text: g.rest ? `쉬는 시간 ${dur(g.t1 - g.t0)} · 저녁 전` : `빈 시간 ${dur(g.t1 - g.t0)}` }); } // 저녁 앞의 기다림은 쉬는 시간(D-143)
       else if (g.type === "meal") rows.push({ type: "meal", time: span(g.t0, g.t1), text: MEAL_SLOT_KO[g.meal] || "식사", note: "장소는 정하지 않음" });
       else if (g.type === "place") {
         const p = getPlace(g.id), it = g.item, marks = [];

@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { edgeView, freeLabel, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, legMinPx } from "./daymodel.js";
+import { edgeView, freeLabel, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, retSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { holidayOn } from "../engines/holidays.js";
@@ -553,6 +553,7 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
   const size = (g) => {
     if (g.type === "place") return { min: 48 + (checkReasons(g.item, t.getPlace(g.id)).length ? 22 : 0) + (metaBits(plan, g.id, g.item).length ? 20 : 0) };
     if (g.type === "leg") { const v = legView(g.travel); return { min: legMinPx(v, legSubLines(v, g.first && it.origin && it.origin.name ? it.origin.name : "").length, !!g.first) }; }
+    if (g.type === "ret") { const v = legView(g.travel); return { min: legMinPx(v, retSubLines(v, it.origin && it.origin.name ? it.origin.name : "").length, false) }; } // 돌아가는 이동(D-148): 이동 막대와 같은 높이 규칙
     if (g.type === "meal") return { min: 40 };
     if (g.type === "move" || g.type === "back" || g.type === "arrive" || g.type === "depart") return { min: 64, max: 120 }; // 이동 블록(문서 04): 구간·시각 한 줄과 수단·여유 두 줄이 들어갈 높이, 긴 이동이 하루를 덮지 않게 위를 막는다(추정)
     if (g.type === "wait") return g.t1 - g.t0 >= 15 ? { min: 32, max: 120 } : { min: 0, max: 14 };
@@ -580,6 +581,10 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
           <div class="u2-wl"><${Icon} name=${MODE_ICON[v.mode] || "route"} size=${15} /><span class="u2-wl-main">${v.main}</span><${Tag} kind=${v.tag === "계산" ? "calc" : "est"} />
             ${subs.map((x) => html`<span class="u2-wl-sub">${x}</span>`)}
             ${v.link && html`<a class="u2-wl-link" href=${v.link} target="_blank" rel="noopener" aria-label="구글맵에서 대중교통 경로 보기">구글맵 ↗</a>`}</div></div>`; }
+      if (g.type === "ret") { const v = legView(g.travel), subs = retSubLines(v, it.origin && it.origin.name ? it.origin.name : ""); // 하루 끝에 시작점으로 돌아가는 이동(D-148). 어림값이라 늘 추정 표시
+        return html`<div class="u2-sg u2-sg-leg u2-sg-ret" style=${{ ...st, "--i": Math.min(li, 8) }} key="ret">${ticks(g)}<span class="u2-wb" aria-hidden="true"></span>
+          <div class="u2-wl"><${Icon} name=${MODE_ICON[v.mode] || "route"} size=${15} /><span class="u2-wl-main">${v.main}</span><${Tag} kind="est" />
+            ${subs.map((x) => html`<span class="u2-wl-sub">${x}</span>`)}</div></div>`; }
       if (g.type === "move" || g.type === "back") { const bk = g.type === "back", v = moveView(it, (id) => cityNameOf(t, id), { back: bk }); // 당일치기 날은 끝에 돌아오는 이동(D-131)
         return html`<div class="u2-sg u2-sg-move" style=${st} key=${bk ? "bk" : "mv"}>${ticks(g)}<div class="u2-mv" role="group" aria-label=${`${bk ? "돌아오는 이동" : "도시 사이 이동"}: ${v.route}, ${v.range}`}>
           <${Icon} name=${MODE_ICON[v.mode] || "route"} size=${16} /><b>${v.route}</b><span>${v.range}</span><small><span>${v.parts}</span><${Tag} kind=${v.tag === "계산" ? "calc" : "est"} /></small></div></div>`; }
