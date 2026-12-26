@@ -443,3 +443,14 @@ test("당일치기 날(D-131): 돌아오는 이동 블록, 하루의 끝, 머리
   assert.equal(dayTripView({ ...day, back: { ...bk, room: 240 } }, nameOf).short, "");
   assert.ok(dayTripView({ ...day, back: { ...bk, room: 0 } }, nameOf).short.startsWith("오가는 이동만으로 하루가 차서 세고비아에 머물 시간이 없습니다"));
 });
+
+test("edgeClashView: 마지막 날에 옮겨 와서는 공항으로 제때 떠날 수 없으면 알린다(D-153)", async () => {
+  const { edgeClashView } = await import("../../app/src/ui2/daymodel.js");
+  const nameOf = (id) => ({ elx: "엘체" }[id] || id);
+  // 고정 입력: 점검 실행 R005의 10일째(알리칸테 → 엘체 기차 21분 + 여유 60분, 09:00 출발. 출국 10:30, 공항까지 34분)
+  const day = { cityId: "elx", items: [], move: { start: 540, end: 621, mode: "train", min: 21, allow: 60 }, departure: { leave: 446, travel: 34, at: 480, flight: 630, iata: "ALC" } };
+  assert.deepEqual(edgeClashView(day, nameOf), { arrive: 621, leave: 446,
+    text: "엘체에 닿는 시각(10:21쯤)이 공항으로 떠나야 하는 시각(07:26)보다 늦어 이 일정으로는 비행기를 탈 수 없습니다(어림값). 숙박에서 엘체의 박 수를 늘려 전날에 닿게 하거나 출국 시각을 확인하세요." });
+  assert.equal(edgeClashView({ ...day, departure: { ...day.departure, leave: 621 } }, nameOf), null); // 닿는 시각과 떠나는 시각이 같으면 알리지 않는다
+  assert.equal(edgeClashView({ ...day, move: undefined }, nameOf), null); assert.equal(edgeClashView({ ...day, departure: undefined }, nameOf), null); assert.equal(edgeClashView(null, nameOf), null);
+});

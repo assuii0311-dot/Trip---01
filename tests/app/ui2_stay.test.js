@@ -25,6 +25,9 @@ test("숙박 모드: 상수(1판 숙박 일수 입력의 범위, 추천 기준 �
   assert.deepEqual(BALANCE_KO, { landmark: "대표 명소 중심", balance: "균형", other: "취향 중심" });
   assert.equal(stayWhy(480), "정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다(하루 활동 8시간 기준).");
   assert.doesNotMatch(stayWhy(480), /E2|절|D-0/); // 개발용 문구 없음
+  // 첫·마지막 여행지의 최소 일수로 제안이 달라진 여행에는 까닭을 한 문장 더한다(D-151)
+  assert.equal(stayWhy(480, true), "정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다(하루 활동 8시간 기준). 입국한 날이나 출국하는 날 하루만으로는 볼 시간이 없는 첫·마지막 여행지에는 하루를 더 두었습니다.");
+  assert.equal(stayWhy(480, false), stayWhy(480));
   assert.equal(stayWhy(), "정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다."); assert.doesNotMatch(stayWhy(480), /곳씩/); // 강도는 곳 수가 아니라 시간이다(D-141)
   assert.match(ALT_ESTIMATE_NOTE, /^추정이 붙은 시간은/);
 });
@@ -315,4 +318,16 @@ test("숙박 모드의 당일치기(D-131): 줄 글, 대안의 줄, 박 수를 �
   assert.equal(nightsChangeText("T", { M: 4, T: 1 }, { M: 4, T: 0 }, nameOf, "마드리드"), "톨레도 1박 → 당일치기. 마드리드에 묵으면서 하루 다녀옵니다.");
   assert.equal(nightsChangeText("T", { M: 4, T: 0 }, { M: 4, T: 0 }, nameOf, "마드리드"), ""); // 바뀐 것이 없으면 빈 글
   assert.equal(nightsChangeText("T", { M: 4, T: 0 }, { M: 3, T: 1 }, nameOf, ""), "톨레도 당일 → 1박. 박 수를 정하지 않은 마드리드(4박 → 3박)도 기간에 맞춰 바뀌었습니다."); // 묵는 여행지로 되돌리면 전과 같은 글
+});
+
+test("edgeShortNotes: 하루뿐이라 볼 시간이 없는 첫·마지막 여행지를 숙박 모드에 알린다(D-151)", async () => {
+  const { edgeShortNotes } = await import("../../app/src/ui2/staymodel.js");
+  const nameOf = (id) => ({ ovd: "오비에도", mad: "마드리드", elx: "엘체" }[id] || id), order = ["ovd", "mad", "elx"];
+  assert.deepEqual(edgeShortNotes([], order, null, nameOf), []); assert.deepEqual(edgeShortNotes(undefined, order, null, nameOf), []);
+  assert.deepEqual(edgeShortNotes(["elx"], order, null, nameOf), [{ id: "elx", where: "last", text: "엘체: 옮겨 와서 바로 출국하는 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 1박 이상으로 늘리면 전날에 닿습니다." }]);
+  // 그날 옮겨 와서는 공항으로 떠날 수 없는 마지막 여행지(edgeMust)는 더 세게 적는다
+  assert.deepEqual(edgeShortNotes(["elx", "ovd"], order, "elx", nameOf), [
+    { id: "ovd", where: "first", text: "오비에도: 입국한 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 2박 이상으로 늘리면 다음 날을 온종일 씁니다." },
+    { id: "elx", where: "last", text: "엘체: 출국하는 날에 옮겨 와서는 비행기를 탈 수 없습니다(어림값). 박 수를 1박 이상으로 늘려 전날에 닿게 하거나 출국 시각을 확인하세요." }]);
+  assert.deepEqual(edgeShortNotes(["mad"], order, null, nameOf), []); // 가운데 여행지는 알리지 않는다
 });

@@ -12,7 +12,7 @@ import { generate, regenerateEdit, moveBlock, spreadOverDays, dayWindow, toMin, 
 import { makeIntraIndex, makeTransitIndex, transitCities, cityLeg, intercityLeg, makeIslandIndex, modeKo, isCarTrip, airportLeg, nearestPaxAirport } from "../engines/e3.js";
 import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections, asDayTrip } from "../state/plan.js";
 import { estimateCost } from "../engines/e6.js";
-import { profile, placeAlternatives, knownCount, stayDays, daysToNights, tripAlternatives, popularity, recommendForDestination, pvTop10Of, dayCapacityOf, recCounts, dayTripBases, allotDays, dayActiveOf, dayBudget, placeLoad, recommendByTime, routeOrder, routeCost, REC_MAX_PER_DAY } from "../engines/e2.js";
+import { profile, placeAlternatives, knownCount, stayDays, daysToNights, tripAlternatives, popularity, recommendForDestination, pvTop10Of, dayCapacityOf, recCounts, dayTripBases, allotDays, dayActiveOf, dayBudget, placeLoad, recommendByTime, routeOrder, routeCost, REC_MAX_PER_DAY, edgeDays } from "../engines/e2.js";
 import { tripDays } from "../state/store.js";
 import { makeGitHub } from "../engines/e7/github.js";
 import { makeSync, parseRepo } from "../engines/e7/sync.js";
@@ -138,8 +138,6 @@ export function useTripController(data, loader, opts = {}) {
   const tripDests = tripOrder.map((id) => data.cities.find((c) => c.id === id)).filter(Boolean);
   const destStats = useMemo(() => Object.fromEntries(tripDests.map((c) => { const ps = data.tier1.filter((p) => inDest(p, c)); return [c.id, { known: knownCount(ps), tasteKnown: prof.tastes.length ? knownCount(ps, prof.tastes) : 0 }]; })), [tripOrder.join(","), prof.tastes.join(","), data.tier1]);
   const pickedBy = {}, loadBy = {}; for (const sid of plan.selection) { const p = getPlace(sid); const d = p && tripDests.find((c) => inDest(p, c)); if (d) { pickedBy[d.id] = (pickedBy[d.id] || 0) + 1; loadBy[d.id] = (loadBy[d.id] || 0) + placeLoad(p, plan.dwell || {}); } }
-  // 고른 곳에 필요한 일수(D-141): 그 여행지에서 고른 곳의 머무는 시간과 시내 이동의 합 ÷ 강도의 하루 활동 시간(올림)
-  const needBy = Object.fromEntries(Object.entries(loadBy).map(([id, m]) => [id, Math.ceil(m / activeMin)]));
   // 당일치기(E2 4절 6항, D-131): 박 수를 0으로 정한 여행지는 본거지(앞의 묵는 여행지)에 묵으면서 하루 다녀온다. 기본 일수와 대안은 묵는 여행지(stayOrder)만으로 정하고,
   // 당일치기 하루는 기간에서 먼저 떼어 본거지에 준다(e2.stayDays. 본거지의 첫날과 여행의 마지막 날에는 다녀오지 않는다). 당일치기가 없으면 stayOrder는 여행 순서와 같아 전과 같은 값이 나온다
   const dayTrips = dayTripBases(tripOrder, plan.lodging), stayOrder = tripOrder.filter((id) => !(id in dayTrips));
@@ -147,10 +145,6 @@ export function useTripController(data, loader, opts = {}) {
   const fixedDays = {}; stayOrder.forEach((id, i) => { const n = plan.lodging[id]?.nights; if (n != null && n !== "") fixedDays[id] = Number(n) + (i === stayOrder.length - 1 ? 1 : 0); });
   const knownBy = Object.fromEntries(tripOrder.map((id) => [id, destStats[id]?.known || 0])), tasteKnownBy = Object.fromEntries(tripOrder.map((id) => [id, destStats[id]?.tasteKnown || 0]));
   const tripCount = Object.fromEntries(stayOrder.map((id) => [id, tripsOf(id).length]));
-  const dayPlan = stayDays({ order: stayOrder, totalDays, picked: pickedBy, known: knownBy, fixed: fixedDays, dayCapacity: cap, tripCount, needDays: needBy });
-  const nights = { ...daysToNights(stayOrder, dayPlan.days), ...Object.fromEntries(Object.keys(dayTrips).map((id) => [id, 0])) };
-  /** 여행지의 박 수: 숙박 모드에서 정한 값, 없으면 제안 박 수(일정 생성의 날짜 배분과 같은 값) */
-  const nightsOf = (cid) => Number(plan.lodging[cid]?.nights ?? nights[cid] ?? 1);
   const dViews = useMemo(() => destViews(data.cities, data.tier1), [data.cities, data.tier1]); // 여행지의 취향 추천에 쓰는 조회수 표
   const car = isCarTrip(plan.trip); // 차로 다니는 여행(E3 4절 7항, D-132): 도시 간은 차량이 최적안, 도시 안의 먼 구간은 택시 대신 차량
   const famous = useMemo(() => famousPlaces(data.tier1), [data.tier1]); // 여행지 찾기가 이름으로 찾는 유명한 장소(D-130)
@@ -170,6 +164,37 @@ export function useTripController(data, loader, opts = {}) {
     const it0 = interRef.current;
     try { const leg = airportLeg(ap, c, { inter: it0 && it0.cities && it0.cities.length ? it0 : null, cities: data.cities, airports: aps, allow: MOVE_ALLOW_MIN, car: isCarTrip(trip0) }); return leg && !picked ? { ...leg, guess: true } : leg; } catch { return null; } // guess: 고른 공항이 없어 가까운 공항으로 어림했다(화면에 알린다, D-150)
   };
+  /**
+   * 두 여행지 사이의 이동(2판 추가: 개요 지도의 이동 시간 이름표, 문서 04 6절). 아래 tripAlts의 leg와 같은 계산(E3 intercityLeg의 최적안. 가장 빠른 수단과 다를 수 있다, D-097)이다.
+   * 돌려주는 값 {mode, min, km, perDay, confidence("computed" 계산 | "estimate" 추정)}. 도시 간 자료를 읽는 중이면 undefined, 계산할 수 없으면 null
+   */
+  const interLeg = (a, b) => {
+    if (!inter) return undefined;
+    const A = cityById(a), B = cityById(b); if (!A || !B) return null;
+    try { const l = intercityLeg(A, B, inter, { airports: data.airports || [], car }).best; return l ? { mode: l.mode, min: l.min, km: l.km ?? null, perDay: l.perDay ?? null, confidence: l.confidence } : null; } catch { return null; }
+  };
+  /**
+   * 그 순서에서 묵는 여행지마다 받는 날의 활동 예산으로 센 값(E2 4절 6항, D-151, D-152. e2.edgeDays): 고른 곳에 필요한 일수(needDays), 첫·마지막 여행지의 최소 일수(edgeMin, edgeMust).
+   * 첫 여행지의 첫 날은 입국한 날, 다른 여행지의 첫 날은 앞 여행지에서 옮겨 온 날, 마지막 여행지의 마지막 날은 출국하는 날이다(날짜 배분 buildDays와 같은 값으로 센다).
+   * 도시 간 자료를 아직 읽지 못했으면 옮겨 온 날도 이동 없이 센다(읽은 뒤에 다시 계산된다). ord: 묵는 여행지 순서
+   */
+  const dayS = plan.trip.dayStart || "09:00", dayE = plan.trip.dayEnd || "22:00", mealsSet = plan.trip.meals || [];
+  const edgeOf = (ord) => {
+    if (!ord.length) return { cap: {}, window: {}, needDays: {}, edgeMin: {}, edgeMust: null };
+    const tr = plan.trip, arrive = tr.timeIn ? airportLegOf(tr, "in", ord[0]) || { min: 0 } : null, depart = tr.timeOut ? airportLegOf(tr, "out", ord[ord.length - 1]) || { min: 30 } : null; // 공항을 어림하지 못할 때의 값은 buildDays와 같다
+    return edgeDays({ order: ord, loads: loadBy, counts: pickedBy, active: activeMin, dayStart: dayS, dayEnd: dayE, meals: mealsSet,
+      edgeIn: tr.timeIn ? dayEdge(tr, 0, 3, { arrive }) : null, edgeOut: tr.timeOut ? dayEdge(tr, 2, 3, { depart }) : null, edgeBoth: dayEdge(tr, 0, 1, { arrive, depart }),
+      moveOf: (i) => { const leg = interLeg(ord[i - 1], ord[i]); return leg ? moveBlock(leg) : null; } });
+  };
+  const edge = edgeOf(stayOrder), needBy = edge.needDays; // 고른 곳에 필요한 일수(D-141, D-152)
+  const dayPlan = stayDays({ order: stayOrder, totalDays, picked: pickedBy, known: knownBy, fixed: fixedDays, dayCapacity: cap, tripCount, needDays: needBy, edgeMin: edge.edgeMin, edgeMust: edge.edgeMust });
+  // 첫·마지막 여행지의 최소 일수로 하루를 더 받은 여행지가 있는가(숙박 모드의 설명 글에 한 문장을 더한다, D-151): 알려진 곳 수로만 나누면 그 일수에 못 미쳤을 여행지가 최소 일수 이상을 받았다.
+  // 고른 곳이 있으면 필요한 일수도 같은 날을 지키므로, 고른 곳과 최소 일수를 모두 뺀 배분과 견준다
+  const edgeApplied = Object.keys(edge.edgeMin).length > 0 && (() => { const plain = stayDays({ order: stayOrder, totalDays, known: knownBy, fixed: fixedDays, dayCapacity: cap, tripCount }).days;
+    return Object.keys(edge.edgeMin).some((id) => fixedDays[id] == null && (plain[id] || 0) < edge.edgeMin[id] && (dayPlan.days[id] || 0) >= edge.edgeMin[id]); })();
+  const nights = { ...daysToNights(stayOrder, dayPlan.days), ...Object.fromEntries(Object.keys(dayTrips).map((id) => [id, 0])) };
+  /** 여행지의 박 수: 숙박 모드에서 정한 값, 없으면 제안 박 수(일정 생성의 날짜 배분과 같은 값) */
+  const nightsOf = (cid) => Number(plan.lodging[cid]?.nights ?? nights[cid] ?? 1);
   /** 순서 찾기에 쓰는 양끝 값(D-139): 입국 공항에서 첫 여행지까지, 마지막 여행지에서 출국 공항까지(분). 공항을 고르지 않은 쪽은 0이다(어느 여행지에서 시작하고 끝나도 같다) */
   const orderEnds = (trip0) => ({ startCost: (id) => (trip0.airportIn ? (airportLegOf(trip0, "in", id) || {}).min || 0 : 0), endCost: (id) => (trip0.airportOut ? (airportLegOf(trip0, "out", id) || {}).min || 0 : 0) });
   /**
@@ -201,8 +226,8 @@ export function useTripController(data, loader, opts = {}) {
     if (!inter || tripOrder.length < 2 || totalDays < 1) return null;
     const cityOf = (id) => data.cities.find((c) => c.id === id);
     const leg = (a, b) => { const A = cityOf(a), B = cityOf(b); if (!A || !B) return null; const l = intercityLeg(A, B, inter, { airports: data.airports || [], car }).best; return { mode: l.mode, min: l.min, estimate: l.confidence === "estimate" }; };
-    return tripAlternatives({ order: tripOrder, totalDays, picked: pickedBy, known: knownBy, tasteKnown: tasteKnownBy, fixed: fixedDays, tastes: prof.tastes, leg, dayCapacity: cap, destinations: data.cities, cityOf, dayTrips, needDays: needBy, ends: orderEnds(plan.trip) }); // ends: 이동 최소안이 공항까지 넣어 순서를 찾는다(D-139)
-  }, [inter, tripOrder.join(","), totalDays, JSON.stringify(pickedBy), JSON.stringify(needBy), JSON.stringify(fixedDays), JSON.stringify(dayTrips), destStats, prof.tastes.join(","), cap, car, plan.trip.airportIn, plan.trip.airportOut]);
+    return tripAlternatives({ order: tripOrder, totalDays, picked: pickedBy, known: knownBy, tasteKnown: tasteKnownBy, fixed: fixedDays, tastes: prof.tastes, leg, dayCapacity: cap, destinations: data.cities, cityOf, dayTrips, needDays: needBy, edgeOf, ends: orderEnds(plan.trip) }); // ends: 이동 최소안이 공항까지 넣어 순서를 찾는다(D-139). edgeOf: 안마다 그 순서의 필요한 일수와 최소 일수(D-151)
+  }, [inter, tripOrder.join(","), totalDays, JSON.stringify(pickedBy), JSON.stringify(needBy), JSON.stringify(fixedDays), JSON.stringify(dayTrips), destStats, prof.tastes.join(","), cap, car, plan.trip.airportIn, plan.trip.airportOut, JSON.stringify(loadBy), plan.trip.timeIn, plan.trip.timeOut, dayS, dayE, mealsSet.join(","), activeMin]);
   // 당일치기로 갈 만한 곳(D-134): 묵는 여행지(섬이 아닌 곳)에서 편도 120분 이내인 여행지 목록의 도시. 계산과 기준은 넣은 뒤의 묻기(offerDayTrip)와 같다
   const destList = useMemo(() => data.cities.filter((c) => c.dest), [data.cities]);
   const tripCands = useMemo(() => {
@@ -211,15 +236,6 @@ export function useTripController(data, loader, opts = {}) {
     const oneWay = (id, c) => { try { const l = intercityLeg(cityById(id), c, inter, { airports: data.airports || [], car }).best; return l && l.mode !== "flight" && l.mode !== "ferry" ? { ...l, allow: (moveBlock(l) || {}).allow || 0 } : null; } catch { return null; } };
     return dayTripCandidates({ dests: destList, picked: tripOrder, stays, oneWay });
   }, [inter, tripOrder.join(","), stayOrder.join(","), car, destList]);
-  /**
-   * 두 여행지 사이의 이동(2판 추가: 개요 지도의 이동 시간 이름표, 문서 04 6절). 위 tripAlts의 leg와 같은 계산(E3 intercityLeg의 최적안. 가장 빠른 수단과 다를 수 있다, D-097)이다.
-   * 돌려주는 값 {mode, min, km, perDay, confidence("computed" 계산 | "estimate" 추정)}. 도시 간 자료를 읽는 중이면 undefined, 계산할 수 없으면 null
-   */
-  const interLeg = (a, b) => {
-    if (!inter) return undefined;
-    const A = cityById(a), B = cityById(b); if (!A || !B) return null;
-    try { const l = intercityLeg(A, B, inter, { airports: data.airports || [], car }).best; return l ? { mode: l.mode, min: l.min, km: l.km ?? null, perDay: l.perDay ?? null, confidence: l.confidence } : null; } catch { return null; }
-  };
   /** 장소 수준 대안(같은 범주, 2km 안). 1판은 열어 둔 상세 하나에 대해 계산했다 */
   const placeAltsOf = (id) => { const p = id ? getPlace(id) : null; return p ? placeAlternatives(p, data.tier1.filter((q) => q.city === p.city)) : []; };
 
@@ -380,8 +396,7 @@ export function useTripController(data, loader, opts = {}) {
   const recDays = {}; for (const d of days) recDays[d.cityId] = (recDays[d.cityId] || 0) + 1;
   // 추천 수(E2 4절 4항, D-116): 날마다 쓸 수 있는 시간의 비율(첫날의 도착 시각, 마지막 날의 출발 여유, 이동일의 이동 블록을 뺀 하루 창)을 여행지별로 더해 하루 수용 수를 곱한다.
   // 도시 간 자료를 아직 읽지 못했으면 이동일도 온종일로 센다(읽은 뒤에 다시 계산된다)
-  const dayS = plan.trip.dayStart || "09:00", dayE = plan.trip.dayEnd || "22:00";
-  const fullDay = toMin(dayE) - toMin(dayS), mealsSet = plan.trip.meals || [];
+  const fullDay = toMin(dayE) - toMin(dayS); // dayS·dayE·mealsSet은 위(edgeOf 앞)에서 정한다
   // 날마다의 활동 예산(D-141): 강도의 하루 활동 시간에서 그날의 도시 사이 이동(문에서 문까지)을 빼고, 그날 쓸 수 있는 시간에서 끼니를 뺀 값을 넘지 않게 한다(e2.dayBudget)
   const dayRows = days.map((d) => { const leg = d.intercityFrom ? interLeg(d.intercityFrom, d.cityId) : null, mv = leg ? moveBlock(leg) : null, home = d.base ? interLeg(d.cityId, d.base) : null, bk = home ? moveBlock(home) : null; // 당일치기 날은 돌아오는 이동도 뺀다(D-131)
     const w = dayWindow({ ...d, ...(mv ? { move: mv } : {}), ...(bk ? { back: bk } : {}) }, dayS, dayE), moveMin = (mv ? mv.min + (mv.allow || 0) : 0) + (bk ? bk.min + (bk.allow || 0) : 0);
@@ -744,7 +759,7 @@ export function useTripController(data, loader, opts = {}) {
     // 상태
     plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift, zoneDrift, moveDrift,
     // 계산값
-    prof, activeMin, tripOrder, totalDays, tripDests, dayPlan, nights, nightsOf, days, recDays, recCount, recLimit, recPlan, withCity, dViews, tripAlts, pickedBy, interLeg, dayTrips, stayOrder,
+    prof, activeMin, tripOrder, totalDays, tripDests, dayPlan, edgeMust: edge.edgeMust, edgeApplied, nights, nightsOf, days, recDays, recCount, recLimit, recPlan, withCity, dViews, tripAlts, pickedBy, interLeg, dayTrips, stayOrder,
     getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, pvTopOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
     getPlan: () => planRef.current, // 2판 추가(T-078 3단계): 기다리는 동작이 끝난 뒤 다시 그리기 전의 최신 계획을 읽는다(알림 글)
     // 2판 추가(T-078 4단계): 장소 설명 펼침이 쓰는 기준 데이터(범주 이름, E5 색인)와 제안 대상(1판 app.js의 placeTarget, 메모 제안)

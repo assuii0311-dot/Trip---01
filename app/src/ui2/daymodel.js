@@ -194,6 +194,18 @@ export function dayTripView(day, cityName = (id) => id) {
   return { base: day.base, line: `${base}에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 ${base}에 돌아옵니다.`, short };
 }
 /**
+ * 마지막 날에 옮겨 와서 출국할 때, 이동이 끝나는 시각이 공항으로 떠나야 하는 시각보다 늦으면 알린다(D-153). 그 전에는 두 블록이 경고 없이 같이 나왔다.
+ * day: 일정 하루({move: {start, end}, departure: {leave, flight}, cityId}), cityName(id) → 여행지 이름.
+ * 돌려주는 값: 겹치지 않으면 null. 겹치면 {arrive: 이동이 끝나는 시각(분), leave: 떠나야 하는 시각(분), text: 화면에 적는 글}. 시각은 모두 어림값이다
+ */
+export function edgeClashView(day, cityName = (id) => id) {
+  const m = moveOf(day), dp = day && day.departure;
+  if (!m || !dp || !Number.isFinite(dp.leave) || !(m.end > dp.leave)) return null;
+  const here = cityName(day.cityId), clock = (t) => hhmm(Math.max(0, Math.min(24 * 60 - 1, t)));
+  return { arrive: m.end, leave: dp.leave,
+    text: `${here}에 닿는 시각(${clock(m.end)}쯤)이 공항으로 떠나야 하는 시각(${clock(dp.leave)})보다 늦어 이 일정으로는 비행기를 탈 수 없습니다(어림값). 숙박에서 ${here}의 박 수를 늘려 전날에 닿게 하거나 출국 시각을 확인하세요.` };
+}
+/**
  * 하루 머리의 요약(문서 03: 시각 범위·장소 수·도보 합계). 시각은 일정 생성 요약(summary)의 시작(출발)과 끝,
  * 도보는 걷는 이동만 더한다(미터와 분). travelMin은 모든 이동 시간의 합, warn은 이동이 하루의 40%를 넘는가(E4).
  * 이동일(day.move, E4 4절 3항·D-096)의 시작은 이동 블록의 출발 시각이다. 당일치기 날(day.back, D-131)의 끝은 본거지에 돌아온 시각이다. travelMin과 warn은 도시 안 이동만 본다
