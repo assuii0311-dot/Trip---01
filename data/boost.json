@@ -1,8 +1,60 @@
 {
  "format": "trip01-boost",
  "version": 1,
- "generated": "2026-12-24",
+ "generated": "2026-12-26",
  "items": {
+  "Q11910916": {
+   "wd": "Q11910916",
+   "pop": {
+    "sl": 4,
+    "pv": {
+     "en": 0,
+     "es": 129,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "지로나 유대인 지구 엘 칼"
+  },
+  "Q1241471": {
+   "wd": "Q1241471",
+   "pop": {
+    "sl": 6,
+    "pv": {
+     "en": 0,
+     "es": 360,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "포스티게트 해변"
+  },
+  "Q1419892": {
+   "wd": "Q1419892",
+   "pop": {
+    "sl": 19,
+    "pv": {
+     "en": 1792,
+     "es": 1020,
+     "ko": 0
+    },
+    "en_share": 0.637
+   },
+   "ko": "파세이그 데 그라시아"
+  },
+  "Q2110273": {
+   "wd": "Q2110273",
+   "pop": {
+    "sl": 5,
+    "pv": {
+     "en": 0,
+     "es": 196,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "그로스"
+  },
   "Q23988942": {
    "wd": "Q483905",
    "pop": {
@@ -14,6 +66,318 @@
     },
     "en_share": 0.569
    }
+  },
+  "Q2521757": {
+   "wd": "Q2521757",
+   "pop": {
+    "sl": 5,
+    "pv": {
+     "en": 1710,
+     "es": 0,
+     "ko": 0
+    },
+    "en_share": 1.0
+   },
+   "ko": "말라사냐"
+  },
+  "Q2741611": {
+   "wd": "Q2741611",
+   "pop": {
+    "sl": 12,
+    "pv": {
+     "en": 494,
+     "es": 541,
+     "ko": 0
+    },
+    "en_share": 0.477
+   },
+   "ko": "그라시아 지구"
+  },
+  "Q28247": {
+   "wd": "Q28247",
+   "pop": {
+    "sl": 18,
+    "pv": {
+     "en": 512,
+     "es": 785,
+     "ko": 0
+    },
+    "en_share": 0.395
+   },
+   "ko": "산타 클라라섬"
+  },
+  "Q2842387": {
+   "wd": "Q2842387",
+   "pop": {
+    "sl": 9,
+    "pv": {
+     "en": 913,
+     "es": 787,
+     "ko": 0
+    },
+    "en_share": 0.537
+   },
+   "ko": "사크로몬테 동네"
+  },
+  "Q284642": {
+   "wd": "Q284642",
+   "pop": {
+    "sl": 21,
+    "pv": {
+     "en": 822,
+     "es": 712,
+     "ko": 0
+    },
+    "en_share": 0.536
+   },
+   "ko": "추에카"
+  },
+  "Q2975344": {
+   "wd": "Q2975344",
+   "pop": {
+    "sl": 12,
+    "pv": {
+     "en": 374,
+     "es": 692,
+     "ko": 2
+    },
+    "en_share": 0.351
+   },
+   "ko": "미겔레테 탑"
+  },
+  "Q3049748": {
+   "wd": "Q3049748",
+   "pop": {
+    "sl": 6,
+    "pv": {
+     "en": 0,
+     "es": 386,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "엘 보른 지구"
+  },
+  "Q3394535": {
+   "wd": "Q3394535",
+   "pop": {
+    "sl": 8,
+    "pv": {
+     "en": 0,
+     "es": 210,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "아랑후에스역"
+  },
+  "Q43569543": {
+   "wd": "Q43569543",
+   "pop": {
+    "sl": 2,
+    "pv": {
+     "en": 0,
+     "es": 123,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "베티스 거리"
+  },
+  "Q4889350": {
+   "wd": "Q4889350",
+   "pop": {
+    "sl": 4,
+    "pv": {
+     "en": 0,
+     "es": 486,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "에스플라나다 데 에스파냐"
+  },
+  "Q5656566": {
+   "wd": "Q5656566",
+   "pop": {
+    "sl": 3,
+    "pv": {
+     "en": 0,
+     "es": 118,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "올리바레스 물레방아"
+  },
+  "Q5737802": {
+   "wd": "Q5737802",
+   "pop": {
+    "sl": 9,
+    "pv": {
+     "en": 86,
+     "es": 144,
+     "ko": 0
+    },
+    "en_share": 0.374
+   },
+   "ko": "코르도바 왕립 마구간"
+  },
+  "Q5740396": {
+   "wd": "Q5740396",
+   "pop": {
+    "sl": 2,
+    "pv": {
+     "en": 0,
+     "es": 123,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "발보라스 거리"
+  },
+  "Q5851678": {
+   "wd": "Q5851678",
+   "pop": {
+    "sl": 2,
+    "pv": {
+     "en": 0,
+     "es": 202,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "소호 거리예술 동네"
+  },
+  "Q5954130": {
+   "wd": "Q5954130",
+   "pop": {
+    "sl": 2,
+    "pv": {
+     "en": 0,
+     "es": 168,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "세고비아 유대인 지구"
+  },
+  "Q6034050": {
+   "wd": "Q6034050",
+   "pop": {
+    "sl": 3,
+    "pv": {
+     "en": 0,
+     "es": 60,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "살라망카 자동차 역사 박물관"
+  },
+  "Q6065681": {
+   "wd": "Q6065681",
+   "pop": {
+    "sl": 3,
+    "pv": {
+     "en": 0,
+     "es": 217,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "파세오 델 에스폴론"
+  },
+  "Q6102193": {
+   "wd": "Q6102193",
+   "pop": {
+    "sl": 2,
+    "pv": {
+     "en": 0,
+     "es": 494,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "레알레호 동네"
+  },
+  "Q849711": {
+   "wd": "Q849711",
+   "pop": {
+    "sl": 44,
+    "pv": {
+     "en": 4545,
+     "es": 4437,
+     "ko": 70
+    },
+    "en_share": 0.506
+   },
+   "ko": "알무데나 대성당"
+  },
+  "Q8964986": {
+   "wd": "Q8964986",
+   "pop": {
+    "sl": 4,
+    "pv": {
+     "en": 0,
+     "es": 1244,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "그라오 항구 동네"
+  },
+  "Q9071485": {
+   "wd": "Q9071485",
+   "pop": {
+    "sl": 5,
+    "pv": {
+     "en": 64,
+     "es": 564,
+     "ko": 0
+    },
+    "en_share": 0.102
+   },
+   "ko": "루사파"
+  },
+  "Q9077065": {
+   "wd": "Q9077065",
+   "pop": {
+    "sl": 3,
+    "pv": {
+     "en": 0,
+     "es": 348,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "시에르페스 거리"
+  },
+  "Q9081343": {
+   "wd": "Q9081343",
+   "pop": {
+    "sl": 6,
+    "pv": {
+     "en": 164,
+     "es": 321,
+     "ko": 0
+    },
+    "en_share": 0.338
+   },
+   "ko": "타바칼레라"
+  },
+  "Q957828": {
+   "wd": "Q957828",
+   "pop": {
+    "sl": 18,
+    "pv": {
+     "en": 896,
+     "es": 1193,
+     "ko": 0
+    },
+    "en_share": 0.429
+   },
+   "ko": "트리아나 지구"
   },
   "osm:n11092212205": {
    "wd": "Q1324163",
@@ -27,6 +391,19 @@
     "en_share": 0.556
    },
    "ko": "그란비아"
+  },
+  "osm:n4199199117": {
+   "wd": "Q2215281",
+   "pop": {
+    "sl": 7,
+    "pv": {
+     "en": 450,
+     "es": 839,
+     "ko": 0
+    },
+    "en_share": 0.349
+   },
+   "ko": "알라메다 데 에르쿨레스"
   },
   "osm:n4383576392": {
    "wd": "Q2421643",
@@ -52,6 +429,32 @@
     "en_share": 0.0
    }
   },
+  "osm:w100114413": {
+   "wd": "Q17622276",
+   "pop": {
+    "sl": 2,
+    "pv": {
+     "en": 0,
+     "es": 36,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "메르카도 빅토리아"
+  },
+  "osm:w1102383328": {
+   "wd": "Q227583",
+   "pop": {
+    "sl": 15,
+    "pv": {
+     "en": 509,
+     "es": 780,
+     "ko": 0
+    },
+    "en_share": 0.395
+   },
+   "ko": "주비주리 다리"
+  },
   "osm:w150794807": {
    "wd": "Q3331761",
    "pop": {
@@ -63,6 +466,19 @@
     },
     "en_share": 0.0
    }
+  },
+  "osm:w182552763": {
+   "wd": "Q2349872",
+   "pop": {
+    "sl": 20,
+    "pv": {
+     "en": 595,
+     "es": 434,
+     "ko": 0
+    },
+    "en_share": 0.578
+   },
+   "ko": "쿠르살"
   },
   "osm:w22779812": {
    "wd": "Q2720154",
@@ -114,6 +530,32 @@
    },
    "ko": "테네리페 음악당"
   },
+  "osm:w59171758": {
+   "wd": "Q182864",
+   "pop": {
+    "sl": 42,
+    "pv": {
+     "en": 10685,
+     "es": 3921,
+     "ko": 77
+    },
+    "en_share": 0.732
+   },
+   "ko": "산 마메스 경기장"
+  },
+  "osm:w696646033": {
+   "wd": "Q5637661",
+   "pop": {
+    "sl": 2,
+    "pv": {
+     "en": 0,
+     "es": 59,
+     "ko": 0
+    },
+    "en_share": 0.0
+   },
+   "ko": "트리아나 시장"
+  },
   "osm:w98772458": {
    "wd": "Q11680432",
    "pop": {
@@ -140,6 +582,1189 @@
   }
  },
  "add": [
+  {
+   "id": "Q11910916",
+   "src": {
+    "wd": "Q11910916",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "judería de Gerona",
+    "es": "judería de Gerona",
+    "en": "Jewish quarter of Girona",
+    "ca": "Call de Girona",
+    "eu": "Call Jueu",
+    "ko_src": null
+   },
+   "lat": 41.986111,
+   "lon": 2.825556,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Barrio judío de Gerona"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q7038"
+  },
+  {
+   "id": "Q1241471",
+   "src": {
+    "wd": "Q1241471",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Playa del Postiguet",
+    "es": "Playa del Postiguet",
+    "en": "Platja del Postiguet",
+    "ca": "platja del Postiguet",
+    "ko_src": null
+   },
+   "lat": 38.34658,
+   "lon": -0.47588,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "beach"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Playa del Postiguet",
+    "web": "https://alicanteturismo.com/playas/playa-del-postiguet/"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q11959"
+  },
+  {
+   "id": "Q1419892",
+   "src": {
+    "wd": "Q1419892",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Paseo de Gracia",
+    "es": "Paseo de Gracia",
+    "en": "Passeig de Gràcia",
+    "ca": "passeig de Gràcia",
+    "eu": "Gràcia pasealekua",
+    "ko_src": null
+   },
+   "lat": 41.393044,
+   "lon": 2.163786,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Passeig de Gràcia",
+    "eswiki": "Paseo de Gracia"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q1492"
+  },
+  {
+   "id": "Q2110273",
+   "src": {
+    "wd": "Q2110273",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Gros",
+    "es": "Gros",
+    "en": "Gros",
+    "ca": "Gros",
+    "eu": "Gros",
+    "ko_src": null
+   },
+   "lat": 43.3236,
+   "lon": -1.97351,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Gros (San Sebastián)"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q10313"
+  },
+  {
+   "id": "Q2521757",
+   "src": {
+    "wd": "Q2521757",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Malasaña",
+    "es": "Malasaña",
+    "en": "Malasaña",
+    "ca": "Malasaña",
+    "ko_src": null
+   },
+   "lat": 40.425131,
+   "lon": -3.703922,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Malasaña"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q2807"
+  },
+  {
+   "id": "Q2741611",
+   "src": {
+    "wd": "Q2741611",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Villa de Gracia",
+    "es": "Villa de Gracia",
+    "en": "Vila de Gràcia",
+    "ca": "Vila de Gràcia",
+    "eu": "Vila de Gràcia",
+    "ko_src": null
+   },
+   "lat": 41.404047,
+   "lon": 2.155894,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Vila de Gràcia",
+    "eswiki": "Villa de Gracia"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q1492"
+  },
+  {
+   "id": "Q28247",
+   "src": {
+    "wd": "Q28247",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Santa Clara",
+    "es": "Santa Clara",
+    "en": "Santa Clara Island",
+    "ca": "Illa Santa Klara",
+    "eu": "Santa Klara uhartea",
+    "ko_src": null
+   },
+   "lat": 43.3214,
+   "lon": -1.9989,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "nature",
+    "beach"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Santa Clara Island (San Sebastián)",
+    "eswiki": "Isla de Santa Clara (España)"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q10313"
+  },
+  {
+   "id": "Q2842387",
+   "src": {
+    "wd": "Q2842387",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Sacromonte",
+    "es": "Sacromonte",
+    "en": "Sacromonte",
+    "ko_src": null
+   },
+   "lat": 37.180833,
+   "lon": -3.592778,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Sacromonte",
+    "eswiki": "Sacromonte"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8810"
+  },
+  {
+   "id": "Q284642",
+   "src": {
+    "wd": "Q284642",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Chueca",
+    "es": "Chueca",
+    "en": "Chueca",
+    "ca": "Chueca",
+    "eu": "Chueca",
+    "ko_src": null
+   },
+   "lat": 40.421667,
+   "lon": -3.698056,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Chueca, Madrid",
+    "eswiki": "Chueca"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q2807"
+  },
+  {
+   "id": "Q2975344",
+   "src": {
+    "wd": "Q2975344",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Torre del Miguelete",
+    "es": "Torre del Miguelete",
+    "en": "El Micalet",
+    "ca": "El Micalet",
+    "eu": "Micalet",
+    "ko_src": null
+   },
+   "lat": 39.474969,
+   "lon": -0.375497,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "heritage",
+    "religious"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Miguelete Tower",
+    "eswiki": "El Miguelete",
+    "kowiki": "미겔레테탑"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8818"
+  },
+  {
+   "id": "Q3049748",
+   "src": {
+    "wd": "Q3049748",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "El Borne",
+    "es": "El Borne",
+    "en": "El Born",
+    "ca": "el Born",
+    "eu": "El Born",
+    "ko_src": null
+   },
+   "lat": 41.385556,
+   "lon": 2.184167,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "El Borne"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q1492"
+  },
+  {
+   "id": "Q3394535",
+   "src": {
+    "wd": "Q3394535",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "estación de Aranjuez",
+    "es": "estación de Aranjuez",
+    "en": "Aranjuez",
+    "ca": "Aranjuez",
+    "ko_src": null
+   },
+   "lat": 40.034875,
+   "lon": -3.618278,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Estación de Aranjuez"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q486792"
+  },
+  {
+   "id": "Q43569543",
+   "src": {
+    "wd": "Q43569543",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "calle Betis",
+    "es": "calle Betis",
+    "en": "Calle Betis",
+    "ko_src": null
+   },
+   "lat": 37.38327,
+   "lon": -5.999765,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Calle Betis"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8717"
+  },
+  {
+   "id": "Q4889350",
+   "src": {
+    "wd": "Q4889350",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Explanada de España",
+    "es": "Explanada de España",
+    "en": "Paseo de la Explanada de España",
+    "ca": "L'Esplanada",
+    "ko_src": null
+   },
+   "lat": 38.343349,
+   "lon": -0.483251,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Paseo de la Explanada"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q11959"
+  },
+  {
+   "id": "Q5656566",
+   "src": {
+    "wd": "Q5656566",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Aceñas de Olivares",
+    "es": "Aceñas de Olivares",
+    "en": "Aceñas de Olivares",
+    "ko_src": null
+   },
+   "lat": 41.497222,
+   "lon": -5.754444,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Aceñas de Olivares"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q15696"
+  },
+  {
+   "id": "Q5737802",
+   "src": {
+    "wd": "Q5737802",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Caballerizas Reales de Córdoba",
+    "es": "Caballerizas Reales de Córdoba",
+    "en": "Royal Stables of Córdoba",
+    "ca": "Caballerizas Reales",
+    "ko_src": null
+   },
+   "lat": 37.876496,
+   "lon": -4.782671,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "heritage",
+    "activity"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Royal Stables of Córdoba",
+    "eswiki": "Caballerizas Reales de Córdoba"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q5818"
+  },
+  {
+   "id": "Q5740396",
+   "src": {
+    "wd": "Q5740396",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "calle de Balborraz",
+    "es": "calle de Balborraz",
+    "en": "Calle de Balborraz",
+    "ko_src": null
+   },
+   "lat": 41.502519,
+   "lon": -5.745867,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Calle Balborraz"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q15696"
+  },
+  {
+   "id": "Q5851678",
+   "src": {
+    "wd": "Q5851678",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Soho",
+    "es": "Soho",
+    "en": "Soho",
+    "ko_src": null
+   },
+   "lat": 36.7158,
+   "lon": -4.42364,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Soho (Málaga)"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8851"
+  },
+  {
+   "id": "Q5954130",
+   "src": {
+    "wd": "Q5954130",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Judería de Segovia",
+    "es": "Judería de Segovia",
+    "en": "Jewish quarter of Segovia",
+    "ko_src": null
+   },
+   "lat": 40.94934,
+   "lon": -4.12507,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Judería de Segovia"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q15684"
+  },
+  {
+   "id": "Q6034050",
+   "src": {
+    "wd": "Q6034050",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Museo de Historia de la Automoción de Salamanca",
+    "es": "Museo de Historia de la Automoción de Salamanca",
+    "en": "Museo de Historia de la Automoción de Salamanca",
+    "ko_src": null
+   },
+   "lat": 40.958258,
+   "lon": -5.666931,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "museum"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Museo de Historia de la Automoción de Salamanca",
+    "web": "http://museoautomocion.com/"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q15695"
+  },
+  {
+   "id": "Q6065681",
+   "src": {
+    "wd": "Q6065681",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Paseo del Espolón",
+    "es": "Paseo del Espolón",
+    "en": "Paseo del Espolón",
+    "ko_src": null
+   },
+   "lat": 42.340167,
+   "lon": -3.701778,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Paseo del Espolón"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q9580"
+  },
+  {
+   "id": "Q6102193",
+   "src": {
+    "wd": "Q6102193",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Realejo-San Matías",
+    "es": "Realejo-San Matías",
+    "en": "Realejo-San Matías",
+    "ko_src": null
+   },
+   "lat": 37.173333,
+   "lon": -3.593889,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Realejo-San Matías"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8810"
+  },
+  {
+   "id": "Q849711",
+   "src": {
+    "wd": "Q849711",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "catedral de la Almudena",
+    "es": "catedral de la Almudena",
+    "en": "Almudena Cathedral",
+    "ca": "Catedral de l'Almudena",
+    "eu": "La Almudena katedrala",
+    "ko_src": null
+   },
+   "lat": 40.415556,
+   "lon": -3.714444,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "religious",
+    "heritage"
+   ],
+   "her": [],
+   "hrs": "Daily 09:00-20:30",
+   "hrs_src": "wikivoyage",
+   "price": {
+    "eur": 1.0,
+    "raw": "€1 (requested donation)",
+    "free": false,
+    "tier": null,
+    "src": "wikivoyage"
+   },
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Almudena Cathedral",
+    "eswiki": "Catedral de la Almudena",
+    "kowiki": "알무데나 대성당",
+    "web": "http://www.catedraldelaalmudena.es/"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q2807"
+  },
+  {
+   "id": "Q8964986",
+   "src": {
+    "wd": "Q8964986",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Grao de Castellón",
+    "es": "Grao de Castellón",
+    "en": "Grau de Castelló",
+    "ca": "Grau de Castelló",
+    "ko_src": null
+   },
+   "lat": 39.974861,
+   "lon": 0.011611,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Grao de Castellón"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q15092"
+  },
+  {
+   "id": "Q9071485",
+   "src": {
+    "wd": "Q9071485",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Ruzafa",
+    "es": "Ruzafa",
+    "en": "Russafa",
+    "ca": "Russafa",
+    "eu": "Ruzafa",
+    "ko_src": null
+   },
+   "lat": 39.4625,
+   "lon": -0.371944,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Ruzafa",
+    "eswiki": "Ruzafa"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8818"
+  },
+  {
+   "id": "Q9077065",
+   "src": {
+    "wd": "Q9077065",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Sierpes",
+    "es": "Sierpes",
+    "en": "Sierpes",
+    "ko_src": null
+   },
+   "lat": 37.390739,
+   "lon": -5.994444,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "eswiki": "Sierpes (Sevilla)"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8717"
+  },
+  {
+   "id": "Q9081343",
+   "src": {
+    "wd": "Q9081343",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Tabakalera",
+    "es": "Tabakalera",
+    "en": "Tabakalera",
+    "ca": "Tabakalera",
+    "eu": "Tabakalera",
+    "ko_src": null
+   },
+   "lat": 43.316583,
+   "lon": -1.975833,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "museum",
+    "activity"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Tabakalera",
+    "eswiki": "Tabakalera",
+    "web": "https://www.tabakalera.eus/eu/"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q10313"
+  },
+  {
+   "id": "Q957828",
+   "src": {
+    "wd": "Q957828",
+    "osm": [],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": true,
+   "n": {
+    "local": "Triana",
+    "ko_src": null
+   },
+   "lat": 37.383581,
+   "lon": -6.0052,
+   "cs": "wikidata",
+   "cc": "mid",
+   "cat": [
+    "square"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "enwiki": "Triana, Seville",
+    "eswiki": "Triana (Sevilla)"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8717"
+  },
+  {
+   "id": "osm:n4199199117",
+   "src": {
+    "wd": null,
+    "osm": [
+     "n4199199117"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Almeda de Hércules",
+    "ko_src": null
+   },
+   "lat": 37.400241,
+   "lon": -5.993589,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8717"
+  },
   {
    "id": "osm:n4383576392",
    "src": {
@@ -216,6 +1841,84 @@
    "city": "Q983465"
   },
   {
+   "id": "osm:w100114413",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w100114413"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Mercado Victoria",
+    "ko_src": null
+   },
+   "lat": 37.883863,
+   "lon": -4.785458,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "market"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "web": "https://mercadovictoria.com/"
+   },
+   "tier": 1,
+   "osm_tags": {
+    "phone": "+34 957 29 07 07"
+   },
+   "city": "Q5818"
+  },
+  {
+   "id": "osm:w1102383328",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w1102383328"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Zubizuri",
+    "ko_src": null
+   },
+   "lat": 43.266093,
+   "lon": -2.928503,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "heritage"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8692"
+  },
+  {
    "id": "osm:w150794807",
    "src": {
     "wd": null,
@@ -254,6 +1957,45 @@
    "tier": 1,
    "osm_tags": {},
    "city": "Q8818"
+  },
+  {
+   "id": "osm:w182552763",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w182552763"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Kursaal Auditorium",
+    "ko_src": null
+   },
+   "lat": 43.324515,
+   "lon": -1.979136,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "activity"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {
+    "web": "https://www.kursaal.eus"
+   },
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q10313"
   },
   {
    "id": "osm:w22779812",
@@ -322,6 +2064,82 @@
    "her": [],
    "hrs": null,
    "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8717"
+  },
+  {
+   "id": "osm:w59171758",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w59171758"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "San Mames",
+    "es": "San Mamés",
+    "eu": "San Mames",
+    "ko_src": null
+   },
+   "lat": 43.264142,
+   "lon": -2.949397,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "activity"
+   ],
+   "her": [],
+   "hrs": null,
+   "hrs_src": null,
+   "price": null,
+   "desc": [],
+   "pop": {
+    "sl": 0,
+    "pv": null,
+    "en_share": null
+   },
+   "links": {},
+   "tier": 1,
+   "osm_tags": {},
+   "city": "Q8692"
+  },
+  {
+   "id": "osm:w696646033",
+   "src": {
+    "wd": null,
+    "osm": [
+     "w696646033"
+    ],
+    "wv": []
+   },
+   "cv": "single",
+   "ver": false,
+   "n": {
+    "local": "Mercado de Triana",
+    "ko_src": null
+   },
+   "lat": 37.385671,
+   "lon": -6.003491,
+   "cs": "osm",
+   "cc": "mid",
+   "cat": [
+    "market"
+   ],
+   "her": [],
+   "hrs": "Mo-Sa 09:00-17:00; Su 10:00-17:00",
+   "hrs_src": "osm",
    "price": null,
    "desc": [],
    "pop": {
