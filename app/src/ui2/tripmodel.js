@@ -7,7 +7,7 @@ import { destName, isIsland } from "../data/dest.js";
 import { placeName } from "../data/places.js";
 import { dateParts, periodTitle, localName } from "./model.js";
 import { cityIntro } from "./placesmodel.js";
-import { LICENSES } from "./placemodel.js";
+import { LICENSES, charmView } from "./placemodel.js";
 import { validateTrip } from "../state/store.js";
 import { PACE_ACTIVE_MIN, paceOf } from "../engines/e2.js";
 import { isCarTrip, PARAMS as E3_PARAMS } from "../engines/e3.js";
@@ -368,7 +368,8 @@ export function destDetail(c, getPlace = () => null) {
   const w = c.wiki || {};
   const wiki = [["ko", w.ko], ["en", w.en]].filter(([, title]) => title).map(([lang, title]) => ({ label: `${lang}.wikipedia`, url: `https://${lang}.wikipedia.org/wiki/` + encodeURIComponent(title) }));
   const license = gen ? { key: "bysa", ...LICENSES.bysa } : null;
-  return { summary, highlights, food, gen, wiki, license, empty: !summary && !highlights.length && !food };
+  const charm = charmView(c); // 매력과 평(E5 4절 16항, D-154)
+  return { charm, summary, highlights, food, gen, wiki, license, empty: !charm && !summary && !highlights.length && !food };
 }
 
 /** 공항 짧은 표기: 코드(없으면 영문 도시명, 목록에 없는 값은 그 값) */

@@ -1,7 +1,8 @@
 // 2판 장소 설명 펼침의 순수 함수(T-078 4단계): 명칭 병기, 분류, 검증, 영업시간·가격, 예약 제안, 원문 대체, 출처 표기(1판과 같은 문구), 구글맵 링크, 대안 장소
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows, unfoldNames, photoView, PHOTO_WIDTH } from "../../app/src/ui2/placemodel.js";
+import { ORIG_LONG, nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, eurValue, priceView, RESERVE_CHOICES, reserveView, descView, charmView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, LICENSES, mapLinks, cityQueryName, altRows, unfoldNames, photoView, PHOTO_WIDTH } from "../../app/src/ui2/placemodel.js";
+import { applyHighlights, placeLine } from "../../app/src/data/places.js";
 import { reservationHint } from "../../app/src/engines/e2.js";
 
 // 고정 입력: data/places_tier1.json.gz·places_tier2/Q2807.json.gz(2026-11-25 기준)와 data/e5/places(2026-11-15 생성)에서 옮겼다. 필요한 칸만 남겼다
@@ -243,4 +244,13 @@ test("photoView(D-138): Commons 파일 이름 → 사진 주소(폭 지정)와 �
   const part = (k) => csp.split(";").map((x) => x.trim()).find((x) => x.startsWith(k + " ")) || "";
   for (const h of ["https://commons.wikimedia.org", "https://upload.wikimedia.org", "https://thumb.wikimedia.org"]) { assert.ok(part("img-src").split(" ").includes(h), h); assert.ok(new URL(v.src).origin === "https://commons.wikimedia.org"); }
   assert.ok(!/wikimedia/.test(part("connect-src")) && !/wikimedia/.test(part("script-src")) && !/wikimedia/.test(part("default-src")));
+});
+
+test("매력과 평(D-154): 붙이기, 화면 값, 듣기 순서, 표가 없을 때", () => {
+  const file = { format: "trip01-e5-highlights", generated: "2026-12-26", sources: [["https://www.a.example/x", "글 하나"], ["javascript:alert(1)", "나쁨"]], items: { [PRADO.id]: { t: "벨라스케스의 방", c: "그림이 많아요.", s: "붐빈다는 평이 있어요.", p: "아침에 가세요.", u: [0, 1], app: 1 } } };
+  const [p] = applyHighlights([PRADO], file), v = charmView(p);
+  assert.deepEqual(v, { title: "벨라스케스의 방", text: "그림이 많아요.", say: "붐빈다는 평이 있어요.", tip: "아침에 가세요.", links: [{ url: "https://www.a.example/x", label: "글 하나", site: "a.example" }], date: "2026-12-26" });
+  assert.equal(PRADO.charm, undefined); assert.equal(placeLine(p).text, "벨라스케스의 방");
+  assert.deepEqual(speechParts(p, null), ["프라도 미술관.", "벨라스케스의 방.", "그림이 많아요.", "붐빈다는 평이 있어요.", "아침에 가세요."]);
+  assert.equal(applyHighlights([PRADO], null)[0], PRADO); assert.equal(charmView(PRADO), null);
 });

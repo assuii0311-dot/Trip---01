@@ -25,6 +25,7 @@ export function placesEyebrow(row) {
  * 문장 끝은 마침표·물음표·느낌표 뒤의 빈칸이나 글 끝이다(소수점 "3.5"에서는 자르지 않는다)
  */
 export function cityIntro(c) {
+  if (c && c.charm && c.charm.title) return c.charm.title; // 매력 한 줄(E5 4절 16항, D-154)이 있으면 먼저
   const s = c && c.ko && typeof c.ko.summary === "string" ? c.ko.summary.replace(/\s+/g, " ").trim() : "";
   if (!s) return "";
   const m = s.match(/^.*?[.!?](?=\s|$)/);

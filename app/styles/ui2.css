@@ -576,6 +576,12 @@ a { color: #1E63D6; }
 .ui2 .u2-pb-more { display: inline-flex; align-items: center; gap: 3px; height: var(--tap); margin: -4px 0 -8px; padding-right: 8px; font-size: var(--fs-sub); font-weight: 700; color: var(--blue); }
 .ui2 .u2-pb-more .u2-ic, .ui2 .u2-pb-origbtn .u2-ic { transition: transform var(--t-fold) var(--ease); }
 .ui2 .u2-pb-more[aria-expanded="true"] .u2-ic, .ui2 .u2-pb-origbtn[aria-expanded="true"] .u2-ic { transform: rotate(180deg); }
+/* 매력과 평(D-154): 매력 한 줄(파랑), 매력, 다녀온 사람들의 평, 팁(금빛 옅은 바탕) */
+.ui2 .u2-charm { margin-top: 8px; }
+.ui2 .u2-charm-t { margin-bottom: 4px; font-size: 18px; line-height: 1.4; font-weight: 700; color: var(--blue); word-break: keep-all; }
+.ui2 .u2-charm-say, .ui2 .u2-charm-tip { margin-top: 8px; font-size: var(--fs-body); line-height: var(--lh-body); }
+.ui2 .u2-charm-say b, .ui2 .u2-charm-tip b { margin-right: 6px; font-size: var(--fs-tag); font-weight: 600; color: var(--gold-ink); }
+.ui2 .u2-charm-tip { padding: 6px 10px; border-radius: var(--r-tag); background: var(--gold-tint); font-size: var(--fs-sub); }
 .ui2 .u2-pb-note { margin-top: 4px; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); }
 .ui2 .u2-pb-wait { font-size: var(--fs-sub); color: var(--ink-2); }
 .ui2 .u2-pb-none { font-size: var(--fs-body); color: var(--ink-2); }

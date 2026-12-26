@@ -11,7 +11,7 @@ import { md5 } from "../util/hash.js";
 import { makeSpeaker } from "../util/speech.js";
 import { hasPlaceKoShard, norecNote, partNote, partsView, withView } from "../data/places.js";
 import { reservationHint } from "../engines/e2.js";
-import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows, unfoldNames, photoView } from "./placemodel.js";
+import { nameView, categoryView, verifyView, topChecks, hoursView, hoursDate, priceView, reserveView, RESERVE_CHOICES, descView, charmView, speechParts, fallbackView, genNoteView, baseSourceView, licenseLinks, mapLinks, cityQueryName, altRows, unfoldNames, photoView } from "./placemodel.js";
 
 /** 파이프라인과 같은 샤드 키: md5(id)의 앞 두 자리(1판 s6_detail.js md5Prefix와 같다) */
 const shardOf = (id) => md5(String(id)).slice(0, 2);
@@ -77,6 +77,20 @@ function PlacePhoto({ view }) {
   </figure>`;
 }
 
+/**
+ * 매력과 평(E5 4절 16항, D-154, 문서 04 5절): 매력 한 줄, 매력, 다녀온 사람들의 평, 팁, 읽은 글의 링크. 장소와 여행지 설명의 맨 위에 둔다.
+ * 링크는 누를 때만 연다. 글의 문장은 옮기지 않고 요약했음을 출처 줄에 적는다
+ */
+export function Charm({ v }) {
+  return html`<div class="u2-charm">
+    <p class="u2-charm-t">${v.title}</p>
+    <p class="u2-pb-sum">${v.text}</p>
+    ${v.say && html`<p class="u2-charm-say"><b>다녀온 사람들</b>${v.say}</p>`}
+    ${v.tip && html`<p class="u2-charm-tip"><b>팁</b>${v.tip}</p>`}
+    ${v.links.length > 0 && html`<p class="u2-pb-src">여행 글을 읽고 요약: ${v.links.map((l, i) => html`${i > 0 ? ", " : ""}<a key=${l.url} href=${l.url} target="_blank" rel="noopener noreferrer" aria-label=${`${l.label}(새 창)`}>${l.site}</a>`)}</p>`}
+  </div>`;
+}
+
 /** 원문 글(영업시간·가격): 길면 두 줄로 접고 "원문 전체" 단추. 단추는 44px 누름 칸을 위아래로 겹쳐 줄 높이를 늘리지 않는다(시안 B1 .orig) */
 function OrigText({ text, long, label }) {
   const [all, setAll] = useState(false);
@@ -113,6 +127,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
   const checks = inBlock ? [] : topChecks(p);
   const nr = norecNote(p); // 추천 제외 표의 장소(D-090): 사유 한 줄. 블록 아래에서도 보인다(블록은 짧은 말만 보인다)
   const pn = partNote(p), pin = partsView(p), pwith = withView(p); // 한 덩어리 검수 표(D-118): 안쪽 장소의 안내, 큰 장소의 "안에서 볼 것"과 "함께 보는 곳"(D-119)
+  const charm = charmView(p); // 매력과 평(D-154). 있으면 맨 위에 보이고 요약·상세는 "자세한 설명"으로 접는다
   const d = descView(ko), fb = ko === null && src ? fallbackView(p, src) : null;
   const minimal = ko === null && !!src && !fb; // 설명 재료가 하나도 없는 장소(2등급 다수, 직접 추가한 장소)
   // 영업시간 요약의 기준 날짜: 일정에 놓인 날 → 여행 첫날 → 오늘(E4 4절 6항, D-099)
@@ -135,7 +150,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
     const ok = speaker.speak(speechParts(p, ko), { onEnd: () => setSpeaking(false) });
     if (ok) { setSpeaking(true); setSpeakNote(""); } else setSpeakNote("이 기기에 한국어 내장 음성이 없어 읽을 수 없습니다.");
   };
-  const canSpeak = !!ko && speaker.supported;
+  const canSpeak = !!(ko || charm) && speaker.supported;
   const setRes = (v) => { if (!t.canEdit) { t.deny(); return; } t.setReservation(id, v || null); };
   const memo = () => t.propose("memo", t.placeTarget(id));
   const showHours = !hv.none || !minimal, showPrice = !pv.none || !minimal;
@@ -160,8 +175,12 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
     ${pwith && html`<p class="u2-pb-part"><b>함께 보는 곳</b> ${pwith.names.join(", ")}${pwith.more > 0 && ` 외 ${pwith.more}곳`}</p>`}
 
     ${photo && html`<${PlacePhoto} key=${photo.src} view=${photo} />`}
+    ${charm && html`<${Charm} v=${charm} />`}
     <div class="u2-pb-desc">
-      ${d ? html`<p class="u2-pb-sum">${d.summary}</p>
+      ${charm ? html`${d && more && [d.summary, d.first, ...d.rest].filter(Boolean).map((x, i) => html`<p class="u2-pb-dtl" key=${i}>${x}</p>`)}
+          ${d && html`<button type="button" class="u2-pb-more" aria-expanded=${more ? "true" : "false"} onClick=${() => setMore(!more)}><span>${more ? "접기" : "자세한 설명"}</span><${Icon} name="chevDown" size=${15} /></button>`}
+          ${speakNote && html`<p class="u2-pb-note" role="status">${speakNote}</p>`}`
+        : d ? html`<p class="u2-pb-sum">${d.summary}</p>
           ${d.first && html`<p class="u2-pb-dtl">${d.first}</p>`}
           ${d.rest.length > 0 && more && d.rest.map((x, i) => html`<p class="u2-pb-dtl" key=${i}>${x}</p>`)}
           ${d.rest.length > 0 && html`<button type="button" class="u2-pb-more" aria-expanded=${more ? "true" : "false"} onClick=${() => setMore(!more)}><span>${more ? "접기" : "더 보기"}</span><${Icon} name="chevDown" size=${15} /></button>`}

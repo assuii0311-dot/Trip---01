@@ -116,3 +116,18 @@ def test_repo_table_exports_to_the_committed_file():
     assert not boost.problems_in(rep), rep
     assert boost.dumps(obj) == (ROOT / "data" / "boost.json").read_text(encoding="utf-8")
     assert all(p["tier"] == 1 and p["id"] in obj["items"] for p in obj["add"])
+
+
+NEW = {"id": "Q849711", "wd": "Q849711", "sl": 44, "pv": {"en": 10, "es": 10, "ko": 0}, "why": "장소 파일에 없음", "basis": "자료", "date": "2026-12-26", "name": "알무데나 대성당", "ko": "알무데나 대성당",
+       "new": {"n": {"local": "Catedral de la Almudena"}, "lat": 40.415556, "lon": -3.714444, "cat": ["religious"], "city": "Q2807", "hours_of": "Q107611898"}}
+
+
+def test_new_place_row():
+    """어느 파일에도 없는 곳(D-155): 새 레코드를 더하고 영업시간은 여행 안내가 잘못 붙은 곳에서 복사한다"""
+    donor = {"id": "Q107611898", "hrs": "Daily 09:00-20:30", "hrs_src": "wikivoyage", "price": None}
+    obj, rep = boost.export([NEW], {"Q107611898"}, lambda c: None, {"Q107611898": donor}.get)
+    p = obj["add"][0]
+    assert (p["id"], p["tier"], p["city"], p["hrs"], p["n"]["local"]) == ("Q849711", 1, "Q2807", "Daily 09:00-20:30", "Catedral de la Almudena")
+    assert obj["items"]["Q849711"]["pop"]["sl"] == 44 and rep["added"] == 1 and not boost.problems_in(rep)
+    assert boost.export([NEW], {"Q849711", "Q107611898"}, lambda c: None)[1]["already_tier1"] == ["Q849711"]
+    assert boost.validate({**NEW, "new": {**NEW["new"], "cat": ["모름"]}}) and boost.validate({**NEW, "id": "Q1"})

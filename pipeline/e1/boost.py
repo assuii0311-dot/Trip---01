@@ -5,6 +5,8 @@
      "pv": {"en", "es", "ko"}(그 항목의 위키백과 문서 월평균 조회수. 1등급 자료와 같은 달, 문서가 없으면 0),
      "why": 근거, "basis": 근거의 종류, "date": 확인한 날짜, "name": 참고용 이름,
      "ko": (선택) 그 항목의 한국어 라벨, "tier2": (선택) 그 장소가 든 2등급 도시 파일의 도시 ID}
+- new: (선택) 어느 장소 파일에도 없는 널리 알려진 곳의 기록(D-155): {"n": {"local", "es"?, "en"?, "ca"?, "eu"?}, "lat", "lon", "cat": [범주], "city": 지자체 ID, "her"?: [유산 지정], "links"?, "hours_of"?: 장소 ID}.
+  이 줄의 id는 wd와 같다. 값은 그 Wikidata 항목(CC0)에서 옮긴다. hours_of는 이 곳의 여행 안내가 잘못 붙은 1등급 장소이며, 영업시간과 가격을 그 레코드에서 복사한다.
 - basis: 자료(입력 자료나 공개 자료에서 확인한 것) | 추정(검수자의 지식으로 판단한 것)
 - tier2가 있는 줄은 2등급 도시 파일(data/places_tier2/<도시 ID>.json.gz)의 장소다. 사이트링크가 1등급 기준(config.TIER1_MIN_SITELINKS) 이상이면
   그 레코드를 그대로 복사해 등급만 1로 바꿔 add에 싣는다(통합 생성의 등급 규칙과 같다).
@@ -57,6 +59,16 @@ def validate(row):
         out.append(f"모르는 근거의 종류: {row.get('basis')}")
     if not DATE.match(str(row.get("date") or "")):
         out.append("날짜(date)가 없거나 YYYY-MM-DD가 아님")
+    if "new" in row:
+        x = row["new"] if isinstance(row["new"], dict) else {}
+        n = x.get("n") if isinstance(x.get("n"), dict) else {}
+        num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)  # noqa: E731
+        if row.get("id") != row.get("wd") or row.get("tier2"):
+            out.append("새 장소(new)의 id가 wd와 다르거나 tier2가 있음")
+        if not n.get("local") or not (num(x.get("lat")) and num(x.get("lon"))) or not QID.match(str(x.get("city") or "")):
+            out.append("새 장소(new)의 이름, 좌표, 지자체가 없음")
+        if not x.get("cat") or any(c not in C.CATEGORIES for c in x["cat"]):
+            out.append("새 장소(new)의 범주가 없거나 모르는 범주")
     if "ko" in row and not str(row.get("ko") or "").strip():
         out.append("한국어 라벨(ko)이 비어 있음")
     return out
@@ -69,7 +81,17 @@ def pop_of(row):
     return {"sl": row["sl"], "pv": {"en": en, "es": es, "ko": row["pv"]["ko"]}, "en_share": share}
 
 
-def export(rows, tier1_ids, tier2_of, min_sitelinks=C.TIER1_MIN_SITELINKS):
+def new_place(row, donor=None):
+    """새 장소 줄 → 1등급 장소 레코드(통합 생성의 레코드와 같은 꼴). donor: 영업시간과 가격을 복사할 레코드"""
+    x = row["new"]
+    d = donor or {}
+    return {"id": row["wd"], "src": {"wd": row["wd"], "osm": [], "wv": []}, "cv": "single", "ver": True, "n": {**x["n"], "ko_src": None},
+            "lat": x["lat"], "lon": x["lon"], "cs": "wikidata", "cc": "mid", "cat": list(x["cat"]), "her": list(x.get("her") or []),
+            "hrs": d.get("hrs"), "hrs_src": d.get("hrs_src"), "price": copy.deepcopy(d.get("price")), "desc": [],
+            "pop": {"sl": 0, "pv": None, "en_share": None}, "links": dict(x.get("links") or {}), "tier": 1, "osm_tags": {}, "city": x["city"]}
+
+
+def export(rows, tier1_ids, tier2_of, tier1_get=lambda pid: None, min_sitelinks=C.TIER1_MIN_SITELINKS):
     """표의 줄, 1등급 장소 ID 집합, 2등급 도시 파일을 읽는 함수 → (내보낼 파일 내용, 보고). 입력은 바꾸지 않는다.
 
     tier2_of(도시 ID): 그 도시의 2등급 장소를 {장소 ID: 레코드}로 돌려준다. 파일이 없으면 None.
@@ -97,7 +119,16 @@ def export(rows, tier1_ids, tier2_of, min_sitelinks=C.TIER1_MIN_SITELINKS):
             report["conflict"].append(pid)  # 그 항목의 장소가 이미 따로 있다. 관심도를 옮기면 같은 곳이 둘이 된다
             continue
         city = row.get("tier2")
-        if city:
+        if row.get("new"):
+            if pid in tier1_ids:
+                report["already_tier1"].append(pid)
+                continue
+            donor = row["new"].get("hours_of")
+            if donor and donor not in tier1_ids:
+                report["unknown"].append(pid)
+                continue
+            add.append(new_place(row, tier1_get(donor) if donor else None))
+        elif city:
             if pid in tier1_ids:
                 report["already_tier1"].append(pid)
                 continue
@@ -142,7 +173,8 @@ def main(argv=None):
     a = ap.parse_args(argv)
     table = json.loads(pathlib.Path(a.table).read_text(encoding="utf-8"))
     with gzip.open(a.tier1, "rt", encoding="utf-8") as fh:
-        tier1_ids = {p["id"] for p in json.load(fh)}
+        tier1 = {p["id"]: p for p in json.load(fh)}
+    tier1_ids = set(tier1)
     cache = {}
 
     def tier2_of(city):
@@ -155,7 +187,7 @@ def main(argv=None):
                     cache[city] = {p["id"]: p for p in json.load(fh)}
         return cache[city]
 
-    obj, report = export(table.get("rows") or [], tier1_ids, tier2_of)
+    obj, report = export(table.get("rows") or [], tier1_ids, tier2_of, tier1.get)
     pathlib.Path(a.out).write_text(dumps(obj), encoding="utf-8")
     print(json.dumps(report, ensure_ascii=False))
     return 1 if problems_in(report) else 0  # 걸린 것이 있으면 파일은 쓰되 실패로 알린다
