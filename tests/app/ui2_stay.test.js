@@ -204,7 +204,13 @@ test("숙박 모드: 전체 일정 대안의 화면 값(1판 trip_alts.js의 표
   assert.deepEqual(v.long.map((l) => [l.fromName, l.toName, l.time, l.stops.map((s) => s.name)]), [["마드리드", "세비야", "4시간 10분", ["코르도바"]]]);
   // 고른 장소가 일수보다 많은 여행지: 마드리드 9곳 고름, 하루 4곳 × 일수
   const ov = ALTS[0].overPicked.Q2807;
-  assert.deepEqual(v.over, ov ? [{ id: "Q2807", name: "마드리드", n: ov }] : []);
+  assert.deepEqual(v.over, ov ? [{ id: "Q2807", name: "마드리드", n: ov, text: `마드리드 ${ov}곳 초과` }] : []); assert.equal(v.overTitle, "고른 장소가 일수보다 많은 여행지");
+  // 넘침을 시간으로 잰 안(overDays, D-150): "N일 모자람"으로 적고 제목이 바뀐다. 곳 수 기준의 안은 전과 같은 글이다
+  const od = altView({ ...ALTS[0], overDays: { Q2807: 2 }, overPicked: {} }, (id) => NAME[id]);
+  assert.deepEqual(od.over, [{ id: "Q2807", name: "마드리드", n: 2, text: "마드리드 2일 모자람" }]); assert.equal(od.overTitle, "고른 장소를 다 보기에 날이 모자란 여행지(하루 활동 시간 기준)");
+  const oc = altView({ ...ALTS[0], overPicked: { Q2807: 3 } }, (id) => NAME[id]);
+  assert.deepEqual(oc.over, [{ id: "Q2807", name: "마드리드", n: 3, text: "마드리드 3곳 초과" }]); assert.equal(oc.overTitle, "고른 장소가 일수보다 많은 여행지");
+  assert.deepEqual(altView({ ...ALTS[0], overDays: {}, overPicked: {} }, (id) => NAME[id]).over, []);
   // 이동 최소안: 마드리드 → 그라나다 → 세비야(200 + 180분)
   const m = altView(ALTS[1], (id) => NAME[id]);
   assert.deepEqual(m.stops.map((s) => s.name), ["마드리드", "그라나다", "세비야"]);

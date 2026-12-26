@@ -267,7 +267,7 @@ function AltCard({ v, on, canEdit, onPreview, onApply, onAddStop }) {
         ? html`<button type="button" class="u2-alt-stopbtn" key=${s.id} aria-label=${`${s.name} 여행지에 추가`} onClick=${() => onAddStop(s.id)}><span><${Icon} name="plus" size=${14} />${s.name}</span></button>`
         : html`<span class="u2-alt-stopnm" key=${s.id}>${s.name}</span>`))}</div>`}
     </div>`)}
-    ${v.over.length > 0 && html`<p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>고른 장소가 일수보다 많은 여행지: ${v.over.map((o) => `${o.name} ${o.n}곳 초과`).join(", ")}</span></p>`}
+    ${v.over.length > 0 && html`<p class="u2-warnline"><${Icon} name="alert" size=${16} /><span>${v.overTitle}: ${v.over.map((o) => o.text).join(", ")}</span></p>`}
     ${canEdit && v.apply === "all" && html`<button type="button" class="u2-btn is-quiet is-sm u2-alt-apply" onClick=${onApply}>이 안 적용</button>`}
     ${canEdit && v.apply === "balance" && html`<button type="button" class="u2-btn is-quiet is-sm u2-alt-apply" aria-label=${`${v.title}: 추천 기준만 ${v.balance}(으)로 적용`} onClick=${onApply}>추천 기준만 적용</button>`}
     ${canEdit && !v.base && v.apply === "none" && html`<p class="u2-small-note u2-alt-same">지금 일정과 같아 적용할 것이 없습니다.</p>`}

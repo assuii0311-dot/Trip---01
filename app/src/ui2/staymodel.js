@@ -212,7 +212,7 @@ export function nightsChangeText(cityId, before = {}, after = {}, nameOf = (id) 
 
 /**
  * 전체 일정 대안 한 안의 화면 값(1판 components/trip_alts.js에서 복사(T-078)해 2판 표기로): 순서와 박 수, 구간별 수단·시간·계산/추정,
- * 이동 시간 합, 4시간 넘는 구간과 들를 만한 곳, 고른 장소가 일수보다 많은 여행지. a: e2.tripAlternatives의 한 안, nameOf(id): 여행지 이름
+ * 이동 시간 합, 4시간 넘는 구간과 들를 만한 곳, 고른 장소를 다 보기에 날이 모자란 여행지(over, overTitle. D-150). a: e2.tripAlternatives의 한 안, nameOf(id): 여행지 이름
  */
 export function altView(a, nameOf = (id) => id, current = "balance") {
   const nights = a.nights || {};
@@ -222,7 +222,10 @@ export function altView(a, nameOf = (id) => id, current = "balance") {
     legs: (a.legs || []).map((l) => ({ from: l.from, to: l.to, fromName: nameOf(l.from), toName: nameOf(l.to), mode: l.mode || null, label: l.mode ? modeKo(l.mode) : "이동", time: dur(l.min), tag: l.estimate ? "추정" : "계산" })),
     total: dur(a.travelMin), estimates: Number(a.estimateLegs) || 0, balance: BALANCE_KO[a.balance] || a.balance || "",
     long: (a.longLegs || []).map((l) => ({ from: l.from, to: l.to, fromName: nameOf(l.from), toName: nameOf(l.to), time: dur(l.min), stops: (l.stopovers || []).map((id) => ({ id, name: nameOf(id) })) })),
-    over: Object.entries(a.overPicked || {}).map(([id, n]) => ({ id, name: nameOf(id), n: Number(n) || 0 })),
+    // 넘침(D-150): 시간 기준(overDays. 고른 곳에 필요한 날이 그 안의 날보다 많다)이 있으면 그것, 없으면 전처럼 곳 수 기준
+    over: a.overDays ? Object.entries(a.overDays).map(([id, n]) => ({ id, name: nameOf(id), n: Number(n) || 0, text: `${nameOf(id)} ${Number(n) || 0}일 모자람` }))
+      : Object.entries(a.overPicked || {}).map(([id, n]) => ({ id, name: nameOf(id), n: Number(n) || 0, text: `${nameOf(id)} ${Number(n) || 0}곳 초과` })),
+    overTitle: a.overDays ? "고른 장소를 다 보기에 날이 모자란 여행지(하루 활동 시간 기준)" : "고른 장소가 일수보다 많은 여행지",
   };
 }
 

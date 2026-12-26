@@ -15,9 +15,10 @@ export const PARAMS = {
   // 직선 60km를 넘으면 그 공항의 도시에서 여행지까지의 도시 간 구간(비행기 제외)을 거치는 값과 견주어 짧은 쪽을 쓴다
   airportSlowKm: 20, airportSlowKmh: 40, airportWaitMin: 10, airportViaM: 60000,
   parkMin: 10, // 차로 다니는 여행(4절 7항, D-132)에서 도시 안 차량 구간마다 더하는 주차 여유(분, 추정)
+  busFactor: 1.1, // 차 없이 다니는 여행의 도시 간 도로 구간("버스 등", 4절 5항, D-146): 차량 시간에 곱하는 값(추정. 조사한 10구간의 실제 대중교통은 차량의 0.92~1.59배)
   islandMatrixMinM: 5000, islandMuniMaxM: 15000, // 섬 안 지자체 간 행렬(T-048): 직선 5km 이상 떨어진 구간에만 쓰고, 소속을 모르는 지점은 15km 안의 가장 가까운 지자체로 본다(추정값)
 };
-const MODE_KO = { walk: "도보", transit: "대중교통", taxi: "택시", car: "차량", train: "기차", flight: "비행기", ferry: "배" };
+const MODE_KO = { walk: "도보", transit: "대중교통", taxi: "택시", car: "차량", bus: "버스 등", train: "기차", flight: "비행기", ferry: "배" };
 
 export function straightWalk(a, b) {
   const d = hav(a.lat, a.lon, b.lat, b.lon) * PARAMS.walkDetour;
@@ -213,7 +214,9 @@ export function airportLeg(airport, city, { inter = null, cities = [], airports 
  * 도시 간 구간(사전 계산 행렬 + 기차 + 비행기·배 추정. E3 4절 5~7항).
  * airports: 공항 목록(data.airports). 넘기면 본토 구간의 비행기를 가장 가까운 공항끼리 잇는다(D-097). 넘기지 않으면 두 곳의 좌표를 공항 자리로 본다.
  * 비행기 선택지의 추가 필드: airports [{iata, name}, {iata, name}] (떠나는 쪽, 닿는 쪽), accessExtra(공항이 멀어 더한 분. 0이면 더하지 않음)
- * car: 차로 다니는 여행(D-132). 바다를 건너지 않는 구간은 차량이 최적안이고 기차·비행기는 대안이다
+ * car: 차로 다니는 여행(D-132). 바다를 건너지 않는 구간은 차량이 최적안이고 기차·비행기는 대안이다.
+ * 차 없이 다니는 여행(car가 거짓, D-146)의 도로 구간은 차량 대신 "버스 등"(mode "bus")으로 낸다: 버스 시간표 자료가 없어 차량 시간에 PARAMS.busFactor를 곱한 추정값이다.
+ * 그 선택지의 추가 필드: road("computed" | "estimate". 바탕이 된 차량 값의 종류), 차량 값의 rail·note는 그대로 옮긴다
  */
 export function intercityLeg(fromCity, toCity, inter, { airports = [], car: byCar = false } = {}) {
   const ia = inter.cities.findIndex((c) => c.id === fromCity.id), ib = inter.cities.findIndex((c) => c.id === toCity.id);
@@ -226,6 +229,8 @@ export function intercityLeg(fromCity, toCity, inter, { airports = [], car: byCa
   else if (car != null) options.push({ mode: "car", min: car, km: inter.car_km[ia][ib], confidence: "computed" });
   // 차량 값이 없는 쌍은 직선 추정이다. 두 곳이 모두 표에 있으면(기차 값만 붙인 여행지, D-135) rail을 적어 기차 자료는 있는 구간임을 알린다
   else options.push({ mode: "car", min: Math.round(roadMin(dist)), km: Math.round(dist * PARAMS.carDetour / 1000), confidence: "estimate", note: "행렬 밖 도시. 직선 추정", ...(ia >= 0 && ib >= 0 ? { rail: true } : {}) });
+  // 차 없이 다니는 여행(D-146): 도로 구간을 "버스 등"으로 바꿔 낸다. 시간은 차량 값 × busFactor(추정)이고, 정류장을 오가는 여유는 E4가 더한다(MOVE_ALLOW_MIN.bus)
+  if (!byCar && options.length && options[0].mode === "car") { const c = options[0]; options[0] = { ...c, mode: "bus", min: Math.round(c.min * PARAMS.busFactor), confidence: "estimate", road: c.confidence, note: `차량 시간의 ${PARAMS.busFactor}배로 어림(버스 시간표 자료 없음)` + (c.note ? `. ${c.note}` : "") }; }
   const tr = ia >= 0 && ib >= 0 ? inter.train_min[ia][ib] : null;
   if (tr != null) options.push({ mode: "train", min: tr, perDay: inter.trains_per_day[ia][ib], confidence: "computed", note: "Renfe 직통 열차 가운데 빠른 편(역 접근 제외). 하루 운행 수는 4주 평균" });
   const airMin = (m) => m / 1000 / PARAMS.flightKmh * 60 + PARAMS.flightProcMin;

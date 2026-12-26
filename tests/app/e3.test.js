@@ -71,7 +71,10 @@ test("intercityLeg 차로 다니는 여행(D-132): 바다를 건너지 않으면
   const inter = { cities: [{ id: "m", lat: 40.4, lon: -3.7 }, { id: "b", lat: 41.4, lon: 2.2 }, { id: "p", kind: "island", lat: 39.6, lon: 2.65 }], car_min: [[0, 333, null], [333, 0, null], [null, null, 0]], car_km: [[0, 620, null], [620, 0, null], [null, null, 0]], train_min: [[null, 150, null], [150, null, null], [null, null, null]], trains_per_day: [[0, 20, 0], [20, 0, 0], [0, 0, 0]] };
   const mb = intercityLeg(inter.cities[0], inter.cities[1], inter, { car: true });
   assert.deepEqual(mb.best, { mode: "car", min: 333, km: 620, confidence: "computed" }); assert.equal(mb.alternatives[0].mode, "train"); assert.equal(mb.alternatives[0].min, 150);
-  assert.deepEqual(mb.options, intercityLeg(inter.cities[0], inter.cities[1], inter).options); // 선택지는 같고 최적안만 다르다
+  // 차 없이 다니는 여행(D-146)은 같은 도로 구간을 "버스 등"으로 낸다: 차량 시간 × 1.1(추정), 바탕이 된 차량 값의 종류는 road에 남긴다. 나머지 선택지는 같다
+  const plain = intercityLeg(inter.cities[0], inter.cities[1], inter).options;
+  assert.deepEqual(plain[0], { mode: "bus", min: 366, km: 620, confidence: "estimate", road: "computed", note: "차량 시간의 1.1배로 어림(버스 시간표 자료 없음)" });
+  assert.deepEqual(mb.options.slice(1), plain.slice(1)); assert.deepEqual([mb.options.map((o) => o.mode), plain.map((o) => o.mode)], [["car", "train", "flight"], ["bus", "train", "flight"]]);
   const mp = intercityLeg(inter.cities[0], inter.cities[2], inter, { car: true }); assert.equal(mp.best.mode, "flight"); assert.deepEqual(mp.options.map((o) => o.mode), ["flight", "ferry"]);
   // 행렬 밖 도시(차량이 직선 추정)도 차량이 최적안
   const out = intercityLeg({ id: "x", lat: 40.0, lon: -4.0 }, { id: "y", lat: 37.4, lon: -6.0 }, inter, { car: true }); assert.equal(out.best.mode, "car"); assert.equal(out.best.confidence, "estimate");
@@ -86,9 +89,9 @@ test("intercityLeg: 섬 여행지가 끼면 차량 없이 비행기·배만(D-03
   const ibiza = { id: "Q52631", kind: "island", lat: 38.91, lon: 1.43 }, mallorca = { id: "Q8828", kind: "island", lat: 39.57, lon: 2.65 };
   const palma = { id: "Q8826", island: "Q8828", lat: 39.57, lon: 2.65 }, soller = { id: "Qs", island: "Q8828", lat: 39.77, lon: 2.71 }, valencia = { id: "Q8818", lat: 39.47, lon: -0.38 };
   const a = intercityLeg(ibiza, mallorca, inter); assert.deepEqual(a.options.map((o) => o.mode).sort(), ["ferry", "flight"]);
-  const b = intercityLeg(valencia, palma, inter); assert.ok(!b.options.some((o) => o.mode === "car"));
-  const c = intercityLeg(palma, soller, inter); assert.ok(c.options.some((o) => o.mode === "car")); // 같은 섬 안은 차량 가능
-  const d = intercityLeg(mallorca, soller, inter); assert.ok(d.options.some((o) => o.mode === "car"));
+  const b = intercityLeg(valencia, palma, inter); assert.ok(!b.options.some((o) => o.mode === "car" || o.mode === "bus"));
+  const c = intercityLeg(palma, soller, inter); assert.ok(c.options.some((o) => o.mode === "bus")); // 같은 섬 안은 도로로 갈 수 있다(차 없이 다니는 여행은 "버스 등", D-146)
+  const d = intercityLeg(mallorca, soller, inter); assert.ok(d.options.some((o) => o.mode === "bus"));
 });
 
 
@@ -120,7 +123,7 @@ test("intercityLeg: 수단과 관계없이 실제 시간표 확인 링크가 붙
   const inter = { cities: [{ id: "m", lat: 40.4, lon: -3.7 }, { id: "b", lat: 41.4, lon: 2.2 }, { id: "x", lat: 40.5, lon: -3.4 }], car_min: [[0, 333, 35], [333, 0, 300], [35, 300, 0]], car_km: [[0, 620, 30], [620, 0, 600], [30, 600, 0]], train_min: [[null, 182, null], [182, null, null], [null, null, null]], trains_per_day: [[0, 27.8, 0], [27.8, 0, 0], [0, 0, 0]] };
   const train = intercityLeg(inter.cities[0], inter.cities[1], inter); assert.ok(train.options.some((o) => o.mode === "train" && !o.link)); // 기차 선택지 자체에는 링크가 없다
   assert.equal(train.link, "https://www.google.com/maps/dir/?api=1&origin=40.400000,-3.700000&destination=41.400000,2.200000&travelmode=transit");
-  const car = intercityLeg(inter.cities[0], inter.cities[2], inter); assert.equal(car.best.mode, "car"); assert.ok(car.link.includes("travelmode=transit") && car.link.includes("destination=40.500000,-3.400000"));
+  const car = intercityLeg(inter.cities[0], inter.cities[2], inter); assert.equal(car.best.mode, "bus"); assert.ok(car.link.includes("travelmode=transit") && car.link.includes("destination=40.500000,-3.400000"));
   // 이름 링크(D-060): 스페인어 이름 → 현지 이름 → 위키백과 제목 순으로 쓰고 "España"를 붙인다. 이름이 없으면 좌표
   const named = (id, n, wiki) => ({ id, lat: 37.4, lon: -6, n, wiki });
   assert.equal(gmapsCityQuery(named("s", { es: "Sevilla", local: "Sevilla" })), "Sevilla%2C%20Espa%C3%B1a");
@@ -144,18 +147,18 @@ const flightOf = (l) => l.options.find((o) => o.mode === "flight");
 
 test("intercityLeg: 배는 바다를 건너는 구간에만 낸다(D-097)", () => {
   // 도시 간 행렬에 없는 내륙 도시(톨레도, 지로나, 카세레스): 전에는 차량 추정에 비행기와 배가 붙었다
-  const mt = legOf("마드리드", "톨레도"); assert.deepEqual(modes(mt), ["car"]); assert.deepEqual([mt.best.min, mt.best.confidence], [64, "estimate"]); assert.deepEqual(mt.alternatives, []);
-  assert.deepEqual(modes(legOf("바르셀로나", "지로나")), ["car"]); assert.deepEqual(modes(legOf("톨레도", "코르도바")), ["car"]); assert.deepEqual(modes(legOf("세비야", "카세레스")), ["car"]);
+  const mt = legOf("마드리드", "톨레도"); assert.deepEqual(modes(mt), ["bus"]); assert.deepEqual([mt.best.min, mt.best.confidence], [70, "estimate"]); // 차량 64분 × 1.1(D-146) assert.deepEqual(mt.alternatives, []);
+  assert.deepEqual(modes(legOf("바르셀로나", "지로나")), ["bus"]); assert.deepEqual(modes(legOf("톨레도", "코르도바")), ["bus"]); assert.deepEqual(modes(legOf("세비야", "카세레스")), ["bus"]);
   for (const [a, b] of [["마드리드", "바르셀로나"], ["바르셀로나", "톨레도"], ["마드리드", "카세레스"], ["톨레도", "세비야"]]) assert.ok(!modes(legOf(a, b)).includes("ferry"), `${a}→${b}`);
   // 섬과 본토, 섬과 섬: 차량 없이 비행기와 배(두 곳 사이의 거리로 추정, 공항 판정 없음). 같은 섬 안은 차량
   const bm = legOf("바르셀로나", "마요르카섬"); assert.deepEqual(modes(bm), ["flight", "ferry"]); assert.deepEqual([bm.options[0].min, bm.options[1].min], [138, 413]);
   assert.equal(flightOf(bm).airports, undefined); assert.equal(flightOf(bm).accessExtra, undefined);
   assert.deepEqual(modes(legOf("발렌시아", "팔마데마요르카")), ["flight", "ferry"]);
-  assert.ok(modes(legOf("마요르카섬", "팔마데마요르카")).includes("car"));
+  assert.ok(modes(legOf("마요르카섬", "팔마데마요르카")).includes("bus"));
   // 세우타·멜리야는 본토와 바다로 떨어져 있다. 멜리야의 두 레코드끼리는 바다를 건너지 않는다
   assert.deepEqual(modes(legOf("말라가", "세우타")), ["flight", "ferry"]); assert.deepEqual(modes(legOf("멜리야", "말라가")), ["flight", "ferry"]); assert.deepEqual(modes(legOf("세우타", "멜리야")), ["flight", "ferry"]);
   const mel = cityOf("멜리야"); assert.equal(mel.id, "Q5831");
-  assert.deepEqual(modes(intercityLeg(mel, { id: "Q24022058", lat: 35.29187, lon: -2.9409 }, FX.inter, { airports: FX.airports })), ["car"]);
+  assert.deepEqual(modes(intercityLeg(mel, { id: "Q24022058", lat: 35.29187, lon: -2.9409 }, FX.inter, { airports: FX.airports })), ["bus"]);
 });
 
 test("intercityLeg: 본토 구간의 비행기는 가장 가까운 공항을 잇고, 공항이 멀면 넘는 만큼 더한다(D-097)", () => {
@@ -169,12 +172,12 @@ test("intercityLeg: 본토 구간의 비행기는 가장 가까운 공항을 잇
   assert.deepEqual(mb.airports, [{ iata: "MAD", name: "마드리드 바라하스 국제공항" }, { iata: "BCN", name: "바르셀로나 엘프라트 공항" }]);
   assert.deepEqual(flightOf(legOf("바르셀로나", "마드리드")).airports.map((a) => a.iata), ["BCN", "MAD"]);
   // 공항이 멀다: 톨레도는 마드리드 공항까지 직선 79km(도로 추정 75분) → 30분을 넘는 45분을 더한다
-  const bt = legOf("바르셀로나", "톨레도"); assert.deepEqual(modes(bt), ["car", "flight"]);
+  const bt = legOf("바르셀로나", "톨레도"); assert.deepEqual(modes(bt), ["bus", "flight"]);
   assert.deepEqual([flightOf(bt).min, flightOf(bt).accessExtra, flightOf(bt).airports.map((a) => a.iata).join(">")], [206, 45, "BCN>MAD"]);
-  assert.equal(bt.best.mode, "flight"); assert.deepEqual(bt.alternatives.map((o) => [o.mode, o.min]), [["car", 524]]);
+  assert.equal(bt.best.mode, "flight"); assert.deepEqual(bt.alternatives.map((o) => [o.mode, o.min]), [["bus", 576]]);
   assert.deepEqual([flightOf(legOf("톨레도", "세비야")).min, flightOf(legOf("톨레도", "세비야")).accessExtra], [199, 45]);
   // 양쪽 공항이 다 멀면 양쪽을 더한다: 마드리드 → 카세레스(세비야 공항까지 232km)는 차량이 더 빠르다
-  const mc = legOf("마드리드", "카세레스"); assert.deepEqual([flightOf(mc).min, flightOf(mc).accessExtra, mc.best.mode, mc.best.min], [345, 191, "car", 239]);
+  const mc = legOf("마드리드", "카세레스"); assert.deepEqual([flightOf(mc).min, flightOf(mc).accessExtra, mc.best.mode, mc.best.min], [345, 191, "bus", 263]);
   // 직선 250km 이하의 본토 구간에는 비행기를 내지 않는다(행렬에 없는 도시도 같다)
   for (const [a, b] of [["마드리드", "톨레도"], ["마드리드", "세고비아"], ["세비야", "론다"], ["톨레도", "코르도바"], ["바르셀로나", "지로나"]]) assert.equal(flightOf(legOf(a, b)), undefined, `${a}→${b}`);
   // 두 곳의 가장 가까운 공항이 같으면 내지 않는다
@@ -188,7 +191,7 @@ test("intercityLeg: 본토 구간의 비행기는 가장 가까운 공항을 잇
 test("intercityLeg: 비행기가 가장 짧아도 하루 1회 이상의 직통 기차가 60분 안이면 기차가 최적안(D-097)", () => {
   // 고정 입력: 마드리드 → 바르셀로나 기차 182분(하루 27.8회)·비행기 161분, 마드리드 → 그라나다 기차 203분(5회)·비행기 151분
   const mb = legOf("마드리드", "바르셀로나"); assert.deepEqual([mb.best.mode, mb.best.min, mb.best.perDay, mb.best.confidence], ["train", 182, 27.8, "computed"]);
-  assert.deepEqual(mb.alternatives.map((o) => [o.mode, o.min]), [["flight", 161], ["car", 410]]);
+  assert.deepEqual(mb.alternatives.map((o) => [o.mode, o.min]), [["flight", 161], ["bus", 451]]);
   assert.deepEqual([legOf("마드리드", "세비야").best.mode, legOf("마드리드", "그라나다").best.mode, legOf("바르셀로나", "코르도바").best.mode], ["train", "train", "train"]);
   // 60분을 넘게 느리면 비행기 그대로: 마드리드 → 빌바오 기차 310분·비행기 147분, 발렌시아 → 세비야 기차 260분(하루 1회)·비행기 165분
   assert.deepEqual([legOf("마드리드", "빌바오").best.mode, legOf("발렌시아", "세비야").best.mode, legOf("바르셀로나", "세비야").best.mode], ["flight", "flight", "flight"]);
@@ -197,8 +200,9 @@ test("intercityLeg: 비행기가 가장 짧아도 하루 1회 이상의 직통 �
   // 경계(공항 자료 없이, 이 좌표의 비행기는 164분): 기차 224분은 기차, 225분은 비행기. 하루 1회는 기차, 0.9회·값 없음은 비행기
   const mk = (tr, pd, car = 333) => { const inter = { cities: [{ id: "m", lat: 40.4, lon: -3.7 }, { id: "b", lat: 41.4, lon: 2.2 }], car_min: [[0, car], [car, 0]], car_km: [[0, 620], [620, 0]], train_min: [[null, tr], [tr, null]], trains_per_day: [[0, pd], [pd, 0]] }; return intercityLeg(inter.cities[0], inter.cities[1], inter).best; };
   assert.deepEqual([mk(224, 5).mode, mk(225, 5).mode, mk(224, 1).mode, mk(224, 0.9).mode, mk(224, null).mode, mk(150, 0.5).mode], ["train", "flight", "train", "flight", "flight", "train"]);
-  assert.equal(mk(224, 5, 160).mode, "car"); // 차량 160분이 가장 짧다(비행기 164분, 기차 224분)
-  assert.equal(mk(215, 5, 160).mode, "car"); // 기차 215분이 차량 + 60분 안이어도 차량 그대로다. 기차 우선은 비행기가 가장 짧을 때만 본다
+  assert.deepEqual([mk(224, 5, 140).mode, mk(224, 5, 140).min], ["bus", 154]); // 버스 등 154분(차량 140분 × 1.1, D-146)이 가장 짧다(비행기 164분, 기차 224분)
+  assert.equal(mk(205, 5, 140).mode, "bus"); // 기차 205분이 버스 등 + 60분 안이어도 그대로다. 기차 우선은 비행기가 가장 짧을 때만 본다
+  assert.equal(mk(224, 5, 160).mode, "train"); // 차량 160분이면 버스 등 176분이라 비행기 164분이 가장 짧고, 기차 224분이 비행기 + 60분 안이라 기차다
 });
 
 test("대중교통 추정: 가까운 정류장은 지점마다 한 번만 찾고, 모두 훑은 결과와 같다(T-119)", () => {
@@ -241,7 +245,7 @@ test("intercityLeg: 기차 값만 붙인 여행지는 차량이 직선 추정이
   const A = { id: "a", lat: 40.4168, lon: -3.7038 }, B = { id: "b", lat: 39.8628, lon: -4.0273 }, C = { id: "c", lat: 40.95, lon: -4.12 }; // 마드리드, 톨레도, 세고비아 자리
   const inter = { cities: [A, B], car_min: [[0, null], [null, 0]], car_km: [[0, null], [null, 0]], train_min: [[null, 34], [34, null]], trains_per_day: [[0, 13], [13, 0]] };
   const r = intercityLeg(A, B, inter, {}); assert.equal(r.best.mode, "train"); assert.equal(r.best.min, 34); assert.equal(r.best.perDay, 13);
-  const car = r.options.find((o) => o.mode === "car"); assert.equal(car.confidence, "estimate"); assert.equal(car.rail, true); assert.ok(car.min > 34);
-  const out = intercityLeg(A, C, inter, {}).options.find((o) => o.mode === "car"); assert.equal(out.confidence, "estimate"); assert.equal("rail" in out, false); // 표에 없는 곳이 끼면 표시가 없다
+  const car = r.options.find((o) => o.mode === "bus"); assert.equal(car.confidence, "estimate"); assert.equal(car.road, "estimate"); assert.equal(car.rail, true); assert.ok(car.min > 34); // 차 없이 다니는 여행의 도로 구간은 "버스 등"(D-146). 바탕이 된 차량 값의 종류(road)와 rail 표시는 그대로 옮긴다
+  const out = intercityLeg(A, C, inter, {}).options.find((o) => o.mode === "bus"); assert.equal(out.confidence, "estimate"); assert.equal("rail" in out, false); // 표에 없는 곳이 끼면 표시가 없다
   assert.equal(intercityLeg(A, B, inter, { car: true }).best.mode, "car"); // 차 여행은 차량(직선 추정)이 최적안
 });

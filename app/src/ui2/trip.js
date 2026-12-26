@@ -418,7 +418,7 @@ function MoreForm({ t, v, airports, cities }) {
     <h3>공항</h3>
     <${AirportField} label="입국" sub="첫날 도착" value=${trip.airportIn} time=${trip.timeIn} airports=${airports} cities=${cities} cityIds=${trip.cities} ro=${ro} onPick=${(id) => upd({ airportIn: id })} onTime=${(x) => upd({ timeIn: x })} />
     <${AirportField} label="출국" sub="마지막 날" value=${trip.airportOut} time=${trip.timeOut} airports=${airports} cities=${cities} cityIds=${trip.cities} ro=${ro} onPick=${(id) => upd({ airportOut: id })} onTime=${(x) => upd({ timeOut: x })} />
-    <p class="u2-hint">고른 여행지 근처 공항을 먼저 보입니다. 시각을 적으면 첫날은 입국 절차 1시간과 공항에서 시내까지의 이동 뒤부터, 마지막 날은 공항까지의 이동과 출발 2시간 30분 전 공항 도착에 맞춰 일정을 잡습니다(이동 시간은 추정).</p>
+    <p class="u2-hint">고른 여행지 근처 공항을 먼저 보입니다. 시각을 적으면 첫날은 입국 절차 1시간과 공항에서 시내까지의 이동 뒤부터, 마지막 날은 공항까지의 이동과 출발 2시간 30분 전 공항 도착에 맞춰 일정을 잡습니다(이동 시간은 추정). 시각만 적고 공항을 고르지 않으면 첫 여행지와 마지막 여행지에서 가장 가까운 공항으로 어림합니다.</p>
     <h3>여행 형태</h3>
     <div class="u2-fr3"><span class="u2-lb">예산</span><div class="u2-opts" role="group" aria-label="예산 수준">${BUDGET.map(([k, label]) => opt(trip.budget === k, label, () => upd({ budget: k }), k))}</div></div>
     <div class="u2-fr3" data-row="day"><span class="u2-lb">하루</span><div class="u2-opts u2-times">

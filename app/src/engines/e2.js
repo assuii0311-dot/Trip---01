@@ -36,8 +36,8 @@ export function recCounts(days = [], { dayCapacity = 6, full = 780 } = {}) {
  * 점검 120건(docs/12-itinerary-audit.md)에서 곳 수로 정하던 때 같은 강도의 온종일인 날이 5.3~12.7시간으로 벌어졌다
  */
 export const PACE_ACTIVE_MIN = { relaxed: 360, normal: 480, packed: 600 };
-/** 추천의 양을 시간으로 잴 때 한 곳마다 더하는 시내 이동(분, 추정. 점검 120건에서 놓인 곳마다 평균 11분) */
-export const REC_TRAVEL_MIN = 15;
+/** 추천의 양을 시간으로 잴 때 한 곳마다 더하는 시내 이동(분, 추정. 점검 120건에서 놓인 4,000곳의 평균 10.8분. 처음 값 15분은 하루를 덜 채웠다, D-144) */
+export const REC_TRAVEL_MIN = 11;
 /** 추천이 예산을 넘겨도 되는 시간(분, 추정): 마지막 한 곳이 예산을 이만큼까지 넘기면 담는다(예산에 못 미치게만 고르면 날마다 한 곳쯤 덜 찬다) */
 export const REC_OVER_MIN = 30;
 /** 추천 수의 상한: 온종일인 하루에 이 수를 넘겨 추천하지 않는다(추정. 스쳐 보는 곳만으로 하루를 채우지 않게) */
@@ -406,7 +406,8 @@ export function stopovers(a, b, destinations, exclude = []) {
 /**
  * 전체 일정 대안(R-06, E2 4절 5항, D-051). 안 하나는 기준 하나와 그 기준에 맞춘 순서·일수·추천 기준의 조합이다.
  * leg(a, b): 두 여행지 사이의 이동(E3 도시 간 최적안, D-097) { mode, min, estimate }. cityOf(id): 여행지 레코드(들를 만한 곳에 쓴다).
- * 돌려주는 값: [{ key, title, basis, order, days, nights, balance, legs, travelMin, estimateLegs, longLegs, overPicked, same }]. 여행지가 한 곳이면 빈 배열
+ * 돌려주는 값: [{ key, title, basis, order, days, nights, balance, legs, travelMin, estimateLegs, longLegs, overPicked, overDays?, same }]. 여행지가 한 곳이면 빈 배열.
+ * overDays(needDays를 줬을 때만, D-150): {여행지: 고른 곳에 필요한 일수에서 그 안이 준 날을 뺀 값(1 이상)}. 이때 overPicked는 빈 객체다
  * 당일치기(D-131): dayTrips({당일치기 여행지: 본거지}, dayTripBases의 값)가 있으면 묵는 여행지만으로 순서와 일수를 정하고, 당일치기 여행지는 본거지 바로 뒤에 둔다(일수 0, 박 수 0).
  * 구간(legs)과 이동 시간 합은 묵는 여행지 사이만 센다(당일치기 왕복은 모든 안에서 같다). known·picked·fixed는 묵는 여행지의 값이다. 본거지의 일수에는 당일치기 날이 들어 있다(stayDays).
  * 묵는 여행지가 한 곳이면 빈 배열
@@ -422,9 +423,11 @@ export function tripAlternatives({ order: order0, totalDays, picked = {}, known 
   const make = (key, title, basis, o, days, balance) => {
     const legs = o.slice(1).map((id, i) => { const l = legC(o[i], id); return { from: o[i], to: id, mode: l.mode, min: l.min, estimate: !!l.estimate }; });
     const longLegs = legs.filter((l) => l.min > LONG_LEG_MIN).map((l) => ({ ...l, stopovers: stopovers(cityOf(l.from), cityOf(l.to), destinations, o).map((c) => c.id) }));
-    const overPicked = Object.fromEntries(o.map((id) => [id, Math.max(0, (picked[id] || 0) - own(id, days) * dayCapacity)]).filter(([, v]) => v > 0));
+    // 넘침(D-150): needDays를 주면 시간 기준이다. 고른 곳에 필요한 일수(D-141)가 그 안이 준 날보다 많은 여행지와 모자라는 날 수(overDays). 주지 않으면 전처럼 곳 수 기준(overPicked)
+    const overDays = needDays ? Object.fromEntries(o.map((id) => [id, Math.max(0, Math.ceil(Number(needDays[id]) || 0) - own(id, days))]).filter(([, v]) => v > 0)) : null;
+    const overPicked = needDays ? {} : Object.fromEntries(o.map((id) => [id, Math.max(0, (picked[id] || 0) - own(id, days) * dayCapacity)]).filter(([, v]) => v > 0));
     const zero = Object.fromEntries(trips.map((id) => [id, 0]));
-    return { key, title, basis, order: key === "base" ? order0 : spread(o), days: { ...days, ...zero }, nights: { ...daysToNights(o, days), ...zero }, balance, legs, travelMin: legs.reduce((s, l) => s + l.min, 0), estimateLegs: legs.filter((l) => l.estimate).length, longLegs, overPicked, ...(trips.length ? { dayTrips: { ...dayTrips } } : {}) };
+    return { key, title, basis, order: key === "base" ? order0 : spread(o), days: { ...days, ...zero }, nights: { ...daysToNights(o, days), ...zero }, balance, legs, travelMin: legs.reduce((s, l) => s + l.min, 0), estimateLegs: legs.filter((l) => l.estimate).length, longLegs, overPicked, ...(overDays ? { overDays } : {}), ...(trips.length ? { dayTrips: { ...dayTrips } } : {}) };
   };
   const baseDays = stayDays({ order, totalDays, picked, known, fixed, dayCapacity, tripCount, needDays }).days;
   const short = shortestOrder(order, (a, b) => legC(a, b).min, ends); // ends: 들어오는 공항과 나가는 공항까지의 분(D-139). 없으면 첫 여행지를 그대로 둔다
