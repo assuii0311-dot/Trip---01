@@ -147,9 +147,9 @@ test("defaultDays: 알려진 곳 수로 나누고, 고른 장소는 일수를 �
   assert.deepEqual(d({ mad: 1 }).days, { mad: 4, sev: 2, gra: 1, bcn: 3 }); assert.deepEqual(d({ mad: 5 }).days, { mad: 4, sev: 2, gra: 1, bcn: 3 });
   const r = d({ mad: 12, sev: 8, gra: 4 });
   assert.deepEqual(r.days, { mad: 4, sev: 2, gra: 1, bcn: 3 }); assert.equal(r.over, false); assert.deepEqual(r.need, { mad: 3, sev: 2, gra: 1, bcn: 0 });
-  // 고른 장소가 받은 일수를 넘는 여행지만 늘리고, 늘린 만큼은 여유가 있는 여행지에서 여유에 비례해 줄인다
-  assert.deepEqual(d({ gra: 9 }).days, { mad: 3, sev: 2, gra: 3, bcn: 2 });  // 그라나다 1 → 3일. 여유는 마드리드 3, 세비야 1, 바르셀로나 2
-  assert.deepEqual(d({ mad: 20 }).days, { mad: 5, sev: 2, gra: 1, bcn: 2 }); // 마드리드 4 → 5일. 여유는 세비야 1, 바르셀로나 2
+  // 고른 장소가 받은 일수를 넘는 여행지만 늘리고, 늘린 만큼은 여유가 있는 여행지에서 줄인다: 하루씩, 받은 날에 견주어 알려진 곳이 가장 적은 여행지부터(D-155)
+  assert.deepEqual(d({ gra: 9 }).days, { mad: 3, sev: 1, gra: 3, bcn: 3 });  // 그라나다 1 → 3일. 하루당 알려진 곳은 세비야 21(42 ÷ 2), 마드리드 29.75, 바르셀로나 33 → 세비야, 그다음 마드리드
+  assert.deepEqual(d({ mad: 20 }).days, { mad: 5, sev: 1, gra: 1, bcn: 3 }); // 마드리드 4 → 5일. 세비야 21, 바르셀로나 33 → 세비야
   assert.deepEqual(d({ mad: 16, sev: 8 }).days, { mad: 4, sev: 2, gra: 1, bcn: 3 }); // 딱 맞으면 그대로
   // 줄이는 쪽은 자기가 고른 장소에 필요한 일수 밑으로 내려가지 않는다
   const k = d({ gra: 9, mad: 16 });
@@ -165,7 +165,7 @@ test("defaultDays: 알려진 곳 수로 나누고, 고른 장소는 일수를 �
   // 기본값은 하루 6곳이다(D-098): 12곳은 2일, 8곳은 2일, 4곳은 1일. 그라나다 9곳은 3일이 아니라 2일이면 된다
   const d6 = (picked) => defaultDays({ order, totalDays: 10, known, picked });
   assert.deepEqual(d6({ mad: 12, sev: 8, gra: 4 }).need, { mad: 2, sev: 2, gra: 1, bcn: 0 });
-  assert.deepEqual(d6({ gra: 9 }).days, { mad: 3, sev: 2, gra: 2, bcn: 3 }); assert.deepEqual(d6({ gra: 6 }).days, { mad: 4, sev: 2, gra: 1, bcn: 3 });
+  assert.deepEqual(d6({ gra: 9 }).days, { mad: 4, sev: 1, gra: 2, bcn: 3 }); assert.deepEqual(d6({ gra: 6 }).days, { mad: 4, sev: 2, gra: 1, bcn: 3 });
   assert.deepEqual(d6({ gra: 9 }), defaultDays({ order, totalDays: 10, known, picked: { gra: 9 }, dayCapacity: 6 }));
 });
 test("daysToNights: 숙박 일수는 마지막 여행지만 하루 적다", () => {
@@ -197,9 +197,9 @@ test("tripAlternatives: 기준별 조합 네 가지 안, 기본안과 같은지,
   const alts = tripAlternatives({ order, totalDays: 10, picked: { gra: 9 }, known, tasteKnown, tastes: ["religious"], leg, dayCapacity: 4 }); // 수치는 하루 4곳으로 맞춘 고정 입력
   assert.deepEqual(alts.map((a) => a.key), ["base", "move", "landmark", "taste"]); assert.equal(LONG_LEG_MIN, 240);
   const [base, move, land, taste] = alts;
-  assert.deepEqual(base.order, order); assert.deepEqual(base.days, { gra: 3, mad: 3, bcn: 2, sev: 2 }); // 그라나다 9곳 → 3일, 남은 7일을 알려진 곳 수로 assert.equal(base.balance, "balance"); assert.equal(base.travelMin, 739);
+  assert.deepEqual(base.order, order); assert.deepEqual(base.days, { gra: 3, mad: 3, bcn: 3, sev: 1 }); // 그라나다 9곳 → 3일. 내주는 곳은 하루당 알려진 곳이 적은 세비야(42 ÷ 2), 그다음 마드리드(119 ÷ 4). D-155 assert.equal(base.balance, "balance"); assert.equal(base.travelMin, 739);
   assert.deepEqual(move.order, ["mad", "bcn", "sev", "gra"]); assert.equal(move.travelMin, 669); assert.deepEqual(move.days, base.days); assert.equal(move.same, false);
-  assert.deepEqual(move.nights, { mad: 3, bcn: 2, sev: 2, gra: 2 }); // 마지막 여행지만 하루 적다
+  assert.deepEqual(move.nights, { mad: 3, bcn: 3, sev: 1, gra: 2 }); // 마지막 여행지만 하루 적다
   assert.equal(base.estimateLegs, 2); assert.deepEqual(base.longLegs.map((l) => [l.from, l.to, l.min]), [["bcn", "gra", 400]]); assert.deepEqual(move.longLegs.map((l) => l.to), ["sev"]);
   assert.deepEqual(land.days, { mad: 4, bcn: 3, sev: 2, gra: 1 }); assert.equal(land.balance, "landmark"); assert.deepEqual(land.overPicked, { gra: 5 }); // 그라나다 9곳을 골랐는데 1일(4곳)
   assert.deepEqual(taste.days, { mad: 2, bcn: 1, sev: 4, gra: 3 }); assert.equal(taste.balance, "other"); assert.deepEqual(taste.overPicked, {});
@@ -209,7 +209,7 @@ test("tripAlternatives: 기준별 조합 네 가지 안, 기본안과 같은지,
   assert.equal(tripAlternatives({ order: ["mad", "bcn", "sev", "gra"], totalDays: 10, known, leg })[1].same, true);
   // 기본값은 하루 6곳이다(D-098): 그라나다 9곳은 2일, 대표 명소안의 1일(6곳)에는 3곳이 넘친다
   const alts6 = tripAlternatives({ order, totalDays: 10, picked: { gra: 9 }, known, tasteKnown, tastes: ["religious"], leg });
-  assert.deepEqual(alts6[0].days, { gra: 2, mad: 3, bcn: 3, sev: 2 }); assert.deepEqual(alts6[2].days, alts[2].days); assert.deepEqual(alts6[2].overPicked, { gra: 3 });
+  assert.deepEqual(alts6[0].days, { gra: 2, mad: 4, bcn: 3, sev: 1 }); assert.deepEqual(alts6[2].days, alts[2].days); assert.deepEqual(alts6[2].overPicked, { gra: 3 });
   // 넘침을 시간으로 잰다(D-150): 고른 곳에 필요한 일수(needDays, D-141)를 주면 그 안이 준 날보다 모자라는 날 수를 적고(overDays) 곳 수 기준(overPicked)은 비운다
   const altsT = tripAlternatives({ order, totalDays: 10, picked: { gra: 9 }, known, tasteKnown, tastes: ["religious"], leg, dayCapacity: 4, needDays: { gra: 2.2 } }); // 2.2일 → 3일이 필요하다
   assert.deepEqual(altsT.map((a) => [a.key, a.days.gra, a.overDays, a.overPicked]), [["base", 3, {}, {}], ["move", 3, {}, {}], ["landmark", 1, { gra: 2 }, {}], ["taste", 3, {}, {}]]);
@@ -540,16 +540,16 @@ test("tripAlternatives: 당일치기 여행지는 순서를 바꿀 때 본거지
     const e = edgeDays(R005);
     assert.deepEqual(dd({ order: R005.order, totalDays: 10, known: K005 }).days, { vlc: 4, ben: 2, alc: 3, elx: 1 }); // 전과 같다(엘체는 출국하는 날 하루)
     const r = dd({ order: R005.order, totalDays: 10, known: K005, edgeMin: e.edgeMin, edgeMust: e.edgeMust });
-    assert.deepEqual(r.days, { vlc: 3, ben: 2, alc: 3, elx: 2 }); assert.deepEqual(r.short, []); assert.equal(r.over, false);
+    assert.deepEqual(r.days, { vlc: 4, ben: 1, alc: 3, elx: 2 }); assert.deepEqual(r.short, []); assert.equal(r.over, false); // 하루는 받은 날에 견주어 알려진 곳이 가장 적은 베니도름이 내준다(D-155. 전에는 발렌시아)
     assert.equal(Object.values(r.days).reduce((a, b) => a + b, 0), 10);
-    // 고른 곳에 필요한 일수와 함께: 발렌시아에 4일이 필요하면 발렌시아에서 빼지 않는다
-    assert.deepEqual(dd({ order: R005.order, totalDays: 10, known: K005, needDays: { vlc: 4 }, edgeMin: e.edgeMin }).days, { vlc: 4, ben: 2, alc: 2, elx: 2 });
+    // 고른 곳에 필요한 일수와 함께: 베니도름에 2일이 필요하면 베니도름에서 빼지 않고 그다음으로 적은 알리칸테(28 ÷ 3)에서 뺀다(발렌시아는 46 ÷ 4)
+    assert.deepEqual(dd({ order: R005.order, totalDays: 10, known: K005, needDays: { ben: 2 }, edgeMin: e.edgeMin }).days, { vlc: 4, ben: 2, alc: 2, elx: 2 });
     // 일수를 직접 정한 마지막 여행지는 그대로 두고 알린다(short)
     const f = dd({ order: R005.order, totalDays: 10, known: K005, fixed: { elx: 1 }, edgeMin: e.edgeMin, edgeMust: e.edgeMust });
     assert.deepEqual(f.days, { vlc: 4, ben: 2, alc: 3, elx: 1 }); assert.deepEqual(f.short, ["elx"]);
-    // 당일치기가 있는 여행(stayDays)에도 같은 값이 넘어간다: 당일치기 하루를 뗀 9일을 4·1·3·1로 나누고, 엘체가 발렌시아에서 하루를 받은 뒤 알리칸테에 당일치기 날을 더한다
+    // 당일치기가 있는 여행(stayDays)에도 같은 값이 넘어간다: 당일치기 하루를 뗀 9일을 4·1·3·1로 나누고, 엘체가 알리칸테(28 ÷ 3. 발렌시아는 46 ÷ 4)에서 하루를 받은 뒤 알리칸테에 당일치기 날을 더한다
     assert.deepEqual(sd({ order: R005.order, totalDays: 10, known: K005, tripCount: { alc: 1 } }).days, { vlc: 4, ben: 1, alc: 4, elx: 1 });
-    assert.deepEqual(sd({ order: R005.order, totalDays: 10, known: K005, tripCount: { alc: 1 }, edgeMin: e.edgeMin }).days, { vlc: 3, ben: 1, alc: 4, elx: 2 });
+    assert.deepEqual(sd({ order: R005.order, totalDays: 10, known: K005, tripCount: { alc: 1 }, edgeMin: e.edgeMin }).days, { vlc: 4, ben: 1, alc: 3, elx: 2 });
   });
 
   test("defaultDays: 남는 날이 모자라면 마지막 여행지를 먼저 주고, 비행기를 탈 수 없을 때만 첫 여행지에서 뺀다(D-151)", () => {
@@ -581,8 +581,67 @@ test("tripAlternatives: 당일치기 여행지는 순서를 바꿀 때 본거지
     const before = alts({ order: ["a", "b", "c"], totalDays: 6, known, leg });
     assert.deepEqual(before[0].days, { a: 3, b: 2, c: 1 }); assert.deepEqual(before[1].order, ["a", "c", "b"]); assert.deepEqual(before[1].days, { a: 3, b: 2, c: 1 }); // 전과 같다
     const after = alts({ order: ["a", "b", "c"], totalDays: 6, known, leg, edgeOf });
-    assert.deepEqual(after[0].days, { a: 2, b: 2, c: 2 }); // 기본안: 마지막 여행지 c가 2일
+    assert.deepEqual(after[0].days, { a: 3, b: 1, c: 2 }); // 기본안: 마지막 여행지 c가 2일. 하루는 b가 내준다(하루당 알려진 곳 a 10, b 5. D-155)
     assert.deepEqual(after[1].order, ["a", "c", "b"]); assert.deepEqual(after[1].days, { a: 3, c: 1, b: 2 }); // 이동 최소안: 마지막이 b라 c는 하루로 둔다
     assert.deepEqual(after[2].days, { a: 3, c: 1, b: 2 }); assert.deepEqual(after[0].overDays, {});
+  });
+}
+
+// ── 공항이 있는 도시를 처음·마지막에 묶는 순서(D-154), 하루를 내줄 여행지(D-155) ──
+import { routeOrder as ro, routeCost as rc, orderAnchors, EARLY_LEAVE_MIN } from "../../app/src/engines/e2.js";
+{
+  // 사용자 사례(2026-12-26)의 앞 세 곳을 줄인 고정 입력: 마드리드 공항으로 들어와 톨레도·마드리드·세고비아·론다를 돈다. 값은 그날 엔진이 낸 분(구간 + 수단별 여유)
+  const L = { "tol>mad": 94, "mad>tol": 94, "mad>seg": 85, "seg>mad": 85, "tol>seg": 187, "seg>tol": 187, "seg>ron": 281, "tol>ron": 289, "mad>ron": 298, "ron>seg": 281, "ron>tol": 289, "ron>mad": 298 };
+  const legMin = (a, b) => L[a + ">" + b], S = { tol: 100, mad: 36, seg: 92, ron: 400 }, ends = { startCost: (id) => S[id], endCost: () => 0 };
+  test("routeOrder: 처음·마지막에 묶은 여행지는 그 자리에 두고 나머지를 가장 짧게 잇는다(D-154)", () => {
+    const order = ["tol", "mad", "seg", "ron"];
+    assert.deepEqual(ro(order, legMin, ends), ["tol", "mad", "seg", "ron"]); assert.equal(rc(["tol", "mad", "seg", "ron"], legMin, ends), 560); // 묶지 않으면 톨레도에서 시작한다(100 + 94 + 85 + 281)
+    const pinned = ro(order, legMin, { ...ends, first: "mad" });
+    assert.deepEqual(pinned, ["mad", "seg", "tol", "ron"]); assert.equal(rc(pinned, legMin, ends), 597); // 37분 길어도 마드리드에서 시작한다(36 + 85 + 187 + 289). 이동 합에는 묶는 값이 들어가지 않는다
+    assert.deepEqual(ro(["mad", "tol", "seg", "ron"], legMin, { ...ends, first: "mad" }), ["mad", "seg", "tol", "ron"]); // 묶음에 맞는 순서도 더 짧으면 바꾼다
+    assert.deepEqual(ro(pinned, legMin, { ...ends, first: "mad" }), pinned); // 이미 가장 짧으면 그대로
+    assert.deepEqual(ro(order, legMin, { ...ends, last: "tol" }).slice(-1), ["tol"]);
+    const both = ro(order, legMin, { ...ends, first: "seg", last: "mad" }); assert.equal(both[0], "seg"); assert.equal(both[3], "mad");
+    assert.deepEqual(ro(order, legMin, { ...ends, first: "xxx", last: "yyy" }), ro(order, legMin, ends)); // 목록에 없는 값은 무시한다
+    const same = ro(order, legMin, { ...ends, first: "mad", last: "mad" }); assert.equal(same[0], "mad"); // 둘이 같으면 처음에만 묶는다
+    // 여행지가 많아 가까운 곳부터 잇는 경우(14곳)에도 묶은 자리를 지킨다
+    const many = Array.from({ length: 14 }, (_, i) => "c" + i), far = (a, b) => Math.abs(Number(a.slice(1)) - Number(b.slice(1))) * 10;
+    const m = ro(many, far, { startCost: (id) => Number(id.slice(1)), endCost: () => 0, first: "c7", last: "c3" }); assert.equal(m[0], "c7"); assert.equal(m[13], "c3"); assert.equal(new Set(m).size, 14);
+  });
+  test("orderAnchors: 공항의 도시가 여행지에 있으면 입국 쪽은 처음에, 출국 쪽은 마지막에. 왕복은 처음에, 이른 출국만 마지막에(D-154)", () => {
+    const stays = ["tol", "mad", "seg", "ron"], base = { stays, legMin, startCost: (id) => S[id], endCost: (id) => S[id] };
+    assert.deepEqual(orderAnchors({ ...base, cityIn: "mad", cityOut: "ron" }), { first: "mad", last: "ron", round: false, swap: false });
+    assert.deepEqual(orderAnchors({ ...base, cityIn: "mad", cityOut: null }), { first: "mad", last: null, round: false, swap: false });
+    assert.deepEqual(orderAnchors({ ...base, cityIn: "bcn", cityOut: "seg" }), { first: null, last: "seg", round: false, swap: false }); // 여행지에 없는 도시는 묶지 않는다
+    assert.deepEqual(orderAnchors({ ...base, cityIn: "bcn", cityOut: null }), { first: null, last: null, round: false, swap: false });
+    assert.deepEqual(orderAnchors({ ...base, stays: ["mad"], cityIn: "mad", cityOut: "mad" }), { first: null, last: null, round: false, swap: false }); // 묵는 여행지가 한 곳이면 묶을 것이 없다
+    // 왕복: 시각을 모르거나 출국이 늦으면 그 도시에서 시작한다
+    assert.deepEqual(orderAnchors({ ...base, cityIn: "mad", cityOut: "mad" }), { first: "mad", last: null, round: true, swap: false });
+    assert.deepEqual(orderAnchors({ ...base, cityIn: "mad", cityOut: "mad", timeIn: "18:00", timeOut: "20:00" }), { first: "mad", last: null, round: true, swap: false });
+    // 왕복인데 출국이 이르다(09:00): 마드리드에서 시작하면 마지막 여행지 론다에서 09:00 − 2시간 30분 − 400분 = 전날이라 07:00 전에 떠나야 한다.
+    // 입국이 이르면(10:00) 마드리드에서 끝내게 두어도 첫 여행지에 하루 마감 전에 닿으므로 마드리드를 마지막에 둔다
+    assert.equal(EARLY_LEAVE_MIN, 420);
+    assert.deepEqual(orderAnchors({ ...base, cityIn: "mad", cityOut: "mad", timeIn: "10:00", timeOut: "09:00" }), { first: null, last: "mad", round: true, swap: true });
+    // 입국도 늦어(21:30) 첫 여행지에 하루 마감(22:00) 전에 닿지 못하면 그대로 처음에 둔다
+    assert.deepEqual(orderAnchors({ ...base, cityIn: "mad", cityOut: "mad", timeIn: "21:30", timeOut: "09:00" }), { first: "mad", last: null, round: true, swap: false });
+  });
+  test("defaultDays: 하루를 내줄 여행지는 받은 날에 견주어 알려진 곳이 가장 적은 곳부터다(D-155. 사용자 사례의 고정 입력)", () => {
+    // 2026-12-26 사용자 사례: 16일에 13곳. 알려진 곳 수는 그날 자료의 값. 톨레도가 첫 여행지이고 입국한 날에 볼 시간이 없어 2일이 필요하다
+    const order = ["tol", "mad", "seg", "ron", "svq", "cor", "agp", "ner", "grx", "vlc", "gro", "bcn", "sit"];
+    const known = { tol: 44, mad: 118, seg: 7, ron: 16, svq: 43, cor: 25, agp: 32, ner: 9, grx: 20, vlc: 46, gro: 16, bcn: 95, sit: 11 };
+    const plain = defaultDays({ order, totalDays: 16, known }).days;
+    assert.deepEqual([plain.tol, plain.mad, plain.vlc, plain.bcn], [1, 2, 2, 2]); assert.equal(Object.values(plain).filter((d) => d === 1).length, 10);
+    const r = defaultDays({ order, totalDays: 16, known, edgeMin: { tol: 2 } }).days;
+    assert.deepEqual([r.tol, r.mad, r.vlc, r.bcn], [2, 2, 1, 2]); // 하루는 발렌시아(46 ÷ 2)가 내준다. 전에는 순서상 앞쪽인 마드리드(118 ÷ 2)가 내줘 1일이 됐다
+    assert.equal(Object.values(r).reduce((a, b) => a + b, 0), 16);
+    // 고른 곳에 필요한 날이 여유보다 많을 때(같은 사례, 공항 도시를 양끝에 둔 순서): 필요한 일수에 비례해 나누되, 필요한 일수가 같은 톨레도·시체스·바르셀로나(2일) 가운데 두 곳만 받을 수 있으면
+    // 알려진 곳이 많은 바르셀로나(95)와 톨레도(44)가 받는다. 전에는 순서상 앞쪽이 받아 마지막 여행지 바르셀로나가 1일, 시체스(11)가 2일이 됐다
+    const pinned = ["mad", "seg", "tol", "ron", "svq", "cor", "agp", "ner", "grx", "vlc", "sit", "gro", "bcn"];
+    const o = defaultDays({ order: pinned, totalDays: 16, known, needDays: { mad: 3, tol: 2, sit: 2, bcn: 2 }, edgeMin: { mad: 2 } });
+    assert.deepEqual([o.days.mad, o.days.tol, o.days.sit, o.days.bcn], [2, 2, 1, 2]); assert.equal(o.over, true); assert.equal(Object.values(o.days).reduce((a, b) => a + b, 0), 16);
+    assert.deepEqual(shareOut(["a", "b", "c"], { a: 1, b: 1, c: 1 }, 2), { a: 1, b: 1, c: 0 }); assert.deepEqual(shareOut(["a", "b", "c"], { a: 1, b: 1, c: 1 }, 2, { a: 5, b: 1, c: 9 }), { a: 1, b: 0, c: 1 }); // 나머지가 같으면 tie 값이 큰 쪽부터
+    assert.deepEqual(shareOut(["a", "b", "c"], { a: 1, b: 3, c: 1 }, 1, { a: 9 }), { a: 0, b: 1, c: 0 }); // 나머지가 다르면 tie를 보지 않는다
+    // 알려진 곳 수를 모르면(모두 0) 날이 더 많은 곳, 그래도 같으면 순서상 앞쪽에서 줄인다
+    assert.deepEqual(defaultDays({ order: ["a", "b", "c"], totalDays: 6, fixed: {}, known: {}, edgeMin: { c: 3 } }).days, { a: 1, b: 2, c: 3 });
   });
 }

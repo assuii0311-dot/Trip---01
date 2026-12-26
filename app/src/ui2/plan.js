@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { edgeView, edgeClashView, freeLabel, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, retSubLines, legMinPx } from "./daymodel.js";
+import { edgeView, edgeCardView, edgeClashView, freeLabel, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, retSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { holidayOn } from "../engines/holidays.js";
@@ -172,6 +172,15 @@ export function Overview({ t, runs, rows, cityName, pickDay, openPlace, pui, sid
     <span><${Icon} name="alert" size=${15} />확인 필요 ${nChecks}</span></button>`;
   const picksIn = (cityId) => { const c = t.cityById(cityId); return c ? plan.selection.filter((id) => inDest(t.getPlace(id), c)) : []; };
   const pace = paceView(t.stayOrder || trip.cities || [], t.days.length, t.interLeg, cityName); // 바쁜 계획 알림(D-115). 당일치기 여행지는 옮겨 다니는 곳으로 세지 않는다(D-131)
+  // 입국·출국 줄(D-159): 여행의 순서에서 공항과 여행지 사이의 이동이 빠지지 않게 목록의 맨 위와 맨 아래에 둔다. 값은 하루 화면의 카드와 같고 누르면 그날로 간다.
+  // 일정이 있으면 일정의 그날 값을, 일정을 만들기 전에는 날짜 배분의 값을 쓴다. 시각을 넣지 않았으면 공항을 골랐을 때 걸리는 시간만 적는다(edgeDayOf)
+  const edgeRow = (which, delay) => {
+    const n = which === "arrival" ? 1 : t.days.length, bd = t.days[n - 1], d = bd ? edgeDayOf(t, it ? itinDayOf(plan, bd.date) : bd, which, bd) : null;
+    const v = d && edgeCardView(d, which, cityName, t.edgeCtxOf ? t.edgeCtxOf(d, which) : {});
+    if (!v) return null;
+    return html`<li key=${which} style=${{ "--d": `${delay.toFixed(2)}s` }}><button type="button" class="u2-crw has-line is-edge" aria-label=${`${v.title}, ${v.when}, 추정, ${n}일차 보기`} onClick=${() => pickDay(n)}>
+      <span class="u2-crw-ic"><${Icon} name="plane" size=${22} /></span><span class="u2-crw-nm"><b>${v.title}</b></span><span class="u2-crw-sm">${v.when}</span><span class="u2-crw-nt">${dayRangeText(n, n)}<${Tag} kind="est" /></span></button></li>`;
+  };
   return html`<${StoryHead} eyebrow="여행 이야기 차례" title=${periodTitle(trip.start, trip.end)} sub=${tripSubline({ start: trip.start, end: trip.end, people: trip.people, cityCount: (trip.cities || []).length })} aside=${chip || null} />
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${null} onSelect=${pickDay} flash=${null} />`}
     ${it && html`<${DriftLine} t=${t} pui=${pui} />`}
@@ -182,6 +191,7 @@ export function Overview({ t, runs, rows, cityName, pickDay, openPlace, pui, sid
     </p>`}
     ${it && html`<${EdgeNote} t=${t} pui=${pui} i=${null} />`}
     <ul class=${"u2-cities" + (intro ? " is-intro" : "")} aria-label="도시 차례">
+      ${edgeRow("arrival", 0.14)}
       ${rows.map((r, i) => { const c = t.cityById(r.cityId), loc = localName(c), range = dayRangeText(r.first, r.last), nt = !r.count ? "날짜 없음" : r.base ? `${cityName(r.base)}에서 당일치기` : nightsText(r.nights); // 당일치기 여행지(D-131)
         // 둘째 줄: 데이터에 날 제목이 없으므로 그 도시 날들의 대표 장소 이름을 잇는다(일정이 없으면 그 도시에서 고른 장소)
         const line = cityLine(r.cityId, itDays, t.getPlace, { n: 3, fallbackIds: it ? [] : picksIn(r.cityId) });
@@ -189,6 +199,7 @@ export function Overview({ t, runs, rows, cityName, pickDay, openPlace, pui, sid
         return html`<li key=${r.cityId} style=${{ "--d": `${(0.2 + i * 0.06).toFixed(2)}s` }}>${r.count
           ? html`<button type="button" class=${"u2-crw" + (line ? " has-line" : "")} aria-label=${`${cityName(r.cityId)} ${range} ${nt}${line ? `, ${line}` : ""}, ${r.first}일차 보기`} onClick=${() => pickDay(r.first)}>${inner}</button>`
           : html`<div class=${"u2-crw" + (line ? " has-line" : "")}>${inner}</div>`}</li>`; })}
+      ${edgeRow("departure", 0.2 + rows.length * 0.06)}
     </ul>
     ${it ? html`${!side && html`<${CostLine} t=${t} />`}<${OverflowRow} t=${t} pui=${pui} />` : html`<${NoPlanNote} t=${t} />`}`;
 }
@@ -331,6 +342,7 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
   const longMove = it && it.items.length ? longTravelText(longTravel(it), (id) => { const p = t.getPlace(id); return p ? placeTitle(p) : ""; }) : ""; // 이동이 긴 날(표시만. D-127)
   const trip1 = dayTripView(it || bd, cityName); // 당일치기 날(D-131): 어디에 묵으면서 다녀오는지, 머물 시간이 짧으면 알림
   const clash = edgeClashView(it, cityName); // 마지막 날: 옮겨 와서는 공항으로 제때 떠날 수 없으면 알린다(D-153)
+  const dayIn = edgeDayOf(t, it, "arrival", bd), dayOut = edgeDayOf(t, it, "departure", bd); // 입국·출국 카드에 쓸 그날 값. 시각을 넣지 않았으면 걸리는 시간만 든 값(D-159)
   return html`<${StoryHead} eyebrow=${`${n}일째 이야기`} title=${title || cityName(cityId)} small=${title ? `${longDate(date)} · ${cityName(cityId)}` : longDate(date)} sub=${stats || null} aside=${more || null} />
     ${it && html`<${EdgeNote} t=${t} pui=${pui} i=${n - 1} />`}
     ${holiday && html`<p class="u2-small-note u2-holiday"><${Icon} name="calendar" size=${14} />전국 공휴일(${holiday}) · 문을 닫거나 운영 시간이 다른 곳이 있을 수 있습니다.</p>`}
@@ -341,11 +353,13 @@ export function DayView({ t, n, runs, cityName, pickDay, flash, place, onToggle,
     ${!side && html`<${DateStrip} runs=${runs} cityName=${cityName} selected=${n} onSelect=${pickDay} flash=${flash} />`}
     ${t.plan.itinerary && html`<${DriftLine} t=${t} pui=${pui} />`}
     ${t.genBusy && html`<p class="u2-busy" role="status">일정을 만드는 중…</p>`}
+    ${dayIn && html`<${EdgeCard} t=${t} it=${dayIn} which="arrival" />`}
     ${it && it.intercity && html`<${IntercityCard} t=${t} ic=${it.intercity} mv=${moveView(it, (id) => cityNameOf(t, id))} />`}
+    ${dayOut && html`<${EdgeCard} t=${t} it=${dayOut} which="departure" />`}
     ${!side && html`<${Fold} open=${!!loose} cls="u2-ex is-loose"><${LooseCard} t=${t} id=${loose} n=${n} onShow=${onShow} onClose=${() => onToggle(loose)} openPlace=${openPlace} /></${Fold}>`}
     ${!t.plan.itinerary ? html`<${NoPlanNote} t=${t} />`
       : !it ? html`<p class="u2-note">이 날의 일정이 없습니다. 기간이나 박 수가 바뀌었으면 일정을 다시 만드세요.</p>`
-      : !it.items.length ? html`${["arrival", "departure"].map((k) => edgeView(it, k, (id) => cityNameOf(t, id))).filter(Boolean).map((v) => html`<p class="u2-small-note u2-edgeline" key=${v.title}><${Icon} name="plane" size=${15} /><span><b>${v.title}</b> ${v.range} · ${v.parts} (추정)</span></p>`)}<${EmptyDayNote} t=${t} pui=${pui} cityId=${cityId} cityName=${cityName} />`
+      : !it.items.length ? html`<${EmptyDayNote} t=${t} pui=${pui} cityId=${cityId} cityName=${cityName} />` // 장소가 없는 첫날·마지막 날의 입국·출국은 위의 카드가 알린다(D-156. 전에는 여기에 한 줄을 뒀다)
       : html`<${Timeline} key=${date} t=${t} n=${n} it=${it} bd=${bd} open=${anchor} shown=${place} onToggle=${onToggle} onShow=${onShow} pui=${pui} inline=${!side} />`}
     ${it && it.intercityBack && html`<${IntercityCard} t=${t} ic=${it.intercityBack} mv=${moveView(it, (id) => cityNameOf(t, id), { back: true })} back=${true} />`}
     ${it && it.items.length > 1 && t.canEdit && html`<p class="u2-small-note u2-rolenote">블록을 누른 채 움직이면 순서를 바꾸거나 날짜 띠의 다른 날로 옮길 수 있습니다. 블록 메뉴의 앞으로·뒤로, 다른 날로 옮기기도 같습니다.</p>`}
@@ -380,6 +394,37 @@ function IntercityCard({ t, ic, mv = null, back = false }) {
     ${v.notes.map((n) => html`<p class="u2-xc-note" key=${n}>${n}</p>`)}
     <p class="u2-xc-note is-strong">${v.hasEstimate ? ESTIMATE_NOTE : TIMETABLE_NOTE}</p>
     ${v.link && html`<a class="u2-xc-link" href=${v.link} target="_blank" rel="noopener">${TIMETABLE_LINK_LABEL}</a>`}
+  </section>`;
+}
+
+/**
+ * 입국·출국 카드와 전체 일정의 입국·출국 줄에 쓸 그날 값(D-156, D-159). src: 일정의 그날(전체 일정에서 일정을 만들기 전이면 날짜 배분의 그날), bd: 날짜 배분의 그날(지금 설정으로 센 값).
+ * 그날에 입국·출국 값이 있으면 그날을 그대로 돌려준다. 없으면 차례로:
+ * 일정을 만든 뒤에 시각을 넣었으면(날짜 배분의 그날에는 값이 있고 여행지가 같다) 그 값에 stale을 붙여 얹은 그날,
+ * 그쪽 시각을 넣지 않은 첫날·마지막 날이면 공항을 골랐을 때 걸리는 시간만 든 값(t.edgeRoughOf)을 얹은 그날. 해당이 없으면 null
+ */
+function edgeDayOf(t, src, which, bd = null) {
+  if (!src) return null;
+  if (src[which]) return src;
+  const same = bd && bd !== src && bd[which] && bd.date === src.date && bd.cityId === src.cityId && (bd.base || null) === (src.base || null);
+  const x = same ? { ...bd[which], stale: true } : t.edgeRoughOf ? t.edgeRoughOf(which, src) : null;
+  return x ? { date: src.date, cityId: src.cityId, ...(src.base ? { base: src.base } : {}), [which]: x } : null;
+}
+
+/**
+ * 입국·출국 카드(문서 03, D-156): 첫날에는 공항에서 여행지까지, 마지막 날에는 여행지에서 공항까지 어떻게 가는지 적는다.
+ * 시간은 타임라인의 입국·출국 블록과 같은 어림값이다. 무엇을 기준으로 한 시간인지와 택시 요금 어림(요금표가 있는 도시)을 적고, 실제 경로와 시간표는 구글맵 링크로 연다(누를 때만)
+ */
+function EdgeCard({ t, it, which }) {
+  const v = edgeCardView(it, which, (id) => cityNameOf(t, id), t.edgeCtxOf ? t.edgeCtxOf(it, which) : {});
+  if (!v) return null;
+  return html`<section class="u2-xc u2-xc-edge" aria-label=${v.title}>
+    <p class="u2-xc-hd"><${Icon} name="plane" size=${20} /><b>${v.title}</b></p>
+    <p class="u2-xc-when"><b>${v.when}</b><span>${v.parts}</span><${Tag} kind="est" /></p>
+    ${v.note && html`<p class="u2-xc-note is-strong">${v.note}</p>`}
+    ${v.how && html`<p class="u2-xc-note">${v.how}</p>`}
+    ${v.fare && html`<p class="u2-xc-note">${v.fare}</p>`}
+    ${v.link && html`<a class="u2-xc-link" href=${v.link} target="_blank" rel="noopener noreferrer">${v.label}</a>`}
   </section>`;
 }
 

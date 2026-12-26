@@ -14,7 +14,7 @@ import { Fold, Sparks, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon } from "./icons.js";
 import { Charm } from "./placebody.js";
 import { pickScene } from "./mapmodel.js";
-import { BUDGET, MEALS, mealsOf, toggleMeal, PACE, PACE_HINT, paceLabel, TRANSPORT, TRANSPORT_HINT, transportOf, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, DAYTRIP_CAND_SHOWN, DAYTRIP_CAND_NOTE, dayTripCandNote, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
+import { orderShortNote, BUDGET, MEALS, mealsOf, toggleMeal, PACE, PACE_HINT, paceLabel, TRANSPORT, TRANSPORT_HINT, transportOf, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, DAYTRIP_CAND_SHOWN, DAYTRIP_CAND_NOTE, dayTripCandNote, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
 import { cityIntro } from "./placesmodel.js";
 import { localName, tripLabel, TRIP_NAME_MAX } from "./model.js";
 import { driftState } from "./staymodel.js";
@@ -76,9 +76,9 @@ export function useTripView({ t, cities = [], active = false }) {
     const c = t.cityById(id), name = c ? destName(c) : id;
     edited.current = true;
     // 순서를 직접 정하지 않은 여행은 넣은 뒤 이동이 짧은 순서로 맞춘다(controller.withCity, D-139). 알림에는 맞춘 뒤의 차례를 적는다
-    const next = t.withCity ? t.withCity(t.getPlan(), id) : { ...t.getPlan(), trip: { ...t.getPlan().trip, cities: [...cur, id] } };
+    const info = {}, next = t.withCity ? t.withCity(t.getPlan(), id, info) : { ...t.getPlan(), trip: { ...t.getPlan().trip, cities: [...cur, id] } };
     const at = next.trip.cities.indexOf(id) + 1, moved = next.trip.cities.filter((x) => x !== id).join(",") !== cur.join(",") || at !== cur.length + 1;
-    const n0 = t.withUndo(`${at}번째 여행지로 고름 · ${name}${moved ? " · 이동이 짧게 순서를 맞춤" : ""}`, () => t.setPlan((p) => (t.withCity ? t.withCity(p, id) : { ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
+    const n0 = t.withUndo(`${at}번째 여행지로 고름 · ${name}${orderShortNote(moved, info.pins)}`, () => t.setPlan((p) => (t.withCity ? t.withCity(p, id) : { ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
     // 가까운 묵는 여행지가 있으면 당일치기로 다녀올지 먼저 묻고(D-131), 묻지 않았을 때만 추천을 담을지 묻는다(알림은 한 번에 하나다)
     if (n0) Promise.resolve(t.offerDayTrip ? t.offerDayTrip(id, n0) : false).then((asked) => { if (!asked) t.offerRecs(id, n0); });
   };

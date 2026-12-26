@@ -436,3 +436,19 @@ test("dayTripCandidates: 묵는 여행지에서 편도 120분 이내인 여행�
   assert.equal(dayTripCandNote("마드리드", "기차 25분", "1시간"), "마드리드에서 기차 25분 + 여유 1시간"); assert.equal(dayTripCandNote("마드리드", "차량 1시간 4분"), "마드리드에서 차량 1시간 4분");
   assert.equal(DAYTRIP_CAND_SHOWN, 6); assert.ok(DAYTRIP_CAND_NOTE.includes("편도 2시간") && DAYTRIP_ASK_MIN === 120);
 });
+
+// ── 여행지 순서를 맞췄다는 알림 글(D-139, D-154) ──
+import { orderNoteText, orderShortNote } from "../../app/src/ui2/tripmodel.js";
+test("순서 알림 글: 이동이 줄어 바꾼 순서는 줄어든 시간을, 공항 도시 때문에 바꾼 순서는 이유를 적는다(D-154)", () => {
+  const name = (id) => ({ mad: "마드리드", bcn: "바르셀로나", vlc: "발렌시아" })[id], fmt = (m) => `${Math.floor(m / 60)}시간 ${m % 60}분`;
+  assert.equal(orderNoteText({ save: 544, pins: null }, name, fmt), "여행지 순서를 이동이 짧게 맞췄습니다(이동 9시간 4분 줄어듦. 숙박에서 순서를 직접 바꾸면 그 순서를 지킵니다).");
+  assert.equal(orderNoteText({ save: -37, pins: { first: "mad", last: "bcn", round: false, swap: false } }, name, fmt), "여행지 순서를 맞췄습니다: 입국 공항이 있는 마드리드에서 시작하고 출국 공항이 있는 바르셀로나에서 끝납니다(숙박에서 순서를 직접 바꾸면 그 순서를 지킵니다).");
+  assert.ok(orderNoteText({ save: 10, pins: { first: "mad", last: null, round: false, swap: false } }, name).includes("입국 공항이 있는 마드리드에서 시작합니다("));
+  assert.ok(orderNoteText({ save: 10, pins: { first: null, last: "bcn", round: false, swap: false } }, name).includes("출국 공항이 있는 바르셀로나에서 끝납니다("));
+  assert.ok(orderNoteText({ save: 0, pins: { first: "vlc", last: null, round: true, swap: false } }, name).includes("공항이 있는 발렌시아에서 시작합니다(")); // 왕복
+  assert.ok(orderNoteText({ save: 0, pins: { first: null, last: "vlc", round: true, swap: true } }, name).includes("출국 비행기가 일러 공항이 있는 발렌시아에서 끝납니다("));
+  assert.ok(!orderNoteText({ save: -37, pins: { first: "mad", last: null, round: false, swap: false } }, name).includes("줄어듦")); // 늘어난 이동을 "줄어듦"으로 적지 않는다
+  // 여행지를 넣을 때의 알림 끝 글: 순서가 그대로면 없음, 바뀌었으면 이유
+  assert.equal(orderShortNote(false, { first: "mad", last: null }), ""); assert.equal(orderShortNote(true, null), " · 이동이 짧게 순서를 맞춤");
+  assert.equal(orderShortNote(true, { first: "mad", last: null }), " · 공항이 있는 도시에 맞춰 순서를 맞춤"); assert.equal(orderShortNote(true, { first: null, last: null }), " · 이동이 짧게 순서를 맞춤");
+});
