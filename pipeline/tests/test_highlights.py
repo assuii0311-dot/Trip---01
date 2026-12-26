@@ -1,4 +1,4 @@
-"""E5 장소의 매력과 평(E5 4절 16항, D-154)의 검사와 내보내기."""
+"""E5 장소의 매력과 평(E5 4절 16항, D-157)의 검사와 내보내기."""
 import copy
 import pathlib
 import sys

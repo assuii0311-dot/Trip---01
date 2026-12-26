@@ -35,7 +35,7 @@ export function makeLoader(base = "data/", fetchFn = globalThis.fetch) {
     keep: () => load("keep.json"), // 추천 유지 표(E1 4절 21항, D-120)
     boost: () => load("boost.json"), // 추천 보강 표(E1 4절 22항, D-124)
     e5Names: () => load("e5/names.json"), // 이름과 한 줄 표(E5 4절 14항, D-126)와 지자체 이름(E5 4절 15항, D-130)
-    e5Highlights: () => load("e5/highlights.json.gz"), // 장소와 여행지의 매력과 평(E5 4절 16항, D-154)
+    e5Highlights: () => load("e5/highlights.json.gz"), // 장소와 여행지의 매력과 평(E5 4절 16항, D-157)
     areas: () => load("areas.json"), // 지역 이름 표(E1 4절 23항, D-130)
     alias: () => load("alias.json"), // 다른 표기 표(E1 4절 24항, D-137)
     cities: () => load("cities.json.gz"),
@@ -54,7 +54,7 @@ export function makeLoader(base = "data/", fetchFn = globalThis.fetch) {
   };
 }
 
-/** 도시 파일(2등급)의 장소에도 표를 붙이는 적재기(E5 4절 16항, D-154). apply: 레코드 배열을 받아 새 배열을 돌려주는 함수 */
+/** 도시 파일(2등급)의 장소에도 표를 붙이는 적재기(E5 4절 16항, D-157). apply: 레코드 배열을 받아 새 배열을 돌려주는 함수 */
 export function withRows(loader, apply) {
   return { ...loader, tier2: async (cityId) => { const rows = await loader.tier2(cityId); return Array.isArray(rows) ? apply(rows) : rows; } };
 }

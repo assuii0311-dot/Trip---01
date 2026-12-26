@@ -368,7 +368,7 @@ export function destDetail(c, getPlace = () => null) {
   const w = c.wiki || {};
   const wiki = [["ko", w.ko], ["en", w.en]].filter(([, title]) => title).map(([lang, title]) => ({ label: `${lang}.wikipedia`, url: `https://${lang}.wikipedia.org/wiki/` + encodeURIComponent(title) }));
   const license = gen ? { key: "bysa", ...LICENSES.bysa } : null;
-  const charm = charmView(c); // 매력과 평(E5 4절 16항, D-154)
+  const charm = charmView(c); // 매력과 평(E5 4절 16항, D-157)
   return { charm, summary, highlights, food, gen, wiki, license, empty: !charm && !summary && !highlights.length && !food };
 }
 

@@ -137,7 +137,7 @@ export function applyPlaceNames(places, file) {
 }
 
 /**
- * 매력과 평 표(E5 4절 16항, data/e5/highlights.json.gz, D-154)를 레코드(장소나 여행지)에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
+ * 매력과 평 표(E5 4절 16항, data/e5/highlights.json.gz, D-157)를 레코드(장소나 여행지)에 붙인다. 새 배열을 돌려주고 입력은 바꾸지 않는다.
  * 붙는 필드 charm: {title 매력 한 줄, text 매력, say 다녀온 사람들의 평, tip 팁, links [{url, label}] 읽은 글, app 생성 설명도 바탕으로 썼는가, date 만든 날짜}
  * 표에 이름(n)이 있고 레코드에 한국어 이름이 없으면 그 이름을 붙인다(n.ko_src는 "generated"). 표가 없거나 모르는 꼴이면 그대로 둔다
  */
@@ -223,7 +223,7 @@ export function norecNote(p) {
  * 반환 {text, lang} 또는 null. lang이 ko가 아니면 화면에서 원문임을 흐리게 보인다.
  */
 export function placeLine(p) {
-  if (p.charm && p.charm.title) return { text: p.charm.title, lang: "ko" }; // 매력 한 줄(E5 4절 16항, D-154)이 있으면 먼저
+  if (p.charm && p.charm.title) return { text: p.charm.title, lang: "ko" }; // 매력 한 줄(E5 4절 16항, D-157)이 있으면 먼저
   if (p.line) return { text: p.line, lang: "ko" };
   const wd = (p.desc || []).filter((d) => d.src === "wikidata" && d.text);
   for (const lang of ["ko", "en", "es"]) { const d = wd.find((x) => x.lang === lang); if (d) return { text: d.text, lang }; }

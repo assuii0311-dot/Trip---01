@@ -149,13 +149,13 @@ export function descView(ko) {
   const detail = (ko.detail || []).filter((x) => typeof x === "string" && x.trim());
   return { summary: ko.summary || "", first: detail[0] || "", rest: detail.slice(1), confidence: ko.confidence || "" };
 }
-/** 듣기로 읽을 글: 이름, 매력과 평(E5 4절 16항, D-154. 있을 때), 요약, 상세 전부 */
+/** 듣기로 읽을 글: 이름, 매력과 평(E5 4절 16항, D-157. 있을 때), 요약, 상세 전부 */
 export const speechParts = (p, ko) => {
   const c = charmView(p);
   return [placeName(p) + ".", ...(c ? [c.title + ".", c.text, c.say, c.tip] : []), ...(ko ? [ko.summary, ...(ko.detail || [])] : [])].filter(Boolean);
 };
 /**
- * 매력과 평(E5 4절 16항, D-154)의 화면 값. 장소와 여행지에 같이 쓴다. 없으면 null.
+ * 매력과 평(E5 4절 16항, D-157)의 화면 값. 장소와 여행지에 같이 쓴다. 없으면 null.
  * links는 같은 글 이름이 길게 늘어서지 않게 사이트 이름(주소의 호스트)으로 보인다. label은 누름 이름(글 제목)이다
  */
 export function charmView(r) {

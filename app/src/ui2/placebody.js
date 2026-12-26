@@ -78,7 +78,7 @@ function PlacePhoto({ view }) {
 }
 
 /**
- * 매력과 평(E5 4절 16항, D-154, 문서 04 5절): 매력 한 줄, 매력, 다녀온 사람들의 평, 팁, 읽은 글의 링크. 장소와 여행지 설명의 맨 위에 둔다.
+ * 매력과 평(E5 4절 16항, D-157, 문서 04 5절): 매력 한 줄, 매력, 다녀온 사람들의 평, 팁, 읽은 글의 링크. 장소와 여행지 설명의 맨 위에 둔다.
  * 링크는 누를 때만 연다. 글의 문장은 옮기지 않고 요약했음을 출처 줄에 적는다
  */
 export function Charm({ v }) {
@@ -127,7 +127,7 @@ export function PlaceBody({ t, id, head = false, flag = null, inBlock = false, n
   const checks = inBlock ? [] : topChecks(p);
   const nr = norecNote(p); // 추천 제외 표의 장소(D-090): 사유 한 줄. 블록 아래에서도 보인다(블록은 짧은 말만 보인다)
   const pn = partNote(p), pin = partsView(p), pwith = withView(p); // 한 덩어리 검수 표(D-118): 안쪽 장소의 안내, 큰 장소의 "안에서 볼 것"과 "함께 보는 곳"(D-119)
-  const charm = charmView(p); // 매력과 평(D-154). 있으면 맨 위에 보이고 요약·상세는 "자세한 설명"으로 접는다
+  const charm = charmView(p); // 매력과 평(D-157). 있으면 맨 위에 보이고 요약·상세는 "자세한 설명"으로 접는다
   const d = descView(ko), fb = ko === null && src ? fallbackView(p, src) : null;
   const minimal = ko === null && !!src && !fb; // 설명 재료가 하나도 없는 장소(2등급 다수, 직접 추가한 장소)
   // 영업시간 요약의 기준 날짜: 일정에 놓인 날 → 여행 첫날 → 오늘(E4 4절 6항, D-099)
