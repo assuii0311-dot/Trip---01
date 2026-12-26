@@ -126,6 +126,21 @@ export function gmapsCityQuery(c) {
 /** 도시 간 이동의 실제 시간표 확인 링크(D-058, D-060). 이름으로 넘겨 구글맵에 도시 이름으로 뜨게 한다 */
 export function gmapsTransitCities(a, b) { return `https://www.google.com/maps/dir/?api=1&origin=${gmapsCityQuery(a)}&destination=${gmapsCityQuery(b)}&travelmode=transit`; }
 
+/** 구글맵에 넘길 공항 이름(D-156): 스페인어 이름, 현지 이름, 영어 이름 순. 모두 없으면 "코드 airport", 그것도 없으면 좌표 */
+export function gmapsAirportQuery(a) {
+  const name = a?.n?.es || a?.n?.local || a?.n?.en || (a?.iata ? `${a.iata} airport` : "");
+  return name ? encodeURIComponent(name) : `${a.lat.toFixed(6)},${a.lon.toFixed(6)}`;
+}
+/**
+ * 공항과 여행지 사이의 실제 경로·시간표 확인 링크(D-156. 사용자가 누를 때만 연다. 값을 받아 오지 않는다, D-058).
+ * toAirport: 여행지 → 공항(출국하는 날), car: 차 여행이면 운전 경로. 공항이나 여행지가 없으면 null
+ */
+export function gmapsAirportLink(airport, city, { toAirport = false, car = false } = {}) {
+  if (!airport || !city) return null;
+  const a = gmapsAirportQuery(airport), c = gmapsCityQuery(city);
+  return `https://www.google.com/maps/dir/?api=1&origin=${toAirport ? c : a}&destination=${toAirport ? a : c}&travelmode=${car ? "driving" : "transit"}`;
+}
+
 /** 차로 다니는 여행인가(여행 정보의 이동 방식, D-132). 값이 없거나 다른 값이면 대중교통·택시다 */
 export const isCarTrip = (trip) => !!trip && trip.transport === "car";
 

@@ -454,3 +454,34 @@ test("edgeClashView: 마지막 날에 옮겨 와서는 공항으로 제때 떠�
   assert.equal(edgeClashView({ ...day, departure: { ...day.departure, leave: 621 } }, nameOf), null); // 닿는 시각과 떠나는 시각이 같으면 알리지 않는다
   assert.equal(edgeClashView({ ...day, move: undefined }, nameOf), null); assert.equal(edgeClashView({ ...day, departure: undefined }, nameOf), null); assert.equal(edgeClashView(null, nameOf), null);
 });
+
+// ── 입국·출국 카드(D-156) ──
+import { edgeCardView, EDGE_LINK_LABEL } from "../../app/src/ui2/daymodel.js";
+test("입국·출국 카드: 공항과 여행지 사이를 어떻게 가는지, 무엇을 기준으로 한 시간인지, 택시 요금 어림, 구글맵 링크(D-156)", () => {
+  const name = (id) => ({ Q5836: "톨레도", Q2807: "마드리드", Q1492: "바르셀로나", Q15684: "세고비아" })[id] || id;
+  const mad = { id: "Q166276", iata: "MAD", n: { es: "Aeropuerto Adolfo Suárez Madrid-Barajas" }, city: { id: "Q2807" }, lat: 40.4722, lon: -3.5608 };
+  const bcn = { id: "Q56973", iata: "BCN", n: { es: "Aeropuerto Josep Tarradellas Barcelona-El Prat" }, city: { id: "Q1492" }, lat: 41.2969, lon: 2.0783 };
+  const tol = { id: "Q5836", n: { es: "Toledo" }, lat: 39.8567, lon: -4.0244 }, barcelona = { id: "Q1492", n: { es: "Barcelona" }, lat: 41.3828, lon: 2.1769 };
+  // 사용자 사례(2026-12-26): 18:00 마드리드 공항 도착, 첫 여행지 톨레도까지 도로 어림 1시간 40분
+  const d1 = { cityId: "Q5836", arrival: { at: 1080, proc: 60, travel: 100, end: 1240, iata: "MAD", name: "마드리드 바라하스 국제공항", mode: "road", via: null, m: 79000 } };
+  const v = edgeCardView(d1, "arrival", name, { airport: mad, city: tol });
+  assert.equal(v.title, "입국 · MAD → 톨레도"); assert.equal(v.when, "18:00 도착 → 20:40쯤 톨레도 도착"); assert.equal(v.parts, "입국 절차 1시간 + 시내까지 1시간 40분"); assert.equal(v.tag, "추정");
+  assert.equal(v.how, "택시·차량으로 가는 시간의 어림입니다. 대중교통은 더 걸릴 수 있습니다."); assert.equal(v.fare, ""); // 요금표가 없는 구간은 요금을 적지 않는다
+  assert.ok(v.link.startsWith("https://www.google.com/maps/dir/?api=1&origin=Aeropuerto") && v.link.endsWith("&travelmode=transit")); assert.equal(v.label, EDGE_LINK_LABEL);
+  // 다른 도시를 거쳐 가면 그 단계를 적는다(공항 → 마드리드 시내 → 기차)
+  const via = edgeCardView({ cityId: "Q15684", arrival: { ...d1.arrival, travel: 121, end: 1261, mode: "train", via: "Q2807" } }, "arrival", name, { airport: mad, city: { id: "Q15684", n: { es: "Segovia" }, lat: 40.95, lon: -4.12 } });
+  assert.equal(via.how, "공항에서 마드리드 시내까지 차량으로 간 뒤 기차로 가는 시간입니다(역을 오가는 여유 포함)."); assert.equal(via.fare, "");
+  // 출국: 방향이 반대다. 택시 요금은 공항의 도시로 바로 가는 구간이고 요금표가 있을 때만 적는다(직선 12.6km × 1.27 = 16km: 낮 €29, 밤 €34. 공항 할증 €4.6 포함)
+  const taxi = { base_eur: 2.8, per_km_eur: 1.35, per_km_eur_night: 1.66, min_eur: 8.0, airport_eur: 4.6 };
+  const dN = { cityId: "Q1492", departure: { leave: 746, travel: 34, at: 780, flight: 930, iata: "BCN", name: "바르셀로나 엘프라트 공항", mode: "road", via: null, m: 12600 } };
+  const out = edgeCardView(dN, "departure", name, { airport: bcn, city: barcelona, taxi });
+  assert.equal(out.title, "출국 · 바르셀로나 → BCN"); assert.equal(out.when, "12:26쯤 출발 → 13:00 공항 도착 → 15:30 비행기"); assert.equal(out.fare, "택시 요금 약 €29~34(추정, 공항 할증 포함)");
+  assert.ok(out.link.includes("origin=Barcelona%2C%20Espa%C3%B1a&destination=Aeropuerto"));
+  assert.equal(edgeCardView(dN, "departure", name, { airport: bcn, city: barcelona, taxi, car: true }).fare, ""); // 차 여행에는 택시 요금을 적지 않는다
+  assert.equal(edgeCardView(dN, "departure", name, { airport: bcn, city: barcelona, taxi, car: true }).how, "차량으로 가는 시간의 어림입니다."); assert.ok(edgeCardView(dN, "departure", name, { airport: bcn, city: barcelona, car: true }).link.endsWith("driving"));
+  assert.equal(edgeCardView({ ...dN, departure: { ...dN.departure, m: undefined } }, "departure", name, { airport: bcn, city: barcelona, taxi }).fare, ""); // 거리 값이 없는 옛 일정은 요금을 적지 않는다
+  // 당일치기 날이 마지막 날이면 본거지에서 떠난다. 공항 레코드를 찾지 못하면 링크가 없다. 블록이 없으면 카드도 없다
+  assert.equal(edgeCardView({ cityId: "Q15684", base: "Q2807", departure: { ...dN.departure, iata: "MAD" } }, "departure", name).title, "출국 · 마드리드 → MAD");
+  assert.equal(edgeCardView(d1, "arrival", name).link, null); assert.equal(edgeCardView({ cityId: "Q5836", items: [] }, "arrival", name), null);
+  assert.equal(edgeCardView({ cityId: "Q5836", arrival: { ...d1.arrival, travel: 0, end: 1140 } }, "arrival", name, { airport: mad, city: tol }).how, ""); // 이동 시간이 없으면(공항을 어림하지 못함) 기준 글도 없다
+});

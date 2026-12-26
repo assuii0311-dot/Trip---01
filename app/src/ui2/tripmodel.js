@@ -219,6 +219,22 @@ export function dayTripAskText(base, baseName, leg, total = "") {
 export function dayTripDoneText(name, baseName, hasItinerary = false) {
   return `${josa(name, ["을", "를"])} ${baseName}에 묵으면서 다녀오는 당일치기로 정했습니다. 숙박 모드에서 박 수를 늘리면 묵는 여행지로 바뀝니다.${hasItinerary ? " \"일정 다시 만들기\"를 누르면 일정에 들어갑니다." : ""}`;
 }
+/**
+ * 일정을 만들 때 여행지 순서를 맞췄다는 알림 글(D-139, D-154). r: {save: 줄어든 이동(분), pins: 공항 도시의 자리 때문에 바꿨으면 {first, last, round, swap}, 아니면 null},
+ * nameOf(id): 여행지 이름, fmt(분): 시간 글. 공항 도시 때문에 바꾼 순서는 이동이 늘 수도 있으므로 줄어든 시간을 적지 않고 이유를 적는다
+ */
+export function orderNoteText(r, nameOf = (id) => id, fmt = (m) => `${m}분`) {
+  const keep = "숙박에서 순서를 직접 바꾸면 그 순서를 지킵니다", p = r && r.pins;
+  if (!p || (p.first == null && p.last == null)) return `여행지 순서를 이동이 짧게 맞췄습니다(이동 ${fmt(Math.max(0, Math.round((r && r.save) || 0)))} 줄어듦. ${keep}).`;
+  const a = p.first != null ? nameOf(p.first) : "", b = p.last != null ? nameOf(p.last) : "";
+  const why = p.round ? (p.swap ? `출국 비행기가 일러 공항이 있는 ${b}에서 끝납니다` : `공항이 있는 ${a}에서 시작합니다`)
+    : a && b ? `입국 공항이 있는 ${a}에서 시작하고 출국 공항이 있는 ${b}에서 끝납니다` : a ? `입국 공항이 있는 ${a}에서 시작합니다` : `출국 공항이 있는 ${b}에서 끝납니다`;
+  return `여행지 순서를 맞췄습니다: ${why}(${keep}).`;
+}
+/** 여행지를 넣을 때의 알림 끝에 붙이는 글(D-139, D-154): 순서가 바뀌었으면 그 이유. pins: 공항 도시의 자리 때문에 바꿨으면 그 값(orderAnchors), 아니면 null */
+export function orderShortNote(moved, pins = null) {
+  return !moved ? "" : pins && (pins.first != null || pins.last != null) ? " · 공항이 있는 도시에 맞춰 순서를 맞춤" : " · 이동이 짧게 순서를 맞춤";
+}
 /** 첫날만 고른 동안 맨 아래 단추를 막는 이유(문서 03 4.3·4.7절, D-105. 막을 때는 이유를 보인다: D-083 2) */
 export const PERIOD_HINT = "달력에서 끝날을 고르면 누를 수 있습니다.";
 export function periodHint({ pending = "" } = {}) {

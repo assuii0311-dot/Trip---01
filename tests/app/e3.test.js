@@ -249,3 +249,19 @@ test("intercityLeg: 기차 값만 붙인 여행지는 차량이 직선 추정이
   const out = intercityLeg(A, C, inter, {}).options.find((o) => o.mode === "bus"); assert.equal(out.confidence, "estimate"); assert.equal("rail" in out, false); // 표에 없는 곳이 끼면 표시가 없다
   assert.equal(intercityLeg(A, B, inter, { car: true }).best.mode, "car"); // 차 여행은 차량(직선 추정)이 최적안
 });
+
+// ── 공항과 여행지 사이의 경로 확인 링크(D-156) ──
+import { gmapsAirportQuery, gmapsAirportLink } from "../../app/src/engines/e3.js";
+test("공항 경로 링크: 공항 이름과 여행지 이름으로 구글맵 길찾기를 연다. 출국은 방향을 뒤집고 차 여행은 운전 경로다(D-156)", () => {
+  const mad = { id: "Q166276", iata: "MAD", n: { ko: "마드리드 바라하스 국제공항", es: "Aeropuerto Adolfo Suárez Madrid-Barajas" }, lat: 40.4722, lon: -3.5608 };
+  const tol = { id: "Q5836", n: { es: "Toledo", ko: "톨레도" }, lat: 39.8567, lon: -4.0244 };
+  const A = encodeURIComponent("Aeropuerto Adolfo Suárez Madrid-Barajas"), C = encodeURIComponent("Toledo, España");
+  assert.equal(gmapsAirportQuery(mad), A);
+  assert.equal(gmapsAirportLink(mad, tol), `https://www.google.com/maps/dir/?api=1&origin=${A}&destination=${C}&travelmode=transit`);
+  assert.equal(gmapsAirportLink(mad, tol, { toAirport: true }), `https://www.google.com/maps/dir/?api=1&origin=${C}&destination=${A}&travelmode=transit`);
+  assert.ok(gmapsAirportLink(mad, tol, { car: true }).endsWith("&travelmode=driving"));
+  assert.equal(gmapsAirportQuery({ iata: "XYZ", n: {}, lat: 1, lon: 2 }), encodeURIComponent("XYZ airport")); // 이름이 없으면 코드
+  assert.equal(gmapsAirportQuery({ n: {}, lat: 40.4722, lon: -3.5608 }), "40.472200,-3.560800"); // 코드도 없으면 좌표
+  assert.equal(gmapsAirportLink(null, tol), null); assert.equal(gmapsAirportLink(mad, null), null);
+  assert.ok(!gmapsAirportLink(mad, tol).includes("%EB%A7%88")); // 한글 이름은 넘기지 않는다(구글맵이 현지 이름으로 찾게)
+});

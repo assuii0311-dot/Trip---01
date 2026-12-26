@@ -2,7 +2,7 @@
 // 하루 타임라인의 구간(블록, 이동 막대, 빈 시간, 식사)과 높이 배치, 확인 필요 이유, 날·도시의 대표 장소 이름, 비용 막대, 도시 사이 이동 카드 값.
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_day.test.js
 import { toHHMM, toMin, EDGE_BUFFER_MIN, REASON_HOURS, isOutdoor, ARRIVE_PROC_MIN, AIRPORT_BEFORE_MIN } from "../engines/e4.js";
-import { modeKo, perDayKo, gmapsTransitCities, PARAMS as E3_PARAMS } from "../engines/e3.js";
+import { modeKo, perDayKo, gmapsTransitCities, gmapsAirportLink, PARAMS as E3_PARAMS } from "../engines/e3.js";
 import { timeKo, openingOf } from "../engines/hours.js";
 import { sunTimes } from "../engines/sun.js";
 import { fmtDistance, fmtMinutes } from "../util/format.js";
@@ -280,11 +280,11 @@ export const ARRIVE_ALLOW_MIN = ARRIVE_PROC_MIN; // 입국 시각에 더하는 �
  * 마지막 날은 출국 시각(비행기 기준. 화면은 공항만 받는다)에서 공항에 닿아 있어야 하는 시간(AIRPORT_BEFORE_MIN)과 공항까지의 이동(depart.min)을 뺀 때까지다. 기간이 하루면 둘 다 적용하고 edge는 "both"다.
  * arrive, depart: 공항과 여행지 사이의 이동(e3.airportLeg의 값 {min, iata, name, mode, via}). 주지 않으면 전과 같다(입국 + 60분, 출국 3시간 전. 블록 없음).
  * 반환: {edge?: "arrive"|"depart"|"both", arriveAt?, departAt?, departMode?, departBuffer?, arrival?, departure?}(해당이 없으면 빈 객체).
- *   arrival: {at: 입국 시각(분), proc: 입국 절차(분), travel: 시내까지(분), end: 여행지에 닿는 시각(분), iata, name, mode, via} — 첫날 맨 앞의 입국 블록
- *   departure: {leave: 여행지를 떠나는 시각(분), travel: 공항까지(분), at: 공항에 닿는 시각(분), flight: 출국 시각(분), iata, name, mode, via} — 마지막 날 맨 뒤의 출국 블록
+ *   arrival: {at: 입국 시각(분), proc: 입국 절차(분), travel: 시내까지(분), end: 여행지에 닿는 시각(분), iata, name, mode, via, m?: 직선거리(m)} — 첫날 맨 앞의 입국 블록
+ *   departure: {leave: 여행지를 떠나는 시각(분), travel: 공항까지(분), at: 공항에 닿는 시각(분), flight: 출국 시각(분), iata, name, mode, via, m?} — 마지막 날 맨 뒤의 출국 블록
  */
 export function dayEdge(trip = {}, i, n, { arrive = null, depart = null } = {}) {
-  const out = {}, info = (x) => ({ iata: x.iata || "", name: x.name || "", mode: x.mode || "road", via: x.via || null, ...(x.guess ? { guess: true } : {}) }); // guess: 공항을 고르지 않아 가까운 공항으로 어림했다(D-150)
+  const out = {}, info = (x) => ({ iata: x.iata || "", name: x.name || "", mode: x.mode || "road", via: x.via || null, ...(x.m > 0 ? { m: Math.round(x.m) } : {}), ...(x.guess ? { guess: true } : {}) }); // guess: 공항을 고르지 않아 가까운 공항으로 어림했다(D-150). m: 공항과 여행지의 직선거리(택시 요금 어림에 쓴다, D-156)
   if (i === 0 && trip.timeIn) {
     const at = toMin(trip.timeIn), tr = arrive && arrive.min > 0 ? Math.round(arrive.min) : 0, end = Math.min(at + ARRIVE_ALLOW_MIN + tr, 23 * 60 + 59);
     out.edge = "arrive"; out.arriveAt = toHHMM(end);
@@ -309,6 +309,35 @@ export function edgeView(day, which, cityName = (id) => id) {
   const guess = x.guess ? ` ${EDGE_GUESS_NOTE}` : "";
   if (which === "arrival") return { title: `입국 · ${ap}`, range: `${clock(x.at)}–${clock(x.end)}`, parts: `입국 절차 ${dur(x.proc)}` + (x.travel > 0 ? ` + 시내까지 ${dur(x.travel)}${via}` : "") + guess, tag: "추정", t0: x.at, t1: x.end };
   return { title: `출국 · ${ap}`, range: `${clock(x.leave)}–${clock(x.flight)}`, parts: (x.travel > 0 ? `공항까지 ${dur(x.travel)}${via} + ` : "") + `출발 ${dur(x.flight - x.at)} 전 공항 도착` + guess, tag: "추정", t0: x.leave, t1: x.flight };
+}
+
+export const EDGE_LINK_LABEL = "구글맵에서 경로·시간표 확인 ↗";
+/**
+ * 입국·출국 카드의 글(D-156): 하루 화면 위쪽에 공항과 여행지 사이를 어떻게 가는지 적는다. 시간은 블록과 같은 어림값이고, 실제 경로와 시간표는 구글맵 링크로 본다(누를 때만 연다).
+ * day: 일정의 그날, which: "arrival" | "departure", cityName(id): 여행지 이름.
+ * ctx: {airport: 공항 레코드(없으면 링크 없음), city: 그 구간의 여행지 레코드, car: 차 여행, taxi: 공항의 도시가 그 여행지일 때 그 도시의 택시 요금표(없으면 null)}
+ * 돌려주는 값 {key, title: "입국 · MAD → 마드리드", parts, tag: "추정", when: "18:00 도착 → 19:36쯤 마드리드 도착", how: 무엇을 기준으로 한 시간인지, fare: 택시 요금 어림 | "", link, label} 또는 null(블록이 없을 때)
+ */
+export function edgeCardView(day, which, cityName = (id) => id, { airport = null, city = null, car = false, taxi = null } = {}) {
+  const v = edgeView(day, which, cityName); if (!v) return null;
+  const x = day[which], out = which === "departure", ap = x.iata || x.name || "공항", name = city ? cityName(city.id) : cityName(day.base || day.cityId);
+  const clock = (t) => hhmm(Math.max(0, Math.min(24 * 60 - 1, t)));
+  const when = out ? `${clock(x.leave)}쯤 출발 → ${clock(x.at)} 공항 도착 → ${clock(x.flight)} 비행기` : `${clock(x.at)} 도착 → ${clock(x.end)}쯤 ${name} 도착`;
+  let how = "";
+  if (x.travel > 0) {
+    if (x.via && x.mode !== "car" && x.mode !== "bus") how = out ? `${cityName(x.via)}까지 ${modeKo(x.mode)}로 간 뒤 공항까지 차량으로 가는 시간입니다(역을 오가는 여유 포함).` : `공항에서 ${cityName(x.via)} 시내까지 차량으로 간 뒤 ${modeKo(x.mode)}로 가는 시간입니다(역을 오가는 여유 포함).`;
+    else if (car || x.mode === "car") how = "차량으로 가는 시간의 어림입니다.";
+    else if (x.mode === "bus") how = "버스 등으로 가는 시간의 어림입니다(버스 시간표 자료가 없습니다).";
+    else how = "택시·차량으로 가는 시간의 어림입니다. 대중교통은 더 걸릴 수 있습니다.";
+  }
+  // 택시 요금(추정): 공항에서 바로 가는 구간이고 그 도시의 요금표가 있을 때만. 직선거리 × 우회 계수에 기본요금·km당 요금(낮~밤)과 공항 할증을 더한다
+  let fare = "";
+  if (taxi && !car && !x.via && x.mode === "road" && x.m > 0 && Number(taxi.per_km_eur) > 0) {
+    const km = x.m * E3_PARAMS.carDetour / 1000, add = Number(taxi.airport_eur) || 0, f = (per) => Math.round(Math.max(Number(taxi.min_eur) || 0, (Number(taxi.base_eur) || 0) + km * per) + add);
+    const lo = f(Number(taxi.per_km_eur)), hi = f(Number(taxi.per_km_eur_night) || Number(taxi.per_km_eur));
+    fare = `택시 요금 약 €${lo}${hi > lo ? `~${hi}` : ""}(추정${add > 0 ? ", 공항 할증 포함" : ""})`;
+  }
+  return { key: which, title: out ? `출국 · ${name} → ${ap}` : `입국 · ${ap} → ${name}`, parts: v.parts, tag: v.tag, when, how, fare, link: gmapsAirportLink(airport, city, { toAirport: out, car }), label: EDGE_LINK_LABEL };
 }
 
 /**
