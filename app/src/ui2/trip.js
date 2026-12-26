@@ -12,6 +12,7 @@
 import { html, useEffect, useMemo, useRef, useState } from "../lib.js";
 import { Fold, Sparks, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon } from "./icons.js";
+import { Charm } from "./placebody.js";
 import { pickScene } from "./mapmodel.js";
 import { orderShortNote, BUDGET, MEALS, mealsOf, toggleMeal, PACE, PACE_HINT, paceLabel, TRANSPORT, TRANSPORT_HINT, transportOf, DEST_KINDS, calendarWeeks, weekIndexOf, monthCaption, rowMonthDay, pickDay, periodText, periodChangeText, calendarNote, calendarLabel, longPeriodText, periodHint, pickCandidates, tasteTopIds, tasteCityRows, destSearch, destGroups, DAYTRIP_CAND_SHOWN, DAYTRIP_CAND_NOTE, dayTripCandNote, destDetail, moreSummary, tripErrors, tripAction, ACTION_LABEL, localToday, dateLabel } from "./tripmodel.js";
 import { cityIntro } from "./placesmodel.js";
@@ -369,7 +370,8 @@ function DestLine({ c, t, on, order, name, open, onOpen, text, add }) {
  */
 function DestBody({ name, d }) {
   return html`<div class="u2-ex-in" role="region" aria-label=${`${name} 설명`}><div class="u2-pb u2-db">
-    ${d.summary && html`<p class="u2-pb-sum">${d.summary}</p>`}
+    ${d.charm && html`<${Charm} v=${d.charm} />`}
+    ${d.summary && html`<p class=${d.charm ? "u2-pb-dtl" : "u2-pb-sum"}>${d.summary}</p>`}
     ${(d.highlights.length > 0 || d.food) && html`<dl class="u2-pb-facts">
       ${d.highlights.length > 0 && html`<div class="u2-pb-fact"><dt>대표 명소</dt><dd>${d.highlights.join(" · ")}</dd></div>`}
       ${d.food && html`<div class="u2-pb-fact"><dt>대표 음식</dt><dd>${d.food}</dd></div>`}

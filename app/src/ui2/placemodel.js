@@ -149,8 +149,21 @@ export function descView(ko) {
   const detail = (ko.detail || []).filter((x) => typeof x === "string" && x.trim());
   return { summary: ko.summary || "", first: detail[0] || "", rest: detail.slice(1), confidence: ko.confidence || "" };
 }
-/** 듣기로 읽을 글(1판과 같다: 이름, 요약, 상세 전부) */
-export const speechParts = (p, ko) => [placeName(p) + ".", ko.summary, ...(ko.detail || [])];
+/** 듣기로 읽을 글: 이름, 매력과 평(E5 4절 16항, D-157. 있을 때), 요약, 상세 전부 */
+export const speechParts = (p, ko) => {
+  const c = charmView(p);
+  return [placeName(p) + ".", ...(c ? [c.title + ".", c.text, c.say, c.tip] : []), ...(ko ? [ko.summary, ...(ko.detail || [])] : [])].filter(Boolean);
+};
+/**
+ * 매력과 평(E5 4절 16항, D-157)의 화면 값. 장소와 여행지에 같이 쓴다. 없으면 null.
+ * links는 같은 글 이름이 길게 늘어서지 않게 사이트 이름(주소의 호스트)으로 보인다. label은 누름 이름(글 제목)이다
+ */
+export function charmView(r) {
+  const c = r && r.charm;
+  if (!c || !c.title || !c.text) return null;
+  const links = (c.links || []).map((l) => ({ url: l.url, label: l.label, site: (/^https?:\/\/(?:www\.)?([^/:]+)/.exec(l.url) || [, l.url])[1] }));
+  return { title: c.title, text: c.text, say: c.say || "", tip: c.tip || "", links, date: c.date || "" };
+}
 /**
  * 한국어 생성 설명이 없을 때 보일 글: Wikidata 설명을 옮긴 한 줄(이름과 한 줄 표, E5 4절 14항·D-126. 장소 레코드의 line_src가 "wikidata")이 있으면 그것,
  * 없으면 원문(1판과 같은 차례): Wikivoyage 원문 앞 두 문장, 없으면 Wikidata 설명(한국어 → 영어 → 스페인어 순으로 1판은 한국어·영어만 봤다).
