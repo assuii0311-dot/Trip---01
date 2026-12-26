@@ -22,7 +22,7 @@ import { makeProposal, applyProposal, describeProposal } from "../engines/e7/pro
 import { placeName } from "../data/places.js";
 import { memberIds, makeDestOf, destName, inDest } from "../data/dest.js";
 import { destViews, famousPlaces } from "../util/destinations.js";
-import { itineraryDaysDrift, itineraryZoneDrift } from "./staymodel.js";
+import { itineraryDaysDrift, itineraryZoneDrift, itineraryBasis, itinerarySetupDrift } from "./staymodel.js";
 import { reorderPinned, mergeDay } from "./ordermodel.js";
 import { dayEdge, edgeRough, genSummary } from "./daymodel.js";
 import { fmtMinutes } from "../util/format.js";
@@ -547,11 +547,13 @@ export function useTripController(data, loader, opts = {}) {
       // 장소 점수(E4 4절 4·8항, D-089): 그 여행지의 1등급 후보를 기준으로 한 E2 인기 점수. 넘치는 날에서 뺄 순서와 다시 넣을 순서에 쓴다. 점수가 없는 곳(직접 추가한 장소, 2등급 장소)은 0
       const pops = {}; for (const cid of new Set(days0.map((d) => d.cityId))) { const c = data.cities.find((x) => x.id === cid); if (c) pops[cid] = popularity(data.tier1.filter((p) => inDest(p, c))); }
       const scoreOf = (p) => { const f = pops[destOf(p) || p.city]; return f ? f(p) : 0; };
-      const r = generate({ days: days0, placesByCity: byCity, assigned, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00", scoreOf, lateStart: LATE_START_MAX });
+      const basis = itineraryBasis(plan0.trip); // 이 일정을 만드는 데 쓴 여행 설정(D-160). 여기서 읽는 여행 설정을 늘리면 itineraryBasis에도 넣는다
+      const r = generate({ days: days0, placesByCity: byCity, assigned, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan0.trip.meals, dayStart: basis.dayStart, dayEnd: basis.dayEnd, scoreOf, lateStart: LATE_START_MAX });
       r.days.forEach((d) => { if (!legs[d.date]) return; const { back, ...ic } = legs[d.date]; d.intercity = ic; if (back) d.intercityBack = back; }); // 도시 사이 이동 카드(당일치기 날은 돌아오는 이동도, D-131)
       r.days.forEach((d) => { const d0 = days0.find((x) => x.date === d.date); if (d0 && d0.arrival) d.arrival = d0.arrival; if (d0 && d0.departure) d.departure = d0.departure; }); // 첫날의 입국 블록, 마지막 날의 출국 블록(D-140)
       // transport: 이 일정을 만들 때의 이동 방식(차 여행이면 "car", 아니면 없음). 뒤에 여행 정보의 이동 방식을 바꾸면 다시 만들라고 알린다(moveDrift, D-132)
-      setPlan((pl) => ({ ...pl, itinerary: { ...r, generated: new Date().toISOString(), ...((onlyDate && prev ? prev.transport === "car" : isCarTrip(plan0.trip)) ? { transport: "car" } : {}) } })); // 하루만 다시 만들면 전체의 표시는 그대로 둔다
+      // basis: 이 일정을 만들 때의 입국·출국, 하루 시간, 식사. 뒤에 바꾸면 다시 만들라고 알린다(setupDrift, D-160)
+      setPlan((pl) => ({ ...pl, itinerary: { ...r, generated: new Date().toISOString(), ...((onlyDate && prev ? prev.transport === "car" : isCarTrip(plan0.trip)) ? { transport: "car" } : {}), ...(onlyDate && prev ? (prev.basis ? { basis: prev.basis } : {}) : { basis }) } })); // 하루만 다시 만들면 전체의 표시는 그대로 둔다
       if (!onlyDate) { const g = genSummary(r); genRef.current = reordered ? { ...g, text: `${orderNoteText(reordered, (id) => destName(cityById(id)), fmtMinutes)} ${g.text}` } : g; }
       emit("onGenerated", { onlyDate }); // 1판: 일정표 탭으로 갔다
     } catch (e) {
@@ -781,10 +783,11 @@ export function useTripController(data, loader, opts = {}) {
   // 2판 추가(T-078 10단계, D-078 E11): 일정을 만든 뒤 숙박 구역(그 도시 날들의 출발점 origin)만 바뀌었는가
   const zoneDrift = itineraryZoneDrift(plan.itinerary, days);
   const moveDrift = !!plan.itinerary && (plan.itinerary.transport === "car") !== car; // 일정을 만든 뒤 이동 방식이 바뀌었다(D-132)
+  const setupDrift = itinerarySetupDrift(plan.itinerary, plan.trip, days); // 일정을 만든 뒤 입국·출국의 공항·시각, 하루 시작·마감 시각, 식사가 바뀌었다(D-160)
 
   return {
     // 상태
-    plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift, zoneDrift, moveDrift,
+    plan, cfg, sync, role, canEdit, conflict, proposals, proposalDraft, notice, hasMine, genBusy, pendingCount, drift, dayDrift, zoneDrift, moveDrift, setupDrift,
     // 계산값
     prof, activeMin, tripOrder, totalDays, tripDests, dayPlan, edgeMust: edge.edgeMust, edgeApplied, edgeCtxOf, edgeRoughOf, nights, nightsOf, days, recDays, recCount, recLimit, recPlan, withCity, dViews, tripAlts, pickedBy, interLeg, dayTrips, stayOrder,
     getPlace, cityById, placeAltsOf, picksOf, cityPlacesOf, pvTopOf, loader: loaderWithCache, buildDays, estimate, describe, dayOfPlace, dates: dateList(plan.trip),
