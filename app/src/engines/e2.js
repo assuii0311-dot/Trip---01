@@ -52,6 +52,19 @@ export function dayBudget({ active, usable, mealMin = 0, moveMin = 0 }) {
   const a = Number(active) || 0, u = Number(usable) || 0;
   return Math.max(0, Math.round(Math.min(a - Math.max(0, Number(moveMin) || 0), u - Math.max(0, Number(mealMin) || 0))));
 }
+/**
+ * 날 하나의 쓸 수 있는 시간과 활동 예산(D-141). 추천 예산, 고른 곳에 필요한 일수, 고른 곳이 당일치기 하루에 드는가를 모두 이 계산으로 센다.
+ * d: e4.dayWindow가 읽는 그날의 값({edge?, arriveAt?, departAt?, departMode?, departBuffer?, move?: {mode, min, allow}, back?: {mode, min, allow}}),
+ * active: 강도의 하루 활동 시간(분), dayStart·dayEnd: "HH:MM", meals: 끼니 설정.
+ * 이동일은 그날 옮겨 오는 이동(문에서 문까지: 이동 시간 + 수단별 여유)을 활동 시간에서 뺀다.
+ * 당일치기 날(back이 있는 날, D-162)도 가는 이동만 뺀다: 돌아오는 이동은 볼 것을 다 본 뒤의 일이라 빼지 않는다(그 전에는 왕복을 모두 빼서 현지에 머무는 시간보다 볼 곳이 훨씬 적었다, D-141).
+ * 저녁은 본거지에 돌아와서 먹으므로 그날의 끼니에서 저녁 칸을 세지 않는다(e4.mealLoad의 noDinner).
+ * 돌려주는 값: {usable: 그날 쓸 수 있는 시간(분. 창의 길이), budget: 활동 예산(분)}
+ */
+export function dayRow(d, { active = PACE_ACTIVE_MIN.normal, dayStart = "09:00", dayEnd = "22:00", meals = [] } = {}) {
+  const day = d || {}, w = dayWindow(day, dayStart, dayEnd), mv = day.move ? (Number(day.move.min) || 0) + (Number(day.move.allow) || 0) : 0;
+  return { usable: w.len, budget: dayBudget({ active, usable: w.len, mealMin: w.len > 0 ? mealLoad(toMin(w.start), toMin(w.end), meals, !!w.back) : 0, moveMin: mv }) };
+}
 /** 장소 하나가 하루에서 쓰는 시간(분): 머무는 시간 + 한 곳마다의 시내 이동. dwell: 사용자가 정한 머무는 시간 {id: 분} */
 export const placeLoad = (p, dwell = {}) => dwellOf(p, dwell) + REC_TRAVEL_MIN;
 /** 첫·마지막 여행지가 받은 날에 적어도 있어야 하는 볼 시간(분, D-151. 추정): 입국한 날뿐이거나 옮겨 와서 출국하는 날뿐인 여행지는 그날 쓸 수 있는 시간이 이보다 짧으면 2일을 받는다 */
@@ -86,17 +99,14 @@ export function needDaysOf(load, cap, { count = null } = {}) {
  * order: 묵는 여행지 순서, loads: {여행지: 고른 곳의 부담(분)}, counts: {여행지: 고른 곳 수}, active: 강도의 하루 활동 시간(분), dayStart·dayEnd: "HH:MM", meals: 끼니 설정,
  * edgeIn: 입국한 날의 값({edge: "arrive", arriveAt}. 입국 시각이 없으면 null), edgeOut: 출국하는 날의 값({edge: "depart", departAt, departMode, departBuffer}. 출국 시각이 없으면 null),
  * edgeBoth: 하루에 입국과 출국을 다 하는 날의 값(여행지가 한 곳이고 하루만 받을 때. 없으면 null), moveOf(i): order[i]로 옮겨 오는 이동 블록({mode, min, allow}. 첫 여행지와 모르는 구간은 null).
- * 하루의 창은 e4.dayWindow, 예산은 dayBudget으로 센다(추천 예산과 같은 계산).
+ * 하루의 창과 예산은 dayRow로 센다(추천 예산과 같은 계산).
  * 돌려주는 값: { cap: {여행지: {one, first, full, last, active}}, window: {여행지: 하루만 받을 때 그날 쓸 수 있는 시간(분)},
  *   needDays: {여행지: 필요한 일수}(고른 곳이 있는 여행지만), edgeMin: {여행지: 2}(여행지가 2곳 이상일 때, 하루만 받으면 쓸 수 있는 시간이 MIN_VISIT_MIN에 못 미치는 첫·마지막 여행지),
  *   edgeMust: 그날 옮겨 와서는 공항으로 떠날 수 없는 마지막 여행지(쓸 수 있는 시간이 0. 없으면 null) }
  */
 export function edgeDays({ order = [], loads = {}, counts = {}, active = PACE_ACTIVE_MIN.normal, dayStart = "09:00", dayEnd = "22:00", meals = [], edgeIn = null, edgeOut = null, edgeBoth = null, moveOf = () => null, minVisit = MIN_VISIT_MIN } = {}) {
   const n = order.length, cap = {}, window = {}, needDays = {}, edgeMin = {};
-  const row = (d) => {
-    const w = dayWindow(d, dayStart, dayEnd), mv = d.move ? (Number(d.move.min) || 0) + (Number(d.move.allow) || 0) : 0;
-    return { usable: w.len, budget: dayBudget({ active, usable: w.len, mealMin: w.len > 0 ? mealLoad(toMin(w.start), toMin(w.end), meals) : 0, moveMin: mv }) };
-  };
+  const row = (d) => dayRow(d, { active, dayStart, dayEnd, meals });
   const full = row({});
   order.forEach((id, i) => {
     const mv = i > 0 ? moveOf(i) : null, move = mv && Number(mv.min) > 0 ? { move: mv } : {}, head = i === 0, tail = i === n - 1;
@@ -368,7 +378,8 @@ export function daysToNights(order, days) {
 /** 박 수를 0으로 직접 정했는가(숙박 모드의 "당일치기(0박)"). 정하지 않은 값(null, 빈 글)과 제안 박 수 0은 아니다 */
 export const isZeroNights = (v) => v != null && v !== "" && Number(v) === 0;
 /**
- * 당일치기 여행지와 본거지(E2 4절 6항, D-131). 박 수를 0으로 직접 정한 여행지는 다른 여행지에 묵으면서 하루 다녀오는 곳이다.
+ * 순서만으로 정하는 당일치기 여행지와 본거지(E2 4절 6항, D-131). 도시 간 자료를 읽기 전이거나 구간을 알 수 없을 때만 쓴다. 자료가 있으면 dayTripPlan이 정한다(D-161).
+ * 박 수를 0으로 직접 정한 여행지는 다른 여행지에 묵으면서 하루 다녀오는 곳이다.
  * 본거지는 여행 순서에서 그 앞의 가장 가까운 묵는 여행지(0박으로 정하지 않은 곳)이고, 앞에 없으면 뒤의 가장 가까운 묵는 여행지다.
  * 묵는 여행지가 하나도 없으면(모두 0박) 당일치기는 없다(전과 같이 여행지마다 하루를 쓴다).
  * order: 여행 순서, lodging: {여행지: {nights}}. 돌려주는 값: {당일치기 여행지: 본거지}
@@ -399,6 +410,103 @@ export function allotDays(order = [], n = 0, nightsOf = () => 1, bases = {}) {
     slots.forEach((i, k) => { out[i] = { cityId: trips[k], base: s }; });
   }
   return out;
+}
+
+/** 당일치기로 다녀오는 편도의 한도(분, 추정. D-161): 본거지에서 그 여행지까지 이동 + 역·정류장을 오가는 여유. 넣은 뒤의 묻기(tripmodel.DAYTRIP_ASK_MIN)와 같은 값이다 */
+export const DAYTRIP_MAX_MIN = 120;
+/** 본거지로 삼는 점수 차(추정, D-161): 가까운 묵는 여행지의 본거지 점수가 이만큼 높아야 그곳에 묵으면서 다녀온다. 그보다 작으면 비슷한 크기의 여행지로 보고 따로 묵는다 */
+export const BASE_GAP = 0.1;
+/**
+ * 고른 곳이 당일치기 하루에 드는가(D-161). load: 그 여행지에서 고른 곳의 부담(머무는 시간 + 시내 이동의 합, 분), count: 고른 곳 수,
+ * budget: 오가는 이동을 뺀 그날의 활동 예산(분, dayBudget). 추천과 같이 넘김 한도(REC_OVER_MIN)까지는 든다고 본다. 고른 곳이 없거나 한 곳이면 든다(needDaysOf와 같다)
+ */
+export const fitsDayTrip = (load, count, budget) => !(Number(load) > 0) || (count != null && Number(count) <= 1) || (Number(budget) || 0) + REC_OVER_MIN >= Number(load);
+/**
+ * 본거지 점수(4절 6항, D-161): 그 여행지가 묵으면서 주변을 다녀오는 곳으로 얼마나 알맞은가(0~1). 세 값을 같은 무게로 평균한다(무게는 추정).
+ *   유명함(fame): 여행지 목록 안에서 인기 순위(rank)가 몇째인가(첫째가 1, 꼴찌가 0). 순위 값은 여행지가 아닌 도시까지 매긴 값이라 자리로 센다(순위가 같으면 같은 자리).
+ *   교통(hub): 직통 열차의 하루 운행 수(절반) + 직통 열차로 2시간 안에 닿는 도시 수(4분의 1) + 그 도시 공항의 한 해 승객 수(4분의 1).
+ *   숙박(stay): 중심 3km 안의 숙소 수(절반) + 인구(절반).
+ * 운행 수, 승객 수, 숙소 수, 인구는 로그(log1p)로 줄인 뒤 목록에서 가장 큰 값으로 나눈다(큰 도시 몇 곳이 나머지를 0 가까이로 누르지 않게).
+ * rows: 여행지 목록 전체 [{id, rank, trains, reach, pax, lodging, pop}](값이 없으면 0으로 센다. 목록 전체를 넘겨야 값이 여행마다 달라지지 않는다).
+ * 돌려주는 값: {여행지: {score, fame, hub, stay}}(소수 셋째 자리까지)
+ */
+export function baseScores(rows = []) {
+  const list = (rows || []).filter((r) => r && r.id != null);
+  const num = (v) => Math.max(0, Number(v) || 0), lg = (v) => Math.log1p(num(v));
+  const top = (f) => list.reduce((m, r) => Math.max(m, f(r)), 0), part = (v, m) => (m > 0 ? v / m : 0), r3 = (v) => Math.round(v * 1000) / 1000;
+  const ranks = list.map((r) => num(r.rank)).filter((v) => v >= 1).sort((a, b) => a - b), place = new Map();
+  ranks.forEach((v, i) => { if (!place.has(v)) place.set(v, i); }); // 순위 값 → 목록 안에서의 자리(0부터)
+  const M = { trains: top((r) => lg(r.trains)), reach: top((r) => num(r.reach)), pax: top((r) => lg(r.pax)), lodging: top((r) => lg(r.lodging)), pop: top((r) => lg(r.pop)) };
+  const out = {};
+  for (const r of list) {
+    const at = place.get(num(r.rank));
+    const fame = at == null ? 0 : ranks.length > 1 ? 1 - at / (ranks.length - 1) : 1;
+    const hub = 0.5 * part(lg(r.trains), M.trains) + 0.25 * part(num(r.reach), M.reach) + 0.25 * part(lg(r.pax), M.pax);
+    const stay = 0.5 * part(lg(r.lodging), M.lodging) + 0.5 * part(lg(r.pop), M.pop);
+    out[r.id] = { score: r3((fame + hub + stay) / 3), fame: r3(fame), hub: r3(hub), stay: r3(stay) };
+  }
+  return out;
+}
+/**
+ * 당일치기 여행지와 본거지(4절 6항, D-161. D-131의 본거지 규칙을 고쳤다). 숙소를 옮기는 횟수를 줄이려고 가까운 여행지는 더 알맞은 곳에 묵으면서 하루 다녀오게 잡는다.
+ * (가) 박 수를 정하지 않은 여행지: 편도(이동 + 여유)가 limit분 이내이고 비행기·배가 아닌 구간으로 닿는 묵는 여행지 가운데, 본거지 점수가 gap 이상 높은 곳이 있으면 당일치기다(auto).
+ *      본거지는 그 가운데 점수가 가장 높은 곳(같으면 가까운 곳, 그래도 같으면 순서가 앞선 곳). 점수가 높은 여행지부터 차례로 정하므로 본거지는 늘 묵는 여행지다.
+ *      섬 여행지는 당일치기로 잡지 않고 본거지로 삼지도 않는다. 고른 곳이 그 하루에 들지 않으면(roomy가 거짓) 묵는다.
+ * (나) 박 수를 1 이상으로 정한 여행지는 묵는다. 박 수를 0으로 정한 여행지는 당일치기다: 본거지는 limit분 이내로 닿는 묵는 여행지 가운데 점수가 가장 높은 곳이고,
+ *      그런 곳이 없으면 가장 가까운 묵는 여행지다(tight: 당일치기로는 먼 곳). 구간을 하나도 알 수 없으면 전처럼 순서에서 앞의 묵는 여행지다.
+ * (다) fits를 주면 날짜를 받지 못하는 자동 당일치기를 점수가 낮은 곳부터 묵는 여행지로 돌리고 다시 정한다(본거지의 날이 모자라는 짧은 여행).
+ * order: 여행 순서, lodging: {여행지: {nights}}, score(id): 본거지 점수(모르면 null), oneWay(a, b): a에서 b까지의 편도 {mode, min, allow}(모르면 null),
+ * island(id): 섬 여행지인가, roomy(id, base, leg): 고른 곳이 당일치기 하루에 드는가, fits(bases): 그 배분에서 날짜를 받지 못하는 당일치기 여행지 목록.
+ * score나 oneWay가 없으면(도시 간 자료를 읽기 전) 0박으로 정한 여행지만 dayTripBases로 정한다.
+ * 돌려주는 값: { bases: {당일치기 여행지: 본거지}, auto: {자동으로 잡은 당일치기 여행지: true}, legs: {당일치기 여행지: {mode, min, allow, total}}, tight: {편도 한도를 넘는 당일치기 여행지: true},
+ *   why: {묵는 여행지: 묵는 까닭 "fixed"(박 수를 정함) | "island"(섬) | "far"(한도 안에 점수가 더 높은 묵는 여행지가 없음) | "peer"(있지만 점수 차가 작음) | "picks"(고른 곳이 하루에 들지 않음) | "noday"(본거지의 날이 모자람)},
+ *   peer: {묵는 여행지: 당일치기였다면 본거지였을 곳}(why가 peer·picks·noday일 때) }
+ */
+export function dayTripPlan({ order = [], lodging = {}, score = null, oneWay = null, island = () => false, roomy = () => true, fits = null, limit = DAYTRIP_MAX_MIN, gap = BASE_GAP } = {}) {
+  const setN = (id) => { const l = lodging && lodging[id], v = l ? l.nights : null; return v != null && v !== "" ? Number(v) : null; };
+  const zero = (id) => setN(id) === 0, fixed = (id) => setN(id) > 0;
+  const empty = { bases: {}, auto: {}, legs: {}, tight: {}, why: {}, peer: {} };
+  if (!order.some((id) => !zero(id))) return empty;
+  if (typeof score !== "function" || typeof oneWay !== "function") return { ...empty, bases: dayTripBases(order, lodging) };
+  const at = new Map(order.map((id, i) => [id, i])), memo = new Map();
+  const sc = (id) => { const v = score(id); return v != null && Number.isFinite(Number(v)) ? Number(v) : null; };
+  const leg = (a, b) => {
+    const k = a + ">" + b;
+    if (!memo.has(k)) {
+      const l = oneWay(a, b), min = l ? Number(l.min) : NaN; let v = null;
+      if (Number.isFinite(min) && min > 0) { const allow = Number(l.allow) > 0 ? Number(l.allow) : 0; v = { mode: l.mode, min: Math.round(min), allow, total: Math.round(min) + allow, ground: l.mode !== "flight" && l.mode !== "ferry" }; }
+      memo.set(k, v);
+    }
+    return memo.get(k);
+  };
+  const high = (a, b) => (sc(b) ?? -1) - (sc(a) ?? -1); // 점수가 높은 순
+  const zeros = order.filter(zero), free = order.filter((id) => !zero(id) && !fixed(id)).sort((a, b) => high(a, b) || at.get(a) - at.get(b)), denied = new Set();
+  for (;;) {
+    const stays = order.filter(fixed), bases = {}, auto = {}, legs = {}, tight = {}, peer = {}, why = Object.fromEntries(stays.map((id) => [id, "fixed"]));
+    const within = (d, pool) => pool.map((b) => ({ b, l: leg(b, d) })).filter((x) => x.l && x.l.ground && x.l.total <= limit).sort((x, y) => high(x.b, y.b) || x.l.total - y.l.total || at.get(x.b) - at.get(y.b));
+    for (const d of free) {
+      const s = sc(d);
+      if (island(d)) { stays.push(d); why[d] = "island"; continue; }
+      if (s == null) { stays.push(d); continue; }
+      const top = within(d, stays.filter((b) => !island(b) && sc(b) != null && sc(b) > s))[0];
+      if (!top) { stays.push(d); why[d] = "far"; continue; }
+      const stop = sc(top.b) - s < gap - 1e-9 ? "peer" : !roomy(d, top.b, top.l) ? "picks" : denied.has(d) ? "noday" : null;
+      if (stop) { stays.push(d); why[d] = stop; peer[d] = top.b; continue; }
+      bases[d] = top.b; auto[d] = true; legs[d] = top.l;
+    }
+    const stayOrder = order.filter((id) => !zero(id) && !auto[id]), prev = zeros.length ? dayTripBases(stayOrder.concat(zeros).sort((a, b) => at.get(a) - at.get(b)), lodging) : {};
+    for (const d of zeros) {
+      const top = within(d, stayOrder)[0];
+      if (top) { bases[d] = top.b; legs[d] = top.l; continue; }
+      const near = stayOrder.map((b) => ({ b, l: leg(b, d) })).filter((x) => x.l).sort((x, y) => x.l.total - y.l.total || at.get(x.b) - at.get(y.b))[0];
+      if (near) { bases[d] = near.b; legs[d] = near.l; tight[d] = true; } else bases[d] = prev[d]; // 구간을 모르면 순서에서 앞의 묵는 여행지(D-131)
+    }
+    const out = { bases: Object.fromEntries(order.filter((id) => bases[id] != null).map((id) => [id, bases[id]])), auto, legs, tight, why, peer };
+    if (typeof fits !== "function" || !Object.keys(auto).length) return out;
+    const miss = (fits(out.bases) || []).filter((id) => auto[id]);
+    if (!miss.length) return out;
+    denied.add(miss.sort((a, b) => high(b, a) || at.get(b) - at.get(a))[0]); // 날짜를 받지 못한 곳 가운데 점수가 가장 낮은 곳(같으면 순서가 뒤인 곳)을 묵는 여행지로 돌린다
+  }
 }
 
 const ORDER_PIN_COST = 1e7; // 처음·마지막에 묶은 여행지가 그 자리에 없는 순서에 더하는 값(분). 실제 이동 합보다 훨씬 크다

@@ -1185,6 +1185,9 @@ a { color: #1E63D6; }
 /* ── 움직임 ── */
 /* ── 숙박 구역 고르기(T-078 8단계, 1판 S4의 추천 구역 칩): 고른 도시 줄 아래에 펼친다 ── */
 .ui2 .u2-sr > .u2-zfold { grid-column: 1 / -1; }
+/* 도시 줄의 까닭 글(D-161): 왜 묵는지(또는 왜 당일치기인지)와 왜 그 박 수인지. 이름 글의 왼쪽 끝에 맞춘다 */
+.ui2 .u2-sr > .u2-sr-why { grid-column: 1 / -1; margin: -5px 0 9px; padding-left: 24px; font-size: var(--fs-tag); line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.ui2 .u2-sr.has-ord > .u2-sr-why { padding-left: calc(var(--tap) - 6px); }
 .ui2 .u2-ex.u2-zfold { margin: 0; }
 .ui2 .u2-zp { padding: 0 0 10px; }
 .ui2 .u2-zp-hd { margin-bottom: 4px; font-size: var(--fs-tag); line-height: 20px; font-weight: 700; color: var(--ink-2); }

@@ -388,3 +388,24 @@ test("일정표의 당일치기 날(D-131): 머리에 본거지를 적고, 맨 �
   const empty = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [{ ...trip, items: [], back: { ...trip.back, start: 604, end: 668 } }] } }, getPlace: getPlaceT, cityName: nameOf, cityOf });
   assert.deepEqual(empty.days[0].rows.map((r) => [r.type, r.text]), [["move", "마드리드 → 톨레도"], ["move", "톨레도 → 마드리드"]]);
 });
+
+test("일정표의 당일치기 날 저녁(D-162): 돌아오는 이동 뒤에 쉬는 시간과 본거지에서 먹는 저녁 줄을 둔다", () => {
+  const d0 = PLAN_T.itinerary.days[0], names = { Q2807: "마드리드", Q5836: "톨레도" }, nameOf = (id) => names[id] || id;
+  const end = d0.items[d0.items.length - 1].end, home = end + 64;
+  const trip = { ...d0, cityId: "Q5836", base: "Q2807", move: { start: 540, end: 604, mode: "car", min: 64, allow: 0 }, intercity: { from: "Q2807", to: "Q5836", leg: { best: { mode: "car", min: 64, confidence: "estimate" }, alternatives: [] } },
+    back: { start: end, end: home, mode: "car", min: 64, allow: 0, latest: 1256, room: 652 }, intercityBack: { from: "Q5836", to: "Q2807", leg: { best: { mode: "car", min: 64, confidence: "estimate" }, alternatives: [] } } };
+  const docOf = (day) => sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [day] } }, getPlace: getPlaceT, cityName: nameOf, cityOf });
+  const hm = (t) => (t >= 1440 ? "다음 날 " : "") + String(Math.floor((t % 1440) / 60)).padStart(2, "0") + ":" + String(t % 60).padStart(2, "0"); // 자정을 넘는 끝은 "다음 날 00:04"(D-109)
+  // 돌아온 지 30분 뒤의 저녁: 돌아오는 이동 → 쉬는 시간 → 저녁
+  const doc = docOf({ ...trip, backDinner: { start: home + 30, end: home + 120 } }), rows = doc.days[0].rows, n = rows.length;
+  assert.deepEqual(rows.slice(n - 3).map((r) => r.type), ["move", "gap", "meal"]); assert.equal(rows[n - 3].text, "톨레도 → 마드리드");
+  assert.equal(rows[n - 2].text, "쉬는 시간 30분 · 저녁 전");
+  assert.deepEqual(rows[n - 1], { type: "meal", time: `${hm(home + 30)}–${hm(home + 120)}`, text: "저녁", note: "마드리드에 돌아와서 · 장소는 정하지 않음" });
+  assert.equal(rows.filter((r) => r.type === "meal" && r.note.includes("돌아와서")).length, 1); // 타임라인 구간에서 한 번 더 적지 않는다
+  assert.ok(sheetText(doc).split("\n").some((l) => l.includes("저녁") && l.includes("마드리드에 돌아와서")));
+  // 돌아오자마자 먹는 날은 쉬는 시간 줄이 없다(15분 미만)
+  assert.deepEqual(docOf({ ...trip, backDinner: { start: home + 10, end: home + 100 } }).days[0].rows.slice(-2).map((r) => r.type), ["move", "meal"]);
+  // 둔 장소가 없는 당일치기 날에도 적는다. 돌아와서 먹는 저녁이 없는 날(D-162 전에 만든 일정)은 돌아오는 이동이 마지막 줄이다
+  assert.deepEqual(docOf({ ...trip, items: [], back: { ...trip.back, start: 604, end: 668 }, backDinner: { start: 1200, end: 1290 } }).days[0].rows.map((r) => r.type), ["move", "move", "gap", "meal"]);
+  assert.equal(docOf(trip).days[0].rows.slice(-1)[0].type, "move");
+});

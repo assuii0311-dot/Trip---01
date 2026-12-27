@@ -15,7 +15,7 @@ import { Icon, MODE_ICON } from "./icons.js";
 import { periodTitle, localName, dayRangeText, nightsText, cityRows } from "./model.js";
 import { stayScene } from "./mapmodel.js";
 import { placeTitle, TIMETABLE_NOTE } from "./daymodel.js";
-import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, altApply, nightsChangeText, paceView, BALANCE_KO, staySubline, edgeShortNotes, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint } from "./staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, altApply, nightsChangeText, paceView, BALANCE_KO, staySubline, edgeShortNotes, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, stayReasons } from "./staymodel.js";
 import { destName, inDest } from "../data/dest.js";
 
 // 도시 줄은 앱을 연 뒤 숙박 모드를 처음 볼 때만 차례로 올라오고, 박 수 띠는 그때만 모든 칸이 차례로 자란다(문서 04 7절: 다시 그릴 때 되풀이하지 않는다)
@@ -65,7 +65,9 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
   const tot = stayTotals(order, t.nightsOf, dayCount);
   const pace = paceView(t.stayOrder || order, dayCount, t.interLeg, cityName); // 바쁜 계획 알림과 긴 이동(D-115). 당일치기 여행지는 옮겨 다니는 곳으로 세지 않는다(D-131)
   const rows = cityRows(order, t.days, t.nightsOf, t.dayTrips); // 날짜 범위(일정 생성과 같은 날짜 배분)
-  const edgeNotes = edgeShortNotes(t.dayPlan && t.dayPlan.short, t.stayOrder || order, t.edgeMust, cityName); // 하루뿐이라 볼 시간이 없는 첫·마지막 여행지(D-151)
+  const edgeNotes = edgeShortNotes(t.dayPlan && t.dayPlan.short, t.stayOrder || order, t.edgeMust, cityName, t.tripCount); // 하루뿐이라 볼 시간이 없는 첫·마지막 여행지(D-151)
+  // 묵는 곳과 박 수를 그렇게 잡은 까닭(D-161): 도시 줄마다 한 줄. 왜 묵는지(또는 왜 당일치기인지), 왜 그 박 수인지
+  const tp = t.tripPlan || {}, reasons = stayReasons({ order, stayOrder: t.stayOrder || order, tripPlan: tp, days: (t.dayPlan && t.dayPlan.days) || {}, need: (t.dayPlan && t.dayPlan.need) || {}, plain: t.plainDays || {}, fixed: t.fixedDays || {}, tripCount: t.tripCount || {}, edgeMin: t.edgeMin || {}, known: t.knownBy || {}, nights: Object.fromEntries(order.map((id) => [id, t.nightsOf(id)])) }, cityName);
   // 박 수를 바꾸면 박 수를 정하지 않은 다른 여행지가 기간에 맞춰 함께 달라진다. 바꾸기 전 값을 적어 두었다가 다시 그린 뒤 어디가 바뀌었는지 알린다(T-119, staymodel.nightsChangeText)
   const nightsSig = order.map((id) => t.nightsOf(id)).join(","), pend = useRef(null);
   useEffect(() => { const p = pend.current; if (!p || p.sig === nightsSig) return; pend.current = null;
@@ -79,13 +81,13 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
     <span ref=${chipRef}>${tot.ok ? html`<${Icon} name="check" size=${15} />기간과 맞음` : html`<${Icon} name="alert" size=${15} />확인 필요: 기간은 ${tot.need}박`}</span></div>`;
   return html`<${StoryHead} eyebrow="머무는 곳 이야기" title=${`숙박 ${tot.nights}박`} sub=${staySubline(periodTitle(trip.start, trip.end), dayCount)} aside=${chip} wideSub=${true} />
     <${NightBand} t=${t} order=${order} need=${tot.need} intro=${intro} cityName=${cityName} nights=${tot.nights} />
-    <p class="u2-stay-why">${stayWhy(t.activeMin, t.edgeApplied)}</p>
+    <p class="u2-stay-why">${stayWhy(t.activeMin, t.edgeApplied, Object.keys(tp.auto || {}).length > 0)}</p>
     ${pace.warn && html`<p class="u2-warnline u2-pace"><${Icon} name="alert" size=${16} /><span>${pace.warn}</span></p>`}
     ${pace.note && html`<p class="u2-small-note u2-pace-note">${pace.note}</p>`}
     ${t.dayPlan && t.dayPlan.over && html`<p class="u2-warnline u2-stay-over"><${Icon} name="alert" size=${16} /><span>고른 장소를 다 보기에는 날이 모자랍니다. 넘치는 장소는 일정을 만들 때 날짜에 들지 못한 장소로 남습니다.</span></p>`}
     ${edgeNotes.map((x) => html`<p class="u2-warnline u2-stay-edge" key=${x.id}><${Icon} name="alert" size=${16} /><span>${x.text}</span></p>`)}
     <ul class=${"u2-sl" + (intro ? " is-intro" : "")} aria-label="여행지별 숙박">
-      ${rows.map((r, i) => html`<${StayRow} key=${r.cityId} t=${t} sv=${sv} go=${go} r=${r} i=${i} count=${order.length} cityName=${cityName} onNights=${noteNights} />`)}
+      ${rows.map((r, i) => html`<${StayRow} key=${r.cityId} t=${t} sv=${sv} go=${go} r=${r} i=${i} count=${order.length} cityName=${cityName} onNights=${noteNights} why=${reasons[r.cityId] || ""} />`)}
     </ul>
     ${t.role === "sub" && html`<div class="u2-stay-role"><p class="u2-small-note">서브 수립자: 박 수·순서·대안은 메인 수립자가 바꿉니다. 바꾸고 싶은 점은 메모로 제안할 수 있습니다.</p>
       <button type="button" class="u2-btn is-quiet is-sm" aria-haspopup="dialog" onClick=${() => t.propose("memo")}>메모 제안 보내기</button></div>`}
@@ -137,9 +139,10 @@ function NightBand({ t, order, need, intro, cityName, nights }) {
 /**
  * 도시 줄(문서 04 5절, 시안 B2): 순서 ▲▼(메인 수립자, 여행지가 둘 이상), 이름·원어, 숙박 구역, 박 수 − 수 +(원형 44px). 날짜 범위는 박 수 아래에 작게 둔다
  * (시안은 이름 옆이었으나 ▲▼ 칸과 44px 단추를 두면 폰 폭에서 구역 이름이 잘려 옮겼다).
- * 줄을 누르면 지도가 그 도시의 숙박 구역으로 간다(nav2.stayCity). 박 수를 바꾸면 1판 숙박 탭의 숙박 일수 입력처럼 그 여행지의 박 수만 정한다(setLodging)
+ * 줄을 누르면 지도가 그 도시의 숙박 구역으로 간다(nav2.stayCity). 박 수를 바꾸면 1판 숙박 탭의 숙박 일수 입력처럼 그 여행지의 박 수만 정한다(setLodging).
+ * why: 그곳에 묵는(또는 당일치기로 다녀오는) 까닭과 박 수의 까닭 한 줄(D-161, staymodel.stayReasons). 줄 아래에 작게 적는다
  */
-function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {} }) {
+function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {}, why = "" }) {
   const c = t.cityById(r.cityId), name = cityName(r.cityId), loc = localName(c);
   const n = t.nightsOf(r.cityId), on = r.cityId === sv.cityId;
   const zl = zoneLine(n, n > 0 ? sv.zoneOf(r.cityId) : null, r.base ? cityName(r.base) : "", r.count > 0); // 당일치기 여행지는 본거지를 적는다(D-131)
@@ -168,6 +171,7 @@ function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {} }) {
       <span class="u2-sr-n"><b>${nText}</b><small>${range}</small></span>
       <button type="button" class="u2-round" aria-label=${`${name} 1박 늘리기${stopUp ? `: ${stopUp}` : ""}`} aria-disabled=${stopUp ? "true" : null} title=${stopUp || null} onClick=${() => (stopUp ? t.setNotice(stopUp) : setN(n + 1))}><${Icon} name="plus" size=${18} /></button>
     </span>` : html`<span class="u2-sr-n"><b>${nText}</b><small>${range}</small></span>`}
+    ${why && html`<p class="u2-sr-why">${why}</p>`}
     <${Fold} open=${on && n > 0} cls="u2-ex u2-zfold"><${ZonePicker} t=${t} sv=${sv} cityId=${r.cityId} name=${name} /></${Fold}>
   </li>`;
 }

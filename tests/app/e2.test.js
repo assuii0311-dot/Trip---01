@@ -645,3 +645,123 @@ import { routeOrder as ro, routeCost as rc, orderAnchors, EARLY_LEAVE_MIN } from
     assert.deepEqual(defaultDays({ order: ["a", "b", "c"], totalDays: 6, fixed: {}, known: {}, edgeMin: { c: 3 } }).days, { a: 1, b: 2, c: 3 });
   });
 }
+
+// ── 본거지 점수와 자동 당일치기(4절 6항, D-161) ──
+// 고정 입력: 2026-12-27 기준 data/cities.json.gz(dest.rank, lodging_3km, pop), data/airports.json.gz(pax), data/travel/intercity.json.gz(직통 열차의 하루 운행 수 합과 2시간 안에 닿는 도시 수)에서 여덟 여행지의 값을 옮겼다
+import { baseScores, dayTripPlan, fitsDayTrip, DAYTRIP_MAX_MIN, BASE_GAP } from "../../app/src/engines/e2.js";
+const BASE_ROWS = [
+  { id: "mad", rank: 2, trains: 2510.3, reach: 28, pax: 66197066, lodging: 644, pop: 3506730 }, // 마드리드
+  { id: "bcn", rank: 1, trains: 1673, reach: 21, pax: 57483036, lodging: 583, pop: 1731649 }, // 바르셀로나
+  { id: "sev", rank: 6, trains: 320.7, reach: 10, pax: 9686487, lodging: 284, pop: 689423 }, // 세비야
+  { id: "cor", rank: 15, trains: 268.4, reach: 10, pax: 30797, lodging: 150, pop: 323262 }, // 코르도바
+  { id: "seg", rank: 39, trains: 112.4, reach: 8, pax: 0, lodging: 35, pop: 52375 }, // 세고비아
+  { id: "tol", rank: 21, trains: 14.2, reach: 2, pax: 0, lodging: 66, pop: 87216 }, // 톨레도
+  { id: "sit", rank: 47, trains: 412.9, reach: 9, pax: 0, lodging: 56, pop: 32609 }, // 시체스
+  { id: "gir", rank: 20, trains: 163.7, reach: 5, pax: 2185561, lodging: 40, pop: 108666 }, // 지로나
+];
+test("baseScores: 유명함·교통·숙박을 같은 무게로 평균한 본거지 점수(D-161)", () => {
+  assert.equal(DAYTRIP_MAX_MIN, 120); assert.equal(BASE_GAP, 0.1);
+  const s = baseScores(BASE_ROWS);
+  // 마드리드: 순위는 둘째(1 − 1/7), 교통과 숙박은 목록에서 가장 크다
+  assert.deepEqual(s.mad, { score: 0.952, fame: 0.857, hub: 1, stay: 1 });
+  assert.deepEqual(s.bcn, { score: 0.96, fame: 1, hub: 0.91, stay: 0.969 });
+  // 시체스: 순위는 꼴찌(0)지만 근교 열차가 많아 교통은 세고비아·톨레도보다 높다. 공항이 없으면 그 몫은 0
+  assert.deepEqual(s.sit, { score: 0.374, fame: 0, hub: 0.465, stay: 0.657 });
+  assert.deepEqual(s.gir, { score: 0.558, fame: 0.429, hub: 0.573, stay: 0.672 });
+  assert.ok(s.sev.score > s.cor.score && s.cor.score > s.gir.score && s.gir.score > s.tol.score && s.tol.score > s.seg.score);
+  // 유명함은 순위 값이 아니라 목록 안의 자리로 센다(순위 값은 여행지가 아닌 도시까지 매긴 값이다)
+  const far = baseScores(BASE_ROWS.map((r) => ({ ...r, rank: r.rank * 10 })));
+  for (const r of BASE_ROWS) assert.equal(far[r.id].fame, s[r.id].fame, r.id);
+  // 값이 없으면 0으로 센다. 한 곳뿐이면 유명함은 1. 빈 목록
+  assert.deepEqual(baseScores([{ id: "a", rank: 5 }]), { a: { score: 0.333, fame: 1, hub: 0, stay: 0 } });
+  assert.deepEqual(baseScores([{ id: "a" }, { id: "b", rank: 1, pop: 100 }]).a, { score: 0, fame: 0, hub: 0, stay: 0 });
+  assert.deepEqual(baseScores([]), {}); assert.deepEqual(baseScores(), {});
+  assert.deepEqual(baseScores(BASE_ROWS), s); // 결정적
+});
+
+// 점수는 여행지 목록 전체(111곳)로 센 값(2026-12-27), 구간은 도시 간 자료의 직통 열차(분)와 역을 오가는 여유 60분. 섬(ibz)과 x·y·z의 값은 규칙을 보려고 지은 값이다
+const TRIP_SC = { mad: 0.997, bcn: 0.96, sev: 0.84, cor: 0.757, gir: 0.691, tol: 0.571, sit: 0.568, seg: 0.555, ibz: 0.7 };
+const TRIP_LEGS = { "mad|seg": ["train", 25, 60], "mad|tol": ["train", 34, 60], "cor|sev": ["train", 41, 60], "bcn|sit": ["train", 31, 60], "bcn|gir": ["train", 41, 60], "bcn|mad": ["train", 182, 60], "mad|sev": ["train", 150, 60], "bcn|ibz": ["ferry", 50, 60] };
+const tripLeg = (legs) => (a, b) => { const l = legs[[a, b].sort().join("|")]; return l ? { mode: l[0], min: l[1], allow: l[2] } : null; };
+const nightsOf = (o) => Object.fromEntries(Object.entries(o).map(([id, n]) => [id, { nights: n }]));
+const tripPlan = (order, lodging = {}, more = {}) => dayTripPlan({ order, lodging, score: (id) => (more.sc || TRIP_SC)[id] ?? null, oneWay: tripLeg(more.legs || TRIP_LEGS), ...more.opts });
+test("dayTripPlan: 박 수를 정하지 않은 여행지는 편도 120분 안에 점수가 0.1 이상 높은 묵는 여행지가 있으면 당일치기(D-161)", () => {
+  const r = tripPlan(["seg", "mad", "sit", "sev", "cor", "gir", "bcn"]);
+  assert.deepEqual(r.bases, { seg: "mad", sit: "bcn", gir: "bcn" }); assert.deepEqual(r.auto, { seg: true, sit: true, gir: true });
+  assert.deepEqual(r.legs.seg, { mode: "train", min: 25, allow: 60, total: 85, ground: true }); assert.deepEqual(r.tight, {});
+  // 코르도바는 세비야가 편도 101분에 있지만 점수 차가 0.083이라 따로 묵는다. 나머지 묵는 여행지는 한도 안에 더 높은 곳이 없다
+  assert.deepEqual(r.why, { mad: "far", bcn: "far", sev: "far", cor: "peer" }); assert.deepEqual(r.peer, { cor: "sev" });
+  // 박 수를 1 이상으로 정한 여행지는 묵는다
+  const f = tripPlan(["mad", "seg", "tol"], nightsOf({ seg: 1 }));
+  assert.deepEqual(f.bases, { tol: "mad" }); assert.equal(f.why.seg, "fixed"); assert.equal(f.auto.seg, undefined);
+  // 한도(편도 120분)와 점수 차(0.1)의 경계는 당일치기 쪽이다
+  const edge = (min, hi) => tripPlan(["a", "b"], {}, { sc: { a: hi, b: 0.5 }, legs: { "a|b": ["train", min, 60] } }).bases;
+  assert.deepEqual(edge(60, 0.6), { b: "a" }); assert.deepEqual(edge(61, 0.6), {}); assert.deepEqual(edge(60, 0.59), {});
+  // 본거지는 늘 묵는 여행지다: b가 a의 당일치기가 되면 c는 b에 딸리지 않고 묵는다
+  const chain = tripPlan(["c", "b", "a"], {}, { sc: { a: 0.9, b: 0.7, c: 0.5 }, legs: { "a|b": ["train", 30, 60], "b|c": ["train", 30, 60], "a|c": ["train", 150, 60] } });
+  assert.deepEqual(chain.bases, { b: "a" }); assert.equal(chain.why.c, "far");
+  // 닿는 묵는 여행지가 여럿이면 점수가 가장 높은 곳이 본거지다(가까운 곳이 아니다)
+  const two = tripPlan(["x", "cor", "sev"], {}, { sc: { ...TRIP_SC, x: 0.4 }, legs: { ...TRIP_LEGS, "cor|x": ["car", 40, 0], "sev|x": ["car", 110, 0] } });
+  assert.deepEqual(two.bases, { x: "sev" }); assert.equal(two.legs.x.total, 110);
+});
+test("dayTripPlan: 0박으로 정한 여행지의 본거지는 닿는 묵는 여행지 가운데 점수가 가장 높은 곳, 없으면 가장 가까운 곳(D-161)", () => {
+  // 사용자가 겪은 경우: 시체스·지로나를 0박으로 정하면 순서에서 앞의 묵는 여행지(코르도바)가 아니라 바르셀로나에서 다녀온다
+  const order = ["mad", "seg", "sev", "cor", "sit", "gir", "bcn"], r = tripPlan(order, nightsOf({ sit: 0, gir: 0 }));
+  assert.deepEqual(r.bases, { seg: "mad", sit: "bcn", gir: "bcn" }); assert.deepEqual(r.auto, { seg: true }); assert.deepEqual(r.tight, {});
+  assert.deepEqual(dayTripBases(order, nightsOf({ sit: 0, gir: 0 })), { sit: "cor", gir: "cor" }); // 전의 규칙(순서만)
+  // 0박으로 정하면 점수 차가 작아도 당일치기다(코르도바 ← 세비야)
+  assert.deepEqual(tripPlan(["sev", "cor"], nightsOf({ cor: 0 })).bases, { cor: "sev" });
+  // 한도 안에 묵는 여행지가 없으면 가장 가까운 묵는 여행지에 딸리고 tight로 알린다
+  const t = tripPlan(["sev", "gir", "mad"], nightsOf({ gir: 0 }), { legs: { ...TRIP_LEGS, "gir|mad": ["train", 220, 60], "gir|sev": ["flight", 100, 150] } });
+  assert.deepEqual(t.bases, { gir: "sev" }); assert.deepEqual(t.tight, { gir: true }); assert.equal(t.legs.gir.total, 250);
+  // 구간을 하나도 모르면 전처럼 순서에서 앞의 묵는 여행지다(구간 값은 없다)
+  const u = tripPlan(["sev", "gir", "mad"], nightsOf({ gir: 0 }), { legs: {} });
+  assert.deepEqual(u.bases, { gir: "sev" }); assert.equal(u.legs.gir, undefined); assert.deepEqual(u.tight, {});
+  // 점수나 구간 함수가 없으면(도시 간 자료를 읽기 전) 0박으로 정한 곳만 순서로 정한다(바로 앞의 묵는 여행지. 자동 당일치기는 없다)
+  const n = dayTripPlan({ order: ["mad", "seg", "tol"], lodging: nightsOf({ tol: 0 }) });
+  assert.deepEqual(n.bases, { tol: "seg" }); assert.deepEqual(n.auto, {}); assert.deepEqual(n.why, {});
+  // 묵는 여행지가 하나도 없으면 당일치기가 없다
+  assert.deepEqual(tripPlan(["seg", "tol"], nightsOf({ seg: 0, tol: 0 })).bases, {}); assert.deepEqual(dayTripPlan().bases, {});
+});
+test("dayTripPlan: 섬, 비행기·배 구간, 하루에 들지 않는 고른 곳, 날짜가 없는 당일치기는 묵는다(D-161)", () => {
+  // 섬 여행지는 당일치기로 잡지 않고 본거지로 삼지도 않는다. 배 구간은 편도 한도 안이어도 세지 않는다
+  const isle = { opts: { island: (id) => id === "ibz" }, sc: { ...TRIP_SC, x: 0.4 }, legs: { ...TRIP_LEGS, "ibz|x": ["car", 30, 0] } };
+  const a = tripPlan(["bcn", "ibz", "x"], {}, isle);
+  assert.deepEqual(a.bases, {}); assert.equal(a.why.ibz, "island"); assert.equal(a.why.x, "far");
+  assert.deepEqual(tripPlan(["bcn", "ibz"], {}, { sc: { bcn: 0.96, ibz: 0.5 } }).why, { bcn: "far", ibz: "far" }); // 섬 표시가 없어도 배 구간이라 묵는다
+  // 고른 곳이 당일치기 하루에 들지 않으면 묵는다(본거지였을 곳은 peer로 알린다)
+  const p = tripPlan(["mad", "seg", "tol"], {}, { opts: { roomy: (id) => id !== "seg" } });
+  assert.deepEqual(p.bases, { tol: "mad" }); assert.equal(p.why.seg, "picks"); assert.equal(p.peer.seg, "mad");
+  // 날짜를 받지 못하는 당일치기는 점수가 낮은 곳부터 묵는 여행지로 돌린다(세고비아 0.555 < 톨레도 0.571)
+  const calls = [], fits = (bases) => { calls.push(Object.keys(bases).sort().join()); return Object.keys(bases).length > 1 ? Object.keys(bases) : []; };
+  const d = tripPlan(["mad", "seg", "tol"], {}, { opts: { fits } });
+  assert.deepEqual(d.bases, { tol: "mad" }); assert.equal(d.why.seg, "noday"); assert.equal(d.peer.seg, "mad"); assert.deepEqual(calls, ["seg,tol", "tol"]);
+  // 0박으로 직접 정한 곳은 날짜가 없어도 돌리지 않는다(사용자가 정한 값이다)
+  const z = tripPlan(["mad", "seg"], nightsOf({ seg: 0 }), { opts: { fits: () => ["seg"] } });
+  assert.deepEqual(z.bases, { seg: "mad" });
+});
+test("fitsDayTrip: 고른 곳이 당일치기 하루의 활동 예산에 드는가(넘김 한도 30분까지, D-161)", () => {
+  assert.equal(fitsDayTrip(300, 4, 270), true); assert.equal(fitsDayTrip(301, 4, 270), false); // 예산 270분 + 넘김 30분
+  assert.equal(fitsDayTrip(0, 0, 0), true); assert.equal(fitsDayTrip(null, null, 100), true); // 고른 곳이 없다
+  assert.equal(fitsDayTrip(600, 1, 100), true); // 한 곳은 길어도 그 하루에 둔다
+  assert.equal(fitsDayTrip(600, 2, 100), false); assert.equal(fitsDayTrip(600, null, 100), false); assert.equal(fitsDayTrip(120, 3, null), false);
+});
+
+// --- 날 하나의 활동 예산(D-141, D-162) ---
+import { dayRow } from "../../app/src/engines/e2.js";
+
+test("dayRow: 이동일은 옮겨 오는 이동을, 당일치기 날은 가는 이동만 빼고 저녁 칸을 세지 않는다(D-162)", () => {
+  const opt = { active: 360, dayStart: "09:00", dayEnd: "22:00", meals: [] }, mv = { mode: "train", min: 25, allow: 60 };
+  assert.deepEqual(dayRow({}, opt), { usable: 780, budget: 360 }); assert.deepEqual(dayRow(null, opt), { usable: 780, budget: 360 }); // 온종일
+  assert.deepEqual(dayRow({ move: mv }, opt), { usable: 695, budget: 275 }); // 이동일: 360 − 85
+  // 당일치기 날: 창은 가는 이동 뒤(10:25)부터 돌아오는 이동이 22:00에 끝나도록 당긴 시각(20:35)까지. 예산은 가는 이동만 뺀다(왕복을 빼면 190분이었다)
+  assert.deepEqual(dayRow({ move: mv, back: mv }, opt), { usable: 610, budget: 275 });
+  assert.equal(dayRow({ move: mv, back: mv }, opt).budget, dayRow({ move: mv }, opt).budget); // 하루 묵는 여행지에 도착한 날과 같은 양
+  // 먼 당일치기(편도 2시간)에 빡빡(600분): 창(11:00~20:00)에서 점심만 뺀 465분이 상한이다. 저녁 칸은 세지 않는다(세면 375분)
+  const far = { mode: "bus", min: 90, allow: 30 };
+  assert.deepEqual(dayRow({ move: far, back: far }, { ...opt, active: 600 }), { usable: 540, budget: 465 });
+  // 오가는 이동이 하루보다 길면 쓸 수 있는 시간도 예산도 0
+  assert.deepEqual(dayRow({ move: { mode: "train", min: 400, allow: 60 }, back: { mode: "train", min: 400, allow: 60 } }, opt), { usable: 0, budget: 0 });
+  // 고른 곳이 당일치기 하루에 드는가(fitsDayTrip)는 이 예산으로 센다
+  assert.equal(fitsDayTrip(300, 4, dayRow({ move: mv, back: mv }, opt).budget), true); assert.equal(fitsDayTrip(306, 4, dayRow({ move: mv, back: mv }, opt).budget), false);
+});

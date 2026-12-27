@@ -388,3 +388,63 @@ test("edgeShortNotes: 하루뿐이라 볼 시간이 없는 첫·마지막 여행
     { id: "elx", where: "last", text: "엘체: 출국하는 날에 옮겨 와서는 비행기를 탈 수 없습니다(어림값). 박 수를 1박 이상으로 늘려 전날에 닿게 하거나 출국 시각을 확인하세요." }]);
   assert.deepEqual(edgeShortNotes(["mad"], order, null, nameOf), []); // 가운데 여행지는 알리지 않는다
 });
+
+// ── 묵는 곳과 박 수의 까닭 글(D-161) ──
+import { stayReasons, edgeShortNotes } from "../../app/src/ui2/staymodel.js";
+test("stayWhy: 자동으로 잡은 당일치기가 있으면 기준과 되돌리는 방법을 더한다(D-161)", () => {
+  const more = " 숙소를 덜 옮기도록, 편도 2시간 안에 더 유명하고 교통과 숙소가 좋은 여행지가 있는 곳은 그곳에 묵으면서 당일치기로 다녀오게 잡았습니다. 묵으려면 그 여행지의 박 수를 늘리세요.";
+  assert.equal(stayWhy(480, false, true), stayWhy(480) + more); assert.equal(stayWhy(480, true, true), stayWhy(480, true) + more);
+  assert.equal(stayWhy(480, false, false), stayWhy(480)); assert.doesNotMatch(stayWhy(480, true, true), /E2|D-1|점수/); // 개발용 문구 없음
+});
+test("stayReasons: 도시 줄마다 왜 묵는지(또는 왜 당일치기인지)와 왜 그 박 수인지(D-161)", () => {
+  // 사용자가 겪은 경우를 줄였다(2026-12-27 화면 값): 16일, 시체스는 0박으로 직접 정함, 세고비아·네르하는 자동 당일치기
+  const NAME = { mad: "마드리드", seg: "세고비아", ron: "론다", sev: "세비야", cor: "코르도바", mal: "말라가", ner: "네르하", sit: "시체스", bcn: "바르셀로나" };
+  const a = { order: ["mad", "seg", "ron", "sev", "cor", "mal", "ner", "sit", "bcn"], stayOrder: ["mad", "ron", "sev", "cor", "mal", "bcn"],
+    tripPlan: { bases: { seg: "mad", ner: "mal", sit: "bcn" }, auto: { seg: true, ner: true }, tight: {}, peer: { cor: "sev" },
+      legs: { seg: { mode: "train", min: 25, allow: 60, total: 85 }, ner: { mode: "bus", min: 51, allow: 60, total: 111 }, sit: { mode: "train", min: 31, allow: 60, total: 91 } },
+      why: { mad: "far", ron: "far", sev: "far", cor: "peer", mal: "far", bcn: "far" } },
+    days: { mad: 4, ron: 1, sev: 2, cor: 2, mal: 3, bcn: 4 }, need: { mad: 0, ron: 0, sev: 0, cor: 2, mal: 0, bcn: 0 }, plain: { mad: 4, ron: 1, sev: 3, cor: 1, mal: 3, bcn: 4 },
+    fixed: {}, tripCount: { mad: 1, ron: 0, sev: 0, cor: 0, mal: 1, bcn: 1 }, edgeMin: { mad: 2, bcn: 2 }, known: { mad: 121, ron: 16, sev: 45, cor: 26, mal: 32, bcn: 97 } };
+  const r = stayReasons(a, (id) => NAME[id]);
+  assert.equal(r.mad, "세고비아를 다녀오는 본거지 · 알려진 곳이 많아(121곳) 길게 · 당일치기 1일 포함");
+  assert.equal(r.seg, "마드리드에서 기차 25분이라 묵지 않고 다녀옴 · 묵으려면 박 수를 늘리세요");
+  assert.equal(r.ron, "편도 2시간 안에 더 큰 본거지가 없어 묵음 · 알려진 곳 수(16곳)에 맞춘 하루");
+  assert.equal(r.sev, "편도 2시간 안에 더 큰 본거지가 없어 묵음 · 알려진 곳이 많아(45곳) 길게");
+  assert.equal(r.cor, "세비야와 가깝지만 규모가 비슷해 따로 묵음 · 고른 곳을 보는 데 2일 필요"); // 알려진 곳 수로는 하루였을 곳이 고른 곳 때문에 이틀
+  assert.equal(r.ner, "말라가에서 버스 등 51분이라 묵지 않고 다녀옴 · 묵으려면 박 수를 늘리세요");
+  assert.equal(r.sit, "당일치기로 직접 정함 · 바르셀로나에서 기차 31분");
+  assert.equal(r.bcn, "시체스를 다녀오는 본거지 · 알려진 곳이 많아(97곳) 길게 · 당일치기 1일 포함");
+  for (const v of Object.values(r)) assert.doesNotMatch(v, /undefined|null|NaN|E2|D-1/);
+  // 박 수를 직접 정한 곳, 섬, 고른 곳이 하루에 들지 않는 곳, 본거지의 날이 모자란 곳
+  const b = stayReasons({ order: ["mad", "seg", "tol", "ibz"], stayOrder: ["mad", "seg", "tol", "ibz"], tripPlan: { bases: {}, why: { mad: "fixed", seg: "picks", tol: "noday", ibz: "island" }, peer: { seg: "mad", tol: "mad" } },
+    days: { mad: 3, seg: 2, tol: 1, ibz: 2 }, need: { seg: 2 }, plain: { mad: 3, seg: 1, tol: 1, ibz: 2 }, fixed: { mad: 3 }, known: { seg: 12, tol: 30 } }, (id) => ({ mad: "마드리드", seg: "세고비아", tol: "톨레도", ibz: "이비사" })[id]);
+  assert.equal(b.mad, "박 수를 직접 정함"); assert.equal(b.seg, "고른 곳이 당일치기 하루에 들지 않아 묵음 · 고른 곳을 보는 데 2일 필요");
+  assert.equal(b.tol, "마드리드에서 다녀올 날이 없어 묵음 · 알려진 곳 수(30곳)에 맞춘 하루"); assert.equal(b.ibz, "섬이라 묵음 · 남는 날을 더 받음");
+  // 첫·마지막 여행지가 최소 일수 때문에 하루를 더 받았으면 그 까닭을 적는다(D-151)
+  const e = stayReasons({ order: ["tol", "mad"], stayOrder: ["tol", "mad"], tripPlan: { bases: {}, why: { tol: "peer", mad: "far" }, peer: {} }, days: { tol: 2, mad: 2 }, plain: { tol: 1, mad: 3 }, edgeMin: { tol: 2, mad: 2 }, known: { tol: 30, mad: 121 } }, (id) => id);
+  assert.equal(e.tol, "입국한 날을 빼고 볼 하루를 더함"); assert.equal(e.mad, "편도 2시간 안에 더 큰 본거지가 없어 묵음 · 알려진 곳이 많아(121곳) 길게");
+  assert.equal(stayReasons({ order: ["a", "b"], stayOrder: ["a", "b"], days: { a: 1, b: 2 }, plain: { a: 2, b: 1 }, edgeMin: { a: 2, b: 2 } }).b, "출국하는 날을 빼고 볼 하루를 더함");
+  // 한도를 넘는 곳을 0박으로 정했으면 가장 가까운 묵는 곳과 그 시간을 적는다. 구간을 모르면 시간은 적지 않는다
+  const t = stayReasons({ order: ["mad", "gir", "x"], stayOrder: ["mad"], tripPlan: { bases: { gir: "mad", x: "mad" }, auto: {}, tight: { gir: true }, legs: { gir: { mode: "train", min: 220 } }, why: {} } }, (id) => ({ mad: "마드리드", gir: "지로나", x: "엑스" })[id]);
+  assert.equal(t.gir, "당일치기로 직접 정함 · 가장 가까운 묵는 곳 마드리드에서도 기차 3시간 40분"); assert.equal(t.x, "당일치기로 직접 정함");
+  assert.equal(t.mad, "지로나, 엑스를 다녀오는 본거지"); // 묵는 곳이 하나면 박 수의 까닭은 적지 않는다
+  // 다녀오는 곳이 셋 이상이면 둘만 적는다. 여행지가 하나뿐이거나 값이 없으면 적지 않는다
+  assert.equal(stayReasons({ order: ["m", "a", "b", "c"], stayOrder: ["m"], tripPlan: { bases: { a: "m", b: "m", c: "m" }, auto: { a: true, b: true, c: true }, legs: {} } }).m, "a, b 외 1곳을 다녀오는 본거지");
+  assert.deepEqual(stayReasons({ order: ["mad"], stayOrder: ["mad"], tripPlan: { bases: {}, why: { mad: "far" } }, days: { mad: 5 }, known: { mad: 121 } }), {}); assert.deepEqual(stayReasons(), {});
+  // 하루만 받은 마지막 여행지는 0박이다: "묵음" 대신 "따로 들름"으로 적는다
+  const z = stayReasons({ order: ["mad", "seg", "tol"], stayOrder: ["mad", "tol"], tripPlan: { bases: { seg: "mad" }, auto: { seg: true }, legs: {}, why: { mad: "far", tol: "noday" }, peer: { tol: "mad" } },
+    days: { mad: 2, tol: 1 }, plain: { mad: 2, tol: 1 }, tripCount: { mad: 1 }, known: { mad: 121, tol: 44 }, nights: { mad: 2, seg: 0, tol: 0 } }, (id) => ({ mad: "마드리드", seg: "세고비아", tol: "톨레도" })[id]);
+  assert.equal(z.tol, "마드리드에서 다녀올 날이 없어 따로 들름 · 알려진 곳 수(44곳)에 맞춘 하루");
+  // 첫·마지막 여행지가 최소 일수를 받지 못했으면(남는 날이 없다) 하루를 더했다고 적지 않는다
+  assert.equal(stayReasons({ order: ["mad", "seg", "tol"], stayOrder: ["mad", "tol"], tripPlan: { bases: { seg: "mad" }, auto: { seg: true }, legs: {}, why: { mad: "far" } }, days: { mad: 2, tol: 1 }, plain: { mad: 2, tol: 1 }, tripCount: { mad: 1 }, edgeMin: { mad: 2 }, known: { mad: 121 } }, (id) => id).mad,
+    "seg를 다녀오는 본거지 · 남는 날이 없어 하루뿐 · 당일치기 1일 포함");
+  for (const [w, text] of [["far", "편도 2시간 안에 더 큰 본거지가 없어 따로 들름"], ["peer", "a와 가깝지만 규모가 비슷해 따로 들름"], ["picks", "고른 곳이 당일치기 하루에 들지 않아 따로 들름"], ["island", "섬이라 따로 들름"]])
+    assert.equal(stayReasons({ order: ["a", "b"], stayOrder: ["a", "b"], tripPlan: { bases: {}, why: { b: w }, peer: { b: "a" } }, nights: { a: 1, b: 0 }, fixed: { b: 1 } }).b, text + " · 박 수를 직접 정함", w);
+});
+test("edgeShortNotes: 당일치기가 딸린 본거지는 당일치기 날의 밤만큼 더한 박 수를 적는다(D-161)", () => {
+  const order = ["mad", "tol"], nameOf = (id) => ({ mad: "마드리드", tol: "톨레도" })[id];
+  assert.equal(edgeShortNotes(["mad"], order, null, nameOf, { mad: 1 })[0].text, "마드리드: 입국한 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 3박 이상으로 늘리면 하루를 온종일 더 씁니다.");
+  assert.equal(edgeShortNotes(["mad"], order, null, nameOf, { mad: 0 })[0].text, edgeShortNotes(["mad"], order, null, nameOf)[0].text);
+  assert.equal(edgeShortNotes(["tol"], order, null, nameOf, { tol: 2 })[0].text, "톨레도: 옮겨 와서 바로 출국하는 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 3박 이상으로 늘리면 전날에 닿습니다.");
+  assert.match(edgeShortNotes(["tol"], order, "tol", nameOf, { tol: 1 })[0].text, /박 수를 2박 이상으로 늘려 전날에 닿게 하거나/);
+});

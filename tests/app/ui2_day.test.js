@@ -436,7 +436,7 @@ test("당일치기 날(D-131): 돌아오는 이동 블록, 하루의 끝, 머리
   assert.equal(moveView(DAY2, nameOf, { back: true }), null); assert.equal(moveView(day, nameOf), null); // 가는 이동(move)이 없는 입력
   assert.ok(BACK_NOTE.includes("일정을 마치고"));
   // 머리 글
-  assert.deepEqual(dayTripView(day, nameOf), { base: "mad", line: "마드리드에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 마드리드에 돌아옵니다.", short: "" });
+  assert.deepEqual(dayTripView(day, nameOf), { base: "mad", line: "마드리드에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 마드리드에 돌아옵니다.", short: "" }); // 돌아와서 먹는 저녁이 없는 날(D-162 전에 만든 일정)
   assert.equal(dayTripView(DAY2, nameOf), null); assert.equal(DAYTRIP_SHORT_MIN, 240);
   // 머물 시간이 4시간에 못 미치면 알린다
   assert.equal(dayTripView({ ...day, back: { ...bk, room: 239 } }, nameOf).short, "세고비아에 머물 수 있는 시간이 약 3시간 59분뿐입니다(오가는 이동을 뺀 시간, 어림값). 당일치기로는 빠듯하니 하루 묵거나 더 가까운 곳에서 다녀오는 쪽을 살펴보세요.");
@@ -521,4 +521,31 @@ test("시각을 넣지 않았어도 공항을 골랐으면 걸리는 시간만 �
   // 일정을 만든 뒤에 넣은 시각으로 센 값(stale): 시각은 그대로 적고, 그날 일정이 아직 맞춰지지 않았음을 알린다
   const stale = edgeCardView({ cityId: "Q1492", departure: { leave: 746, travel: 34, at: 780, flight: 930, iata: "BCN", name: "바르셀로나 엘프라트 공항", mode: "road", via: null, m: 12436, stale: true } }, "departure", name);
   assert.equal(stale.when, "12:26쯤 출발 → 13:00 공항 도착 → 15:30 비행기"); assert.equal(stale.note, EDGE_STALE_NOTE); assert.equal(stale.note, "이 시각은 지금 일정에 반영되어 있지 않습니다. 일정을 다시 만들면 이 날 일정을 시각에 맞춥니다.");
+});
+
+// ── 당일치기 날에 본거지에 돌아와서 먹는 저녁(D-162) ──
+import { backDinnerOf, backDinnerNote, freeLabel as freeLabelOf } from "../../app/src/ui2/daymodel.js";
+
+test("당일치기 날의 저녁(D-162): 돌아오는 이동 뒤에 본거지에서 먹는 저녁 구간, 하루의 끝, 머리 글", () => {
+  const nameOf = (id) => ({ mad: "마드리드", seg: "세고비아" })[id] || id;
+  const end0 = dayStats(DAY2).end, bk = { start: end0, end: end0 + 85, mode: "train", min: 25, allow: 60, latest: 1235, room: 610 };
+  const dn = { start: end0 + 85 + 40, end: end0 + 85 + 130 }; // 돌아온 지 40분 뒤에 시작하는 저녁
+  const day = { ...DAY2, cityId: "seg", base: "mad", back: bk, backDinner: dn };
+  assert.equal(backDinnerOf(day), dn);
+  for (const bad of [null, {}, DAY2, { ...day, base: null }, { ...day, backDinner: null }, { ...day, backDinner: { start: 5, end: 5 } }, { ...day, backDinner: { start: "a", end: 9 } }]) assert.equal(backDinnerOf(bad), null);
+  // 타임라인: 돌아오는 이동 → 쉬는 시간(저녁 전) → 저녁. 두 구간에는 home이 붙는다
+  const segs = daySegments(day, { end: 1320 }), i = segs.findIndex((g) => g.type === "back");
+  assert.deepEqual(segs.slice(i + 1), [{ type: "wait", t0: bk.end, t1: dn.start, rest: true, home: true }, { type: "meal", t0: dn.start, t1: dn.end, meal: "dinner", home: true }]);
+  assert.equal(freeLabelOf(segs[i + 1]), "쉬는 시간 40분 · 저녁 전");
+  // 돌아오자마자 먹는 날은 쉬는 시간 구간이 없다
+  const tight = daySegments({ ...day, backDinner: { start: bk.end, end: bk.end + 90 } }, { end: 1320 });
+  assert.deepEqual(tight.slice(-2).map((g) => g.type), ["back", "meal"]); assert.equal(tight[tight.length - 1].t0, bk.end);
+  // 돌아와서 먹는 저녁이 없는 날(D-162 전에 만든 일정)은 돌아오는 이동이 마지막 구간이다
+  assert.equal(daySegments({ ...day, backDinner: undefined }, { end: 1320 }).slice(-1)[0].type, "back");
+  // 하루의 끝은 그 저녁이 끝나는 시각이다
+  assert.equal(dayStats(day).end, dn.end); assert.equal(dayStats({ ...day, backDinner: undefined }).end, bk.end);
+  // 글
+  assert.equal(dayTripView(day, nameOf).line, "마드리드에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 마드리드에 돌아와 저녁을 먹습니다.");
+  assert.equal(backDinnerNote("마드리드"), "마드리드에 돌아와서 · 장소는 정하지 않음"); assert.equal(backDinnerNote(""), "돌아와서 · 장소는 정하지 않음");
+  assert.ok(BACK_NOTE.includes("저녁은 돌아온 뒤에 먹는 것으로 잡았습니다"));
 });

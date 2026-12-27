@@ -265,3 +265,17 @@ test("공항 경로 링크: 공항 이름과 여행지 이름으로 구글맵 �
   assert.equal(gmapsAirportLink(null, tol), null); assert.equal(gmapsAirportLink(mad, null), null);
   assert.ok(!gmapsAirportLink(mad, tol).includes("%EB%A7%88")); // 한글 이름은 넘기지 않는다(구글맵이 현지 이름으로 찾게)
 });
+
+// 고정 입력: data/travel/intercity.json.gz(2026-12-27 기준)에서 마드리드·세고비아·톨레도·바르셀로나 사이의 직통 열차 값만 옮겼다
+import { trainHubs } from "../../app/src/engines/e3.js";
+test("trainHubs: 직통 열차의 하루 운행 수 합과 2시간 안에 닿는 도시 수(본거지 점수의 교통, D-161)", () => {
+  const inter = { cities: [{ id: "mad" }, { id: "seg" }, { id: "tol" }, { id: "bcn" }],
+    train_min: [[null, 25, 34, 182], [25, null, null, null], [34, null, null, null], [182, null, null, null]],
+    trains_per_day: [[0, 36.9, 13, 27.8], [37.5, 0, 0, 0], [13, 0, 0, 0], [27.9, 0, 0, 0]] };
+  const h = trainHubs(inter);
+  assert.equal(Math.round(h.mad.trains * 10) / 10, 77.7); assert.equal(h.mad.reach, 2); // 바르셀로나(182분)는 2시간을 넘는다
+  assert.deepEqual(h.seg, { trains: 37.5, reach: 1 }); assert.deepEqual(h.bcn, { trains: 27.9, reach: 0 });
+  assert.equal(trainHubs(inter, 200).mad.reach, 3); assert.equal(trainHubs(inter, 25).mad.reach, 1); // 한도는 경계를 넣는다
+  // 표가 없거나 비어 있어도 값을 낸다
+  assert.deepEqual(trainHubs({ cities: [{ id: "a" }] }), { a: { trains: 0, reach: 0 } }); assert.deepEqual(trainHubs(null), {}); assert.deepEqual(trainHubs({}), {});
+});

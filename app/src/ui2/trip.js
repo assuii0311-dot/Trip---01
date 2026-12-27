@@ -78,9 +78,10 @@ export function useTripView({ t, cities = [], active = false }) {
     // 순서를 직접 정하지 않은 여행은 넣은 뒤 이동이 짧은 순서로 맞춘다(controller.withCity, D-139). 알림에는 맞춘 뒤의 차례를 적는다
     const info = {}, next = t.withCity ? t.withCity(t.getPlan(), id, info) : { ...t.getPlan(), trip: { ...t.getPlan().trip, cities: [...cur, id] } };
     const at = next.trip.cities.indexOf(id) + 1, moved = next.trip.cities.filter((x) => x !== id).join(",") !== cur.join(",") || at !== cur.length + 1;
-    const n0 = t.withUndo(`${at}번째 여행지로 고름 · ${name}${orderShortNote(moved, info.pins)}`, () => t.setPlan((p) => (t.withCity ? t.withCity(p, id) : { ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
-    // 가까운 묵는 여행지가 있으면 당일치기로 다녀올지 먼저 묻고(D-131), 묻지 않았을 때만 추천을 담을지 묻는다(알림은 한 번에 하나다)
-    if (n0) Promise.resolve(t.offerDayTrip ? t.offerDayTrip(id, n0) : false).then((asked) => { if (!asked) t.offerRecs(id, n0); });
+    const n0 = t.withUndo(`${at}번째 여행지로 고름 · ${name}${orderShortNote(moved && !info.tidy, info.pins)}`, () => t.setPlan((p) => (t.withCity ? t.withCity(p, id) : { ...p, trip: { ...p.trip, cities: [...(p.trip.cities || []), id] } })));
+    // 가까이에 더 큰 묵는 여행지가 있어 당일치기로 잡혔으면 그 사실을 알리고(D-161), 비슷한 크기의 묵는 여행지가 가까우면 당일치기로 다녀올지 묻는다(D-131).
+    // 묻지 않았을 때만 추천을 담을지 묻는다(알림은 한 번에 하나다). 알리기만 했으면 그 알림에 이어서 묻는다
+    if (n0) Promise.resolve(t.offerDayTrip ? t.offerDayTrip(id, n0) : false).then((r) => { if (r !== true) t.offerRecs(id, r || n0); });
   };
   /** 고르기·빼기. 빼기는 controller.removeDest(그 여행지의 고른 장소·날짜 배치·숙박 설정도 빼고, 있으면 확인 시트) */
   const toggleCity = (id) => {
