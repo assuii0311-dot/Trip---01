@@ -746,3 +746,22 @@ test("fitsDayTrip: 고른 곳이 당일치기 하루의 활동 예산에 드는�
   assert.equal(fitsDayTrip(600, 1, 100), true); // 한 곳은 길어도 그 하루에 둔다
   assert.equal(fitsDayTrip(600, 2, 100), false); assert.equal(fitsDayTrip(600, null, 100), false); assert.equal(fitsDayTrip(120, 3, null), false);
 });
+
+// --- 날 하나의 활동 예산(D-141, D-162) ---
+import { dayRow } from "../../app/src/engines/e2.js";
+
+test("dayRow: 이동일은 옮겨 오는 이동을, 당일치기 날은 가는 이동만 빼고 저녁 칸을 세지 않는다(D-162)", () => {
+  const opt = { active: 360, dayStart: "09:00", dayEnd: "22:00", meals: [] }, mv = { mode: "train", min: 25, allow: 60 };
+  assert.deepEqual(dayRow({}, opt), { usable: 780, budget: 360 }); assert.deepEqual(dayRow(null, opt), { usable: 780, budget: 360 }); // 온종일
+  assert.deepEqual(dayRow({ move: mv }, opt), { usable: 695, budget: 275 }); // 이동일: 360 − 85
+  // 당일치기 날: 창은 가는 이동 뒤(10:25)부터 돌아오는 이동이 22:00에 끝나도록 당긴 시각(20:35)까지. 예산은 가는 이동만 뺀다(왕복을 빼면 190분이었다)
+  assert.deepEqual(dayRow({ move: mv, back: mv }, opt), { usable: 610, budget: 275 });
+  assert.equal(dayRow({ move: mv, back: mv }, opt).budget, dayRow({ move: mv }, opt).budget); // 하루 묵는 여행지에 도착한 날과 같은 양
+  // 먼 당일치기(편도 2시간)에 빡빡(600분): 창(11:00~20:00)에서 점심만 뺀 465분이 상한이다. 저녁 칸은 세지 않는다(세면 375분)
+  const far = { mode: "bus", min: 90, allow: 30 };
+  assert.deepEqual(dayRow({ move: far, back: far }, { ...opt, active: 600 }), { usable: 540, budget: 465 });
+  // 오가는 이동이 하루보다 길면 쓸 수 있는 시간도 예산도 0
+  assert.deepEqual(dayRow({ move: { mode: "train", min: 400, allow: 60 }, back: { mode: "train", min: 400, allow: 60 } }, opt), { usable: 0, budget: 0 });
+  // 고른 곳이 당일치기 하루에 드는가(fitsDayTrip)는 이 예산으로 센다
+  assert.equal(fitsDayTrip(300, 4, dayRow({ move: mv, back: mv }, opt).budget), true); assert.equal(fitsDayTrip(306, 4, dayRow({ move: mv, back: mv }, opt).budget), false);
+});

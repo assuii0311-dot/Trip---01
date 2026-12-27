@@ -8,11 +8,11 @@
 //   고른 장소 한꺼번에 지우기·저장 충돌의 덮어쓰기(T-078 8단계). 주지 않으면 묻지 않고 그만둔다(되돌릴 수 없는 동작을 확인 없이 하지 않는다).
 // 알림은 문자열 대신 {text, undo, id}를 쓴다(문서 04 5절: 되돌릴 수 있는 동작에는 "되돌리기" 단추). 1판의 문자열 알림은 notify로 바꿨다.
 import { useEffect, useMemo, useRef, useState } from "../lib.js";
-import { generate, regenerateEdit, moveBlock, spreadOverDays, dayWindow, toMin, mealLoad, MOVE_ALLOW_MIN, LATE_START_MAX } from "../engines/e4.js";
+import { generate, regenerateEdit, moveBlock, spreadOverDays, toMin, MOVE_ALLOW_MIN, LATE_START_MAX } from "../engines/e4.js";
 import { makeIntraIndex, makeTransitIndex, transitCities, cityLeg, intercityLeg, makeIslandIndex, modeKo, isCarTrip, airportLeg, nearestPaxAirport, trainHubs } from "../engines/e3.js";
 import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections, asDayTrip } from "../state/plan.js";
 import { estimateCost } from "../engines/e6.js";
-import { profile, placeAlternatives, knownCount, stayDays, daysToNights, tripAlternatives, popularity, recommendForDestination, pvTop10Of, dayCapacityOf, recCounts, dayTripPlan, baseScores, fitsDayTrip, allotDays, dayActiveOf, dayBudget, placeLoad, recommendByTime, routeOrder, routeCost, REC_MAX_PER_DAY, edgeDays, orderAnchors } from "../engines/e2.js";
+import { profile, placeAlternatives, knownCount, stayDays, daysToNights, tripAlternatives, popularity, recommendForDestination, pvTop10Of, dayCapacityOf, recCounts, dayTripPlan, baseScores, fitsDayTrip, allotDays, dayActiveOf, placeLoad, recommendByTime, routeOrder, routeCost, REC_MAX_PER_DAY, edgeDays, orderAnchors, dayRow } from "../engines/e2.js";
 import { tripDays } from "../state/store.js";
 import { makeGitHub } from "../engines/e7/github.js";
 import { makeSync, parseRepo } from "../engines/e7/sync.js";
@@ -213,15 +213,14 @@ export function useTripController(data, loader, opts = {}) {
   // 기본 일수와 대안은 묵는 여행지(stayOrder)만으로 정하고, 당일치기 하루는 기간에서 먼저 떼어 본거지에 준다(e2.stayDays. 본거지의 첫날과 여행의 마지막 날에는 다녀오지 않는다).
   // 도시 간 자료를 읽기 전에는 0박으로 정한 여행지만 순서로 정한다(읽은 뒤에 다시 계산된다)
   /**
-   * 고른 곳이 당일치기 하루에 드는가: 오가는 이동을 뺀 그날의 활동 예산으로 센다(e2.fitsDayTrip). l: 본거지에서 그 여행지까지의 편도.
-   * 그날의 추천 예산(아래 dayRows)과 같은 계산이다: 가는 구간과 돌아오는 구간을 따로 읽는다. 같은 값이어야 앱이 담은 추천 때문에 당일치기가 묵는 여행지로 바뀌지 않는다
+   * 고른 곳이 당일치기 하루에 드는가: 당일치기 날의 활동 예산(가는 이동만 뺀다, D-162)으로 센다(e2.fitsDayTrip). l: 본거지에서 그 여행지까지의 편도.
+   * 그날의 추천 예산(아래 dayRows)과 같은 계산이다(e2.dayRow): 가는 구간과 돌아오는 구간을 따로 읽는다. 같은 값이어야 앱이 담은 추천 때문에 당일치기가 묵는 여행지로 바뀌지 않는다
    */
   const roomyOf = (id, base, l) => {
     if (!(loadBy[id] > 0)) return true;
     const back = oneWayOf(interRef.current, car)(id, base), mv = moveBlock(l), bk = (back && moveBlock(back)) || mv;
     if (!mv) return true;
-    const w = dayWindow({ move: mv, back: bk }, dayS, dayE);
-    return fitsDayTrip(loadBy[id], pickedBy[id], dayBudget({ active: activeMin, usable: w.len, mealMin: w.len > 0 ? mealLoad(toMin(w.start), toMin(w.end), mealsSet) : 0, moveMin: mv.min + (mv.allow || 0) + bk.min + (bk.allow || 0) }));
+    return fitsDayTrip(loadBy[id], pickedBy[id], dayRow({ move: mv, back: bk }, { active: activeMin, dayStart: dayS, dayEnd: dayE, meals: mealsSet }).budget);
   };
   /** 그 계획의 당일치기와 본거지(e2.dayTripPlan의 값). fits: 날짜를 받지 못하는 당일치기를 알려 주는 함수(지금 그리는 계획에만 넘긴다) */
   const tripPlanOf = (pl, fits = null) => {
@@ -491,10 +490,10 @@ export function useTripController(data, loader, opts = {}) {
   // 추천 수(E2 4절 4항, D-116): 날마다 쓸 수 있는 시간의 비율(첫날의 도착 시각, 마지막 날의 출발 여유, 이동일의 이동 블록을 뺀 하루 창)을 여행지별로 더해 하루 수용 수를 곱한다.
   // 도시 간 자료를 아직 읽지 못했으면 이동일도 온종일로 센다(읽은 뒤에 다시 계산된다)
   const fullDay = toMin(dayE) - toMin(dayS); // dayS·dayE·mealsSet은 위(edgeOf 앞)에서 정한다
-  // 날마다의 활동 예산(D-141): 강도의 하루 활동 시간에서 그날의 도시 사이 이동(문에서 문까지)을 빼고, 그날 쓸 수 있는 시간에서 끼니를 뺀 값을 넘지 않게 한다(e2.dayBudget)
-  const dayRows = days.map((d) => { const leg = d.intercityFrom ? interLeg(d.intercityFrom, d.cityId) : null, mv = leg ? moveBlock(leg) : null, home = d.base ? interLeg(d.cityId, d.base) : null, bk = home ? moveBlock(home) : null; // 당일치기 날은 돌아오는 이동도 뺀다(D-131)
-    const w = dayWindow({ ...d, ...(mv ? { move: mv } : {}), ...(bk ? { back: bk } : {}) }, dayS, dayE), moveMin = (mv ? mv.min + (mv.allow || 0) : 0) + (bk ? bk.min + (bk.allow || 0) : 0);
-    return { cityId: d.cityId, usable: w.len, budget: dayBudget({ active: activeMin, usable: w.len, mealMin: w.len > 0 ? mealLoad(toMin(w.start), toMin(w.end), mealsSet) : 0, moveMin }) }; });
+  // 날마다의 활동 예산(D-141): 강도의 하루 활동 시간에서 그날 옮겨 오는 이동(문에서 문까지)을 빼고, 그날 쓸 수 있는 시간에서 끼니를 뺀 값을 넘지 않게 한다(e2.dayRow)
+  const dayRows = days.map((d) => { const leg = d.intercityFrom ? interLeg(d.intercityFrom, d.cityId) : null, mv = leg ? moveBlock(leg) : null, home = d.base ? interLeg(d.cityId, d.base) : null, bk = home ? moveBlock(home) : null;
+    // 당일치기 날(D-131)은 돌아오는 이동이 하루 마감까지 끝나도록 창을 당긴다. 예산에서는 가는 이동만 빼고 저녁 칸을 세지 않는다(D-162)
+    return { cityId: d.cityId, ...dayRow({ ...d, ...(mv ? { move: mv } : {}), ...(bk ? { back: bk } : {}) }, { active: activeMin, dayStart: dayS, dayEnd: dayE, meals: mealsSet }) }; });
   const recCount = recCounts(dayRows, { dayCapacity: cap, full: fullDay });
   const recBudget = {}, recMax = {}; for (const r of dayRows) { recBudget[r.cityId] = (recBudget[r.cityId] || 0) + r.budget; recMax[r.cityId] = (recMax[r.cityId] || 0) + REC_MAX_PER_DAY * (fullDay > 0 ? Math.max(0, Math.min(1, r.usable / fullDay)) : 1); }
   /** 그 여행지의 추천 수(전의 곳 수 기준. 화면 글에만 남아 있다). 날짜를 받지 못한 여행지는 하루 수용 수 × 박 수(없으면 1일) */

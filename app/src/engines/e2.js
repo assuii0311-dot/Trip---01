@@ -52,6 +52,19 @@ export function dayBudget({ active, usable, mealMin = 0, moveMin = 0 }) {
   const a = Number(active) || 0, u = Number(usable) || 0;
   return Math.max(0, Math.round(Math.min(a - Math.max(0, Number(moveMin) || 0), u - Math.max(0, Number(mealMin) || 0))));
 }
+/**
+ * 날 하나의 쓸 수 있는 시간과 활동 예산(D-141). 추천 예산, 고른 곳에 필요한 일수, 고른 곳이 당일치기 하루에 드는가를 모두 이 계산으로 센다.
+ * d: e4.dayWindow가 읽는 그날의 값({edge?, arriveAt?, departAt?, departMode?, departBuffer?, move?: {mode, min, allow}, back?: {mode, min, allow}}),
+ * active: 강도의 하루 활동 시간(분), dayStart·dayEnd: "HH:MM", meals: 끼니 설정.
+ * 이동일은 그날 옮겨 오는 이동(문에서 문까지: 이동 시간 + 수단별 여유)을 활동 시간에서 뺀다.
+ * 당일치기 날(back이 있는 날, D-162)도 가는 이동만 뺀다: 돌아오는 이동은 볼 것을 다 본 뒤의 일이라 빼지 않는다(그 전에는 왕복을 모두 빼서 현지에 머무는 시간보다 볼 곳이 훨씬 적었다, D-141).
+ * 저녁은 본거지에 돌아와서 먹으므로 그날의 끼니에서 저녁 칸을 세지 않는다(e4.mealLoad의 noDinner).
+ * 돌려주는 값: {usable: 그날 쓸 수 있는 시간(분. 창의 길이), budget: 활동 예산(분)}
+ */
+export function dayRow(d, { active = PACE_ACTIVE_MIN.normal, dayStart = "09:00", dayEnd = "22:00", meals = [] } = {}) {
+  const day = d || {}, w = dayWindow(day, dayStart, dayEnd), mv = day.move ? (Number(day.move.min) || 0) + (Number(day.move.allow) || 0) : 0;
+  return { usable: w.len, budget: dayBudget({ active, usable: w.len, mealMin: w.len > 0 ? mealLoad(toMin(w.start), toMin(w.end), meals, !!w.back) : 0, moveMin: mv }) };
+}
 /** 장소 하나가 하루에서 쓰는 시간(분): 머무는 시간 + 한 곳마다의 시내 이동. dwell: 사용자가 정한 머무는 시간 {id: 분} */
 export const placeLoad = (p, dwell = {}) => dwellOf(p, dwell) + REC_TRAVEL_MIN;
 /** 첫·마지막 여행지가 받은 날에 적어도 있어야 하는 볼 시간(분, D-151. 추정): 입국한 날뿐이거나 옮겨 와서 출국하는 날뿐인 여행지는 그날 쓸 수 있는 시간이 이보다 짧으면 2일을 받는다 */
@@ -86,17 +99,14 @@ export function needDaysOf(load, cap, { count = null } = {}) {
  * order: 묵는 여행지 순서, loads: {여행지: 고른 곳의 부담(분)}, counts: {여행지: 고른 곳 수}, active: 강도의 하루 활동 시간(분), dayStart·dayEnd: "HH:MM", meals: 끼니 설정,
  * edgeIn: 입국한 날의 값({edge: "arrive", arriveAt}. 입국 시각이 없으면 null), edgeOut: 출국하는 날의 값({edge: "depart", departAt, departMode, departBuffer}. 출국 시각이 없으면 null),
  * edgeBoth: 하루에 입국과 출국을 다 하는 날의 값(여행지가 한 곳이고 하루만 받을 때. 없으면 null), moveOf(i): order[i]로 옮겨 오는 이동 블록({mode, min, allow}. 첫 여행지와 모르는 구간은 null).
- * 하루의 창은 e4.dayWindow, 예산은 dayBudget으로 센다(추천 예산과 같은 계산).
+ * 하루의 창과 예산은 dayRow로 센다(추천 예산과 같은 계산).
  * 돌려주는 값: { cap: {여행지: {one, first, full, last, active}}, window: {여행지: 하루만 받을 때 그날 쓸 수 있는 시간(분)},
  *   needDays: {여행지: 필요한 일수}(고른 곳이 있는 여행지만), edgeMin: {여행지: 2}(여행지가 2곳 이상일 때, 하루만 받으면 쓸 수 있는 시간이 MIN_VISIT_MIN에 못 미치는 첫·마지막 여행지),
  *   edgeMust: 그날 옮겨 와서는 공항으로 떠날 수 없는 마지막 여행지(쓸 수 있는 시간이 0. 없으면 null) }
  */
 export function edgeDays({ order = [], loads = {}, counts = {}, active = PACE_ACTIVE_MIN.normal, dayStart = "09:00", dayEnd = "22:00", meals = [], edgeIn = null, edgeOut = null, edgeBoth = null, moveOf = () => null, minVisit = MIN_VISIT_MIN } = {}) {
   const n = order.length, cap = {}, window = {}, needDays = {}, edgeMin = {};
-  const row = (d) => {
-    const w = dayWindow(d, dayStart, dayEnd), mv = d.move ? (Number(d.move.min) || 0) + (Number(d.move.allow) || 0) : 0;
-    return { usable: w.len, budget: dayBudget({ active, usable: w.len, mealMin: w.len > 0 ? mealLoad(toMin(w.start), toMin(w.end), meals) : 0, moveMin: mv }) };
-  };
+  const row = (d) => dayRow(d, { active, dayStart, dayEnd, meals });
   const full = row({});
   order.forEach((id, i) => {
     const mv = i > 0 ? moveOf(i) : null, move = mv && Number(mv.min) > 0 ? { move: mv } : {}, head = i === 0, tail = i === n - 1;

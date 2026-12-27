@@ -12,7 +12,7 @@ import { html, useEffect, useRef, useState, Fragment } from "../lib.js";
 import { StoryHead, DateStrip, Tag, MenuSheet, MenuRow, Fold, sparkle, prefersReducedMotion } from "./components.js";
 import { Icon, CityArt, MODE_ICON } from "./icons.js";
 import { periodTitle, tripSubline, longDate, nightsText, dayRangeText, localName } from "./model.js";
-import { edgeView, edgeCardView, edgeClashView, freeLabel, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, retSubLines, legMinPx } from "./daymodel.js";
+import { backDinnerNote, edgeView, edgeCardView, edgeClashView, freeLabel, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, dist, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, reasonKo, edgeNote, mealMark, itineraryChecks, placeLocal, placeTitle, cityLine, dayTitle, dayStats, longTravel, longTravelText, dayEndMin, daySegments, timelineScale, layoutTimeline, legView, intercityView, moveView, MOVE_NOTE, BACK_NOTE, dayTripView, costRows, costSummary, dayPlaceIds, ESTIMATE_NOTE, TIMETABLE_NOTE, legSubLines, retSubLines, legMinPx } from "./daymodel.js";
 import { TRAIN_NOTE, TIMETABLE_LINK_LABEL } from "../engines/e3.js";
 import { TIER_NAME } from "../engines/e6.js";
 import { holidayOn } from "../engines/holidays.js";
@@ -638,7 +638,7 @@ function Timeline({ t, n, it, bd, open, shown, onToggle, onShow, pui, inline = t
       if (g.type === "arrive" || g.type === "depart") { const v = edgeView(it, g.type === "arrive" ? "arrival" : "departure", (id) => cityNameOf(t, id)); // 첫날의 입국 블록, 마지막 날의 출국 블록(D-140)
         return html`<div class="u2-sg u2-sg-move u2-sg-edge" style=${st} key=${g.type}>${ticks(g)}<div class="u2-mv" role="group" aria-label=${`${v.title}, ${v.range}, ${v.parts}`}>
           <${Icon} name="plane" size=${16} /><b>${v.title}</b><span>${v.range}</span><small><span>${v.parts}</span><${Tag} kind="est" /></small></div></div>`; }
-      if (g.type === "meal") return html`<div class="u2-sg u2-sg-meal" style=${st} key=${"m" + gi}>${ticks(g)}<div class="u2-ml"><${Icon} name="restaurant" size=${16} /><b>${MEAL_KO[g.meal] || "식사"}</b><span>${hhmm(g.t0)}–${hhmm(g.t1)}</span><small>식사 시간 · 장소는 정하지 않음</small></div></div>`;
+      if (g.type === "meal") return html`<div class="u2-sg u2-sg-meal" style=${st} key=${"m" + gi}>${ticks(g)}<div class="u2-ml"><${Icon} name="restaurant" size=${16} /><b>${MEAL_KO[g.meal] || "식사"}</b><span>${hhmmSpan(g.t0, g.t1)}</span><small>${g.home ? backDinnerNote(cityNameOf(t, it.base)) : "식사 시간 · 장소는 정하지 않음"}</small></div></div>`;
       if ((g.type === "wait" || g.type === "free") && g.t1 - g.t0 >= 15) return html`<div class=${"u2-sg u2-sg-" + g.type} style=${st} key=${"w" + gi}>${ticks(g)}<div class="u2-fz"><span>${freeLabel(g)}</span></div></div>`;
       return html`<div class="u2-sg" style=${st} key=${"g" + gi}>${ticks(g)}</div>`;
     })}

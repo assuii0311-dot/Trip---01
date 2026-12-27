@@ -10,7 +10,7 @@ import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_K
 import { modeKo } from "../engines/e3.js";
 import { openOn, openingOf, windowsKo } from "../engines/hours.js";
 import { longDate, periodTitle, tripSubline, tripLabel } from "./model.js";
-import { edgeView, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, backOf, dayTripView, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
+import { backDinnerOf, backDinnerNote, edgeView, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, backOf, dayTripView, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
 import { mapLinks, cityQueryName } from "./placemodel.js";
 
 /** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
@@ -210,7 +210,7 @@ export function lostLine(overflow = [], nameOf = () => "") {
  *   당일치기 날(D-131)은 head에 "세고비아(마드리드에서 당일치기)"를 적고, rows의 맨 끝에 본거지로 돌아오는 이동 줄(type "move")을 둔다. 머물 시간이 짧으면 long에 그 알림을 잇는다
  *   rows(시간 순서): {type: "move", time, text, note, tag}(이동일의 도시 사이 이동. 비행기면 note 끝에 이용 공항을 적는다, D-128) | {type: "start", time, text: "솔에서 출발"}
  *     | {type: "leg", text: "도보 18분 · 1.3km", tag: "추정"|"계산", alt?: "대중교통 30분 · 도보 51분"(택시 구간에 대안이 있을 때만, D-128)}
- *     | {type: "gap", text: "빈 시간 36분"}(15분 이상, 하루 화면과 같은 기준) | {type: "meal", time, text: "점심", note}
+ *     | {type: "gap", text: "빈 시간 36분"}(15분 이상, 하루 화면과 같은 기준) | {type: "meal", time, text: "점심", note}(당일치기 날은 돌아오는 이동 뒤에 본거지에서 먹는 저녁, D-162)
  *     | {type: "place", no(지도 핀과 같은 번호), id, time, name, local, dwell, marks: [끼니, 예약 시각, 예약 필요·권장], hours, checks: [확인 필요 이유], link(구글맵: 이름 검색, 이름이 없으면 좌표)}
  *   links: 그날의 구글맵 경로 링크(dayLinkRows의 links), out: "일정에 넣지 못한 곳 2곳: 시간 부족(…)"(이유별로 묶는다, lostLine. 없으면 ""), sources: "출처: …"(없으면 "")
  */
@@ -226,7 +226,7 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
     { const v = edgeView(d, "arrival", cityName); if (v) rows.push({ type: "move", time: v.range, text: v.title, note: v.parts, tag: v.tag }); } // 첫날의 입국(D-140)
     if (moveOf(d)) { const v = moveView(d, cityName); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag }); }
     for (const g of daySegments(d)) {
-      if (g.type === "move" || g.type === "back") continue;
+      if (g.type === "move" || g.type === "back" || g.home) continue; // 돌아오는 이동과 그 뒤의 저녁(home)은 맨 끝에 따로 적는다
       if (g.type === "leg") {
         if (g.first) rows.push({ type: "start", time: hhmmStart(g.t0), text: d.origin && d.origin.name ? `${d.origin.name}에서 출발` : "출발" });
         const v = legView(g.travel); rows.push({ type: "leg", text: v.park ? `${v.main}(${v.park})` : v.main, tag: v.tag, ...(v.mode === "taxi" && v.alts ? { alt: v.alts } : {}) }); // 택시 구간은 다른 수단의 시간도 적는다(D-128). 차 여행의 차량 구간은 주차 여유를 적는다(D-132)
@@ -244,7 +244,9 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
       }
     }
     // 당일치기 날(D-131): 본거지로 돌아오는 이동은 맨 끝에 둔다. 그날 둔 장소가 없어도 적는다
-    if (backOf(d)) { const v = moveView(d, cityName, { back: true }); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag }); }
+    if (backOf(d)) { const v = moveView(d, cityName, { back: true }); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag });
+      const dn = backDinnerOf(d); // 돌아와서 먹는 저녁(D-162): 돌아온 시각과 저녁 사이가 15분 이상이면 쉬는 시간도 적는다(하루 화면과 같은 기준)
+      if (dn) { const rest = dn.start - backOf(d).end; if (rest >= 15) rows.push({ type: "gap", text: `쉬는 시간 ${dur(rest)} · 저녁 전` }); rows.push({ type: "meal", time: span(dn.start, dn.end), text: MEAL_SLOT_KO.dinner, note: backDinnerNote(cityName(d.base)) }); } }
     { const v = edgeView(d, "departure", cityName); if (v) rows.push({ type: "move", time: v.range, text: v.title, note: v.parts, tag: v.tag }); } // 마지막 날의 출국(D-140)
     const stat = st.places ? [Number.isFinite(st.start) && Number.isFinite(st.end) ? span(st.start, st.end) : "", `장소 ${st.places}곳`, st.travelMin > 0 ? `이동 ${dur(st.travelMin)}` : ""].filter(Boolean).join(" · ") : "장소 없음"; // 이동 합계는 도시 안 이동만(dayStats)
     const dt = dayTripView(d, cityName);
