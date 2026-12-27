@@ -19,10 +19,63 @@ export const BALANCE_KO = { landmark: "대표 명소 중심", balance: "균형",
 export const ALT_ESTIMATE_NOTE = "추정이 붙은 시간은 거리로 어림한 값이며 실제 시간표가 아닙니다. 운행 여부와 시간을 직접 확인하세요.";
 /**
  * 1판 S4 숙박 탭의 제안 일수 설명을 한 줄로(개발용 문구 없이). 강도의 하루 활동 시간(activeMin, 분. D-141)을 받는다. 숫자가 아니면(전의 하루 곳 수) 시간 없이 적는다.
- * edge: 이 여행에서 첫·마지막 여행지의 최소 일수(D-151) 때문에 제안 박 수가 달라졌으면 그 까닭을 한 문장 더한다
+ * edge: 이 여행에서 첫·마지막 여행지의 최소 일수(D-151) 때문에 제안 박 수가 달라졌으면 그 까닭을 한 문장 더한다.
+ * auto: 자동으로 당일치기로 잡은 여행지가 있으면(D-161) 그 기준과 되돌리는 방법을 한 문장씩 더한다
  */
-export const stayWhy = (activeMin = 0, edge = false) => `정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다${activeMin >= 60 ? `(하루 활동 ${fmtMinutes(activeMin)} 기준)` : ""}.`
-  + (edge ? " 입국한 날이나 출국하는 날 하루만으로는 볼 시간이 없는 첫·마지막 여행지에는 하루를 더 두었습니다." : "");
+export const stayWhy = (activeMin = 0, edge = false, auto = false) => `정하지 않은 박 수는 알려진 곳 수에 비례한 제안이고, 고른 곳을 보는 데 날이 더 필요한 곳은 늘립니다${activeMin >= 60 ? `(하루 활동 ${fmtMinutes(activeMin)} 기준)` : ""}.`
+  + (edge ? " 입국한 날이나 출국하는 날 하루만으로는 볼 시간이 없는 첫·마지막 여행지에는 하루를 더 두었습니다." : "")
+  + (auto ? " 숙소를 덜 옮기도록, 편도 2시간 안에 더 유명하고 교통과 숙소가 좋은 여행지가 있는 곳은 그곳에 묵으면서 당일치기로 다녀오게 잡았습니다. 묵으려면 그 여행지의 박 수를 늘리세요." : "");
+
+/** 이름 여럿을 짧게: 둘까지는 모두, 그보다 많으면 "세고비아, 톨레도 외 1곳" */
+const nameList = (names = []) => (names.length <= 2 ? names.join(", ") : `${names.slice(0, 2).join(", ")} 외 ${names.length - 2}곳`);
+/** 받침에 따라 조사를 고른다(tripmodel.josa와 같은 규칙. 한글로 끝나지 않으면 받침 없는 쪽) */
+const particle = (word, withB, withoutB) => { const c = String(word || "").charCodeAt(String(word || "").length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? withB : withoutB; };
+/**
+ * 도시 줄의 까닭 글(D-161): 왜 그곳에 묵는지(또는 왜 당일치기인지)와 왜 그 박 수인지를 짧게 한 줄로("세고비아를 다녀오는 본거지 · 알려진 곳이 많아(121곳) 길게 · 당일치기 1일 포함").
+ * 박 수의 까닭은 제안이 그렇게 나온 가장 큰 까닭 하나만 적는다: 고른 곳에 필요한 날 > 입국·출국하는 날의 하루 > 알려진 곳 수. 여행지가 하나뿐이면 적지 않는다.
+ * a: { order: 여행 순서, stayOrder: 묵는 여행지 순서, tripPlan: e2.dayTripPlan의 값({bases, auto, legs, tight, why, peer}),
+ *      days: 묵는 여행지별 일수(당일치기 날 포함), need: 고른 곳에 필요한 일수, plain: 알려진 곳 수로만 나눈 일수, fixed: {일수를 정한 여행지: 일수},
+ *      tripCount: {본거지: 당일치기 수}, edgeMin: {첫·마지막 여행지: 최소 일수}, known: {여행지: 알려진 곳 수},
+ *      nights: {여행지: 박 수}(하루만 받은 마지막 여행지는 0박이다: 그때는 "묵음" 대신 "따로 들름"으로 적는다) }
+ * nameOf(id): 여행지 이름, legText(leg): 구간 글("기차 25분"). 돌려주는 값: {여행지: 글}(적을 것이 없는 여행지는 들어 있지 않다)
+ */
+export function stayReasons(a = {}, nameOf = (id) => id, legText = (l) => `${modeKo(l.mode)} ${fmtMinutes(l.min)}`) {
+  const order = a.order || [], stays = a.stayOrder || order, tp = a.tripPlan || {}, bases = tp.bases || {}, auto = tp.auto || {}, legs = tp.legs || {}, tight = tp.tight || {}, why = tp.why || {}, peer = tp.peer || {};
+  const days = a.days || {}, need = a.need || {}, plain = a.plain || {}, fixed = a.fixed || {}, tripCount = a.tripCount || {}, edgeMin = a.edgeMin || {}, known = a.known || {}, nights = a.nights || {};
+  const out = {};
+  for (const id of order) {
+    const base = bases[id];
+    if (base != null) { // 당일치기 여행지
+      const bn = nameOf(base), l = legs[id] ? legText(legs[id]) : "";
+      out[id] = auto[id] ? `${bn}에서 ${l}이라 묵지 않고 다녀옴 · 묵으려면 박 수를 늘리세요`
+        : ["당일치기로 직접 정함", l ? (tight[id] ? `가장 가까운 묵는 곳 ${bn}에서도 ${l}` : `${bn}에서 ${l}`) : ""].filter(Boolean).join(" · ");
+      continue;
+    }
+    if (!stays.includes(id)) continue;
+    const parts = [], trips = order.filter((x) => bases[x] === id).map(nameOf), k = fixed[id] == null ? num(tripCount[id]) : 0, pn = peer[id] != null ? nameOf(peer[id]) : "";
+    const stop = nights[id] != null && Number(nights[id]) === 0, sleep = stop ? "따로 들름" : "묵음", apart = stop ? "따로 들름" : "따로 묵음"; // 0박인 마지막 여행지는 자지 않는다
+    // 왜 여기에 묵는가
+    if (trips.length) parts.push(`${nameList(trips)}${particle(trips.length <= 2 ? trips[trips.length - 1] : "곳", "을", "를")} 다녀오는 본거지`);
+    else if (why[id] === "island") parts.push(`섬이라 ${sleep}`);
+    else if (why[id] === "far" && order.length > 1) parts.push(`편도 2시간 안에 더 큰 본거지가 없어 ${sleep}`);
+    else if (why[id] === "peer" && pn) parts.push(`${pn}${particle(pn, "과", "와")} 가깝지만 규모가 비슷해 ${apart}`);
+    else if (why[id] === "picks") parts.push(`고른 곳이 당일치기 하루에 들지 않아 ${sleep}`);
+    else if (why[id] === "noday" && pn) parts.push(`${pn}에서 다녀올 날이 없어 ${sleep}`);
+    // 왜 그 박 수인가
+    if (fixed[id] != null) parts.push("박 수를 직접 정함");
+    else if (stays.length > 1) {
+      const own = Math.max(0, num(days[id]) - k), po = Math.max(0, num(plain[id]) - k), kn = num(known[id]), nd = num(need[id]), em = num(edgeMin[id]);
+      if (nd > 0 && nd >= own && nd > po) parts.push(`고른 곳을 보는 데 ${nd}일 필요`);
+      else if (em > 0 && own < em) parts.push("남는 날이 없어 하루뿐"); // 최소 일수를 받지 못했다(화면의 흙빛 줄이 따로 알린다, edgeShortNotes)
+      else if (em > 0 && own === em && po < em) parts.push(id === stays[0] ? "입국한 날을 빼고 볼 하루를 더함" : "출국하는 날을 빼고 볼 하루를 더함");
+      else if (own >= 2) parts.push(kn > 0 ? `알려진 곳이 많아(${kn}곳) 길게` : "남는 날을 더 받음");
+      else if (own === 1) parts.push(kn > 0 ? `알려진 곳 수(${kn}곳)에 맞춘 하루` : "하루");
+      if (k > 0) parts.push(`당일치기 ${k}일 포함`);
+    }
+    if (parts.length) out[id] = parts.join(" · ");
+  }
+  return out;
+}
 
 const num = (v) => Math.max(0, Number(v) || 0);
 const dur = (min) => fmtMinutes(Math.max(0, Math.round(Number(min) || 0)));
@@ -294,15 +347,16 @@ export function altRows(a) {
 /**
  * 받은 날이 하루뿐이라 볼 시간이 거의 없는 첫·마지막 여행지의 알림(D-151). 남는 날이 없거나 박 수를 직접 정해 2일을 주지 못했을 때다.
  * short: e2.stayDays가 돌려준 여행지 목록(short), order: 묵는 여행지 순서, must: 그날 옮겨 와서는 공항으로 떠날 수 없는 마지막 여행지(edgeMust), nameOf(id) → 이름.
+ * tripCount: {본거지: 당일치기 수}(D-161). 당일치기 날의 밤도 본거지의 박 수에 들어 있으므로 늘릴 박 수에 그만큼 더해 적는다(일수를 직접 정한 본거지도 같다).
  * 돌려주는 값: [{id, where: "first" | "last", text}](여행 순서대로). 없으면 빈 배열
  */
-export function edgeShortNotes(short = [], order = [], must = null, nameOf = (id) => id) {
-  const first = order[0], last = order[order.length - 1], set = new Set(short || []);
+export function edgeShortNotes(short = [], order = [], must = null, nameOf = (id) => id, tripCount = {}) {
+  const first = order[0], last = order[order.length - 1], set = new Set(short || []), k = (id) => Math.max(0, Number(tripCount && tripCount[id]) || 0);
   return order.filter((id) => set.has(id) && (id === first || id === last)).map((id) => (id === last
     ? { id, where: "last", text: must === id
-      ? `${nameOf(id)}: 출국하는 날에 옮겨 와서는 비행기를 탈 수 없습니다(어림값). 박 수를 1박 이상으로 늘려 전날에 닿게 하거나 출국 시각을 확인하세요.`
-      : `${nameOf(id)}: 옮겨 와서 바로 출국하는 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 1박 이상으로 늘리면 전날에 닿습니다.` }
-    : { id, where: "first", text: `${nameOf(id)}: 입국한 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 2박 이상으로 늘리면 다음 날을 온종일 씁니다.` }));
+      ? `${nameOf(id)}: 출국하는 날에 옮겨 와서는 비행기를 탈 수 없습니다(어림값). 박 수를 ${1 + k(id)}박 이상으로 늘려 전날에 닿게 하거나 출국 시각을 확인하세요.`
+      : `${nameOf(id)}: 옮겨 와서 바로 출국하는 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 ${1 + k(id)}박 이상으로 늘리면 전날에 닿습니다.` }
+    : { id, where: "first", text: `${nameOf(id)}: 입국한 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 ${2 + k(id)}박 이상으로 늘리면 ${k(id) ? "하루를 온종일 더 씁니다" : "다음 날을 온종일 씁니다"}.` }));
 }
 /** 숙박 모드 머리의 보조 줄: "5월 1일(토) – 10일(월) · 9박 10일"(하루면 "당일"). period는 model.periodTitle의 결과 */
 export function staySubline(period, dayCount = 0) {

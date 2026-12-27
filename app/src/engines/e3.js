@@ -278,6 +278,25 @@ export function intercityLeg(fromCity, toCity, inter, { airports = [], car: byCa
 }
 
 /** 기차 값의 뜻을 밝히는 안내(E3 4절 5항, D-058) */
+/**
+ * 여행지의 기차 교통(E2 4절 6항 본거지 점수의 "교통"에 쓴다, D-161). 도시 간 자료의 직통 열차로 센다.
+ * inter: 도시 간 자료({cities, train_min, trains_per_day}), limit: 닿는 도시를 세는 한도(분. 역까지의 이동은 들어 있지 않다).
+ * 돌려주는 값: {도시 ID: {trains: 다른 도시로 가는 직통 열차의 하루 운행 수 합, reach: 직통 열차로 limit분 이내에 닿는 도시 수}}. 표에 없는 도시는 들어 있지 않다
+ */
+export function trainHubs(inter, limit = 120) {
+  const cs = (inter && inter.cities) || [], tm = (inter && inter.train_min) || [], tp = (inter && inter.trains_per_day) || [], out = {};
+  cs.forEach((c, i) => {
+    let trains = 0, reach = 0;
+    for (let j = 0; j < cs.length; j++) {
+      if (j === i) continue;
+      const m = tm[i] ? tm[i][j] : null, n = tp[i] ? Number(tp[i][j]) : 0;
+      if (m != null && Number(m) > 0 && Number(m) <= limit) reach++;
+      if (n > 0) trains += n;
+    }
+    out[c.id] = { trains, reach };
+  });
+  return out;
+}
 export const TRAIN_NOTE = "기차 시간은 직통 열차 가운데 빠른 편의 값이고 역까지의 이동은 들어 있지 않습니다. 하루 운행 수는 4주 평균입니다.";
 export const TIMETABLE_LINK_LABEL = "구글맵에서 실제 시간표 확인 ↗";
 

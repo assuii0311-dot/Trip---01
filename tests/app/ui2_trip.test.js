@@ -422,6 +422,29 @@ test("당일치기 묻기(D-131): 이미 고른 묵는 여행지에서 편도(�
   assert.ok(dayTripDoneText("톨레도", "마드리드", true).endsWith("\"일정 다시 만들기\"를 누르면 일정에 들어갑니다."));
 });
 
+import { dayTripAutoText, dayTripHubText, stayDoneText } from "../../app/src/ui2/tripmodel.js";
+test("당일치기 본거지와 알림 글(D-161): 닿는 묵는 여행지 가운데 본거지 점수가 가장 높은 곳", () => {
+  // 코르도바(편도 40분, 0.757)보다 먼 세비야(110분, 0.84)가 본거지다. 점수를 주지 않으면 전처럼 가장 가까운 곳
+  const legs = { cor: { mode: "car", min: 40, allow: 0 }, sev: { mode: "car", min: 110, allow: 0 }, mad: { mode: "train", min: 150, allow: 60 } }, sc = { cor: 0.757, sev: 0.84, mad: 0.997 };
+  assert.equal(dayTripOffer(["cor", "sev", "mad"], (id) => legs[id], 120, (id) => sc[id]).base, "sev"); assert.equal(dayTripOffer(["cor", "sev", "mad"], (id) => legs[id]).base, "cor");
+  assert.equal(dayTripOffer(["sev", "cor"], (id) => legs[id], 120, () => 0.5).base, "cor"); assert.equal(dayTripOffer(["cor", "sev"], (id) => legs[id], 120, () => null).base, "cor"); // 점수가 같거나 없으면 가까운 곳
+  assert.equal(dayTripOffer(["mad"], (id) => legs[id], 120, (id) => sc[id]), null); // 점수가 높아도 한도를 넘으면 아니다
+  // 근교 후보의 본거지도 같은 규칙으로 적는다
+  const dests = [{ id: "x", dest: { rank: 9 } }], oneWay = (id) => legs[id];
+  assert.equal(dayTripCandidates({ dests, picked: ["cor", "sev"], stays: ["cor", "sev"], oneWay, score: (id) => sc[id] })[0].base, "sev");
+  assert.equal(dayTripCandidates({ dests, picked: ["cor", "sev"], stays: ["cor", "sev"], oneWay })[0].base, "cor");
+  assert.equal(DAYTRIP_CAND_NOTE, "고른 여행지에 묵으면서 편도 2시간 안에 다녀올 수 있는 곳입니다(어림값). 넣으면 더 큰 여행지에 묵으면서 다녀오는 당일치기로 잡거나, 그렇게 할지 묻습니다.");
+  // 넣자마자 당일치기로 잡았을 때, 넣은 곳이 본거지가 되었을 때, "묵기로"를 눌렀을 때의 글
+  assert.equal(dayTripAutoText("2번째 여행지로 고름 · 세고비아", "마드리드", "기차 25분"), "2번째 여행지로 고름 · 세고비아. 마드리드에서 기차 25분이라 마드리드에 묵으면서 다녀오는 당일치기로 잡았습니다.");
+  assert.equal(dayTripHubText("1번째 여행지로 고름 · 마드리드", "마드리드", ["세고비아", "톨레도"]), "1번째 여행지로 고름 · 마드리드. 가까운 세고비아, 톨레도는 마드리드에 묵으면서 다녀오는 당일치기로 바뀌었습니다. 숙박에서 박 수를 늘리면 묵는 여행지로 돌아갑니다.");
+  assert.match(dayTripHubText("b", "말라가", ["마르베야", "네르하"]), /가까운 마르베야, 네르하는 말라가에/); assert.match(dayTripHubText("b", "바르셀로나", ["시체스"]), /가까운 시체스는 /); assert.match(dayTripHubText("b", "알리칸테", ["베니도름"]), /가까운 베니도름은 /);
+  // 당일치기로 잡았다는 알림에 이어 추천 담기를 물을 때 마침표가 겹치지 않는다
+  assert.equal(offerText(dayTripAutoText("2번째 여행지로 고름 · 세고비아", "마드리드", "기차 25분"), 4), "2번째 여행지로 고름 · 세고비아. 마드리드에서 기차 25분이라 마드리드에 묵으면서 다녀오는 당일치기로 잡았습니다. 추천 4곳을 담을까요?");
+  assert.equal(offerText("2번째 여행지로 고름 · 톨레도", 5), "2번째 여행지로 고름 · 톨레도. 추천 5곳을 담을까요?");
+  assert.equal(stayDoneText("세고비아"), "세고비아에서 1박 하도록 정했습니다. 숙박에서 박 수를 바꿀 수 있습니다.");
+  assert.ok(stayDoneText("세고비아", true).endsWith("\"일정 다시 만들기\"를 누르면 일정에 들어갑니다."));
+});
+
 test("dayTripCandidates: 묵는 여행지에서 편도 120분 이내인 여행지 목록의 도시를 인기순으로(D-134)", () => {
   const d = (id, rank, extra = {}) => ({ id, dest: { rank }, ...extra });
   const dests = [d("tol", 21), d("seg", 39), d("val", 26), d("far", 5), d("mad", 1), d("isl", 3, { kind: "island" }), d("in", 8, { island: "isl" }), { id: "nodest" }];

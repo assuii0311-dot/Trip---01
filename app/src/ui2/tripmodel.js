@@ -161,27 +161,29 @@ export function longPeriodText(first = true, max = MAX_DAYS) {
 export function offersRecs({ selectionCount = 0, hasItinerary = false } = {}) {
   return selectionCount > 0 || !!hasItinerary;
 }
-/** 묻는 알림의 글: 방금 띄운 "N번째 여행지로 고름 · 톨레도" 뒤에 붙인다 */
+/** 묻는 알림의 글: 방금 띄운 "N번째 여행지로 고름 · 톨레도" 뒤에 붙인다. 앞 글이 문장으로 끝났으면(당일치기로 잡았다는 알림, D-161) 마침표를 겹쳐 찍지 않는다 */
 export function offerText(base, n) {
-  return `${base}. 추천 ${n}곳을 담을까요?`;
+  return `${String(base).replace(/\.$/, "")}. 추천 ${n}곳을 담을까요?`;
 }
 /** 추천을 담은 뒤의 알림 글. 일정이 있으면 다시 만들어야 들어간다는 것을 알린다 */
 export function offerDoneText(name, n, hasItinerary = false) {
   return `${name} 추천 ${n}곳을 담았습니다.${hasItinerary ? " \"일정 다시 만들기\"를 누르면 일정에 들어갑니다." : ""}`;
 }
-/** 당일치기로 다녀올지 묻는 기준(D-131, 추정): 이미 고른 묵는 여행지에서 편도(이동 + 역·공항을 오가는 여유) 120분 이내 */
+/** 당일치기로 다녀올지 묻는 기준(D-131, 추정): 이미 고른 묵는 여행지에서 편도(이동 + 역·공항을 오가는 여유) 120분 이내. 자동으로 잡는 기준(e2.DAYTRIP_MAX_MIN, D-161)과 같은 값이다 */
 export const DAYTRIP_ASK_MIN = 120;
 /**
- * 방금 넣은 여행지를 어느 여행지에서 당일치기로 다녀올 만한가(D-131). stays: 이미 고른 묵는 여행지(여행 순서), oneWay(id): 그 여행지에서 새 여행지까지 편도 분
+ * 그 여행지를 어느 여행지에서 당일치기로 다녀올 만한가(D-131). stays: 이미 고른 묵는 여행지(여행 순서), oneWay(id): 그 여행지에서 새 여행지까지 편도 분
  * ({mode, min, allow}. 계산할 수 없으면 null). 편도(min + allow)가 limit분 이내인 곳 가운데 가장 가까운 곳(같으면 여행 순서가 앞선 곳). 없으면 null.
+ * score(id)를 주면(본거지 점수, D-161) 그 가운데 점수가 가장 높은 곳을 고르고, 점수가 같거나 없을 때만 가까운 곳을 고른다(넣은 뒤에 잡히는 본거지와 같게).
  * 돌려주는 값: {base, mode, min, allow, total}
  */
-export function dayTripOffer(stays = [], oneWay = () => null, limit = DAYTRIP_ASK_MIN) {
+export function dayTripOffer(stays = [], oneWay = () => null, limit = DAYTRIP_ASK_MIN, score = null) {
+  const sc = (id) => { const v = typeof score === "function" ? score(id) : null; return v != null && Number.isFinite(Number(v)) ? Number(v) : -1; };
   let best = null;
   for (const id of stays) {
     const l = oneWay(id); if (!l || !Number.isFinite(l.min) || !(l.min > 0)) continue;
     const allow = Number(l.allow) > 0 ? Number(l.allow) : 0, total = Math.round(l.min) + allow;
-    if (total <= limit && (!best || total < best.total)) best = { base: id, mode: l.mode, min: Math.round(l.min), allow, total };
+    if (total <= limit && (!best || sc(id) > sc(best.base) || (sc(id) === sc(best.base) && total < best.total))) best = { base: id, mode: l.mode, min: Math.round(l.min), allow, total };
   }
   return best;
 }
@@ -190,14 +192,14 @@ export const DAYTRIP_CAND_SHOWN = 6;
 /**
  * 당일치기로 갈 만한 곳(D-134): 여행지 목록의 도시 가운데 아직 고르지 않았고, 묵는 여행지에서 편도(이동 + 여유) limit분 이내인 곳. 인기순(dest.rank).
  * dests: 여행지 목록(도시 레코드), picked: 이미 고른 여행지 ID, stays: 묵는 여행지 ID(여행 순서), oneWay(baseId, dest): 편도 {mode, min, allow} 또는 null(비행기·배는 null로 넘긴다).
- * 섬 여행지와 섬 안의 곳은 넣지 않는다. 돌려주는 값: [{id, base, mode, min, allow, total}]
+ * 섬 여행지와 섬 안의 곳은 넣지 않는다. score(id): 본거지 점수(D-161). 주면 닿는 묵는 여행지 가운데 점수가 높은 곳을 본거지로 적는다. 돌려주는 값: [{id, base, mode, min, allow, total}]
  */
-export function dayTripCandidates({ dests = [], picked = [], stays = [], oneWay = () => null, limit = DAYTRIP_ASK_MIN } = {}) {
+export function dayTripCandidates({ dests = [], picked = [], stays = [], oneWay = () => null, limit = DAYTRIP_ASK_MIN, score = null } = {}) {
   if (!stays.length) return [];
   const taken = new Set(picked), out = [];
   for (const c of dests) {
     if (!c || !c.dest || taken.has(c.id) || c.kind === "island" || c.island) continue;
-    const hit = dayTripOffer(stays, (id) => oneWay(id, c), limit);
+    const hit = dayTripOffer(stays, (id) => oneWay(id, c), limit, score);
     if (hit) out.push({ id: c.id, rank: c.dest.rank || 1e9, ...hit });
   }
   return out.sort((a, b) => a.rank - b.rank || a.total - b.total || (a.id < b.id ? -1 : 1)).map(({ rank, ...x }) => x);
@@ -206,7 +208,7 @@ export function dayTripCandidates({ dests = [], picked = [], stays = [], oneWay 
 export function dayTripCandNote(baseName, leg, allow = "") {
   return `${baseName}에서 ${leg}${allow ? ` + 여유 ${allow}` : ""}`;
 }
-export const DAYTRIP_CAND_NOTE = "고른 여행지에 묵으면서 편도 2시간 안에 다녀올 수 있는 곳입니다(어림값). 넣으면 당일치기로 다녀올지 묻습니다.";
+export const DAYTRIP_CAND_NOTE = "고른 여행지에 묵으면서 편도 2시간 안에 다녀올 수 있는 곳입니다(어림값). 넣으면 더 큰 여행지에 묵으면서 다녀오는 당일치기로 잡거나, 그렇게 할지 묻습니다.";
 /**
  * 당일치기를 묻는 알림의 글: 방금 띄운 "N번째 여행지로 고름 · 세고비아" 뒤에 붙인다. leg: "기차 25분"(수단과 시간), total: 여유를 넣은 편도 분의 글("1시간 25분").
  * 여유가 없는 수단(차량)은 total을 비워 넘긴다: 같은 시간을 두 번 적지 않고 "차량 36분(편도)"로 적는다(D-133)
@@ -214,6 +216,21 @@ export const DAYTRIP_CAND_NOTE = "고른 여행지에 묵으면서 편도 2시�
 export function dayTripAskText(base, baseName, leg, total = "") {
   const how = total ? `${leg}(역·공항을 오가는 여유를 넣어 편도 약 ${total})` : `${leg}(편도)`;
   return `${base}. ${baseName}에서 ${how}입니다. ${baseName}에 묵으면서 당일치기로 다녀올까요?`;
+}
+/**
+ * 넣은 여행지를 자동으로 당일치기로 잡았다는 알림 글(D-161): 방금 띄운 "N번째 여행지로 고름 · 세고비아" 뒤에 붙인다. leg: "기차 25분". "묵기로" 단추와 함께 띄운다
+ */
+export function dayTripAutoText(base, baseName, leg) {
+  return `${base}. ${baseName}에서 ${leg}이라 ${baseName}에 묵으면서 다녀오는 당일치기로 잡았습니다.`;
+}
+/** 넣은 여행지가 본거지가 되어 이미 고른 여행지가 당일치기로 바뀌었다는 알림 글(D-161). name: 넣은 여행지, trips: 당일치기로 바뀐 여행지 이름들 */
+export function dayTripHubText(base, name, trips = []) {
+  const list = trips.join(", ");
+  return `${base}. 가까운 ${josa(list, ["은", "는"])} ${name}에 묵으면서 다녀오는 당일치기로 바뀌었습니다. 숙박에서 박 수를 늘리면 묵는 여행지로 돌아갑니다.`;
+}
+/** 자동으로 잡힌 당일치기를 "묵기로" 바꾼 뒤의 알림 글(D-161) */
+export function stayDoneText(name, hasItinerary = false) {
+  return `${name}에서 1박 하도록 정했습니다. 숙박에서 박 수를 바꿀 수 있습니다.${hasItinerary ? " \"일정 다시 만들기\"를 누르면 일정에 들어갑니다." : ""}`;
 }
 /** 당일치기로 바꾼 뒤의 알림 글 */
 export function dayTripDoneText(name, baseName, hasItinerary = false) {
