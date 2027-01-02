@@ -409,3 +409,18 @@ test("일정표의 당일치기 날 저녁(D-162): 돌아오는 이동 뒤에 �
   assert.deepEqual(docOf({ ...trip, items: [], back: { ...trip.back, start: 604, end: 668 }, backDinner: { start: 1200, end: 1290 } }).days[0].rows.map((r) => r.type), ["move", "move", "gap", "meal"]);
   assert.equal(docOf(trip).days[0].rows.slice(-1)[0].type, "move");
 });
+
+// --- 들렀다 가는 날(D-163, T-163) ---
+test("일정표의 들렀다 가는 날(D-163): 머리에 다음 숙박지를 적고, 끝에 다음 숙박지로 가는 이동과 닿아서 먹는 저녁 줄을 둔다", () => {
+  const d0 = PLAN_T.itinerary.days[0], names = { Q2807: "마드리드", Q5836: "톨레도", Q8717: "세비야" }, nameOf = (id) => names[id] || id;
+  const end = d0.items[d0.items.length - 1].end, home = end + 64;
+  const thru = { ...d0, cityId: "Q5836", onward: "Q8717", move: { start: 540, end: 604, mode: "car", min: 64, allow: 0 }, intercity: { from: "Q2807", to: "Q5836", leg: { best: { mode: "car", min: 64, confidence: "estimate" }, alternatives: [] } },
+    back: { start: end, end: home, mode: "car", min: 64, allow: 0, latest: 1256, room: 652 }, intercityBack: { from: "Q5836", to: "Q8717", leg: { best: { mode: "car", min: 64, confidence: "estimate" }, alternatives: [] } }, backDinner: { start: home + 30, end: home + 120 } };
+  const doc = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [thru] } }, getPlace: getPlaceT, cityName: nameOf, cityOf });
+  const day = doc.days[0], rows = day.rows, n = rows.length, moves = rows.filter((r) => r.type === "move");
+  assert.ok(day.head.endsWith("톨레도(세비야로 가는 길에 들름)"), day.head);
+  assert.deepEqual(moves.map((r) => r.text), ["마드리드 → 톨레도", "톨레도 → 세비야"]);
+  assert.deepEqual(rows.slice(n - 3).map((r) => r.type), ["move", "gap", "meal"]);
+  assert.equal(rows[n - 1].note, "세비야에 도착해서 · 장소는 정하지 않음");
+  assert.ok(sheetText(doc).split("\n").some((l) => l.includes("저녁") && l.includes("세비야에 도착해서")));
+});

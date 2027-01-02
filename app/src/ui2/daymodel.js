@@ -8,6 +8,7 @@ import { sunTimes } from "../engines/sun.js";
 import { fmtDistance, fmtMinutes } from "../util/format.js";
 import { sortByProminence, placeName, norecShort } from "../data/places.js";
 import { needsCheck, shortName } from "./mapmodel.js";
+import { onwardLabel } from "./model.js";
 
 // ── 표기(문서 04 9절) ──
 /** 시각 "09:15". 24시를 넘으면 엔진(toHHMM)과 같이 0시부터 다시 센다 */
@@ -183,25 +184,37 @@ export function backOf(day) {
  * 이 결정 전에 만든 일정에는 없다(그 일정의 당일치기 날은 저녁 칸이 현지에 놓여 있다)
  */
 export function backDinnerOf(day) {
-  const m = day && day.base && day.backDinner;
+  const m = day && (day.base || day.onward) && day.backDinner; // 들렀다 가는 날(D-163)은 다음 숙박지에 닿아서 먹는 저녁이다
   return m && Number.isFinite(m.start) && Number.isFinite(m.end) && m.end > m.start ? m : null;
 }
-/** 돌아와서 먹는 저녁 칸의 글(D-162): "마드리드에 돌아와서 · 장소는 정하지 않음". base: 본거지 이름 */
-export const backDinnerNote = (base) => `${base ? base + "에 " : ""}돌아와서 · 장소는 정하지 않음`;
+/** 돌아와서 먹는 저녁 칸의 글(D-162): "마드리드에 돌아와서 · 장소는 정하지 않음". base: 본거지 이름. onward가 참이면 들렀다 가는 날(D-163)의 글 "그라나다에 도착해서 · 장소는 정하지 않음"(base: 다음 숙박지 이름) */
+export const backDinnerNote = (base, onward = false) => `${base ? base + "에 " : ""}${onward ? "도착해서" : "돌아와서"} · 장소는 정하지 않음`;
+/** 그날의 저녁 칸 글: 당일치기 날은 본거지, 들렀다 가는 날은 다음 숙박지 이름으로 쓴다. day: 일정 하루, cityName(id) → 이름 */
+export const homeDinnerNote = (day, cityName = (id) => id) => (day && day.onward ? backDinnerNote(cityName(day.onward), true) : backDinnerNote(day && day.base ? cityName(day.base) : ""));
 /** 당일치기 여행지에 머물 수 있는 시간이 이보다 짧으면 알린다(E4 DAYTRIP_MIN_STAY와 같은 값, D-131. 추정) */
 export const DAYTRIP_SHORT_MIN = 240;
 /**
  * 당일치기 날의 머리 글(D-131). day: 일정 하루({base: 본거지, cityId, back: {room}}), cityName(id) → 여행지 이름.
  * 돌려주는 값: 당일치기 날이 아니면 null. 맞으면 {base, line: "마드리드에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 마드리드에 돌아와 저녁을 먹습니다."(돌아와서 먹는 저녁이 없는 날은 "…돌아옵니다."),
- *   short: 머물 수 있는 시간이 DAYTRIP_SHORT_MIN분에 못 미칠 때의 알림(없으면 "")}
+ *   short: 머물 수 있는 시간이 DAYTRIP_SHORT_MIN분에 못 미칠 때의 알림(없으면 ""), tag: 일정표 머리의 괄호 글("마드리드에서 당일치기")}
+ * 들렀다 가는 날(day.onward, D-163): {onward, line: "말라가에서 출발해 네르하에 들렀다가 그라나다에서 묵는 날입니다. 짐을 가지고 다니는 날이니 맡길 곳을 미리 알아 두세요. 일정을 마치면 그라나다에 가서 저녁을 먹습니다.",
+ *   short, tag: "그라나다로 가는 길에 들름"}. 떠나는 곳은 그날의 도시 사이 이동(day.intercity.from)이나 날짜 배분의 값(day.intercityFrom)에서 읽는다(없으면 적지 않는다)
  */
 export function dayTripView(day, cityName = (id) => id) {
-  if (!day || !day.base) return null;
+  if (!day || (!day.base && !day.onward)) return null;
+  if (day.onward) {
+    const to = cityName(day.onward), here = cityName(day.cityId), fromId = (day.intercity && day.intercity.from) || day.intercityFrom || null, bk = backOf(day), room = bk && Number.isFinite(bk.room) ? bk.room : null;
+    const short = room != null && room < DAYTRIP_SHORT_MIN
+      ? (room > 0 ? `${here}에 머물 수 있는 시간이 약 ${fmtMinutes(room)}뿐입니다(오가는 이동을 뺀 시간, 어림값). 들르기에는 빠듯하니 들르지 않고 바로 가거나 하루 묵는 쪽을 살펴보세요.`
+        : `오가는 이동만으로 하루가 차서 ${here}에 머물 시간이 없습니다(어림값). 들르지 않고 바로 가거나 하루 묵는 쪽을 살펴보세요.`) : "";
+    return { onward: day.onward, tag: onwardLabel(to), short,
+      line: `${fromId ? cityName(fromId) + "에서 출발해 " : ""}${here}에 들렀다가 ${to}에서 묵는 날입니다. 짐을 가지고 다니는 날이니 맡길 곳을 미리 알아 두세요. 일정을 마치면 ${to}에 ${backDinnerOf(day) ? "가서 저녁을 먹습니다" : "갑니다"}.` };
+  }
   const base = cityName(day.base), here = cityName(day.cityId), bk = backOf(day), room = bk && Number.isFinite(bk.room) ? bk.room : null;
   const short = room != null && room < DAYTRIP_SHORT_MIN
     ? (room > 0 ? `${here}에 머물 수 있는 시간이 약 ${fmtMinutes(room)}뿐입니다(오가는 이동을 뺀 시간, 어림값). 당일치기로는 빠듯하니 하루 묵거나 더 가까운 곳에서 다녀오는 쪽을 살펴보세요.`
       : `오가는 이동만으로 하루가 차서 ${here}에 머물 시간이 없습니다(어림값). 당일치기 대신 하루 묵는 쪽을 살펴보세요.`) : "";
-  return { base: day.base, line: `${base}에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 ${base}에 ${backDinnerOf(day) ? "돌아와 저녁을 먹습니다" : "돌아옵니다"}.`, short };
+  return { base: day.base, tag: `${base}에서 당일치기`, line: `${base}에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 ${base}에 ${backDinnerOf(day) ? "돌아와 저녁을 먹습니다" : "돌아옵니다"}.`, short };
 }
 /**
  * 마지막 날에 옮겨 와서 출국할 때, 이동이 끝나는 시각이 공항으로 떠나야 하는 시각보다 늦으면 알린다(D-153). 그 전에는 두 블록이 경고 없이 같이 나왔다.
@@ -579,6 +592,8 @@ export const MOVE_ALLOW_KO = { train: "역을 오가는 여유", flight: "공항
 export const MOVE_NOTE = "이 날 일정은 도착한 뒤에 시작합니다. 떠나는 시각은 하루 시작 시각이며, 도착한 뒤의 일정에 빈 시간이 줄면 1시간까지 늦춥니다. 여유는 어림값입니다.";
 /** 당일치기 날의 돌아오는 이동 안내(이동 카드, D-131) */
 export const BACK_NOTE = "이 날 일정을 마치고 떠나는 것으로 봅니다. 하루 마감 시각까지 돌아오도록 이 날 일정의 끝을 당겼습니다. 저녁은 돌아온 뒤에 먹는 것으로 잡았습니다. 여유는 어림값입니다.";
+/** 들렀다 가는 날의 다음 숙박지로 가는 이동 안내(이동 카드, D-163) */
+export const ONWARD_NOTE = "이 날 일정을 마치고 떠나는 것으로 봅니다. 하루 마감 시각까지 다음 숙박지에 닿도록 이 날 일정의 끝을 당겼습니다. 저녁은 도착한 뒤에 먹는 것으로 잡았습니다. 여유는 어림값입니다.";
 /**
  * 이동일의 이동 블록 표시(타임라인 맨 앞의 블록과 이동 카드의 시각 줄. 문서 03 2판 "일정 모드: 하루", 문서 04 이동 블록, D-096).
  * day: 일정 하루({move: {start, end, mode, min, allow}, intercity?: {from, to}, cityId}), cityName(id) → 여행지 이름
@@ -586,7 +601,7 @@ export const BACK_NOTE = "이 날 일정을 마치고 떠나는 것으로 봅니
  *   parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 분, tag: "추정"|"계산",
  *   via: 비행기로 가는 날의 이용 공항 "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)"(도시 간 구간의 비행기 선택지에 두 공항이 있을 때. 아니면 "". 일정표에 쓴다, D-128)}. 이동 블록이 없으면 null.
  * 자정을 넘는 시각은 "다음 날 01:20"으로 적는다. 여유가 들어가면 어림값이라 늘 "추정"이고, 여유가 없으면(차량) 도시 간 구간의 계산/추정을 따른다.
- * back이 참이면 당일치기 날의 돌아오는 이동(day.back, day.intercityBack, D-131)을 같은 꼴로 돌려준다(그 여행지 → 본거지)
+ * back이 참이면 당일치기 날의 돌아오는 이동(day.back, day.intercityBack, D-131)을 같은 꼴로 돌려준다(그 여행지 → 본거지. 들렀다 가는 날은 그 여행지 → 다음 숙박지, D-163)
  */
 export function moveView(day, cityName = (id) => id, { back = false } = {}) {
   const m = back ? backOf(day) : moveOf(day);
@@ -594,7 +609,7 @@ export function moveView(day, cityName = (id) => id, { back = false } = {}) {
   const ic = (day && (back ? day.intercityBack : day.intercity)) || null, best = ic && ic.leg && ic.leg.best;
   const allow = Number.isFinite(m.allow) && m.allow > 0 ? m.allow : 0, min = Number.isFinite(m.min) && m.min > 0 ? m.min : m.end - m.start - allow;
   const clock = (t) => (t >= 1440 ? "다음 날 " : "") + hhmm(t);
-  const from = back ? cityName((ic && ic.from) || day.cityId) : ic && ic.from ? cityName(ic.from) : "", to = cityName((ic && ic.to) || (back ? day.base : day.cityId));
+  const from = back ? cityName((ic && ic.from) || day.cityId) : ic && ic.from ? cityName(ic.from) : "", to = cityName((ic && ic.to) || (back ? day.base || day.onward : day.cityId));
   const leg = (ic && ic.leg) || null, ap = m.mode === "flight" && leg ? viaOf([leg.best, ...(leg.alternatives || []), ...(leg.options || [])].find((o) => viaOf(o))) : null;
   return {
     mode: m.mode, from, to, route: from ? `${from} → ${to}` : `${to}까지 이동`,

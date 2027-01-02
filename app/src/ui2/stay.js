@@ -12,10 +12,10 @@
 import { html, useEffect, useRef, useState } from "../lib.js";
 import { StoryHead, Fold, Tag, sparkle } from "./components.js";
 import { Icon, MODE_ICON } from "./icons.js";
-import { periodTitle, localName, dayRangeText, nightsText, cityRows } from "./model.js";
+import { periodTitle, localName, dayRangeText, nightsText, cityRows, longDate, towardKo } from "./model.js";
 import { stayScene } from "./mapmodel.js";
 import { placeTitle, TIMETABLE_NOTE } from "./daymodel.js";
-import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, altApply, nightsChangeText, paceView, BALANCE_KO, staySubline, edgeShortNotes, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, stayReasons } from "./staymodel.js";
+import { NIGHTS_MIN, NIGHTS_MAX, nightsStop, ALT_ESTIMATE_NOTE, stayWhy, stayTotals, nightBand, stayZone, zoneLine, altView, altApply, nightsChangeText, paceView, BALANCE_KO, staySubline, edgeShortNotes, zoneChoices, zonePatch, zoneReason, zoneNone, zoneHint, stayReasons, tripDayChoices, tripDayStop, onwardChoice, onwardStop } from "./staymodel.js";
 import { destName, inDest } from "../data/dest.js";
 
 // 도시 줄은 앱을 연 뒤 숙박 모드를 처음 볼 때만 차례로 올라오고, 박 수 띠는 그때만 모든 칸이 차례로 자란다(문서 04 7절: 다시 그릴 때 되풀이하지 않는다)
@@ -64,10 +64,10 @@ export function StayView({ t, sv, go, ask, cityName, side = false }) {
   const dayCount = t.days.length;
   const tot = stayTotals(order, t.nightsOf, dayCount);
   const pace = paceView(t.stayOrder || order, dayCount, t.interLeg, cityName); // 바쁜 계획 알림과 긴 이동(D-115). 당일치기 여행지는 옮겨 다니는 곳으로 세지 않는다(D-131)
-  const rows = cityRows(order, t.days, t.nightsOf, t.dayTrips); // 날짜 범위(일정 생성과 같은 날짜 배분)
+  const rows = cityRows(order, t.days, t.nightsOf, t.dayTrips, t.passTrips); // 날짜 범위(일정 생성과 같은 날짜 배분). 들렀다 가는 곳의 줄에는 다음 숙박지가 적힌다(D-163)
   const edgeNotes = edgeShortNotes(t.dayPlan && t.dayPlan.short, t.stayOrder || order, t.edgeMust, cityName, t.tripCount); // 하루뿐이라 볼 시간이 없는 첫·마지막 여행지(D-151)
   // 묵는 곳과 박 수를 그렇게 잡은 까닭(D-161): 도시 줄마다 한 줄. 왜 묵는지(또는 왜 당일치기인지), 왜 그 박 수인지
-  const tp = t.tripPlan || {}, reasons = stayReasons({ order, stayOrder: t.stayOrder || order, tripPlan: tp, days: (t.dayPlan && t.dayPlan.days) || {}, need: (t.dayPlan && t.dayPlan.need) || {}, plain: t.plainDays || {}, fixed: t.fixedDays || {}, tripCount: t.tripCount || {}, edgeMin: t.edgeMin || {}, known: t.knownBy || {}, nights: Object.fromEntries(order.map((id) => [id, t.nightsOf(id)])) }, cityName);
+  const tp = t.tripPlan || {}, reasons = stayReasons({ order, stayOrder: t.stayOrder || order, tripPlan: tp, days: (t.dayPlan && t.dayPlan.days) || {}, need: (t.dayPlan && t.dayPlan.need) || {}, plain: t.plainDays || {}, fixed: t.fixedDays || {}, tripCount: t.tripCount || {}, pass: t.passTrips || {}, passLegs: Object.fromEntries(Object.entries(t.passTrips || {}).map(([id, o]) => [id, { in: t.interLeg(o.from, id), out: t.interLeg(id, o.to) }])), edgeMin: t.edgeMin || {}, known: t.knownBy || {}, nights: Object.fromEntries(order.map((id) => [id, t.nightsOf(id)])) }, cityName);
   // 박 수를 바꾸면 박 수를 정하지 않은 다른 여행지가 기간에 맞춰 함께 달라진다. 바꾸기 전 값을 적어 두었다가 다시 그린 뒤 어디가 바뀌었는지 알린다(T-119, staymodel.nightsChangeText)
   const nightsSig = order.map((id) => t.nightsOf(id)).join(","), pend = useRef(null);
   useEffect(() => { const p = pend.current; if (!p || p.sig === nightsSig) return; pend.current = null;
@@ -140,12 +140,14 @@ function NightBand({ t, order, need, intro, cityName, nights }) {
  * 도시 줄(문서 04 5절, 시안 B2): 순서 ▲▼(메인 수립자, 여행지가 둘 이상), 이름·원어, 숙박 구역, 박 수 − 수 +(원형 44px). 날짜 범위는 박 수 아래에 작게 둔다
  * (시안은 이름 옆이었으나 ▲▼ 칸과 44px 단추를 두면 폰 폭에서 구역 이름이 잘려 옮겼다).
  * 줄을 누르면 지도가 그 도시의 숙박 구역으로 간다(nav2.stayCity). 박 수를 바꾸면 1판 숙박 탭의 숙박 일수 입력처럼 그 여행지의 박 수만 정한다(setLodging).
- * why: 그곳에 묵는(또는 당일치기로 다녀오는) 까닭과 박 수의 까닭 한 줄(D-161, staymodel.stayReasons). 줄 아래에 작게 적는다
+ * why: 그곳에 묵는(또는 당일치기로 다녀오는) 까닭과 박 수의 까닭 한 줄(D-161, staymodel.stayReasons). 줄 아래에 작게 적는다.
+ * 당일치기 여행지의 줄(D-163): 까닭 글 아래에 "다녀오는 날·방식 바꾸기" 단추(메인 수립자). 줄을 고르면 줄 아래에 다녀오는 방식과 다녀오는 날을 정하는 칸(TripPicker)이 열린다
  */
 function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {}, why = "" }) {
   const c = t.cityById(r.cityId), name = cityName(r.cityId), loc = localName(c);
   const n = t.nightsOf(r.cityId), on = r.cityId === sv.cityId;
-  const zl = zoneLine(n, n > 0 ? sv.zoneOf(r.cityId) : null, r.base ? cityName(r.base) : "", r.count > 0); // 당일치기 여행지는 본거지를 적는다(D-131)
+  const zl = zoneLine(n, n > 0 ? sv.zoneOf(r.cityId) : null, r.base ? cityName(r.base) : "", r.count > 0, r.onward ? cityName(r.onward) : ""); // 당일치기 여행지는 본거지를, 들렀다 가는 곳은 다음 숙박지를 적는다(D-131, D-163)
+  const isTrip = !!(r.base || r.onward); // 당일치기 여행지(들렀다 가는 곳 포함)
   const nText = nightsText(n); // 당일치기도 박 수 칸은 "당일"이다(칸이 좁다). 어디에서 다녀오는지는 둘째 줄에 적는다
   const range = r.count ? dayRangeText(r.first, r.last) : "날짜 없음";
   const canEdit = t.canEdit, ord = canEdit && count > 1;
@@ -163,7 +165,7 @@ function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {}, why = 
       ${!ord && html`<span class=${"u2-sr-dot" + (n > 0 ? "" : " is-day")} aria-hidden="true"></span>`}
       <span class="u2-sr-tx">
         <span class="u2-sr-nm"><b>${name}</b>${loc && html`<span class="u2-loc">${loc}</span>`}</span>
-        <span class=${"u2-sr-sb" + (zl.warn ? " is-warn" : "") + (r.base ? " is-trip" : "")}>${zl.pin && html`<${Icon} name="pin" size=${14} />`}<span class="u2-sr-zl">${zl.label}${zl.map ? " · 지도에서 보기" : ""}</span>${zl.name && html`<span class="u2-loc">${zl.name}</span>`}</span>
+        <span class=${"u2-sr-sb" + (zl.warn ? " is-warn" : "") + (isTrip ? " is-trip" : "")}>${zl.pin && html`<${Icon} name="pin" size=${14} />`}<span class="u2-sr-zl">${zl.label}${zl.map ? " · 지도에서 보기" : ""}</span>${zl.name && html`<span class="u2-loc">${zl.name}</span>`}</span>
       </span>
     </button>
     ${canEdit ? html`<span class="u2-step" role="group" aria-label=${`${name} 박 수`}>
@@ -172,8 +174,64 @@ function StayRow({ t, sv, go, r, i, count, cityName, onNights = () => {}, why = 
       <button type="button" class="u2-round" aria-label=${`${name} 1박 늘리기${stopUp ? `: ${stopUp}` : ""}`} aria-disabled=${stopUp ? "true" : null} title=${stopUp || null} onClick=${() => (stopUp ? t.setNotice(stopUp) : setN(n + 1))}><${Icon} name="plus" size=${18} /></button>
     </span>` : html`<span class="u2-sr-n"><b>${nText}</b><small>${range}</small></span>`}
     ${why && html`<p class="u2-sr-why">${why}</p>`}
+    ${isTrip && canEdit && !on && html`<button type="button" class="u2-sr-opt" aria-label=${`${name} 다녀오는 날과 방식 바꾸기`} onClick=${pick}><${Icon} name="calendar" size=${14} />다녀오는 날·방식 바꾸기</button>`}
     <${Fold} open=${on && n > 0} cls="u2-ex u2-zfold"><${ZonePicker} t=${t} sv=${sv} cityId=${r.cityId} name=${name} /></${Fold}>
+    <${Fold} open=${on && isTrip} cls="u2-ex u2-zfold"><${TripPicker} t=${t} cityId=${r.cityId} name=${name} cityName=${cityName} /></${Fold}>
   </li>`;
+}
+
+/**
+ * 당일치기 정하기(문서 03 5절, D-163): 고른 당일치기 여행지 줄 아래에 다녀오는 방식(본거지에서 다녀오기 / 다음 숙박지로 가는 길에 들르기)과 다녀오는 날을 정하는 칸.
+ * 메인 수립자(와 연결 전 기기)가 누르면 숙박 값에 적고(setLodging: nights 0, onward, tripDay) "되돌리기" 알림. 서브 수립자·공유자는 보기만 한다.
+ * 다른 당일치기가 쓰는 날을 고르면 두 곳의 날을 맞바꾼다. 들렀다 가는 곳은 날을 고르지 않는다(앞 숙박지를 떠나는 날이다)
+ */
+function TripPicker({ t, cityId, name, cityName }) {
+  const order = (t.plan.trip && t.plan.trip.cities) || [], bases = t.dayTrips || {}, base = bases[cityId] || null, baseName = base ? cityName(base) : "";
+  const oc = onwardChoice(order, bases, t.passTrips || {}, cityId), thru = !!oc.on, stop = onwardStop(oc, cityName);
+  const day = (t.days || []).findIndex((d) => d.cityId === cityId); // 지금 받은 날(없으면 -1)
+  const choices = thru || !base ? [] : tripDayChoices(t.days, base, cityId), mine = choices.find((c) => c.state === "on") || null;
+  const setMode = (onward) => {
+    if (!t.canEdit) { t.deny(); return; }
+    if (onward === thru) return;
+    if (onward && stop) { t.setNotice(stop); return; }
+    t.withUndo(onward ? `${name}: ${cityName(oc.from)}에서 떠나는 날에 들르고 그날 밤부터 ${cityName(oc.to)}에 묵습니다.` : `${name}: ${baseName}에 묵으면서 다녀옵니다.`, () => t.setLodging(cityId, { nights: 0, onward }));
+  };
+  const setDay = (c) => {
+    if (!t.canEdit) { t.deny(); return; }
+    if (c.state === "on") return;
+    const why = tripDayStop(c, baseName); if (why) { t.setNotice(why); return; }
+    t.withUndo(`${name}: ${c.n}일째에 다녀옵니다.${c.state === "other" ? ` ${cityName(c.by)}의 날과 맞바꿨습니다.` : ""}`, () => {
+      t.setLodging(cityId, { nights: 0, tripDay: c.k });
+      if (c.state === "other" && c.by) t.setLodging(c.by, { tripDay: mine ? mine.k : null }); // 맞바꾼다(내 날이 없었으면 그 여행지는 남은 날로 간다)
+    });
+  };
+  const modeRow = (onward, label, note, off) => {
+    const onNow = onward === thru;
+    const inner = html`<span class=${"u2-zr-mk" + (onNow ? " is-on" : "")} aria-hidden="true">${onNow && html`<${Icon} name="check" size=${14} />`}</span><span class="u2-zr-tx"><b>${label}</b><small>${note}</small></span>`;
+    return html`<li>${t.canEdit
+      ? html`<button type="button" class=${"u2-zr" + (onNow ? " is-on" : "") + (off ? " is-off" : "")} role="radio" aria-checked=${onNow ? "true" : "false"} aria-disabled=${off ? "true" : null} aria-label=${`${label}, ${note}`} onClick=${() => setMode(onward)}>${inner}</button>`
+      : html`<div class=${"u2-zr is-ro" + (onNow ? " is-on" : "")}>${inner}</div>`}</li>`;
+  };
+  const toName = oc.to ? cityName(oc.to) : "";
+  return html`<div class="u2-zp u2-tp" role="group" aria-label=${`${name} 당일치기 정하기`}>
+    <p class="u2-zp-hd">다녀오는 방식</p>
+    <ul class="u2-zl" role="radiogroup" aria-label=${`${name} 다녀오는 방식`}>
+      ${modeRow(false, baseName ? `${baseName}에서 다녀오기` : "묵는 곳에서 다녀오기", baseName ? `${baseName}에 묵으면서 하루 다녀오고, ${towardKo(baseName)} 돌아옵니다.` : "묵는 곳에서 하루 다녀옵니다.", false)}
+      ${modeRow(true, oc.from && toName ? `${cityName(oc.from)} → ${toName} 가는 길에 들르기` : "다음 숙박지로 가는 길에 들르기", stop || `${cityName(oc.from)}에서 떠나는 날에 들르고, 돌아가지 않고 그날 밤부터 ${toName}에 묵습니다.`, !!stop)}
+    </ul>
+    ${thru ? html`<p class="u2-zp-note">${day >= 0 ? `${cityName(oc.from)}에서 떠나는 ${day + 1}일째(${longDate(t.days[day].date)})에 들르고, 그날 밤부터 ${toName}에 묵습니다.` : `${toName}의 날이 하루뿐이라 들를 날이 없습니다. ${toName}의 박 수를 늘리세요.`} 짐을 가지고 다니는 날입니다.</p>`
+      : html`<p class="u2-zp-hd u2-tp-hd2">다녀오는 날</p>
+        ${choices.length === 0 ? html`<p class="u2-zp-none">다녀올 수 있는 날이 없습니다. ${baseName ? `${baseName}의 박 수를 늘리세요.` : ""}</p>` : html`<ul class="u2-tp-days" aria-label=${`${name} 다녀오는 날`}>${choices.map((c) => {
+          const off = c.state === "first" || c.state === "last", sub = c.state === "first" ? "도착하는 날" : c.state === "last" ? "마지막 날" : c.state === "other" ? cityName(c.by) : longDate(c.date);
+          const inner = html`<b>${c.n}일째</b><small>${sub}</small>`;
+          return html`<li key=${c.k}>${t.canEdit
+            ? html`<button type="button" class=${"u2-tp-day" + (c.state === "on" ? " is-on" : "") + (off ? " is-off" : "")} aria-pressed=${c.state === "on" ? "true" : "false"} aria-disabled=${off ? "true" : null}
+                aria-label=${`${c.n}일째 ${longDate(c.date)}${c.state === "on" ? ", 지금 다녀오는 날" : off ? `, ${sub}, 고를 수 없음` : c.state === "other" ? `, ${sub}의 날과 맞바꾸기` : ", 이 날에 다녀오기"}`} onClick=${() => setDay(c)}>${inner}</button>`
+            : html`<div class=${"u2-tp-day is-ro" + (c.state === "on" ? " is-on" : "") + (off ? " is-off" : "")}>${inner}</div>`}</li>`;
+        })}</ul>`}
+        <p class="u2-zp-note">${mine ? `${baseName}에 묵는 날 가운데 고릅니다. 다른 당일치기가 쓰는 날을 고르면 서로 맞바꿉니다.` : `${baseName}에 묵는 날 가운데 고릅니다.`}${t.canEdit ? "" : " 날과 방식은 메인 수립자가 정합니다."}</p>`}
+    ${thru && !t.canEdit && html`<p class="u2-zp-note">날과 방식은 메인 수립자가 정합니다.</p>`}
+  </div>`;
 }
 
 /**

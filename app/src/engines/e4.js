@@ -480,10 +480,11 @@ export function backDinner(arrive, dayStart, dayEnd, meals = []) {
 /**
  * 당일치기 날의 출력(4절 3항, D-131): 본거지(base)와 돌아오는 이동 블록(back). 돌아오는 이동은 그날의 마지막 항목이 끝난 뒤에 떠난다(항목이 없으면 그날의 시작에).
  * room은 그 여행지에 머물 수 있는 시간(도착한 뒤부터 늦어도 떠나야 하는 시각까지, 분)이다.
- * 돌아온 뒤의 저녁(backDinner, D-162): 그날 현지에서 저녁을 먹지 않았고(예약 시각을 정한 식당이 저녁이 된 날이 아니다) 그날 출국하지 않으면 적는다. dayStart·dayEnd·meals: 여행의 하루 시작·마감과 끼니 설정
+ * 돌아온 뒤의 저녁(backDinner, D-162): 그날 현지에서 저녁을 먹지 않았고(예약 시각을 정한 식당이 저녁이 된 날이 아니다) 그날 출국하지 않으면 적는다. dayStart·dayEnd·meals: 여행의 하루 시작·마감과 끼니 설정.
+ * 들렀다 가는 날(D-163): 본거지 대신 그날 밤을 묵는 다음 숙박지(onward)를 적는다. back은 다음 숙박지로 가는 이동, backDinner는 다음 숙박지에 닿아서 먹는 저녁이다(계산은 같다)
  */
 function backOf(d, win, res, { dayStart, dayEnd, meals } = {}) {
-  const out = d.base ? { base: d.base } : {};
+  const out = d.base ? { base: d.base } : d.onward ? { onward: d.onward } : {};
   if (!win.back) return out;
   const s0 = toMin(win.start), end = res && res.summary && Number.isFinite(res.summary.end) ? Math.max(s0, res.summary.end) : s0, start = Math.min(end, Math.max(s0, win.back.latest));
   const back = { start, end: start + win.back.min + win.back.allow, mode: win.back.mode, min: win.back.min, allow: win.back.allow, latest: win.back.latest, room: Math.max(0, win.back.latest - s0) };
@@ -512,7 +513,7 @@ function backOf(d, win, res, { dayStart, dayEnd, meals } = {}) {
  * 그날 영업이 끝난 뒤에 닿으면 이유가 "영업시간에 맞는 자리 없음"이고 아니면 "시간 부족"이다.
  * 날짜를 받지 못한 여행지(4절 8항, D-108): placesByCity에는 있는데 days에 그 여행지의 날이 하나도 없으면, 사용자가 다른 날에 두지 않은 그 여행지의 곳은 모두 초과분("여행지에 날짜 없음")이 된다.
  * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary, move?:{start, end(분), mode, min, allow},
- *   base?: 본거지 id, back?:{start, end(분), mode, min, allow, latest, room}, backDinner?:{start, end(분)}}], overflow:[{id, reason}]}
+ *   base?: 본거지 id, onward?: 들렀다 가는 날에 그날 밤을 묵는 다음 숙박지 id(D-163), back?:{start, end(분), mode, min, allow, latest, room}, backDinner?:{start, end(분)}}], overflow:[{id, reason}]}
  */
 export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0, lateStart = 0 }) {
   const memo = {}; const tf = (cid) => (memo[cid] ||= memoTravel(travelFor(cid))); // 날 고르기가 같은 날을 여러 번 다시 배치하며 같은 구간을 다시 묻는다(T-052)

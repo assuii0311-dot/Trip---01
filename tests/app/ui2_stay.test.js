@@ -448,3 +448,71 @@ test("edgeShortNotes: 당일치기가 딸린 본거지는 당일치기 날의 �
   assert.equal(edgeShortNotes(["tol"], order, null, nameOf, { tol: 2 })[0].text, "톨레도: 옮겨 와서 바로 출국하는 날 하루뿐이라 볼 시간이 거의 없습니다. 박 수를 3박 이상으로 늘리면 전날에 닿습니다.");
   assert.match(edgeShortNotes(["tol"], order, "tol", nameOf, { tol: 1 })[0].text, /박 수를 2박 이상으로 늘려 전날에 닿게 하거나/);
 });
+
+// --- 당일치기의 다녀오는 날과 들렀다 가기(D-163, T-163) ---
+import { tripDayChoices, tripDayStop, onwardChoice, onwardStop } from "../../app/src/ui2/staymodel.js";
+import { allotDays as allotDaysOf, onwardTrips as onwardTripsOf } from "../../app/src/engines/e2.js";
+
+test("tripDayChoices(D-163): 본거지에 묵는 날의 단추. 도착하는 날과 마지막 날은 고를 수 없고, 다른 당일치기의 날은 맞바꾼다", () => {
+  const dated = (a) => a.map((d, i) => ({ date: `2027-05-0${i + 1}`, ...d }));
+  // 마드리드 3박 + 세고비아 당일, 그 뒤 톨레도 2일: 마드리드에 묵는 날은 1~3일째
+  const days = dated(allotDaysOf(["mad", "seg", "tol"], 5, (id) => ({ mad: 3, tol: 2 })[id], { seg: "mad" }));
+  assert.deepEqual(tripDayChoices(days, "mad", "seg"), [{ k: 1, n: 1, date: "2027-05-01", state: "first" }, { k: 2, n: 2, date: "2027-05-02", state: "free" }, { k: 3, n: 3, date: "2027-05-03", state: "on" }]);
+  // 고른 값(k)을 숙박 값에 적으면 그날로 간다(엔진과 같은 번호)
+  const moved = dated(allotDaysOf(["mad", "seg", "tol"], 5, (id) => ({ mad: 3, tol: 2 })[id], { seg: "mad" }, { tripDay: { seg: 2 } }));
+  assert.deepEqual(tripDayChoices(moved, "mad", "seg").map((c) => c.state), ["first", "on", "free"]);
+  // 본거지가 마지막 묵는 여행지: 여행의 마지막 날은 고를 수 없다. 다른 당일치기가 쓰는 날에는 그 여행지를 적는다
+  const two = dated(allotDaysOf(["mad", "seg", "tol"], 6, () => 5, { seg: "mad", tol: "mad" }));
+  assert.deepEqual(tripDayChoices(two, "mad", "seg").map((c) => [c.k, c.state, c.by || null]), [[1, "first", null], [2, "free", null], [3, "free", null], [4, "on", null], [5, "other", "tol"], [6, "last", null]]);
+  // 들렀다 가는 날로 시작하는 숙박지: 그날이 첫째 날이다(고를 수 없다)
+  const o = ["cor", "tol", "mad", "seg"], b = { tol: "mad", seg: "mad" };
+  const thru = dated(allotDaysOf(o, 6, (id) => ({ cor: 2, mad: 4 })[id], b, { onward: onwardTripsOf(o, b, { tol: true }) }));
+  assert.deepEqual(tripDayChoices(thru, "mad", "seg").map((c) => [c.k, c.n, c.state]), [[1, 3, "first"], [2, 4, "free"], [3, 5, "on"], [4, 6, "last"]]);
+  assert.deepEqual(tripDayChoices([], "mad", "seg"), []); assert.deepEqual(tripDayChoices(days, null, "seg"), []);
+  // 고를 수 없는 까닭
+  assert.equal(tripDayStop({ state: "first" }, "마드리드"), "마드리드에 도착하는 날에는 다녀올 수 없습니다."); assert.equal(tripDayStop({ state: "last" }, "마드리드"), "여행의 마지막 날에는 다녀올 수 없습니다.");
+  for (const st of ["free", "on", "other"]) assert.equal(tripDayStop({ state: st }, "마드리드"), ""); assert.equal(tripDayStop(null), "");
+});
+
+test("onwardChoice·onwardStop(D-163): 들렀다 가기를 고를 수 있는지와 고를 수 없는 까닭", () => {
+  const nameOf = (id) => ({ mal: "말라가", ner: "네르하", fri: "프리힐리아나", gra: "그라나다" })[id] || id;
+  assert.deepEqual(onwardChoice(["mal", "ner", "gra"], { ner: "mal" }, {}, "ner"), { from: "mal", to: "gra", on: false });
+  assert.deepEqual(onwardChoice(["mal", "ner", "gra"], { ner: "mal" }, { ner: { from: "mal", to: "gra" } }, "ner"), { from: "mal", to: "gra", on: true });
+  assert.deepEqual(onwardChoice(["ner", "mal", "gra"], { ner: "mal" }, {}, "ner"), { why: "nofrom" });
+  assert.deepEqual(onwardChoice(["mal", "gra", "ner"], { ner: "mal" }, {}, "ner"), { why: "noto" });
+  const taken = onwardChoice(["mal", "ner", "fri", "gra"], { ner: "mal", fri: "mal" }, { ner: { from: "mal", to: "gra" } }, "fri");
+  assert.deepEqual(taken, { why: "taken", by: "ner", to: "gra" });
+  // 화면의 판단은 엔진의 조건과 같다
+  for (const [o, b, id] of [[["mal", "ner", "gra"], { ner: "mal" }, "ner"], [["ner", "mal", "gra"], { ner: "mal" }, "ner"], [["mal", "gra", "ner"], { ner: "mal" }, "ner"]])
+    assert.equal(!onwardChoice(o, b, {}, id).why, id in onwardTripsOf(o, b, { [id]: true }));
+  assert.equal(onwardStop({ from: "mal", to: "gra", on: false }, nameOf), ""); assert.equal(onwardStop(null), "");
+  assert.equal(onwardStop({ why: "nofrom" }, nameOf), "앞에 묵는 여행지가 없어 가는 길에 들를 수 없습니다.");
+  assert.equal(onwardStop({ why: "noto" }, nameOf), "뒤에 묵는 여행지가 없어 가는 길에 들를 수 없습니다. 순서에서 묵는 여행지 사이로 옮기면 됩니다.");
+  assert.equal(onwardStop(taken, nameOf), "같은 날 네르하에 들르기로 되어 있습니다(한 날에 한 곳).");
+});
+
+test("들렀다 가는 곳의 줄 글과 까닭 글(D-163): zoneLine, stayReasons, 일정과 견주기", () => {
+  assert.deepEqual(zoneLine(0, null, "말라가", true, "그라나다"), { label: "그라나다로 가는 길에 들름", name: null, pin: false, warn: false });
+  assert.deepEqual(zoneLine(0, null, "말라가", false, "그라나다"), { label: "들를 날이 없음 · 그라나다의 박 수를 늘리세요", name: null, pin: false, warn: true });
+  assert.deepEqual(zoneLine(0, null, "말라가", true), { label: "말라가에서 당일치기", name: null, pin: false, warn: false }); // 전과 같다
+  const NAME = { mal: "말라가", ron: "론다", ner: "네르하", gra: "그라나다" };
+  const a = { order: ["mal", "ron", "ner", "gra"], stayOrder: ["mal", "gra"], tripPlan: { bases: { ron: "mal", ner: "mal" }, auto: {}, tight: {}, peer: {}, legs: { ron: { mode: "train", min: 110 }, ner: { mode: "bus", min: 70 } }, why: { mal: "far", gra: "far" } },
+    days: { mal: 4, gra: 4 }, need: {}, plain: { mal: 4, gra: 4 }, fixed: {}, tripCount: { mal: 1, gra: 1 }, edgeMin: {}, known: { mal: 32, gra: 40 },
+    pass: { ner: { from: "mal", to: "gra" } }, passLegs: { ner: { in: { mode: "bus", min: 70 }, out: { mode: "bus", min: 110 } } } };
+  const r = stayReasons(a, (id) => NAME[id]);
+  assert.equal(r.ner, "말라가에서 그라나다로 가는 길에 들르도록 정함 · 말라가에서 버스 등 1시간 10분 · 그라나다까지 버스 등 1시간 50분");
+  assert.equal(r.ron, "당일치기로 직접 정함 · 말라가에서 기차 1시간 50분");
+  assert.equal(r.mal, "론다를 다녀오는 본거지 · 알려진 곳이 많아(32곳) 길게 · 당일치기 1일 포함"); // 들렀다 가는 곳은 본거지의 글에 넣지 않는다
+  assert.equal(r.gra, "편도 2시간 안에 더 큰 본거지가 없어 묵음 · 알려진 곳이 많아(40곳) 길게 · 네르하에 들렀다 오는 날 1일 포함");
+  assert.equal(stayReasons({ ...a, passLegs: {} }, (id) => NAME[id]).ner, "말라가에서 그라나다로 가는 길에 들르도록 정함");
+  // pass가 없으면 전과 같다(네르하는 돌아오는 당일치기)
+  const old = stayReasons({ ...a, pass: undefined, passLegs: undefined, tripCount: { mal: 2, gra: 0 } }, (id) => NAME[id]);
+  assert.equal(old.ner, "당일치기로 직접 정함 · 말라가에서 버스 등 1시간 10분"); assert.equal(old.mal, "론다, 네르하를 다녀오는 본거지 · 알려진 곳이 많아(32곳) 길게 · 당일치기 2일 포함");
+  // 일정을 만든 뒤: 날짜와 여행지가 같아도 그날 밤을 묵는 곳이 다르면 바뀐 것이다
+  const it = { days: [{ date: "d1", cityId: "mal" }, { date: "d2", cityId: "ner", base: "mal" }, { date: "d3", cityId: "gra" }] };
+  assert.equal(itineraryDaysDrift(it, [{ date: "d1", cityId: "mal" }, { date: "d2", cityId: "ner", base: "mal" }, { date: "d3", cityId: "gra" }]), false);
+  assert.equal(itineraryDaysDrift(it, [{ date: "d1", cityId: "mal" }, { date: "d2", cityId: "ner", onward: "gra" }, { date: "d3", cityId: "gra" }]), true);
+  const it2 = { days: [{ date: "d1", cityId: "mal" }, { date: "d2", cityId: "ner", onward: "gra" }, { date: "d3", cityId: "gra" }] };
+  assert.equal(itineraryDaysDrift(it2, [{ date: "d1", cityId: "mal" }, { date: "d2", cityId: "ner", onward: "gra" }, { date: "d3", cityId: "gra" }]), false);
+  assert.equal(itineraryDaysDrift(it2, it.days), true);
+});

@@ -11,6 +11,7 @@ import { hav } from "../data/places.js";
  * 묵는 도시(박 수 1 이상)는 경로의 마디가 되고, 박 수가 0인 도시는 앞의 묵는 도시에서 갈라지는 가지(당일 여행지)다(문서 04 6절).
  * 다만 맨 마지막 도시는 박 수가 0이어도 경로의 끝이다(여행이 그 도시에서 끝난다). 맨 앞 도시는 박 수와 상관없이 첫 마디다.
  * 당일치기(D-131): 줄에 본거지(base)가 적혀 있으면 그 도시는 어디에 있든 본거지에서 갈라지는 가지이고, 경로는 묵는 도시끼리 잇는다(마지막 도시여도 가지다).
+ * 들렀다 가기(D-163): 줄에 다음 숙박지(onward)가 적혀 있으면 그 도시는 박 수가 0이어도 가지가 아니라 경로의 마디다(앞 숙박지 → 그곳 → 다음 숙박지로 잇는다).
  * 돌려주는 값: stops [{cityId, index, stay, branch}], segs [{from, to, branch, order}](그리는 순서)
  */
 export function routePlan(rows = []) {
@@ -19,7 +20,7 @@ export function routePlan(rows = []) {
   const main = rows.map((r, i) => i).filter((i) => !based(rows[i])); // 가지가 아닌 줄(여행 순서)
   const stops = rows.map((r, i) => {
     const stay = Number(r.nights) > 0, k = main.indexOf(i);
-    return { cityId: r.cityId, index: i, stay, branch: based(r) || (k > 0 && k < main.length - 1 && !stay) };
+    return { cityId: r.cityId, index: i, stay, branch: based(r) || (k > 0 && k < main.length - 1 && !stay && !r.onward) };
   });
   const segs = [];
   let anchor = main.length ? main[0] : 0;

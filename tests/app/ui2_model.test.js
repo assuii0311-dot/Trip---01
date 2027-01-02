@@ -95,3 +95,31 @@ test("ui2 model: 당일치기 날의 밤은 본거지에서 잔다 — 본거지
   // 날짜를 받지 못한 당일치기 여행지에도 본거지를 적는다(bases)
   assert.deepEqual(cityRows(["M", "S"], [{ cityId: "M" }, { cityId: "M" }], () => 1, { S: "M" })[1], { cityId: "S", first: null, last: null, count: 0, nights: 0, base: "M" });
 });
+
+// --- 들렀다 가기(D-163, T-163) ---
+import { towardKo, onwardLabel } from "../../app/src/ui2/model.js";
+
+test("towardKo·onwardLabel(D-163): 받침이 없거나 ㄹ 받침이면 '로', 그 밖의 받침은 '으로'", () => {
+  assert.equal(towardKo("그라나다"), "그라나다로"); assert.equal(towardKo("마드리드"), "마드리드로"); assert.equal(towardKo("테루엘"), "테루엘로");
+  assert.equal(towardKo("레온"), "레온으로"); assert.equal(towardKo("산세바스티안"), "산세바스티안으로"); assert.equal(towardKo("Q1"), "Q1(으)로"); assert.equal(towardKo(""), "(으)로");
+  assert.equal(onwardLabel("그라나다"), "그라나다로 가는 길에 들름"); assert.equal(onwardLabel("레온"), "레온으로 가는 길에 들름");
+});
+
+test("cityRows의 들렀다 가는 곳(D-163): 그날 밤은 다음 숙박지의 박 수에 들고, 줄에는 base 대신 onward와 from을 적는다", () => {
+  // 말라가 2박, 네르하(들렀다 가기), 그라나다: 3일째에 네르하를 보고 그라나다에서 잔다
+  const days = [{ cityId: "L" }, { cityId: "L" }, { cityId: "N", onward: "G" }, { cityId: "G" }, { cityId: "G" }], pass = { N: { from: "L", to: "G" } };
+  const rows = cityRows(["L", "N", "G"], days, (id) => ({ L: 2, N: 0, G: 3 })[id], { N: "L" }, pass);
+  assert.deepEqual(rows[0], { cityId: "L", first: 1, last: 2, count: 2, nights: 2 });
+  assert.deepEqual(rows[1], { cityId: "N", first: 3, last: 3, count: 1, nights: 0, onward: "G", from: "L" }); // 본거지(base)는 적지 않는다
+  assert.deepEqual(rows[2], { cityId: "G", first: 4, last: 5, count: 2, nights: 2 }); // 마지막 여행지: 그날 밤(3일째)과 4일째 밤
+  // 다음 숙박지가 마지막이 아니면 정한 박 수(들렀다 간 날의 밤 포함)를 넘지 않게 센다
+  const d2 = [...days, { cityId: "C" }];
+  assert.equal(cityRows(["L", "N", "G", "C"], d2, (id) => ({ L: 2, N: 0, G: 3, C: 1 })[id], { N: "L" }, pass)[2].nights, 3);
+  // 날짜를 받지 못한 들렀다 가는 곳에도 적는다. pass를 주지 않으면 전과 같다
+  assert.deepEqual(cityRows(["L", "N", "G"], [{ cityId: "L" }, { cityId: "G" }], () => 1, { N: "L" }, pass)[1], { cityId: "N", first: null, last: null, count: 0, nights: 0, onward: "G", from: "L" });
+  assert.deepEqual(cityRows(["L", "N", "G"], [{ cityId: "L" }, { cityId: "G" }], () => 1, { N: "L" })[1], { cityId: "N", first: null, last: null, count: 0, nights: 0, base: "L" });
+  // 본거지의 날 사이에 놓인 당일치기(다녀오는 날을 고른 경우): 본거지의 줄은 처음과 끝 날을 잇는다
+  const mid = cityRows(["M", "S"], [{ cityId: "M" }, { cityId: "S", base: "M" }, { cityId: "M" }, { cityId: "M" }], () => 3, { S: "M" });
+  assert.deepEqual(mid.map((r) => [r.cityId, r.first, r.last, r.count, r.nights, r.base || null]), [["M", 1, 4, 3, 3, null], ["S", 2, 2, 1, 0, "M"]]);
+  assert.deepEqual(dayRuns([{ date: "a", cityId: "M" }, { date: "b", cityId: "S", base: "M" }, { date: "c", cityId: "M" }]).map((r) => [r.cityId, r.days.map((d) => d.n)]), [["M", [1]], ["S", [2]], ["M", [3]]]);
+});
