@@ -765,3 +765,82 @@ test("dayRow: 이동일은 옮겨 오는 이동을, 당일치기 날은 가는 �
   // 고른 곳이 당일치기 하루에 드는가(fitsDayTrip)는 이 예산으로 센다
   assert.equal(fitsDayTrip(300, 4, dayRow({ move: mv, back: mv }, opt).budget), true); assert.equal(fitsDayTrip(306, 4, dayRow({ move: mv, back: mv }, opt).budget), false);
 });
+
+// --- 다녀오는 날 고르기와 들렀다 가기(4절 6항, D-163, T-163) ---
+import { onwardTrips } from "../../app/src/engines/e2.js";
+const allotIds = (a) => a.map((d) => (d.base ? `${d.cityId}<${d.base}` : d.onward ? `${d.cityId}>${d.onward}` : d.cityId));
+
+test("allotDays의 다녀오는 날(D-163): 고른 날에 두고, 둘 수 없는 날이면 고르지 않은 것으로 센다", () => {
+  const n1 = { mad: 3, tol: 2 }, of1 = (id) => n1[id], b = { seg: "mad" };
+  // 값이 없으면 전과 같다(본거지 구간의 뒤쪽 날)
+  assert.deepEqual(allotIds(allotDays(["mad", "seg", "tol"], 5, of1, b)), ["mad", "mad", "seg<mad", "tol", "tol"]);
+  assert.deepEqual(allotDays(["mad", "seg", "tol"], 5, of1, b, {}), allotDays(["mad", "seg", "tol"], 5, of1, b));
+  // 마드리드 3박 + 세고비아 당일: 2일째로 옮긴다(사용자의 예)
+  assert.deepEqual(allotIds(allotDays(["mad", "seg", "tol"], 5, of1, b, { tripDay: { seg: 2 } })), ["mad", "seg<mad", "mad", "tol", "tol"]);
+  // 본거지의 첫날, 구간 밖, 숫자가 아닌 값은 고르지 않은 것으로 센다
+  for (const k of [1, 4, 0, -1, 1.5, "x", null]) assert.deepEqual(allotIds(allotDays(["mad", "seg", "tol"], 5, of1, b, { tripDay: { seg: k } })), ["mad", "mad", "seg<mad", "tol", "tol"], String(k));
+  // 여행의 마지막 날은 고를 수 없다(마지막 묵는 여행지가 본거지)
+  assert.deepEqual(allotIds(allotDays(["mad", "seg"], 4, () => 3, b, { tripDay: { seg: 4 } })), ["mad", "mad", "seg<mad", "mad"]);
+  assert.deepEqual(allotIds(allotDays(["mad", "seg"], 4, () => 3, b, { tripDay: { seg: 2 } })), ["mad", "seg<mad", "mad", "mad"]);
+  // 두 곳: 고른 곳을 먼저 두고 나머지는 남은 날의 뒤쪽부터. 같은 날을 둘이 고르면 순서가 앞선 곳이 받는다
+  const b2 = { seg: "mad", tol: "mad" }, o2 = ["mad", "seg", "tol"];
+  assert.deepEqual(allotIds(allotDays(o2, 6, () => 5, b2)), ["mad", "mad", "mad", "seg<mad", "tol<mad", "mad"]);
+  assert.deepEqual(allotIds(allotDays(o2, 6, () => 5, b2, { tripDay: { tol: 2 } })), ["mad", "tol<mad", "mad", "mad", "seg<mad", "mad"]);
+  assert.deepEqual(allotIds(allotDays(o2, 6, () => 5, b2, { tripDay: { seg: 5, tol: 3 } })), ["mad", "mad", "tol<mad", "mad", "seg<mad", "mad"]);
+  assert.deepEqual(allotIds(allotDays(o2, 6, () => 5, b2, { tripDay: { seg: 3, tol: 3 } })), ["mad", "mad", "seg<mad", "mad", "tol<mad", "mad"]);
+  // 당일치기가 아닌 여행지의 값은 쓰지 않는다
+  assert.deepEqual(allotIds(allotDays(["mad", "seg", "tol"], 5, of1, b, { tripDay: { mad: 2, tol: 2 } })), ["mad", "mad", "seg<mad", "tol", "tol"]);
+});
+
+test("onwardTrips(D-163): 앞과 뒤에 묵는 여행지가 있어야 하고, 한 숙박지로 들렀다 가는 곳은 하나다", () => {
+  assert.deepEqual(onwardTrips(["mal", "ner", "gra"], { ner: "mal" }, { ner: true }), { ner: { from: "mal", to: "gra" } });
+  assert.deepEqual(onwardTrips(["mal", "ner", "gra"], { ner: "mal" }, {}), {}); assert.deepEqual(onwardTrips(["mal", "ner", "gra"], { ner: "mal" }), {});
+  assert.deepEqual(onwardTrips(["ner", "mal", "gra"], { ner: "mal" }, { ner: true }), {}); // 앞에 묵는 여행지가 없다
+  assert.deepEqual(onwardTrips(["mal", "gra", "ner"], { ner: "mal" }, { ner: true }), {}); // 뒤에 묵는 여행지가 없다
+  assert.deepEqual(onwardTrips(["mal", "ner", "gra"], {}, { ner: true, mal: true }), {}); // 묵는 여행지는 해당이 없다
+  // 앞·다음 숙박지는 본거지가 아니라 순서로 정한다(본거지가 뒤에 있어도 된다)
+  assert.deepEqual(onwardTrips(["cor", "tol", "mad"], { tol: "mad" }, { tol: true }), { tol: { from: "cor", to: "mad" } });
+  // 같은 다음 숙박지로는 순서가 앞선 한 곳만. 사이에 낀 다른 당일치기는 건너뛴다
+  assert.deepEqual(onwardTrips(["mal", "ner", "fri", "gra"], { ner: "mal", fri: "mal" }, { ner: true, fri: true }), { ner: { from: "mal", to: "gra" } });
+  assert.deepEqual(onwardTrips(["mal", "ner", "fri", "gra"], { ner: "mal", fri: "mal" }, { fri: true }), { fri: { from: "mal", to: "gra" } });
+});
+
+test("allotDays의 들렀다 가기(D-163): 다음 숙박지의 첫날을 쓰고, 그 숙박지의 날이 하루뿐이면 날짜를 받지 못한다", () => {
+  const o = ["mal", "ner", "gra"], b = { ner: "mal" }, ow = onwardTrips(o, b, { ner: true }), n1 = { mal: 2, gra: 4 }, of1 = (id) => n1[id];
+  assert.deepEqual(allotIds(allotDays(o, 6, of1, b)), ["mal", "ner<mal", "gra", "gra", "gra", "gra"]); // 전: 말라가로 돌아온다
+  assert.deepEqual(allotIds(allotDays(o, 6, of1, b, { onward: ow })), ["mal", "mal", "ner>gra", "gra", "gra", "gra"]); // 말라가를 떠나는 날에 들르고 그라나다에서 잔다
+  // 다음 숙박지가 마지막 묵는 여행지가 아니어도 같다. 다녀오는 날 값은 쓰지 않는다
+  const o2 = ["mal", "ner", "gra", "cor"], n2 = { mal: 2, gra: 2, cor: 2 };
+  assert.deepEqual(allotIds(allotDays(o2, 6, (id) => n2[id], b, { onward: onwardTrips(o2, b, { ner: true }), tripDay: { ner: 2 } })), ["mal", "mal", "ner>gra", "gra", "cor", "cor"]);
+  // 다음 숙박지의 날이 하루뿐이면 들를 날이 없다(본거지로 돌아오는 날로 바꾸지 않는다: 그 하루는 다음 숙박지에 얹어 센 날이다)
+  const n3 = { mal: 2, gra: 1, cor: 3 };
+  assert.deepEqual(allotIds(allotDays(o2, 6, (id) => n3[id], b, { onward: onwardTrips(o2, b, { ner: true }) })), ["mal", "mal", "gra", "cor", "cor", "cor"]);
+  // 돌아오는 당일치기와 함께: 들렀다 가는 곳은 본거지의 날을 쓰지 않는다
+  const o4 = ["mal", "ron", "ner", "gra"], b4 = { ron: "mal", ner: "mal" }, n4 = { mal: 3, gra: 3 };
+  assert.deepEqual(allotIds(allotDays(o4, 6, (id) => n4[id], b4, { onward: onwardTrips(o4, b4, { ner: true }) })), ["mal", "mal", "ron<mal", "ner>gra", "gra", "gra"]);
+  assert.deepEqual(allotIds(allotDays(o4, 6, (id) => n4[id], b4, { onward: onwardTrips(o4, b4, { ner: true }), tripDay: { ron: 2 } })), ["mal", "ron<mal", "mal", "ner>gra", "gra", "gra"]);
+  // 다음 숙박지가 본거지이기도 하면: 그 숙박지의 첫날은 들렀다 가는 날, 돌아오는 당일치기는 그 뒤의 날
+  const o5 = ["cor", "tol", "mad", "seg"], b5 = { tol: "mad", seg: "mad" };
+  assert.deepEqual(allotIds(allotDays(o5, 6, (id) => ({ cor: 2, mad: 4 })[id], b5, { onward: onwardTrips(o5, b5, { tol: true }) })), ["cor", "cor", "tol>mad", "mad", "seg<mad", "mad"]);
+});
+
+test("stayDays의 passCount(D-163): 들렀다 가는 하루는 다음 숙박지에 얹고, 마지막 여행지의 최소 2일은 돌아오는 당일치기에만 준다", () => {
+  const order = ["mal", "gra"], known = { mal: 40, gra: 40 };
+  assert.deepEqual(stayDays({ order, totalDays: 6, known, passCount: {} }), defaultDays({ order, totalDays: 6, known }));
+  const base = defaultDays({ order, totalDays: 5, known }).days, pass = stayDays({ order, totalDays: 6, known, passCount: { gra: 1 } }).days;
+  assert.deepEqual(pass, { mal: base.mal, gra: base.gra + 1 }); assert.equal(pass.mal + pass.gra, 6);
+  // 돌아오는 당일치기(tripCount)는 마지막 묵는 여행지에 자기 날 2일을 주지만, 들렀다 가는 날(passCount)은 주지 않는다
+  const k1 = { a: 100, b: 1 };
+  assert.equal(stayDays({ order: ["a", "b"], totalDays: 4, known: k1, tripCount: { b: 1 } }).days.b, 3);
+  assert.equal(stayDays({ order: ["a", "b"], totalDays: 4, known: k1, passCount: { b: 1 } }).days.b, 2);
+  // 일수를 직접 정한 숙박지는 정한 일수 안에서 쓴다(날을 더 받지 않는다)
+  assert.equal(stayDays({ order, totalDays: 6, known, fixed: { gra: 2 }, passCount: { gra: 1 } }).days.gra, 2);
+});
+
+test("tripAlternatives의 hosts(D-163): 들렀다 가는 하루를 본거지가 아니라 다음 숙박지의 일수에 얹어 센다", () => {
+  const leg = () => ({ mode: "train", min: 60 }), args = { order: ["mal", "ner", "gra"], totalDays: 6, known: { mal: 40, gra: 40 }, leg, dayTrips: { ner: "mal" } };
+  const a = tripAlternatives(args)[0], b = tripAlternatives({ ...args, hosts: { ner: "gra" } })[0];
+  assert.equal(a.days.mal + a.days.gra, 6); assert.equal(b.days.mal + b.days.gra, 6);
+  assert.equal(b.days.gra, a.days.gra + 1); assert.equal(b.days.mal, a.days.mal - 1); assert.equal(b.days.ner, 0);
+  assert.deepEqual(tripAlternatives({ ...args, hosts: {} }), tripAlternatives(args));
+});

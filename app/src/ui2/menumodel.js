@@ -10,7 +10,7 @@ import { toKML, toCSV, checkLimits, dayRouteLinks, MYMAPS_CSV_MAX_ROWS, MYMAPS_K
 import { modeKo } from "../engines/e3.js";
 import { openOn, openingOf, windowsKo } from "../engines/hours.js";
 import { longDate, periodTitle, tripSubline, tripLabel } from "./model.js";
-import { backDinnerOf, backDinnerNote, edgeView, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, backOf, dayTripView, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
+import { backDinnerOf, homeDinnerNote, edgeView, hhmm, hhmmEnd, hhmmStart, hhmmSpan, dur, daySegments, dayStats, longTravel, longTravelText, legView, moveView, moveOf, backOf, dayTripView, mealMark, checkReasons, reasonKo, placeTitle, placeLocal, TIMETABLE_NOTE } from "./daymodel.js";
 import { mapLinks, cityQueryName } from "./placemodel.js";
 
 /** 메뉴의 묶음(문서 03 2판 메뉴 시트 줄). 서브 수립자 묶음은 저장소에 연결한 메인 수립자에게만 있다(1판 S8과 같은 조건) */
@@ -246,11 +246,11 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
     // 당일치기 날(D-131): 본거지로 돌아오는 이동은 맨 끝에 둔다. 그날 둔 장소가 없어도 적는다
     if (backOf(d)) { const v = moveView(d, cityName, { back: true }); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag });
       const dn = backDinnerOf(d); // 돌아와서 먹는 저녁(D-162): 돌아온 시각과 저녁 사이가 15분 이상이면 쉬는 시간도 적는다(하루 화면과 같은 기준)
-      if (dn) { const rest = dn.start - backOf(d).end; if (rest >= 15) rows.push({ type: "gap", text: `쉬는 시간 ${dur(rest)} · 저녁 전` }); rows.push({ type: "meal", time: span(dn.start, dn.end), text: MEAL_SLOT_KO.dinner, note: backDinnerNote(cityName(d.base)) }); } }
+      if (dn) { const rest = dn.start - backOf(d).end; if (rest >= 15) rows.push({ type: "gap", text: `쉬는 시간 ${dur(rest)} · 저녁 전` }); rows.push({ type: "meal", time: span(dn.start, dn.end), text: MEAL_SLOT_KO.dinner, note: homeDinnerNote(d, cityName) }); } }
     { const v = edgeView(d, "departure", cityName); if (v) rows.push({ type: "move", time: v.range, text: v.title, note: v.parts, tag: v.tag }); } // 마지막 날의 출국(D-140)
     const stat = st.places ? [Number.isFinite(st.start) && Number.isFinite(st.end) ? span(st.start, st.end) : "", `장소 ${st.places}곳`, st.travelMin > 0 ? `이동 ${dur(st.travelMin)}` : ""].filter(Boolean).join(" · ") : "장소 없음"; // 이동 합계는 도시 안 이동만(dayStats)
     const dt = dayTripView(d, cityName);
-    return { n: i + 1, date: d.date, head: [`${i + 1}일째`, longDate(d.date), dt ? `${cityName(d.cityId)}(${cityName(d.base)}에서 당일치기)` : cityName(d.cityId)].filter(Boolean).join(" · "), stat,
+    return { n: i + 1, date: d.date, head: [`${i + 1}일째`, longDate(d.date), dt ? `${cityName(d.cityId)}(${dt.tag})` : cityName(d.cityId)].filter(Boolean).join(" · "), stat,
       long: [longTravelText(longTravel(d), (id) => { const p = getPlace(id); return p ? placeTitle(p) : ""; }), dt ? dt.short : ""].filter(Boolean).join(" "), rows, links: (linkRows[i] || {}).links || [] };
   });
   return {

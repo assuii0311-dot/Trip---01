@@ -1430,3 +1430,21 @@ test("generate 돌아가는 이동: 마지막 장소에서 시작점까지가 �
   assert.ok(!("ret" in run([mid]))); assert.ok(!("ret" in run([near]))); assert.ok(!("ret" in run([far], { edge: "depart", departAt: "23:00" }))); assert.ok(!("ret" in run([])));
   const { ret: _r, ...plain } = a; assert.deepEqual({ ...run([far], { edge: "depart", departAt: "23:00" }), departure: undefined }, { ...plain, departure: undefined }); // 블록이 없을 뿐 일정은 같다
 });
+
+// --- 들렀다 가는 날(4절 3항, D-163, T-163) ---
+test("들렀다 가는 날(D-163): 본거지 대신 다음 숙박지를 적고, 저녁의 이동과 닿아서 먹는 저녁은 당일치기 날과 같은 계산이다", () => {
+  const P2 = [0, 1, 2].map((i) => ({ id: "w" + i, name: "w" + i, city: "ner", cat: ["heritage"], lat: 36.75 + i * 0.002, lon: -3.87 }));
+  const HOME2 = { lat: 36.75, lon: -3.88 }, travel2 = () => ({ mode: "walk", min: 10, m: 700 });
+  const mv = { mode: "bus", min: 70, allow: 40 }, bk = { mode: "bus", min: 110, allow: 40 };
+  const gen = (d) => generate({ days: [d], placesByCity: { ner: P2 }, travelFor: () => travel2, meals: [], dayStart: "09:00", dayEnd: "22:00" }).days[0];
+  const thru = gen({ date: "2027-06-05", cityId: "ner", onward: "gra", origin: HOME2, move: mv, back: bk }), trip = gen({ date: "2027-06-05", cityId: "ner", base: "mal", origin: HOME2, move: mv, back: bk });
+  assert.equal(thru.onward, "gra"); assert.equal("base" in thru, false); assert.equal(trip.base, "mal"); assert.equal("onward" in trip, false);
+  // 이동 블록, 항목, 저녁은 당일치기 날과 같다(적히는 곳만 다르다)
+  const strip = ({ base: _b, onward: _o, ...r }) => r;
+  assert.deepEqual(strip(thru), strip(trip));
+  assert.ok(thru.items.every((i) => i.meal !== "dinner")); assert.ok(thru.back.end <= 22 * 60); assert.equal(thru.back.end - thru.back.start, 150);
+  assert.deepEqual(thru.backDinner, { start: Math.max(1200, thru.back.end), end: Math.max(1200, thru.back.end) + 90 });
+  // 저녁의 이동이 없는 입력(도시 간 자료를 읽지 못했다)에도 다음 숙박지는 적는다
+  const bare = gen({ date: "2027-06-05", cityId: "ner", onward: "gra", origin: HOME2 });
+  assert.equal(bare.onward, "gra"); assert.equal("back" in bare, false);
+});

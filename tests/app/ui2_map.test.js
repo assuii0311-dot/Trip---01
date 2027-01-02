@@ -284,3 +284,16 @@ test("덮는 이름표 찾기: 도시 이름을 덮거나 앞선 딱지와 많�
   assert.deepEqual([...coveringLabels([], [legs[0], { id: "b", ...box(280, 100) }])], []); // 20% 겹침은 둘 다 둔다
   assert.deepEqual([...coveringLabels()], []);
 });
+
+// --- 들렀다 가기(D-163, T-163) ---
+test("routePlan의 들렀다 가는 곳(D-163): 박 수가 0이어도 가지가 아니라 경로의 마디다", () => {
+  const rows = [{ cityId: "L", nights: 2 }, { cityId: "N", nights: 0, onward: "G", from: "L" }, { cityId: "G", nights: 2 }];
+  const a = routePlan(rows);
+  assert.deepEqual(a.stops.map((s) => [s.cityId, s.stay, s.branch]), [["L", true, false], ["N", false, false], ["G", true, false]]);
+  assert.deepEqual(a.segs.map((s) => [s.from, s.to, s.branch]), [["L", "N", false], ["N", "G", false]]);
+  // 같은 줄에 onward가 없으면 전처럼 앞 숙박지의 가지다(0박인 가운데 도시)
+  assert.deepEqual(routePlan(rows.map(({ onward: _o, from: _f, ...r }) => r)).segs.map((s) => [s.from, s.to, s.branch]), [["L", "N", true], ["L", "G", false]]);
+  // 돌아오는 당일치기와 함께
+  const b = routePlan([{ cityId: "L", nights: 3 }, { cityId: "R", nights: 0, base: "L" }, { cityId: "N", nights: 0, onward: "G" }, { cityId: "G", nights: 2 }]);
+  assert.deepEqual(b.segs.map((s) => [s.from, s.to, s.branch]), [["L", "R", true], ["L", "N", false], ["N", "G", false]]);
+});

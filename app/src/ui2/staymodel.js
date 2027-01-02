@@ -7,7 +7,7 @@ import { lodgingZones } from "../engines/e2.js";
 import { modeKo } from "../engines/e3.js";
 import { MOVE_ALLOW_MIN } from "../engines/e4.js";
 import { fmtMinutes, fmtDistance } from "../util/format.js";
-import { nightsText } from "./model.js";
+import { nightsText, towardKo, onwardLabel } from "./model.js";
 
 /** 박 수의 범위. 1판 S4 숙박 일수 입력과 같다(min 0, max 30) */
 export const NIGHTS_MIN = 0, NIGHTS_MAX = 30;
@@ -37,14 +37,23 @@ const particle = (word, withB, withoutB) => { const c = String(word || "").charC
  *      days: 묵는 여행지별 일수(당일치기 날 포함), need: 고른 곳에 필요한 일수, plain: 알려진 곳 수로만 나눈 일수, fixed: {일수를 정한 여행지: 일수},
  *      tripCount: {본거지: 당일치기 수}, edgeMin: {첫·마지막 여행지: 최소 일수}, known: {여행지: 알려진 곳 수},
  *      nights: {여행지: 박 수}(하루만 받은 마지막 여행지는 0박이다: 그때는 "묵음" 대신 "따로 들름"으로 적는다) }
+ * 들렀다 가기(D-163): pass({들렀다 가는 곳: {from: 앞 숙박지, to: 다음 숙박지}}, e2.onwardTrips의 값), passLegs({들렀다 가는 곳: {in: 앞 숙박지에서 오는 구간, out: 다음 숙박지로 가는 구간}}).
+ *   들렀다 가는 곳은 "말라가에서 그라나다로 가는 길에 들르도록 정함 · 말라가에서 버스 등 1시간 10분 · 그라나다까지 버스 등 1시간 50분", 다음 숙박지에는 "네르하에 들렀다 오는 날 1일 포함"을 더한다.
+ *   tripCount는 돌아오는 당일치기와 들렀다 가는 곳을 합친 수다(그 여행지의 날에 얹힌 날 수)
  * nameOf(id): 여행지 이름, legText(leg): 구간 글("기차 25분"). 돌려주는 값: {여행지: 글}(적을 것이 없는 여행지는 들어 있지 않다)
  */
 export function stayReasons(a = {}, nameOf = (id) => id, legText = (l) => `${modeKo(l.mode)} ${fmtMinutes(l.min)}`) {
   const order = a.order || [], stays = a.stayOrder || order, tp = a.tripPlan || {}, bases = tp.bases || {}, auto = tp.auto || {}, legs = tp.legs || {}, tight = tp.tight || {}, why = tp.why || {}, peer = tp.peer || {};
   const days = a.days || {}, need = a.need || {}, plain = a.plain || {}, fixed = a.fixed || {}, tripCount = a.tripCount || {}, edgeMin = a.edgeMin || {}, known = a.known || {}, nights = a.nights || {};
+  const pass = a.pass || {}, passLegs = a.passLegs || {};
   const out = {};
   for (const id of order) {
     const base = bases[id];
+    if (base != null && pass[id]) { // 들렀다 가는 곳(D-163)
+      const fn = nameOf(pass[id].from), tn = nameOf(pass[id].to), pl = passLegs[id] || {};
+      out[id] = [`${fn}에서 ${towardKo(tn)} 가는 길에 들르도록 정함`, pl.in ? `${fn}에서 ${legText(pl.in)}` : "", pl.out ? `${tn}까지 ${legText(pl.out)}` : ""].filter(Boolean).join(" · ");
+      continue;
+    }
     if (base != null) { // 당일치기 여행지
       const bn = nameOf(base), l = legs[id] ? legText(legs[id]) : "";
       out[id] = auto[id] ? `${bn}에서 ${l}이라 묵지 않고 다녀옴 · 묵으려면 박 수를 늘리세요`
@@ -52,7 +61,8 @@ export function stayReasons(a = {}, nameOf = (id) => id, legText = (l) => `${mod
       continue;
     }
     if (!stays.includes(id)) continue;
-    const parts = [], trips = order.filter((x) => bases[x] === id).map(nameOf), k = fixed[id] == null ? num(tripCount[id]) : 0, pn = peer[id] != null ? nameOf(peer[id]) : "";
+    const stops = order.filter((x) => pass[x] && pass[x].to === id).map(nameOf); // 이 여행지로 오는 길에 들르는 곳(D-163)
+    const parts = [], trips = order.filter((x) => bases[x] === id && !pass[x]).map(nameOf), k = fixed[id] == null ? num(tripCount[id]) : 0, pn = peer[id] != null ? nameOf(peer[id]) : "";
     const stop = nights[id] != null && Number(nights[id]) === 0, sleep = stop ? "따로 들름" : "묵음", apart = stop ? "따로 들름" : "따로 묵음"; // 0박인 마지막 여행지는 자지 않는다
     // 왜 여기에 묵는가
     if (trips.length) parts.push(`${nameList(trips)}${particle(trips.length <= 2 ? trips[trips.length - 1] : "곳", "을", "를")} 다녀오는 본거지`);
@@ -70,8 +80,9 @@ export function stayReasons(a = {}, nameOf = (id) => id, legText = (l) => `${mod
       else if (em > 0 && own === em && po < em) parts.push(id === stays[0] ? "입국한 날을 빼고 볼 하루를 더함" : "출국하는 날을 빼고 볼 하루를 더함");
       else if (own >= 2) parts.push(kn > 0 ? `알려진 곳이 많아(${kn}곳) 길게` : "남는 날을 더 받음");
       else if (own === 1) parts.push(kn > 0 ? `알려진 곳 수(${kn}곳)에 맞춘 하루` : "하루");
-      if (k > 0) parts.push(`당일치기 ${k}일 포함`);
+      if (k - stops.length > 0) parts.push(`당일치기 ${k - stops.length}일 포함`);
     }
+    if (stops.length) parts.push(`${nameList(stops)}에 들렀다 오는 날 ${stops.length}일 포함`);
     if (parts.length) out[id] = parts.join(" · ");
   }
   return out;
@@ -186,9 +197,11 @@ export function zoneHint(chosen, hasItinerary = false) {
 
 /**
  * 도시 줄 둘째 줄의 숙박 구역 글. nights가 0이면 숙박 없음. baseName(본거지 이름)을 주면 당일치기 여행지의 글이다(D-131). hasDay가 거짓이면 본거지의 날이 모자라 날짜를 받지 못한 것이다(warn).
+ * onwardName(다음 숙박지 이름)을 주면 들렀다 가는 곳의 글이다(D-163): "그라나다로 가는 길에 들름". 다음 숙박지의 날이 모자라 날짜를 받지 못했으면 "들를 날이 없음 · 그라나다의 박 수를 늘리세요"(warn).
  * 돌려주는 값: {label, name}(name은 원어 구역 이름, 없으면 null). pin이 참이면 앞에 위치 아이콘을 둔다
  */
-export function zoneLine(nights, sz, baseName = "", hasDay = true) {
+export function zoneLine(nights, sz, baseName = "", hasDay = true, onwardName = "") {
+  if (onwardName) return { label: hasDay ? onwardLabel(onwardName) : `들를 날이 없음 · ${onwardName}의 박 수를 늘리세요`, name: null, pin: false, warn: !hasDay }; // 들렀다 가는 곳(D-163)
   if (baseName) return { label: hasDay ? `${baseName}에서 당일치기` : `다녀올 날이 없음 · ${baseName}의 박 수를 늘리세요`, name: null, pin: false, warn: !hasDay }; // 당일치기 여행지(D-131)
   if (!(Number(nights) > 0)) return { label: "숙박 없음", name: null, pin: false };
   if (sz && sz.zone) return { label: sz.chosen ? "고른 구역" : "추천 구역", name: sz.zone.name || null, pin: true, map: !sz.zone.name };
@@ -197,15 +210,63 @@ export function zoneLine(nights, sz, baseName = "", hasDay = true) {
 }
 
 /**
+ * 당일치기의 다녀오는 날 고르기(문서 03 5절, D-163): 본거지에 묵는 날을 단추로 늘어놓을 값.
+ * days: 날짜 배분([{date, cityId, base?, onward?}], controller.days), base: 본거지, cityId: 그 당일치기 여행지.
+ * 돌려주는 값: [{k: 본거지에 묵는 날 가운데 몇째 날(1부터. 숙박 값 tripDay에 적는 값), n: 여행 몇째 날, date,
+ *   state: "on"(지금 다녀오는 날) | "free"(고를 수 있는 날) | "first"(본거지에 도착하는 날) | "last"(여행의 마지막 날) | "other"(다른 당일치기가 쓰는 날. 고르면 맞바꾼다), by?: 그 날을 쓰는 여행지}]
+ */
+export function tripDayChoices(days = [], base = null, cityId = null) {
+  const sleepOf = (d) => d.onward || d.base || d.cityId, out = [];
+  (days || []).forEach((d, i) => {
+    if (!d || base == null || sleepOf(d) !== base) return;
+    const k = out.length + 1;
+    const state = d.cityId === cityId ? "on" : k === 1 ? "first" : i === days.length - 1 ? "last" : d.cityId !== base ? "other" : "free";
+    out.push({ k, n: i + 1, date: d.date, state, ...(state === "other" ? { by: d.cityId } : {}) });
+  });
+  return out;
+}
+/** 다녀오는 날 단추를 고를 수 없는 까닭(D-163). c: tripDayChoices의 한 칸, baseName: 본거지 이름. 고를 수 있으면 "" */
+export function tripDayStop(c, baseName = "") {
+  if (!c) return "";
+  if (c.state === "first") return `${baseName ? baseName + "에 " : ""}도착하는 날에는 다녀올 수 없습니다.`;
+  if (c.state === "last") return "여행의 마지막 날에는 다녀올 수 없습니다.";
+  return "";
+}
+/**
+ * 들렀다 가기를 고를 수 있는가(문서 03 5절, D-163. E2 4절 6항의 조건과 같다).
+ * order: 여행 순서, bases: 당일치기 여행지({여행지: 본거지}), pass: 지금 들렀다 가는 곳(e2.onwardTrips의 값), cityId: 그 당일치기 여행지.
+ * 돌려주는 값: {from: 앞 숙박지, to: 다음 숙박지, on: 지금 들렀다 가는 중인가} 또는 고를 수 없을 때 {why: "nofrom" | "noto" | "taken", by?: 같은 날 들르는 곳, to?}
+ */
+export function onwardChoice(order = [], bases = {}, pass = {}, cityId = null) {
+  if (pass && pass[cityId]) return { ...pass[cityId], on: true };
+  const p = order.indexOf(cityId), stay = (id) => !(id in (bases || {}));
+  let from = null, to = null;
+  for (let i = p - 1; i >= 0 && from == null; i--) if (stay(order[i])) from = order[i];
+  for (let i = p + 1; p >= 0 && i < order.length && to == null; i++) if (stay(order[i])) to = order[i];
+  if (from == null) return { why: "nofrom" };
+  if (to == null) return { why: "noto" };
+  const by = Object.keys(pass || {}).find((x) => pass[x] && pass[x].to === to);
+  return by ? { why: "taken", by, to } : { from, to, on: false };
+}
+/** 들렀다 가기를 고를 수 없는 까닭의 글(D-163). c: onwardChoice의 값, nameOf(id) → 이름. 고를 수 있으면 "" */
+export function onwardStop(c, nameOf = (id) => id) {
+  if (!c || !c.why) return "";
+  if (c.why === "nofrom") return "앞에 묵는 여행지가 없어 가는 길에 들를 수 없습니다.";
+  if (c.why === "noto") return "뒤에 묵는 여행지가 없어 가는 길에 들를 수 없습니다. 순서에서 묵는 여행지 사이로 옮기면 됩니다.";
+  return `같은 날 ${nameOf(c.by)}에 들르기로 되어 있습니다(한 날에 한 곳).`;
+}
+
+/**
  * 일정을 만든 뒤 날짜별 여행지(박 수·여행지 순서·기간)가 바뀌었는가(문서 03 4.1의 점, T-078 6단계).
  * 1판 itineraryDrift(state/plan.js)는 고른 장소만 본다. 이 함수는 만든 일정의 날짜별 여행지와 지금 날짜 배분(controller.days)을 견준다.
- * itinerary: plan.itinerary(없으면 거짓), days: [{date, cityId}]
+ * itinerary: plan.itinerary(없으면 거짓), days: [{date, cityId, onward?}]
+ * 들렀다 가기(D-163): 날짜와 여행지가 같아도 그날 밤을 묵는 다음 숙박지(onward)가 다르면 바뀐 것이다(본거지로 돌아오던 날이 다음 숙박지로 가는 날이 됐거나 그 반대)
  */
 export function itineraryDaysDrift(itinerary, days = []) {
   if (!itinerary || !Array.isArray(itinerary.days)) return false;
   const a = itinerary.days, b = days || [];
   if (a.length !== b.length) return true;
-  return a.some((d, i) => !d || !b[i] || d.date !== b[i].date || d.cityId !== b[i].cityId);
+  return a.some((d, i) => !d || !b[i] || d.date !== b[i].date || d.cityId !== b[i].cityId || (d.onward || null) !== (b[i].onward || null));
 }
 
 /** 두 좌표가 같은 곳인가(숫자로 읽을 수 없으면 판단하지 않는다: null) */

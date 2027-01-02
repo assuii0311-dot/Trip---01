@@ -1195,6 +1195,20 @@ a { color: #1E63D6; }
 .ui2 .u2-zr { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; width: 100%; min-height: 52px; padding: 6px 12px 6px 10px; border-radius: var(--r-card); background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); text-align: left; transition: box-shadow .25s; }
 .ui2 .u2-zr.is-on { box-shadow: inset 0 0 0 2px var(--blue); }
 .ui2 .u2-zr.is-ro { cursor: default; }
+/* 당일치기 정하기(D-163): 다녀온 뒤와 다녀오는 날. 구역 고르기(.u2-zp, .u2-zr)의 모양을 같이 쓴다 */
+.ui2 .u2-zr.is-off { opacity: .55; }
+.ui2 .u2-tp .u2-zr-tx b { white-space: normal; }
+.ui2 .u2-tp-hd2 { margin-top: 10px; }
+.ui2 .u2-tp-days { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.ui2 .u2-tp-day { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 84px; min-height: var(--tap); padding: 5px 12px; border-radius: var(--r-card); background: #fff; box-shadow: inset 0 0 0 1px var(--line-2); text-align: left; transition: box-shadow .25s; }
+.ui2 .u2-tp-day b { font-size: var(--fs-body); font-weight: 600; line-height: 20px; }
+.ui2 .u2-tp-day small { font-size: var(--fs-tag); line-height: 17px; color: var(--ink-2); }
+.ui2 .u2-tp-day.is-on { box-shadow: inset 0 0 0 2px var(--blue); }
+.ui2 .u2-tp-day.is-on b { color: var(--blue); }
+.ui2 .u2-tp-day.is-off { opacity: .5; }
+.ui2 .u2-tp-day.is-ro { cursor: default; }
+.ui2 .u2-sr > .u2-sr-opt { grid-column: 1 / -1; justify-self: start; display: inline-flex; align-items: center; gap: 5px; min-height: var(--tap); margin: -9px 0 2px; padding: 0 10px 0 24px; font-size: var(--fs-tag); font-weight: 700; color: var(--blue); }
+.ui2 .u2-sr.has-ord > .u2-sr-opt { padding-left: calc(var(--tap) - 6px); }
 .ui2 .u2-zr-mk { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px var(--line-2); color: var(--on-blue); }
 .ui2 .u2-zr-mk.is-on { background: var(--blue); box-shadow: none; }
 .ui2 .u2-zr-tx { min-width: 0; display: flex; flex-direction: column; }

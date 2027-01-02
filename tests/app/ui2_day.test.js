@@ -436,7 +436,7 @@ test("당일치기 날(D-131): 돌아오는 이동 블록, 하루의 끝, 머리
   assert.equal(moveView(DAY2, nameOf, { back: true }), null); assert.equal(moveView(day, nameOf), null); // 가는 이동(move)이 없는 입력
   assert.ok(BACK_NOTE.includes("일정을 마치고"));
   // 머리 글
-  assert.deepEqual(dayTripView(day, nameOf), { base: "mad", line: "마드리드에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 마드리드에 돌아옵니다.", short: "" }); // 돌아와서 먹는 저녁이 없는 날(D-162 전에 만든 일정)
+  assert.deepEqual(dayTripView(day, nameOf), { base: "mad", tag: "마드리드에서 당일치기", line: "마드리드에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 마드리드에 돌아옵니다.", short: "" }); // 돌아와서 먹는 저녁이 없는 날(D-162 전에 만든 일정)
   assert.equal(dayTripView(DAY2, nameOf), null); assert.equal(DAYTRIP_SHORT_MIN, 240);
   // 머물 시간이 4시간에 못 미치면 알린다
   assert.equal(dayTripView({ ...day, back: { ...bk, room: 239 } }, nameOf).short, "세고비아에 머물 수 있는 시간이 약 3시간 59분뿐입니다(오가는 이동을 뺀 시간, 어림값). 당일치기로는 빠듯하니 하루 묵거나 더 가까운 곳에서 다녀오는 쪽을 살펴보세요.");
@@ -548,4 +548,40 @@ test("당일치기 날의 저녁(D-162): 돌아오는 이동 뒤에 본거지에
   assert.equal(dayTripView(day, nameOf).line, "마드리드에 묵으면서 다녀오는 당일치기입니다. 일정을 마치면 마드리드에 돌아와 저녁을 먹습니다.");
   assert.equal(backDinnerNote("마드리드"), "마드리드에 돌아와서 · 장소는 정하지 않음"); assert.equal(backDinnerNote(""), "돌아와서 · 장소는 정하지 않음");
   assert.ok(BACK_NOTE.includes("저녁은 돌아온 뒤에 먹는 것으로 잡았습니다"));
+});
+
+// --- 들렀다 가는 날(D-163, T-163) ---
+import { homeDinnerNote, ONWARD_NOTE, BACK_NOTE as BACK_NOTE_TEXT } from "../../app/src/ui2/daymodel.js";
+
+test("들렀다 가는 날(D-163): 머리 글, 다음 숙박지로 가는 이동, 닿아서 먹는 저녁", () => {
+  const nameOf = (id) => ({ mal: "말라가", ner: "네르하", gra: "그라나다" })[id] || id;
+  const end0 = dayStats(DAY2).end, bk = { start: end0, end: end0 + 150, mode: "bus", min: 110, allow: 40, latest: 1170, room: 500 }, dn = { start: end0 + 170, end: end0 + 260 };
+  const day = { ...DAY2, cityId: "ner", onward: "gra", back: bk, backDinner: dn, intercity: { from: "mal", to: "ner", leg: { best: { mode: "bus", min: 70, confidence: "calculated" }, alternatives: [] } },
+    intercityBack: { from: "ner", to: "gra", leg: { best: { mode: "bus", min: 110, confidence: "calculated" }, alternatives: [] } } };
+  // 머리 글: 어디에서 떠나 어디에 들렀다가 어디에서 묵는지, 짐, 저녁
+  const v = dayTripView(day, nameOf);
+  assert.deepEqual(v, { onward: "gra", tag: "그라나다로 가는 길에 들름", short: "",
+    line: "말라가에서 출발해 네르하에 들렀다가 그라나다에서 묵는 날입니다. 짐을 가지고 다니는 날이니 맡길 곳을 미리 알아 두세요. 일정을 마치면 그라나다에 가서 저녁을 먹습니다." });
+  assert.equal("base" in v, false);
+  // 날짜 배분의 그날(일정을 만들기 전)은 intercityFrom에서 떠나는 곳을 읽는다. 떠나는 곳을 모르면 적지 않는다. 닿아서 먹는 저녁이 없는 날은 "갑니다"
+  assert.ok(dayTripView({ cityId: "ner", onward: "gra", intercityFrom: "mal" }, nameOf).line.startsWith("말라가에서 출발해 네르하에 들렀다가 그라나다에서 묵는 날입니다."));
+  assert.ok(dayTripView({ cityId: "ner", onward: "gra" }, nameOf).line.startsWith("네르하에 들렀다가 그라나다에서 묵는 날입니다."));
+  assert.ok(dayTripView({ ...day, backDinner: undefined }, nameOf).line.endsWith("일정을 마치면 그라나다에 갑니다."));
+  // 머물 시간이 짧으면 알린다(당일치기 날과 같은 기준)
+  assert.equal(dayTripView({ ...day, back: { ...bk, room: 239 } }, nameOf).short, "네르하에 머물 수 있는 시간이 약 3시간 59분뿐입니다(오가는 이동을 뺀 시간, 어림값). 들르기에는 빠듯하니 들르지 않고 바로 가거나 하루 묵는 쪽을 살펴보세요.");
+  assert.equal(dayTripView({ ...day, back: { ...bk, room: 240 } }, nameOf).short, "");
+  assert.ok(dayTripView({ ...day, back: { ...bk, room: 0 } }, nameOf).short.startsWith("오가는 이동만으로 하루가 차서 네르하에 머물 시간이 없습니다"));
+  // 저녁의 이동: 그 여행지 → 다음 숙박지(도시 사이 자료가 없어도 onward로 적는다)
+  assert.equal(moveView(day, nameOf, { back: true }).route, "네르하 → 그라나다");
+  assert.equal(moveView({ ...day, intercityBack: undefined }, nameOf, { back: true }).route, "네르하 → 그라나다");
+  // 닿아서 먹는 저녁: 구간과 글, 하루의 끝
+  assert.equal(backDinnerOf(day), dn);
+  const segs = daySegments(day, { end: 1320 });
+  assert.deepEqual(segs.slice(-3).map((g) => g.type), ["back", "wait", "meal"]); assert.equal(segs[segs.length - 1].home, true);
+  assert.equal(homeDinnerNote(day, nameOf), "그라나다에 도착해서 · 장소는 정하지 않음");
+  assert.equal(homeDinnerNote({ base: "mal" }, nameOf), "말라가에 돌아와서 · 장소는 정하지 않음"); assert.equal(homeDinnerNote({ base: "mal" }, nameOf), backDinnerNote("말라가"));
+  assert.equal(homeDinnerNote({}, nameOf), "돌아와서 · 장소는 정하지 않음");
+  assert.equal(dayStats(day).end, dn.end);
+  // 이동 카드의 안내 글: 개발용 문구 없이, 돌아오는 날의 글과 다르다
+  assert.notEqual(ONWARD_NOTE, BACK_NOTE_TEXT); assert.ok(ONWARD_NOTE.includes("다음 숙박지")); assert.doesNotMatch(ONWARD_NOTE, /E4|D-1|onward/);
 });

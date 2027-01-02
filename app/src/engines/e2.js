@@ -359,14 +359,17 @@ export function defaultDays({ order, totalDays, picked = {}, known = {}, fixed =
  * (당일치기를 더해도 다른 여행지의 몫은 "여행지가 하루씩 차지한 것"과 같게 남는다). order: 묵는 여행지(여행 순서), tripCount: {본거지: 당일치기 수}, 나머지는 defaultDays와 같다.
  * 일수를 정한(fixed) 본거지는 정한 일수 안에서 다녀온다(날을 더 받지 않는다). 마지막 묵는 여행지가 본거지면 자기 날이 2일(도착한 날과 여행의 마지막 날)은 있어야
  * 당일치기 날이 그 사이에 들어가므로 최소 2일을 준다. 당일치기가 없으면 defaultDays와 같은 값이다.
+ * 들렀다 가는 날(D-163): passCount({다음 숙박지: 들렀다 가는 곳 수})의 하루도 기간에서 먼저 떼어 그 숙박지에 준다(그날 밤부터 그곳에 묵는다).
+ * 들렀다 가는 날은 그 숙박지의 첫날이라 사이에 낄 날이 필요 없으므로, 마지막 묵는 여행지의 최소 2일은 돌아오는 당일치기(tripCount)가 있을 때만 준다.
  * 돌려주는 값: defaultDays와 같은 꼴. days는 당일치기 날을 더한 일수(합은 totalDays), need와 over, short(D-151)는 자기 날(당일치기 날을 뺀 날)을 기준으로 본다
  */
-export function stayDays({ order, totalDays, fixed = {}, tripCount = {}, min = {}, ...rest }) {
-  const k = (id) => (fixed[id] == null ? Math.max(0, Number(tripCount[id]) || 0) : 0);
+export function stayDays({ order, totalDays, fixed = {}, tripCount = {}, passCount = {}, min = {}, ...rest }) {
+  const back = (id) => (fixed[id] == null ? Math.max(0, Number(tripCount[id]) || 0) : 0); // 본거지로 돌아오는 당일치기
+  const k = (id) => back(id) + (fixed[id] == null ? Math.max(0, Number(passCount[id]) || 0) : 0);
   const reserve = order.reduce((s, id) => s + k(id), 0);
   if (!reserve) return defaultDays({ order, totalDays, fixed, min, ...rest });
   const last = order[order.length - 1];
-  const r = defaultDays({ order, totalDays: Math.max(0, totalDays - reserve), fixed, min: { ...min, ...(k(last) ? { [last]: Math.max(2, Number(min[last]) || 0) } : {}) }, ...rest });
+  const r = defaultDays({ order, totalDays: Math.max(0, totalDays - reserve), fixed, min: { ...min, ...(back(last) ? { [last]: Math.max(2, Number(min[last]) || 0) } : {}) }, ...rest });
   return { ...r, days: Object.fromEntries(order.map((id) => [id, (r.days[id] || 0) + k(id)])) };
 }
 
@@ -393,21 +396,52 @@ export function dayTripBases(order = [], lodging = {}) {
   return out;
 }
 /**
+ * 들렀다 가는 당일치기(4절 6항, D-163): 본거지로 돌아오지 않고, 앞 숙박지를 떠나는 날에 들러서 보고 다음 숙박지로 가서 자는 곳.
+ * order: 여행 순서, bases: 당일치기 여행지({여행지: 본거지}. dayTripPlan이나 dayTripBases의 값), flags: {여행지: 들렀다 가기로 정했는가}(숙박 값의 onward).
+ * 앞·다음 숙박지는 여행 순서에서 그 여행지의 앞과 뒤에 있는 가장 가까운 묵는 여행지다. 둘 다 있어야 하고, 같은 다음 숙박지로 들렀다 가는 곳은 하나뿐이다(순서가 앞선 곳).
+ * 조건에 맞지 않는 곳은 들어 있지 않다(전처럼 본거지에서 다녀온다). 돌려주는 값: {여행지: {from: 앞 숙박지, to: 다음 숙박지}}
+ */
+export function onwardTrips(order = [], bases = {}, flags = {}) {
+  const out = {}, used = new Set(), stay = (id) => !(id in bases);
+  order.forEach((id, p) => {
+    if (stay(id) || !flags || !flags[id]) return;
+    let from = null, to = null;
+    for (let i = p - 1; i >= 0 && from == null; i--) if (stay(order[i])) from = order[i];
+    for (let i = p + 1; i < order.length && to == null; i++) if (stay(order[i])) to = order[i];
+    if (from == null || to == null || used.has(to)) return;
+    used.add(to); out[id] = { from, to };
+  });
+  return out;
+}
+/**
  * 날짜별 여행지(E4 4절 3항, D-131). 묵는 여행지는 박 수만큼 날짜를 차례로 쓰고 마지막 묵는 여행지가 남은 날을 쓴다(박 수 0도 하루를 쓴다. 전과 같다).
  * 당일치기 여행지는 본거지의 날 가운데 하루를 쓴다: 본거지에서 아침을 맞고 그날 밤에도 본거지에서 자는 날(본거지의 첫날과 여행의 마지막 날을 뺀 날)의 뒤쪽부터, 여행 순서대로.
  * 그런 날이 모자라면 앞선 당일치기부터 넣고 나머지는 날짜를 받지 못한다.
- * n: 여행의 날 수, order: 여행 순서, nightsOf(id): 박 수, bases: dayTripBases의 값. 돌려주는 값: [{cityId, base?: 본거지}] (길이 n)
+ * n: 여행의 날 수, order: 여행 순서, nightsOf(id): 박 수, bases: dayTripBases의 값. 돌려주는 값: [{cityId, base?: 본거지, onward?: 그날 밤을 묵는 다음 숙박지}] (길이 n)
+ * 다녀오는 날 고르기(D-163): tripDay({당일치기 여행지: 본거지에 묵는 날 가운데 몇째 날, 1부터})를 주면 그날에 둔다. 둘 수 없는 날(본거지의 첫날, 여행의 마지막 날, 구간 밖)이거나
+ * 순서가 앞선 곳이 이미 받은 날이면 고르지 않은 것으로 센다. 날을 고른 곳을 먼저 두고, 나머지는 남은 날의 뒤쪽부터 전과 같이 둔다.
+ * 들렀다 가기(D-163): onward(onwardTrips의 값)에 든 여행지는 다음 숙박지가 받은 날 가운데 첫날을 쓴다(그날 밤부터 다음 숙박지에 묵는다). 다음 숙박지의 날이 하루뿐이면 날짜를 받지 못한다.
+ * tripDay와 onward를 주지 않으면 전과 같은 값이다
  */
-export function allotDays(order = [], n = 0, nightsOf = () => 1, bases = {}) {
+export function allotDays(order = [], n = 0, nightsOf = () => 1, bases = {}, { tripDay = {}, onward = {} } = {}) {
   const stays = order.filter((id) => !(id in bases)), out = [];
   if (!(n > 0) || !stays.length) return out;
   let ci = 0, left = Number(nightsOf(stays[0]));
   for (let i = 0; i < n; i++) { out.push({ cityId: stays[Math.min(ci, stays.length - 1)] }); left--; if (left <= 0 && ci < stays.length - 1) { ci++; left = Number(nightsOf(stays[ci])); } }
+  const own = out.map((d) => d.cityId), blockOf = (s) => own.reduce((a, id, i) => { if (id === s) a.push(i); return a; }, []); // 묵는 여행지만 놓았을 때 그 여행지가 받은 날
+  const pass = (id) => (id in bases && onward && onward[id]) || null;
+  for (const id of order) { // 들렀다 가는 곳: 다음 숙박지의 첫날(그 숙박지를 볼 날이 하루는 남아야 한다)
+    const o = pass(id); if (!o) continue;
+    const b = blockOf(o.to); if (b.length >= 2 && b[0] > 0 && !out[b[0]].onward) out[b[0]] = { cityId: id, onward: o.to };
+  }
   for (const s of stays) {
-    const trips = order.filter((id) => bases[id] === s); if (!trips.length) continue;
-    const block = []; out.forEach((d, i) => { if (d.cityId === s && !d.base) block.push(i); });
-    const free = block.slice(1).filter((i) => i !== n - 1), slots = free.slice(Math.max(0, free.length - trips.length));
-    slots.forEach((i, k) => { out[i] = { cityId: trips[k], base: s }; });
+    const trips = order.filter((id) => bases[id] === s && !pass(id)); if (!trips.length) continue;
+    const block = blockOf(s), free = block.slice(1).filter((i) => i !== n - 1);
+    const put = new Map(), used = new Set();
+    for (const id of trips) { const k = Number(tripDay && tripDay[id]), i = Number.isInteger(k) && k >= 1 ? block[k - 1] : undefined; if (i !== undefined && free.includes(i) && !used.has(i)) { put.set(id, i); used.add(i); } } // 날을 고른 곳
+    const rest = trips.filter((id) => !put.has(id)), open = free.filter((i) => !used.has(i)), slots = open.slice(Math.max(0, open.length - rest.length));
+    slots.forEach((i, k) => { put.set(rest[k], i); });
+    for (const [id, i] of put) out[i] = { cityId: id, base: s };
   }
   return out;
 }
@@ -632,15 +666,17 @@ export function stopovers(a, b, destinations, exclude = []) {
  * 당일치기(D-131): dayTrips({당일치기 여행지: 본거지}, dayTripBases의 값)가 있으면 묵는 여행지만으로 순서와 일수를 정하고, 당일치기 여행지는 본거지 바로 뒤에 둔다(일수 0, 박 수 0).
  * 구간(legs)과 이동 시간 합은 묵는 여행지 사이만 센다(당일치기 왕복은 모든 안에서 같다). known·picked·fixed는 묵는 여행지의 값이다. 본거지의 일수에는 당일치기 날이 들어 있다(stayDays).
  * 묵는 여행지가 한 곳이면 빈 배열.
+ * hosts({들렀다 가는 곳: 그날 밤을 묵는 다음 숙박지}, onwardTrips의 to. D-163): 그 하루는 본거지가 아니라 그 숙박지의 일수에 얹어 센다(지금 순서의 값이다. 순서가 다른 안에서도 같은 숙박지에 얹는다)
  * edgeOf(묵는 여행지 순서) → {needDays, edgeMin, edgeMust}(edgeDays의 값, D-151·D-152): 주면 안마다 그 안의 순서로 필요한 일수와 첫·마지막 여행지의 최소 일수를 다시 센다
  * (순서가 달라지면 입국한 날과 출국하는 날을 받는 여행지가 달라진다). 이때 이동 최소안의 일수도 그 순서로 다시 나눈다. 주지 않으면 전과 같다(needDays를 모든 안에 쓴다)
  */
-export function tripAlternatives({ order: order0, totalDays, picked = {}, known = {}, tasteKnown = {}, fixed = {}, tastes = [], leg, dayCapacity = 6, destinations = [], cityOf = () => null, dayTrips = {}, ends = null, needDays: needDays0 = null, edgeOf = null }) {
+export function tripAlternatives({ order: order0, totalDays, picked = {}, known = {}, tasteKnown = {}, fixed = {}, tastes = [], leg, dayCapacity = 6, destinations = [], cityOf = () => null, dayTrips = {}, hosts = {}, ends = null, needDays: needDays0 = null, edgeOf = null }) {
   const order = order0.filter((id) => !(id in dayTrips)), trips = order0.filter((id) => id in dayTrips);
   if (order.length < 2) return [];
   const spread = (o) => (trips.length ? o.flatMap((id) => [id, ...trips.filter((d) => dayTrips[d] === id)]) : o); // 당일치기 여행지를 본거지 바로 뒤에
-  const tripCount = Object.fromEntries(order.map((id) => [id, trips.filter((d) => dayTrips[d] === id).length]));
-  const own = (id, days) => Math.max(0, (days[id] || 0) - (fixed[id] == null ? tripCount[id] : 0)); // 당일치기 날을 뺀 자기 날
+  const tripCount = Object.fromEntries(order.map((id) => [id, trips.filter((d) => hosts[d] == null && dayTrips[d] === id).length])); // 본거지로 돌아오는 당일치기
+  const passCount = Object.fromEntries(order.map((id) => [id, trips.filter((d) => hosts[d] === id).length])); // 들렀다 가는 곳(D-163): 그날 밤을 묵는 다음 숙박지에 얹는다
+  const own = (id, days) => Math.max(0, (days[id] || 0) - (fixed[id] == null ? tripCount[id] + passCount[id] : 0)); // 당일치기 날과 들렀다 가는 날을 뺀 자기 날
   const memo = new Map();
   const legC = (a, b) => { const k = a + ">" + b; if (!memo.has(k)) memo.set(k, leg(a, b) || { mode: null, min: 0, estimate: true }); return memo.get(k); };
   const make = (key, title, basis, o, days, balance, needDays = needDays0) => {
@@ -654,11 +690,11 @@ export function tripAlternatives({ order: order0, totalDays, picked = {}, known 
   };
   const edgeArgs = (e) => (e ? { edgeMin: e.edgeMin || {}, edgeMust: e.edgeMust ?? null } : {});
   const eBase = edgeOf ? edgeOf(order) : null, needBase = eBase ? eBase.needDays || {} : needDays0; // 고른 순서에서의 필요한 일수와 가장자리 최소 일수
-  const baseDays = stayDays({ order, totalDays, picked, known, fixed, dayCapacity, tripCount, needDays: needBase, ...edgeArgs(eBase) }).days;
+  const baseDays = stayDays({ order, totalDays, picked, known, fixed, dayCapacity, tripCount, passCount, needDays: needBase, ...edgeArgs(eBase) }).days;
   const short = shortestOrder(order, (a, b) => legC(a, b).min, ends); // ends: 들어오는 공항과 나가는 공항까지의 분(D-139). 없으면 첫 여행지를 그대로 둔다
   const eShort = edgeOf ? edgeOf(short) : null, needShort = eShort ? eShort.needDays || {} : needDays0; // 이동이 가장 짧은 순서에서의 값
-  const moveDays = eShort ? stayDays({ order: short, totalDays, picked, known, fixed, dayCapacity, tripCount, needDays: needShort, ...edgeArgs(eShort) }).days : baseDays;
-  const byWeight = (w) => stayDays({ order: short, totalDays, known: w, tripCount, ...edgeArgs(eShort) }).days; // 무게에 비례(당일치기가 없으면 splitDays와 같다)
+  const moveDays = eShort ? stayDays({ order: short, totalDays, picked, known, fixed, dayCapacity, tripCount, passCount, needDays: needShort, ...edgeArgs(eShort) }).days : baseDays;
+  const byWeight = (w) => stayDays({ order: short, totalDays, known: w, tripCount, passCount, ...edgeArgs(eShort) }).days; // 무게에 비례(당일치기가 없으면 splitDays와 같다)
   const out = [
     make("base", "기본안", "고른 순서와 기본 일수", order, baseDays, "balance", needBase),
     make("move", "이동 최소안", "도시 간 이동 시간을 줄인다", short, moveDays, "balance", needShort),
