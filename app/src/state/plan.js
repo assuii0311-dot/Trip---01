@@ -151,3 +151,24 @@ export function lodgingCheck(plan) {
   const total = Math.max(0, tripDays(plan.trip) - 1);
   return { nights, total, ok: nights === total };
 }
+
+/**
+ * 떠나는 시각(E4 4절 3항, D-165): 그 날의 이동 블록에 사용자가 정한 떠나는 시각을 계획에 둔다. plan.legAt = {날짜: {go?: {at, from, to}, back?: {at, from, to}}}.
+ * which: "go"(가는 이동) | "back"(돌아오는 이동, 들렀다 가는 날은 다음 숙박지로 가는 이동). leg: {at: "HH:MM", from: 떠나는 곳, to: 가는 곳}. leg가 없거나 시각이 "HH:MM" 꼴이 아니면 그 값을 지운다.
+ * 구간(from, to)을 함께 두는 까닭: 뒤에 여행지 순서나 박 수가 바뀌어 그 날의 구간이 달라지면 그 시각을 쓰지 않는다(legAtOf). 바뀌는 것이 없으면 원래 객체를 돌려준다
+ */
+export function setLegAt(plan, date, which, leg) {
+  if (!date || (which !== "go" && which !== "back")) return plan;
+  const all = plan.legAt || {}, cur = all[date] || {};
+  const ok = !!leg && typeof leg.at === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(leg.at) && !!leg.from && !!leg.to;
+  if (!ok && !cur[which]) return plan;
+  const day = { ...cur }; if (ok) day[which] = { at: leg.at, from: leg.from, to: leg.to }; else delete day[which];
+  const next = { ...all }; if (Object.keys(day).length) next[date] = day; else delete next[date];
+  if (!Object.keys(next).length) { const { legAt: _none, ...rest } = plan; return rest; } // 정한 시각이 하나도 없으면 값을 두지 않는다(정하기 전의 계획과 같아진다)
+  return { ...plan, legAt: next };
+}
+/** 그 날 그 구간(from → to)에 정한 떠나는 시각 "HH:MM"(D-165). 없거나 구간이 다르면 null */
+export function legAtOf(plan, date, which, from, to) {
+  const v = plan && plan.legAt && plan.legAt[date] && plan.legAt[date][which];
+  return v && v.from === from && v.to === to && typeof v.at === "string" ? v.at : null;
+}

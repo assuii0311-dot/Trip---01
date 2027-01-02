@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { emptyPlan, migrate, loadPlan, savePlan, dateList, toggleSelect, assignDay, moveInDay, unassigned, addCustomPlace, setLodging, lodgingCheck, removeSelections, removeDestination, assignMany } from "../../app/src/state/plan.js";
+import { emptyPlan, migrate, loadPlan, savePlan, dateList, toggleSelect, assignDay, moveInDay, unassigned, addCustomPlace, setLodging, lodgingCheck, removeSelections, removeDestination, assignMany, setLegAt, legAtOf } from "../../app/src/state/plan.js";
 
 const trip = { start: "2027-05-01", end: "2027-05-04", cities: ["Q2807"], people: 2 };
 
@@ -112,4 +112,27 @@ test("asDayTrip: 박 수를 0으로 정하고 본거지 바로 뒤(이미 딸린
   assert.deepEqual(asDayTrip(p, "S", "V").trip.cities, ["M", "T", "V", "S"]); assert.deepEqual(asDayTrip(p, "V", "M").lodging.V, { nights: 0, zone: "z" });
   assert.equal(asDayTrip(p, "S", "S"), p); assert.equal(asDayTrip(p, "X", "M"), p); assert.equal(asDayTrip(p, "S", "X"), p);
   assert.deepEqual(p.trip.cities, ["M", "T", "V", "S"]); assert.equal("S" in p.lodging, false); // 입력은 바꾸지 않는다
+});
+
+test("setLegAt과 legAtOf: 그 날 이동 블록의 떠나는 시각을 구간과 함께 두고, 구간이 달라지면 쓰지 않는다(D-165)", () => {
+  const p0 = { ...emptyPlan(), trip: { ...emptyPlan().trip, ...trip } };
+  const p1 = setLegAt(p0, "2027-05-02", "go", { at: "11:00", from: "Q2807", to: "Q5836" });
+  assert.deepEqual(p1.legAt, { "2027-05-02": { go: { at: "11:00", from: "Q2807", to: "Q5836" } } });
+  assert.equal("legAt" in p0, false); // 원래 계획은 그대로다
+  assert.equal(legAtOf(p1, "2027-05-02", "go", "Q2807", "Q5836"), "11:00");
+  assert.equal(legAtOf(p1, "2027-05-02", "go", "Q2807", "Q1492"), null); // 구간이 달라졌다
+  assert.equal(legAtOf(p1, "2027-05-02", "back", "Q5836", "Q2807"), null); assert.equal(legAtOf(p1, "2027-05-03", "go", "Q2807", "Q5836"), null); assert.equal(legAtOf(p0, "2027-05-02", "go", "Q2807", "Q5836"), null);
+  const p2 = setLegAt(p1, "2027-05-02", "back", { at: "16:30", from: "Q5836", to: "Q2807" });
+  assert.deepEqual(Object.keys(p2.legAt["2027-05-02"]).sort(), ["back", "go"]);
+  // 지우기: 하나를 지우면 나머지는 남고, 모두 지우면 값 자체를 두지 않는다
+  const p3 = setLegAt(p2, "2027-05-02", "go", null);
+  assert.deepEqual(p3.legAt, { "2027-05-02": { back: { at: "16:30", from: "Q5836", to: "Q2807" } } });
+  const p4 = setLegAt(p3, "2027-05-02", "back", null); assert.equal("legAt" in p4, false); assert.deepEqual(p4, p0);
+  // 꼴이 맞지 않는 값은 받지 않는다(있던 값은 지운다). 바뀌는 것이 없으면 원래 객체를 돌려준다
+  assert.equal(setLegAt(p0, "2027-05-02", "go", { at: "25:00", from: "Q2807", to: "Q5836" }), p0);
+  assert.equal(setLegAt(p0, "2027-05-02", "go", { at: "11:00", from: "Q2807" }), p0);
+  assert.equal(setLegAt(p0, "2027-05-02", "side", { at: "11:00", from: "Q2807", to: "Q5836" }), p0);
+  assert.equal("legAt" in setLegAt(p1, "2027-05-02", "go", { at: "9:00", from: "Q2807", to: "Q5836" }), false);
+  // 저장하고 다시 읽어도 남는다(migrate)
+  assert.deepEqual(migrate(JSON.parse(JSON.stringify(p2))).legAt, p2.legAt);
 });

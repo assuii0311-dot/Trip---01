@@ -4,6 +4,17 @@
 import { josa } from "./tripmodel.js";
 import { keepLegs } from "../engines/e4.js";
 
+/**
+ * 떠나기 전 구간이 있는 날(day.move.lead, E4 4절 3항·D-165)에서 장소를 from번째에서 to번째로 옮기면 이동 블록을 건너는가(장소만 센 0부터의 자리).
+ * 떠나는 곳의 장소는 이동 블록 앞에, 도착한 곳의 장소는 뒤에만 놓이므로 건너는 순서 바꾸기는 하지 않는다. 그런 구간이 없는 날은 늘 false
+ */
+export function crossesMove(day, from, to) {
+  const lead = day && day.move && Number.isFinite(day.move.lead) ? day.move.lead : 0;
+  if (!(lead > 0) || !Number.isInteger(from) || !Number.isInteger(to)) return false;
+  const n = (day.items || []).slice(0, lead).filter((it) => it.kind === "place").length; // 이동 블록 앞에 놓인 장소 수
+  return n > 0 && from < n !== to < n;
+}
+
 /** 목록에서 from 자리의 항목을 꺼내 to 자리에 넣은 새 목록. 자리가 목록 밖이거나 같으면 원래 목록을 그대로 돌려준다(1판 state/plan.js moveInDay와 같은 규칙) */
 export function moveItem(list = [], from, to) {
   const a = Array.isArray(list) ? list : [];

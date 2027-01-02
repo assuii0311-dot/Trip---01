@@ -1,7 +1,7 @@
 // 2판 일정 모드에 보일 값을 만드는 순수 함수(T-078 3단계, docs/03-screen-flow.md 2판 "일정 모드", docs/04-design-rules.md 2판 5절·9절).
 // 하루 타임라인의 구간(블록, 이동 막대, 빈 시간, 식사)과 높이 배치, 확인 필요 이유, 날·도시의 대표 장소 이름, 비용 막대, 도시 사이 이동 카드 값.
 // DOM과 네트워크를 모른다(규칙 11). 테스트는 tests/app/ui2_day.test.js
-import { toHHMM, toMin, EDGE_BUFFER_MIN, REASON_HOURS, isOutdoor, ARRIVE_PROC_MIN, AIRPORT_BEFORE_MIN } from "../engines/e4.js";
+import { toHHMM, toMin, EDGE_BUFFER_MIN, REASON_HOURS, isOutdoor, ARRIVE_PROC_MIN, AIRPORT_BEFORE_MIN, DEPART_EARLIEST } from "../engines/e4.js";
 import { modeKo, perDayKo, gmapsTransitCities, gmapsAirportLink, PARAMS as E3_PARAMS } from "../engines/e3.js";
 import { timeKo, openingOf } from "../engines/hours.js";
 import { sunTimes } from "../engines/sun.js";
@@ -415,7 +415,10 @@ export function edgeNote(trip = {}, n = 0, i = null) {
  * 저녁(저녁 칸이나 저녁이 된 식당) 앞에서 기다리는 구간은 wait에 rest: true를 붙인다(저녁이 20:00부터라 생기는 쉬는 시간, D-143).
  * 돌아가는 이동(day.ret, D-148)은 마지막 항목 뒤에 ret 구간으로 둔다. 그 뒤부터 end까지가 빈 시간(free)이다.
  * 당일치기 날(D-131)은 돌아오는 이동(back) 뒤에, 본거지에 돌아와서 먹는 저녁(day.backDinner, D-162)을 meal 구간(home: true)으로 둔다. 돌아온 시각과 저녁 사이의 틈은 쉬는 시간(wait, rest: true)이다.
- * 돌려주는 값: [{type: "arrive"|"move"|"leg"|"wait"|"place"|"meal"|"ret"|"free"|"back"|"depart", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg와 ret에는 travel, leg에는 first·to, move에는 move,
+ * 떠나기 전 구간이 있는 날(day.move.lead = 이동 블록 앞에 오는 항목 수, D-165)은 그 항목들을 먼저 두고 이동 블록을 그 뒤에 둔다. 그 구간의 첫 이동에는 떠나는 곳의 출발 자리 이름(origin)이 붙고,
+ * 마지막 항목과 떠나는 시각 사이의 틈은 wait에 depart: true를 붙인다(떠나기 전 빈 시간). 이동 블록 뒤의 첫 이동은 다시 first다(도착한 곳에서 출발).
+ * 돌아오는 시각을 정한 날(D-165)은 마지막 항목과 돌아오는 이동 사이의 틈을 free로 둔다.
+ * 돌려주는 값: [{type: "arrive"|"move"|"leg"|"wait"|"place"|"meal"|"ret"|"free"|"back"|"depart", t0, t1, ...}]. place에는 id·no(장소 번호, 지도 핀과 같다)·item, leg와 ret에는 travel, leg에는 first·to(떠나기 전 구간의 첫 이동에는 origin도), move에는 move,
  *   돌아와서 먹는 저녁(meal)과 그 앞의 쉬는 시간(wait)에는 home: true
  */
 export function daySegments(day, { end = null } = {}) {
@@ -428,26 +431,32 @@ export function daySegments(day, { end = null } = {}) {
   // 첫날: 입국해서 여행지에 닿기까지(D-140). 그 뒤 구간은 닿은 시각부터 이어진다
   const arr = day && day.arrival;
   if (arr && Number.isFinite(arr.at) && Number.isFinite(arr.end) && arr.end > arr.at) { out.push({ type: "arrive", t0: arr.at, t1: arr.end, arrival: arr }); t = Math.max(t, arr.end); }
-  const mv = moveOf(day);
-  if (mv) { out.push({ type: "move", t0: mv.start, t1: mv.end, move: mv }); t = Math.max(t, mv.end); }
+  const mv = moveOf(day), lead = mv && Number.isFinite(mv.lead) && mv.lead > 0 ? Math.min(Math.round(mv.lead), items.length) : 0; // 떠나기 전 구간의 항목 수(D-165)
   let no = 0, firstPlace = true;
-  for (const it of items) {
+  const putMove = () => { if (lead && mv.start - t >= 1) out.push({ type: "wait", t0: t, t1: mv.start, depart: true }); out.push({ type: "move", t0: mv.start, t1: mv.end, move: mv }); t = Math.max(t, mv.end); firstPlace = true; };
+  if (mv && !lead) putMove();
+  const leadOrigin = lead && mv.origin && mv.origin.name ? mv.origin.name : "";
+  for (let idx = 0; idx < items.length; idx++) {
+    const it = items[idx];
+    if (lead && idx === lead) putMove();
     if (it.kind === "meal") { gap(t, it.start, it.meal === "dinner"); out.push({ type: "meal", t0: Math.max(t, it.start), t1: it.end, meal: it.meal }); t = Math.max(t, it.end); continue; }
     if (it.kind !== "place") continue;
     const tr = it.travel || null, tm = tr && tr.min > 0 ? tr.min : 0;
-    if (tm > 0) { const t1 = Math.max(t, Math.min(t + tm, it.start)); out.push({ type: "leg", t0: t, t1, travel: tr, first: firstPlace, to: it.id }); t = t1; }
+    if (tm > 0) { const t1 = Math.max(t, Math.min(t + tm, it.start)); out.push({ type: "leg", t0: t, t1, travel: tr, first: firstPlace, to: it.id, ...(idx < lead && firstPlace ? { origin: leadOrigin } : {}) }); t = t1; }
     gap(t, it.start, it.meal === "dinner");
     no += 1; firstPlace = false;
     const s = Math.max(t, it.start);
     out.push({ type: "place", t0: s, t1: Math.max(s, it.end), id: it.id, no, item: it });
     t = Math.max(t, it.end);
   }
+  if (lead && lead >= items.length) putMove(); // 도착한 뒤의 항목이 없는 날
   // 돌아가는 이동(D-148): 마지막 장소에서 그날의 시작점까지. 일정 생성이 붙였을 때만 있다
   const rt = day && day.ret;
   if (rt && rt.travel && Number.isFinite(rt.start) && Number.isFinite(rt.end) && rt.end > rt.start) { const a = Math.max(t, rt.start), b = a + (rt.end - rt.start); out.push({ type: "ret", t0: a, t1: b, travel: rt.travel }); t = b; }
   const bk = backOf(day);
   // 당일치기 날: 본거지로 돌아오는 이동(D-131). 돌아온 뒤의 시간은 그 여행지에서 쓸 수 없으므로 빈 시간으로 적지 않는다
   if (bk) {
+    if (bk.start - t >= 1) out.push({ type: "free", t0: t, t1: bk.start }); // 돌아오는 시각을 정한 날: 떠나기 전에 남는 시간(D-165)
     const b1 = Math.max(t, bk.end); out.push({ type: "back", t0: Math.max(t, bk.start), t1: b1, move: bk });
     const dn = backDinnerOf(day); // 돌아와서 먹는 저녁(D-162)
     if (dn) { const s = Math.max(b1, dn.start); if (s - b1 >= 1) out.push({ type: "wait", t0: b1, t1: s, rest: true, home: true }); out.push({ type: "meal", t0: s, t1: s + (dn.end - dn.start), meal: "dinner", home: true }); }
@@ -470,10 +479,11 @@ export const FREE_NOTE_MIN = 60;
 /**
  * 타임라인의 빈 구간에 적는 글(D-141). 하루 끝에 남는 시간(free)은 "자유 시간"으로, 사이에 뜬 시간(wait)은 "빈 시간"으로 적고,
  * FREE_NOTE_MIN분 이상이면 무엇을 하는 시간인지 덧붙인다(강도의 하루 활동 시간을 넘겨 채우지 않으므로 남는 시간은 쉬는 시간이다). g: daySegments의 wait·free 구간.
- * 저녁 앞에서 기다리는 구간(g.rest)은 "쉬는 시간 … · 저녁 전"으로 적는다(D-143)
+ * 저녁 앞에서 기다리는 구간(g.rest)은 "쉬는 시간 … · 저녁 전"으로 적는다(D-143). 떠나기 전 구간의 끝과 떠나는 시각 사이(g.depart)는 "떠나기 전 빈 시간 …"으로 적는다(D-165)
  */
 export function freeLabel(g) {
   const d = g.t1 - g.t0;
+  if (g.depart) return `떠나기 전 빈 시간 ${dur(d)}`;
   if (g.rest) return `쉬는 시간 ${dur(d)} · 저녁 전`;
   if (g.type === "free") return `자유 시간 ${dur(d)}${d >= FREE_NOTE_MIN ? " · 쉬거나 주변 산책" : ""}`;
   return `빈 시간 ${dur(d)}${d >= FREE_NOTE_MIN ? " · 쉬어 가기" : ""}`;
@@ -590,6 +600,37 @@ export const GAP_NOTE_BUS = {
 export const MOVE_ALLOW_KO = { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유", bus: "정류장을 오가는 여유" };
 /** 이동일 안내(이동 카드): 출발 시각과 그날 일정의 시작. 떠나는 시각은 하루 시작 시각이고, 그날 일정에 뜬 시간이 줄면 1시간까지 늦춘다(E4 LATE_START_MOVE_MAX, D-145) */
 export const MOVE_NOTE = "이 날 일정은 도착한 뒤에 시작합니다. 떠나는 시각은 하루 시작 시각이며, 도착한 뒤의 일정에 빈 시간이 줄면 1시간까지 늦춥니다. 여유는 어림값입니다.";
+/** 떠나는 시각을 직접 정한 날의 안내(이동 카드, D-165) */
+export const MOVE_NOTE_SET = "떠나는 시각을 직접 정한 날입니다. 도착한 곳의 일정은 도착한 뒤에 시작합니다. 여유는 어림값입니다.";
+/** 떠나기 전에 들르는 곳이 있는 날의 안내(이동 카드, D-165). set: 떠나는 시각을 직접 정했는가 */
+export const moveLeadNote = (set = false) => (set ? "떠나는 시각을 직접 정한 날입니다. 떠나는 곳의 장소는 그 시각 전에 놓았습니다. 여유는 어림값입니다." : "떠나는 곳의 장소를 먼저 보고, 마지막 곳이 끝나는 시각에 떠나는 것으로 잡았습니다. 여유는 어림값입니다.");
+/** 돌아오는 시각을 직접 정한 날의 안내(이동 카드, D-165). onward: 들렀다 가는 날(다음 숙박지로 간다) */
+export const backSetNote = (onward = false) => `떠나는 시각을 직접 정한 날입니다. 이 날 일정의 끝을 그 시각에 맞췄습니다. 저녁은 ${onward ? "도착한" : "돌아온"} 뒤에 먹는 것으로 잡았습니다. 여유는 어림값입니다.`;
+/** 이동 블록의 떠나는 시각을 끌어 옮길 때의 단위(분, 추정. D-165) */
+export const DEPART_STEP_MIN = 15;
+/**
+ * 이동 블록의 떠나는 시각을 옮길 수 있는 범위(E4 4절 3항 "떠나는 시각을 정한 이동", D-165. e4.departLimits와 같은 계산을 일정의 그날 값으로 한다).
+ * day: 일정 하루({move, back}), end: 그날의 마감(분. dayEndMin).
+ * 돌려주는 값: {go: 가는 이동 {min, max, cur, set} | null, back: 돌아오는 이동 {min, max, cur, set} | null}.
+ *  - go: 05:00부터 도착이 그날의 마감(돌아오는 이동이 있으면 그 이동이 마감까지 끝나는 시각)을 넘지 않는 시각까지
+ *  - back: 도착한 시각부터 늦어도 떠나야 하는 시각(latest)까지
+ * 옮길 자리가 없으면(max가 min보다 이르다) null
+ */
+export function legLimits(day, { end = 22 * 60 } = {}) {
+  const mv = moveOf(day), bk = backOf(day);
+  if (!mv) return { go: null, back: null };
+  const len = mv.end - mv.start, bl = bk ? bk.end - bk.start : 0;
+  const go = { min: Math.min(DEPART_EARLIEST, mv.start), max: Math.max(end - bl - len, mv.start), cur: mv.start, set: !!mv.set };
+  const back = bk && Number.isFinite(bk.latest) ? { min: Math.min(mv.end, bk.start), max: Math.max(bk.latest, bk.start), cur: bk.start, set: !!bk.set } : null;
+  return { go: go.max > go.min ? go : null, back: back && back.max > back.min ? back : null };
+}
+/** 끌어 놓은 시각을 DEPART_STEP_MIN 단위로 맞추고 범위 안으로 넣는다(D-165). lim: legLimits의 go나 back */
+export function snapDepart(min, lim, step = DEPART_STEP_MIN) {
+  if (!lim || !Number.isFinite(min)) return null;
+  const lo = Math.ceil(lim.min / step) * step, hi = Math.floor(lim.max / step) * step;
+  if (hi < lo) return Math.max(lim.min, Math.min(lim.max, Math.round(min)));
+  return Math.max(lo, Math.min(hi, Math.round(min / step) * step));
+}
 /** 당일치기 날의 돌아오는 이동 안내(이동 카드, D-131) */
 export const BACK_NOTE = "이 날 일정을 마치고 떠나는 것으로 봅니다. 하루 마감 시각까지 돌아오도록 이 날 일정의 끝을 당겼습니다. 저녁은 돌아온 뒤에 먹는 것으로 잡았습니다. 여유는 어림값입니다.";
 /** 들렀다 가는 날의 다음 숙박지로 가는 이동 안내(이동 카드, D-163) */
@@ -599,6 +640,7 @@ export const ONWARD_NOTE = "이 날 일정을 마치고 떠나는 것으로 봅�
  * day: 일정 하루({move: {start, end, mode, min, allow}, intercity?: {from, to}, cityId}), cityName(id) → 여행지 이름
  * 돌려주는 값: {mode, from, to, route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02",
  *   parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 분, tag: "추정"|"계산",
+ *   set: 떠나는 시각을 사용자가 정했는가(D-165), lead: 이동 블록 앞에 오는 항목 수(떠나기 전 구간, D-165),
  *   via: 비행기로 가는 날의 이용 공항 "마드리드 바라하스 국제공항(MAD) → 바르셀로나 엘프라트 공항(BCN)"(도시 간 구간의 비행기 선택지에 두 공항이 있을 때. 아니면 "". 일정표에 쓴다, D-128)}. 이동 블록이 없으면 null.
  * 자정을 넘는 시각은 "다음 날 01:20"으로 적는다. 여유가 들어가면 어림값이라 늘 "추정"이고, 여유가 없으면(차량) 도시 간 구간의 계산/추정을 따른다.
  * back이 참이면 당일치기 날의 돌아오는 이동(day.back, day.intercityBack, D-131)을 같은 꼴로 돌려준다(그 여행지 → 본거지. 들렀다 가는 날은 그 여행지 → 다음 숙박지, D-163)
@@ -616,6 +658,7 @@ export function moveView(day, cityName = (id) => id, { back = false } = {}) {
     depart: clock(m.start), arrive: clock(m.end), range: `${clock(m.start)}–${clock(m.end)}`,
     parts: `${modeKo(m.mode)} ${dur(min)}` + (allow ? ` + ${MOVE_ALLOW_KO[m.mode] || "오가는 여유"} ${dur(allow)}` : ""),
     total: m.end - m.start, tag: !allow && best && best.mode === m.mode ? confTag(best) : "추정",
+    set: !!m.set, lead: !back && Number.isFinite(m.lead) && m.lead > 0 ? m.lead : 0,
     via: ap ? `${apLabel(ap[0])} → ${apLabel(ap[1])}` : "",
   };
 }

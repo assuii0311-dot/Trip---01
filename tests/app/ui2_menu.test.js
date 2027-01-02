@@ -424,3 +424,20 @@ test("일정표의 들렀다 가는 날(D-163): 머리에 다음 숙박지를 �
   assert.equal(rows[n - 1].note, "세비야에 도착해서 · 장소는 정하지 않음");
   assert.ok(sheetText(doc).split("\n").some((l) => l.includes("저녁") && l.includes("세비야에 도착해서")));
 });
+
+test("ui2 menu: 일정표는 떠나기 전에 들르는 곳이 있는 날의 이동 줄을 그 장소들 뒤에 적는다(D-165)", () => {
+  // 고정 입력의 2일째(마드리드 → 톨레도)를 떠나기 전에 한 곳을 들르고 11:30에 떠나는 날로 바꾼다
+  const d1 = PLAN_T.itinerary.days[1];
+  const pre = { kind: "place", id: "Q171517", start: 552, end: 642, dwell: 90, travel: { mode: "walk", min: 12, m: 900, confidence: "computed" }, flag: null };
+  const post = { ...d1.items[0], start: 800, end: 890 };
+  const day = { ...d1, move: { start: 690, end: 780, mode: "train", min: 30, allow: 60, set: true, lead: 1, origin: { lat: 40.417, lon: -3.704, name: "솔" } }, items: [pre, post], summary: { places: 2, travelMin: 32, start: 540, end: 890 } };
+  const doc = sheetDoc({ plan: { ...PLAN_T, itinerary: { ...PLAN_T.itinerary, days: [PLAN_T.itinerary.days[0], day] } }, getPlace: getPlaceT, cityName: cityKo, cityOf, sources: [] });
+  const rows = doc.days[1].rows;
+  assert.deepEqual(rows.map((r) => r.type), ["start", "leg", "place", "gap", "move", "start", "leg", "place"]);
+  assert.equal(rows[0].text, "솔에서 출발"); assert.equal(rows[3].text, "떠나기 전 빈 시간 48분");
+  assert.equal(rows[4].time, "11:30–13:00"); assert.ok(rows[4].note.endsWith("떠나는 시각 직접 정함")); assert.equal(rows[5].text, "톨레도에서 출발");
+  assert.deepEqual(rows.filter((r) => r.type === "place").map((r) => r.no), [1, 2]);
+  // 떠나기 전 구간이 없으면 전처럼 이동 줄이 맨 앞이고, 덧붙는 글이 없다
+  const plain = sheetDoc({ plan: PLAN_T, getPlace: getPlaceT, cityName: cityKo, cityOf, sources: [] }).days[1].rows;
+  assert.equal(plain[0].type, "move"); assert.equal(plain[0].note.includes("직접 정함"), false);
+});

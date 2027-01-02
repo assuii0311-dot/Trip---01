@@ -224,14 +224,18 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
     const st = dayStats(d), rows = [];
     // 이동일의 도시 사이 이동은 맨 앞에 둔다. 그날 둔 장소가 없어도 적는다(daySegments는 항목이 없는 날에 구간을 내지 않는다)
     { const v = edgeView(d, "arrival", cityName); if (v) rows.push({ type: "move", time: v.range, text: v.title, note: v.parts, tag: v.tag }); } // 첫날의 입국(D-140)
-    if (moveOf(d)) { const v = moveView(d, cityName); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag }); }
+    // 떠나기 전에 들르는 곳이 있는 날(move.lead, D-165)은 이동을 그 장소들 뒤의 제자리에 적는다
+    const mvRow = () => { const v = moveView(d, cityName); rows.push({ type: "move", time: v.range, text: v.route, note: [v.parts, v.via, v.set ? "떠나는 시각 직접 정함" : ""].filter(Boolean).join(" · "), tag: v.tag }); };
+    const lead = moveOf(d) && moveOf(d).lead > 0 && (d.items || []).length > 0;
+    if (moveOf(d) && !lead) mvRow();
     for (const g of daySegments(d)) {
-      if (g.type === "move" || g.type === "back" || g.home) continue; // 돌아오는 이동과 그 뒤의 저녁(home)은 맨 끝에 따로 적는다
+      if (g.type === "move") { if (lead) mvRow(); continue; }
+      if (g.type === "back" || g.home) continue; // 돌아오는 이동과 그 뒤의 저녁(home)은 맨 끝에 따로 적는다
       if (g.type === "leg") {
-        if (g.first) rows.push({ type: "start", time: hhmmStart(g.t0), text: d.origin && d.origin.name ? `${d.origin.name}에서 출발` : "출발" });
+        if (g.first) { const on = g.origin != null ? g.origin : d.origin && d.origin.name; rows.push({ type: "start", time: hhmmStart(g.t0), text: on ? `${on}에서 출발` : "출발" }); } // 떠나기 전 구간은 떠나는 곳의 출발 자리(D-165)
         const v = legView(g.travel); rows.push({ type: "leg", text: v.park ? `${v.main}(${v.park})` : v.main, tag: v.tag, ...(v.mode === "taxi" && v.alts ? { alt: v.alts } : {}) }); // 택시 구간은 다른 수단의 시간도 적는다(D-128). 차 여행의 차량 구간은 주차 여유를 적는다(D-132)
       } else if (g.type === "ret") { const v = legView(g.travel); rows.push({ type: "leg", text: `돌아가는 이동 · ${v.main}` + (d.origin && d.origin.name ? ` · ${d.origin.name}까지` : ""), tag: "추정" }); } // 하루 끝에 시작점으로 돌아가는 이동(D-148)
-      else if (g.type === "wait") { if (g.t1 - g.t0 >= 15) rows.push({ type: "gap", text: g.rest ? `쉬는 시간 ${dur(g.t1 - g.t0)} · 저녁 전` : `빈 시간 ${dur(g.t1 - g.t0)}` }); } // 저녁 앞의 기다림은 쉬는 시간(D-143)
+      else if (g.type === "wait") { if (g.t1 - g.t0 >= 15) rows.push({ type: "gap", text: g.depart ? `떠나기 전 빈 시간 ${dur(g.t1 - g.t0)}` : g.rest ? `쉬는 시간 ${dur(g.t1 - g.t0)} · 저녁 전` : `빈 시간 ${dur(g.t1 - g.t0)}` }); } // 저녁 앞의 기다림은 쉬는 시간(D-143)
       else if (g.type === "meal") rows.push({ type: "meal", time: span(g.t0, g.t1), text: MEAL_SLOT_KO[g.meal] || "식사", note: "장소는 정하지 않음" });
       else if (g.type === "place") {
         const p = getPlace(g.id), it = g.item, marks = [];
@@ -244,7 +248,7 @@ export function sheetDoc({ plan, getPlace, cityName = (id) => id, cityOf = () =>
       }
     }
     // 당일치기 날(D-131): 본거지로 돌아오는 이동은 맨 끝에 둔다. 그날 둔 장소가 없어도 적는다
-    if (backOf(d)) { const v = moveView(d, cityName, { back: true }); rows.push({ type: "move", time: v.range, text: v.route, note: v.via ? `${v.parts} · ${v.via}` : v.parts, tag: v.tag });
+    if (backOf(d)) { const v = moveView(d, cityName, { back: true }); rows.push({ type: "move", time: v.range, text: v.route, note: [v.parts, v.via, v.set ? "떠나는 시각 직접 정함" : ""].filter(Boolean).join(" · "), tag: v.tag });
       const dn = backDinnerOf(d); // 돌아와서 먹는 저녁(D-162): 돌아온 시각과 저녁 사이가 15분 이상이면 쉬는 시간도 적는다(하루 화면과 같은 기준)
       if (dn) { const rest = dn.start - backOf(d).end; if (rest >= 15) rows.push({ type: "gap", text: `쉬는 시간 ${dur(rest)} · 저녁 전` }); rows.push({ type: "meal", time: span(dn.start, dn.end), text: MEAL_SLOT_KO.dinner, note: homeDinnerNote(d, cityName) }); } }
     { const v = edgeView(d, "departure", cityName); if (v) rows.push({ type: "move", time: v.range, text: v.title, note: v.parts, tag: v.tag }); } // 마지막 날의 출국(D-140)

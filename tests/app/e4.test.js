@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM, REASON_HOURS, hoursFor, isOutdoor, DAYLIGHT_CATS, dayWindow, DAYTRIP_MIN_STAY, keepLegs, dinnerFrom, DINNER_EARLY, assumesHours, ASSUME_OPEN, LATE_START_MOVE_MAX, RETURN_MIN, mealLoad, backDinner } from "../../app/src/engines/e4.js";
+import { dwellOf, stayKind, descHead, STAY_KIND_MIN, STAY_DESC, STAY_NAME, DWELL_MIN, mealSlots, mealRoom, isEatery, LUNCH_LATE_MAX, LUNCH_WAIT_MAX, BALANCE_GAP_MIN, BALANCE_TRAVEL_MAX, clusterPlaces, orderRoute, shutDay, placeDay, generate, regenerateEdit, REASON_NO_DAY, moveBlock, MOVE_ALLOW_MIN, memoTravel, spreadOverDays, toMin, toHHMM, REASON_HOURS, hoursFor, isOutdoor, DAYLIGHT_CATS, dayWindow, DAYTRIP_MIN_STAY, keepLegs, dinnerFrom, DINNER_EARLY, assumesHours, ASSUME_OPEN, LATE_START_MOVE_MAX, RETURN_MIN, mealLoad, backDinner, departLimits, DEPART_EARLIEST } from "../../app/src/engines/e4.js";
 import { cityLeg } from "../../app/src/engines/e3.js";
 import { applyStay } from "../../app/src/data/places.js";
 
@@ -1447,4 +1447,113 @@ test("들렀다 가는 날(D-163): 본거지 대신 다음 숙박지를 적고, 
   // 저녁의 이동이 없는 입력(도시 간 자료를 읽지 못했다)에도 다음 숙박지는 적는다
   const bare = gen({ date: "2027-06-05", cityId: "ner", onward: "gra", origin: HOME2 });
   assert.equal(bare.onward, "gra"); assert.equal("back" in bare, false);
+});
+
+// ── 떠나는 시각을 정한 이동과 떠나기 전 구간(D-165, T-169) ──
+// 고정 입력: 떠나는 곳 A(마드리드 자리)와 도착하는 곳 B(론다 자리). 구간은 기차 238분 + 여유 60분, 도시 안 이동은 어디든 12분으로 둔다
+const LA = { lat: 40.4168, lon: -3.7038, name: "마드리드 숙소" }, LB = { lat: 36.7423, lon: -5.1671, name: "론다" };
+const lmk = (id, city, dlat, dlon) => ({ id, city, lat: (city === "A" ? LA : LB).lat + dlat, lon: (city === "A" ? LA : LB).lon + dlon, cat: ["heritage"], name: id });
+const LP = [lmk("a1", "A", 0.002, 0.001), lmk("a2", "A", -0.003, 0.002), lmk("a3", "A", 0.004, -0.002), lmk("b1", "B", 0.001, 0.001), lmk("b2", "B", -0.002, 0.001), lmk("b3", "B", 0.002, -0.002), lmk("b4", "B", 0.003, 0.002)];
+const LALL = new Map(LP.map((p) => [p.id, p]));
+const LBY = { __all: LALL, A: LP.filter((p) => p.city === "A"), B: LP.filter((p) => p.city === "B") };
+const legTravel = () => ({ min: 12, mode: "walk", m: 800, confidence: "computed" });
+const legDays = (mv = {}, bk = null) => [{ date: "2027-05-04", cityId: "A", origin: LA }, { date: "2027-05-05", cityId: "B", origin: LB, move: { mode: "train", min: 238, allow: 60, from: "A", origin: LA, ...mv }, ...(bk ? { base: "A", back: bk } : {}) }];
+const legGen = (mv = {}, assigned = {}, bk = null, extra = {}) => generate({ days: legDays(mv, bk), placesByCity: LBY, assigned, travelFor: () => legTravel, meals: [], dayStart: "09:00", dayEnd: "22:00", lateStart: 120, ...extra });
+const idsIn = (d) => d.items.filter((i) => i.kind === "place").map((i) => i.id);
+
+test("dayWindow: 떠나는 시각을 정하면 그 시각에 떠나고(set), 돌아오는 시각은 늦어도 떠나야 하는 시각을 넘지 않는다(D-165)", () => {
+  const w0 = dayWindow({ move: { mode: "train", min: 238, allow: 60 } }, "09:00", "22:00");
+  assert.deepEqual(w0.move, { start: 540, end: 838, mode: "train", min: 238, allow: 60 });
+  const w1 = dayWindow({ move: { mode: "train", min: 238, allow: 60, at: 720, set: true } }, "09:00", "22:00");
+  assert.deepEqual(w1.move, { start: 720, end: 1018, mode: "train", min: 238, allow: 60, set: true });
+  assert.equal(w1.start, "16:58"); // 도착한 뒤에 시작한다
+  const early = dayWindow({ move: { mode: "train", min: 238, allow: 60, at: 360, set: true } }, "09:00", "22:00");
+  assert.equal(early.move.start, 360); assert.equal(early.start, "10:58"); // 하루 시작보다 일찍 떠나면 도착한 시각에 시작한다
+  // at만 있고 set이 없으면(떠나기 전 구간이 끝나는 시각에 떠나는 날) 표시는 붙지 않는다
+  assert.equal("set" in dayWindow({ move: { mode: "train", min: 238, allow: 60, at: 600 } }, "09:00", "22:00").move, false);
+  const b0 = dayWindow({ move: { mode: "train", min: 60, allow: 30 }, back: { mode: "train", min: 60, allow: 30 } }, "09:00", "22:00");
+  assert.equal(b0.back.latest, 1230); assert.equal("at" in b0.back, false); assert.equal(b0.end, "20:30");
+  const b1 = dayWindow({ move: { mode: "train", min: 60, allow: 30 }, back: { mode: "train", min: 60, allow: 30, at: 960, set: true } }, "09:00", "22:00");
+  assert.equal(b1.back.at, 960); assert.equal(b1.back.set, true); assert.equal(b1.end, "16:00"); // 그 날 일정의 끝이 돌아오는 시각이다
+  const b2 = dayWindow({ move: { mode: "train", min: 60, allow: 30 }, back: { mode: "train", min: 60, allow: 30, at: 1400, set: true } }, "09:00", "22:00");
+  assert.equal(b2.back.at, 1230); // 하루 마감보다 늦게 돌아오기는 받지 않는다
+});
+
+test("departLimits: 가는 이동은 05:00부터 도착이 하루 마감(돌아오는 이동이 있으면 그 앞)을 넘지 않는 시각까지(D-165)", () => {
+  assert.equal(DEPART_EARLIEST, 300);
+  assert.deepEqual(departLimits({ move: { min: 238, allow: 60 } }, "09:00", "22:00"), { start: 540, min: 300, max: 1022, len: 298 });
+  assert.deepEqual(departLimits({ move: { min: 60, allow: 30 }, back: { min: 60, allow: 30 } }, "09:00", "22:00"), { start: 540, min: 300, max: 1140, len: 90 });
+  assert.equal(departLimits({ move: { min: 60, allow: 30 } }, "04:00", "22:00").min, 240); // 하루 시작이 05:00보다 이르면 그 시각부터
+  assert.equal(departLimits({}, "09:00", "22:00"), null);
+});
+
+test("generate: 떠나는 시각을 정하지 않은 날은 전과 같고, 정한 날은 그 시각에 떠나며 자동 늦춤을 하지 않는다(D-165)", () => {
+  const r0 = legGen(), d0 = r0.days[1];
+  assert.deepEqual(d0.move, { start: 540, end: 838, mode: "train", min: 238, allow: 60 }); // from·origin·lead는 붙지 않는다(전과 같은 값)
+  const r1 = legGen({ at: 720, set: true }), d1 = r1.days[1];
+  assert.deepEqual(d1.move, { start: 720, end: 1018, mode: "train", min: 238, allow: 60, set: true });
+  assert.ok(d1.items.every((i) => i.start >= 1018)); assert.ok(idsIn(d1).length >= 1);
+  assert.ok(idsIn(d1).length < idsIn(d0).length); // 늦게 떠나면 도착한 곳에서 보는 곳이 준다
+  const lost = idsIn(d0).filter((id) => !idsIn(d1).includes(id));
+  assert.ok(lost.every((id) => r1.overflow.some((o) => o.id === id))); // 들지 못한 곳은 초과분으로 간다
+  // 자동 늦춤(D-141, D-145)은 시각을 정한 날에 쓰지 않는다: 하루 시작보다 이르게 정해도 그대로다
+  assert.equal(legGen({ at: 480, set: true }).days[1].move.start, 480);
+});
+
+test("generate: 떠나는 곳의 장소를 이동일에 놓으면 떠나기 전 구간에 먼저 놓고, 시각을 정하지 않았으면 마지막 곳이 끝날 때 떠난다(D-165)", () => {
+  const d = legGen({}, { "2027-05-05": ["a1"] }).days[1];
+  assert.equal(d.items[0].id, "a1"); assert.equal(d.items[0].start, 552); // 떠나는 곳의 출발 자리에서 12분
+  assert.equal(d.move.start, d.items[0].end); assert.equal(d.move.lead, 1); assert.deepEqual(d.move.origin, LA); assert.equal("set" in d.move, false);
+  assert.ok(d.items.slice(1).every((i) => i.start >= d.move.end));
+  assert.equal(d.summary.start, 540); // 그 날의 시작은 떠나기 전 구간의 시작이다
+  assert.equal(d.summary.places, idsIn(d).length);
+});
+
+test("generate: 떠나는 시각을 정한 날은 그때까지 드는 곳만 떠나기 전에 놓고 나머지는 초과분으로 보낸다. 떠나기 전에 먹은 점심은 도착한 뒤에 다시 넣지 않는다(D-165)", () => {
+  const r = legGen({ at: 870, set: true }, { "2027-05-05": ["a1", "a2"] }, null, { meals: ["normal"] }), d = r.days[1];
+  assert.equal(d.move.start, 870); assert.equal(d.move.set, true); assert.equal(d.move.lead, d.items.filter((i) => i.end <= 870).length);
+  const pre = d.items.slice(0, d.move.lead), post = d.items.slice(d.move.lead);
+  assert.ok(pre.some((i) => i.kind === "place")); assert.ok(pre.every((i) => i.end <= 870)); assert.ok(post.every((i) => i.start >= d.move.end));
+  assert.equal(pre.filter((i) => i.meal === "lunch").length, 1); assert.equal(post.filter((i) => i.meal === "lunch").length, 0);
+  for (const id of ["a1", "a2"]) assert.ok(idsIn(d).includes(id) !== r.overflow.some((o) => o.id === id), id); // 놓였거나 초과분에 있거나 둘 중 하나
+  // 아무 곳도 들지 못하는 시각: 떠나기 전 구간 없이 그 시각에 떠나고, 옮긴 곳은 모두 초과분으로 간다
+  const r2 = legGen({ at: 545, set: true }, { "2027-05-05": ["a1", "a2", "a3"] }), d2 = r2.days[1];
+  assert.equal(d2.move.start, 545); assert.equal("lead" in d2.move, false);
+  assert.deepEqual(["a1", "a2", "a3"].filter((id) => r2.overflow.some((o) => o.id === id && o.reason === "시간 부족")), ["a1", "a2", "a3"]);
+  assert.ok(d2.items.every((i) => i.start >= d2.move.end));
+});
+
+test("generate: 당일치기 날의 돌아오는 시각을 정하면 그 시각에 떠나고(set), 정하지 않으면 전처럼 마지막 일정 뒤에 떠난다(D-165)", () => {
+  const bk = { mode: "train", min: 60, allow: 30 };
+  const d0 = legGen({ min: 60, allow: 30 }, {}, bk).days[1], d1 = legGen({ min: 60, allow: 30 }, {}, { ...bk, at: 960, set: true }).days[1];
+  assert.equal("set" in d0.back, false); assert.equal(d0.back.latest, 1230);
+  assert.equal(d1.back.start, 960); assert.equal(d1.back.end, 1050); assert.equal(d1.back.set, true); assert.equal(d1.back.latest, 1230);
+  assert.equal(d1.back.room, 960 - d1.move.end); // 현지에서 쓸 수 있는 시간은 돌아오는 시각까지다
+  assert.ok(d1.items.every((i) => i.end <= 960)); assert.ok(idsIn(d1).length <= idsIn(d0).length);
+  assert.ok(d1.backDinner && d1.backDinner.start >= d1.back.end); // 저녁은 돌아온 뒤에 먹는다(D-162)
+});
+
+test("regenerateEdit 떠나는 시각: 그 날만 다시 계산한다. 들지 못한 곳은 lost로 알리고, 되돌리면 빈 시간에 초과분이 다시 든다(D-165)", () => {
+  const prev = legGen();
+  const base = { selection: LP.map((p) => p.id), getPlace: (id) => LALL.get(id), travelFor: () => legTravel, meals: [], dayStart: "09:00", dayEnd: "22:00", lateStart: 120 };
+  const o = regenerateEdit({ kind: "leg", date: "2027-05-05" }, { ...base, prev, days: legDays({ at: 720, set: true }) });
+  assert.deepEqual(o.changed, ["2027-05-05"]);
+  assert.deepEqual(o.itinerary.days[0], prev.days[0]); // 다른 날은 그대로다
+  const d = o.itinerary.days[1]; assert.equal(d.move.start, 720); assert.equal(d.move.set, true);
+  const was = idsIn(prev.days[1]), now = idsIn(d);
+  assert.deepEqual([...o.lost].sort(), was.filter((id) => !now.includes(id)).sort()); assert.ok(o.lost.length >= 1);
+  assert.ok(o.lost.every((id) => o.itinerary.overflow.some((x) => x.id === id)));
+  // 자동으로 되돌리기: 정한 시각 없이 그 날을 다시 놓으면 빠졌던 곳이 돌아온다
+  const back = regenerateEdit({ kind: "leg", date: "2027-05-05" }, { ...base, prev: o.itinerary, days: legDays() });
+  assert.equal(back.itinerary.days[1].move.start, 540); assert.equal("set" in back.itinerary.days[1].move, false);
+  assert.deepEqual(idsIn(back.itinerary.days[1]).sort(), was.slice().sort());
+  assert.deepEqual(back.entered.map((e) => e.id).sort(), o.lost.slice().sort());
+});
+
+test("regenerateEdit 옮기기: 떠나는 곳의 장소를 이동일로 옮기면 떠나기 전 구간에 든다(D-165)", () => {
+  const prev = legGen();
+  const o = regenerateEdit({ kind: "move", id: "a1", date: "2027-05-05" }, { prev, days: legDays(), selection: LP.map((p) => p.id), assigned: { "2027-05-05": ["a1"] }, getPlace: (id) => LALL.get(id), travelFor: () => legTravel, meals: [], dayStart: "09:00", dayEnd: "22:00", lateStart: 120 });
+  const d = o.itinerary.days[1];
+  assert.equal(o.landed, true); assert.equal(d.items[0].id, "a1"); assert.equal(d.move.lead, 1); assert.equal(d.move.start, d.items[0].end);
+  assert.equal(idsIn(o.itinerary.days[0]).includes("a1"), false);
 });

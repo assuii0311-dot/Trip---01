@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from "../lib.js";
 import { generate, regenerateEdit, moveBlock, spreadOverDays, toMin, MOVE_ALLOW_MIN, LATE_START_MAX } from "../engines/e4.js";
 import { makeIntraIndex, makeTransitIndex, transitCities, cityLeg, intercityLeg, makeIslandIndex, modeKo, isCarTrip, airportLeg, nearestPaxAirport, trainHubs } from "../engines/e3.js";
-import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections, asDayTrip } from "../state/plan.js";
+import { dateList, removeSelections, removeDestination, assignMany, moveCity, applyTripPlan, loadPlan, savePlan, toggleSelect as planToggle, assignDay, moveInDay, addCustomPlace, setLodging, itineraryDrift, addSelections, asDayTrip, setLegAt, legAtOf } from "../state/plan.js";
 import { estimateCost } from "../engines/e6.js";
 import { profile, placeAlternatives, knownCount, stayDays, daysToNights, tripAlternatives, popularity, recommendForDestination, pvTop10Of, dayCapacityOf, recCounts, dayTripPlan, baseScores, fitsDayTrip, allotDays, onwardTrips, dayActiveOf, placeLoad, recommendByTime, routeOrder, routeCost, REC_MAX_PER_DAY, edgeDays, orderAnchors, dayRow } from "../engines/e2.js";
 import { tripDays } from "../state/store.js";
@@ -444,6 +444,8 @@ export function useTripController(data, loader, opts = {}) {
     travelCache.set(destId, t);
     return (a, b) => { const leg = cityLeg(a, b, { ...t, car: isCarTrip(planRef.current.trip) }); return { ...leg.best, alternatives: leg.alternatives }; }; // 차 여행 여부는 부를 때의 여행 정보로 읽는다(D-132)
   }
+  /** 그 여행지의 출발 자리: 숙박 구역을 정했으면 그 자리, 아니면 여행지 중심. 날짜 배분과 떠나기 전 구간(D-165)이 같이 쓴다 */
+  const originOf = (plan0, cid) => { const c = data.cities.find((x) => x.id === cid), l = plan0.lodging[cid] || {}; return l.zoneLat ? { lat: l.zoneLat, lon: l.zoneLon, name: l.zoneName } : { lat: c?.lat, lon: c?.lon, name: c ? destName(c) : cid }; };
   /** 날짜별 여행지 배분(일정 생성과 화면의 날짜 띠가 같이 쓴다) */
   function buildDays(plan0) {
     const dates = dateList(plan0.trip); const out = []; const cityOrder = plan0.trip.cities; if (!dates.length || !cityOrder.length) return out;
@@ -455,8 +457,7 @@ export function useTripController(data, loader, opts = {}) {
     const bases0 = plan0 === plan || sig(plan0) === sig(plan) ? dayTrips : tripPlanOf(plan0).bases;
     const allot = allotDays(cityOrder, dates.length, nightsOf0, bases0, { tripDay: tripDayOf(plan0), onward: passOf(plan0, bases0) });
     for (let i = 0; i < dates.length && i < allot.length; i++) {
-      const cid = allot[i].cityId; const c = data.cities.find((x) => x.id === cid); const l = plan0.lodging[cid] || {};
-      const origin = l.zoneLat ? { lat: l.zoneLat, lon: l.zoneLon, name: l.zoneName } : { lat: c?.lat, lon: c?.lon, name: c ? destName(c) : cid };
+      const cid = allot[i].cityId; const origin = originOf(plan0, cid);
       // 첫날은 입국 절차와 공항에서 그 여행지까지의 이동 뒤부터, 마지막 날은 공항까지의 이동과 공항에 닿아 있어야 하는 시간을 뺀 때까지. 하루 여행은 둘 다(D-111, D-140)
       const last = i === dates.length - 1, edge = { arrive: i === 0 && plan0.trip.timeIn ? airportLegOf(plan0.trip, "in", cid) || { min: 0 } : null, depart: last && plan0.trip.timeOut ? airportLegOf(plan0.trip, "out", allot[i].base || cid) || { min: 30 } : null }; // 공항을 어림하지 못하면 입국은 절차만, 출국은 30분(추정)
       const d = { date: dates[i], cityId: cid, origin, ...dayEdge(plan0.trip, i, dates.length, edge) };
@@ -474,8 +475,10 @@ export function useTripController(data, loader, opts = {}) {
    * 돌려주는 값: {날짜: {from, to, leg}}(일정의 그날에 붙이는 도시 사이 이동 카드의 값). 도시 간 파일이나 도시를 읽지 못한 날은 이동 블록 없이 둔다.
    * 당일치기 날(d.base, D-131)은 돌아오는 이동(d.back = {mode, min, allow})도 넣고, 돌려주는 값에 back: {from, to, leg}를 더한다.
    * 들렀다 가는 날(d.onward, D-163)의 d.back은 다음 숙박지로 가는 이동이다(같은 칸을 쓴다: E4는 저녁의 이동으로만 안다)
+   * 떠나는 시각(D-165): 이동 블록에 떠나는 곳(from)과 그곳의 출발 자리(origin)를 넣고, 계획(pl.legAt)에 그 날 그 구간의 떠나는 시각이 있으면 at(분)과 set을 넣는다(가는 이동, 돌아오는 이동).
+   * pl: 그 날짜 배분을 만든 계획(수정 뒤 다시 계산은 수정을 반영한 계획을 넘긴다)
    */
-  async function withMoves(days0) {
+  async function withMoves(days0, pl = planRef.current) {
     const legs = {};
     if (!days0.some((d) => d && d.intercityFrom)) return legs;
     const inter0 = await loader.load("travel/intercity.json.gz").catch(() => null);
@@ -484,9 +487,9 @@ export function useTripController(data, loader, opts = {}) {
       if (!d || !d.intercityFrom) continue;
       const a = data.cities.find((c) => c.id === d.intercityFrom), b = data.cities.find((c) => c.id === d.cityId);
       if (!a || !b) continue;
-      try { const leg = intercityLeg(a, b, inter0, { airports: data.airports || [], car: isCarTrip(planRef.current.trip) }); legs[d.date] = { from: d.intercityFrom, to: d.cityId, leg }; const mv = moveBlock(leg.best); if (mv) d.move = mv; } catch {}
+      try { const leg = intercityLeg(a, b, inter0, { airports: data.airports || [], car: isCarTrip(planRef.current.trip) }); legs[d.date] = { from: d.intercityFrom, to: d.cityId, leg }; const mv = moveBlock(leg.best); if (mv) { const at = legAtOf(pl, d.date, "go", d.intercityFrom, d.cityId); d.move = { ...mv, from: d.intercityFrom, origin: originOf(pl, d.intercityFrom), ...(at ? { at: toMin(at), set: true } : {}) }; } } catch {}
       const homeId = d.base || d.onward || null, home = homeId ? data.cities.find((c) => c.id === homeId) : null; // 저녁에 가는 곳: 본거지 또는 다음 숙박지
-      if (home && legs[d.date]) { try { const leg = intercityLeg(b, home, inter0, { airports: data.airports || [], car: isCarTrip(planRef.current.trip) }); const bk = moveBlock(leg.best); if (bk) { d.back = bk; legs[d.date].back = { from: d.cityId, to: homeId, leg }; } } catch {} }
+      if (home && legs[d.date]) { try { const leg = intercityLeg(b, home, inter0, { airports: data.airports || [], car: isCarTrip(planRef.current.trip) }); const bk = moveBlock(leg.best); if (bk) { const at = legAtOf(pl, d.date, "back", d.cityId, homeId); d.back = at ? { ...bk, at: toMin(at), set: true } : bk; legs[d.date].back = { from: d.cityId, to: homeId, leg }; } } catch {} }
     }
     return legs;
   }
@@ -638,7 +641,7 @@ export function useTripController(data, loader, opts = {}) {
       // 식당·카페처럼 도시 파일에 있는 고른 곳: 아직 읽지 않았으면 먼저 읽는다(하루 순서 바꾸기·한 곳 고치기와 같다). 읽지 않고 만들면 그 곳이 일정에도 초과분에도 없었다(D-129)
       if (plan0.selection.some((id) => !getPlace(id))) for (const cid of plan0.trip.cities) { try { await loaderWithCache.tier2(cid); } catch {} }
       for (const id of plan0.selection) { const p = getPlace(id); if (!p) continue; all.set(id, p); (byCity[destOf(p) || p.city || days0[0]?.cityId] ||= []).push(p); }
-      const travelFns = {}; for (const cid of new Set(days0.map((d) => d.cityId))) travelFns[cid] = await travelFor(cid, [...new Set((byCity[cid] || []).map((p) => p.city).filter(Boolean))]);
+      const travelFns = {}; for (const cid of new Set(days0.flatMap((d) => [d.cityId, d.intercityFrom]).filter(Boolean))) travelFns[cid] = await travelFor(cid, [...new Set((byCity[cid] || []).map((p) => p.city).filter(Boolean))]);
       const prev = plan0.itinerary;
       const assigned = { ...plan0.days };
       for (const [id, locked] of Object.entries(plan0.locks || {})) if (locked && prev) { const d = prev.days.find((dd) => dd.items.some((it) => it.id === id)); if (d) assigned[d.date] = [...(assigned[d.date] || []).filter((x) => x !== id), id]; }
@@ -647,7 +650,7 @@ export function useTripController(data, loader, opts = {}) {
       const pops = {}; for (const cid of new Set(days0.map((d) => d.cityId))) { const c = data.cities.find((x) => x.id === cid); if (c) pops[cid] = popularity(data.tier1.filter((p) => inDest(p, c))); }
       const scoreOf = (p) => { const f = pops[destOf(p) || p.city]; return f ? f(p) : 0; };
       const basis = itineraryBasis(plan0.trip); // 이 일정을 만드는 데 쓴 여행 설정(D-160). 여기서 읽는 여행 설정을 늘리면 itineraryBasis에도 넣는다
-      const r = generate({ days: days0, placesByCity: byCity, assigned, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan0.trip.meals, dayStart: basis.dayStart, dayEnd: basis.dayEnd, scoreOf, lateStart: LATE_START_MAX });
+      const r = generate({ days: days0, placesByCity: byCity, assigned, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => travelFns[cid], meals: plan0.trip.meals, dayStart: basis.dayStart, dayEnd: basis.dayEnd, scoreOf, lateStart: LATE_START_MAX, destOf });
       r.days.forEach((d) => { if (!legs[d.date]) return; const { back, ...ic } = legs[d.date]; d.intercity = ic; if (back) d.intercityBack = back; }); // 도시 사이 이동 카드(당일치기 날은 돌아오는 이동도, D-131)
       r.days.forEach((d) => { const d0 = days0.find((x) => x.date === d.date); if (d0 && d0.arrival) d.arrival = d0.arrival; if (d0 && d0.departure) d.departure = d0.departure; }); // 첫날의 입국 블록, 마지막 날의 출국 블록(D-140)
       // transport: 이 일정을 만들 때의 이동 방식(차 여행이면 "car", 아니면 없음). 뒤에 여행 정보의 이동 방식을 바꾸면 다시 만들라고 알린다(moveDrift, D-132)
@@ -683,7 +686,10 @@ export function useTripController(data, loader, opts = {}) {
       const all = new Map(places.map((p) => [p.id, p]));
       const tf = await travelFor(d0.cityId, [...new Set(places.map((p) => p.city).filter(Boolean))]);
       const ids = places.map((p) => p.id);
-      const r = generate({ days: [{ ...d0, lockedOrder: ids }], placesByCity: { __all: all, [d0.cityId]: places }, assigned: { [date]: ids }, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: () => tf, meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00", lateStart: LATE_START_MAX });
+      // 떠나기 전 구간(D-165): 떠나는 곳의 장소가 그 날에 있으면 그 여행지의 이동 값을 함께 넘긴다
+      const destOf = makeDestOf(data.cities, plan0.trip.cities), fromId = d0.intercityFrom || null, lead = fromId ? places.filter((p) => (destOf(p) || p.city) === fromId) : [];
+      const tfFrom = lead.length ? await travelFor(fromId, [...new Set(lead.map((p) => p.city).filter(Boolean))]) : null;
+      const r = generate({ days: [{ ...d0, lockedOrder: ids }], placesByCity: { __all: all, [d0.cityId]: places }, assigned: { [date]: ids }, dwellOverrides: plan0.dwell || {}, fixed: plan0.fixed || {}, travelFor: (cid) => (tfFrom && cid === fromId ? tfFrom : tf), meals: plan0.trip.meals, dayStart: plan0.trip.dayStart || "09:00", dayEnd: plan0.trip.dayEnd || "22:00", lateStart: LATE_START_MAX, destOf });
       const day = r.days[0];
       setPlan((pl) => ({ ...pl, days: reorderPinned(pl.days || {}, date, ids), itinerary: mergeDay(pl.itinerary, date, { ...day, overflow: [...(day.overflow || []), ...r.overflow.map((o) => o.id)].filter((x, i, a) => a.indexOf(x) === i) }) }));
     } catch (e) {
@@ -694,6 +700,7 @@ export function useTripController(data, loader, opts = {}) {
   /**
    * 수정 뒤 걸린 날만 다시 계산한다(T-097, D-094. E4 4절 9항 "수정 뒤 다시 계산의 세부 규칙"). 메인 수립자(와 연결 전 기기)만.
    * edit: {kind: "remove", id} | {kind: "move", id, date} | {kind: "dwell", id, minutes} | {kind: "fixed", id, at(빈 값이면 지운다)}
+   *   | {kind: "leg", date, which: "go"|"back", at: "HH:MM"(빈 값이면 지운다)}: 그 날 이동 블록의 떠나는 시각(D-165). 그 날의 구간(떠나는 곳, 가는 곳)과 함께 계획에 두고 그 날만 다시 계산한다
    * 계획 값(고른 장소, 날짜 지정, 머무는 시간, 예약 시각)과 일정을 한 번에 바꾼다. 일정은 E4 regenerateEdit가 걸린 날만 다시 계산하고 다른 날은 지난 일정 그대로 둔다
    * (빼기·머무는 시간·예약 시각은 그 장소가 있던 날, 옮기기는 보내는 날과 받는 날). 일정을 만든 시각(generated)은 바꾸지 않고 화면도 옮기지 않는다.
    * 일정이 아직 없거나 일정의 날짜별 여행지가 지금과 다르면(기간·박 수·순서를 바꾼 뒤) 걸린 날만 계산할 수 없으므로 전처럼 값을 바꾸고 전체를 다시 만든다(runGenerate).
@@ -702,7 +709,9 @@ export function useTripController(data, loader, opts = {}) {
   async function applyEdit(edit) {
     if (!can(roleRef.current, "edit")) { deny(); return null; }
     const x = edit.id;
-    const change = (pl) => (edit.kind === "remove" ? (pl.selection.includes(x) ? planToggle(pl, x) : pl)
+    const legPair = (pl) => { const d = buildDays(pl).find((v) => v.date === edit.date); if (!d || !d.intercityFrom) return null; const home = d.base || d.onward || null; return edit.which === "back" ? (home ? { from: d.cityId, to: home } : null) : { from: d.intercityFrom, to: d.cityId }; };
+    const setLeg = (pl) => { const pr = legPair(pl); return pr ? setLegAt(pl, edit.date, edit.which, edit.at ? { at: edit.at, ...pr } : null) : pl; };
+    const change = (pl) => (edit.kind === "leg" ? setLeg(pl) : edit.kind === "remove" ? (pl.selection.includes(x) ? planToggle(pl, x) : pl)
       : edit.kind === "move" ? assignDay(pl, x, edit.date)
       : edit.kind === "dwell" ? { ...pl, dwell: { ...(pl.dwell || {}), [x]: edit.minutes } }
       : edit.kind === "fixed" ? { ...pl, fixed: { ...(pl.fixed || {}), [x]: edit.at || null } } : pl);
@@ -711,12 +720,12 @@ export function useTripController(data, loader, opts = {}) {
     setGenBusy(true);
     try {
       const plan1 = change(before), days0 = buildDays(plan1);
-      await withMoves(days0); // 이동일의 이동 블록(E4 4절 3항, D-096)
+      await withMoves(days0, plan1); // 이동일의 이동 블록(E4 4절 3항, D-096)과 정한 떠나는 시각(D-165)
       const idsOf = (d) => ((d && d.items) || []).filter((it) => it.kind === "place").map((it) => it.id);
       const src = prev.days.find((d) => idsOf(d).includes(x));
-      const dates = [...new Set([src && src.date, edit.kind === "move" ? edit.date : null].filter(Boolean))]; // 걸린 날
-      const cities = [...new Set(dates.map((dt) => (days0.find((d) => d.date === dt) || {}).cityId).filter(Boolean))];
-      const need = () => [x, ...dates.flatMap((dt) => idsOf(prev.days.find((d) => d.date === dt))), ...(prev.overflow || []).map((o) => o.id)];
+      const dates = [...new Set([src && src.date, edit.kind === "move" || edit.kind === "leg" ? edit.date : null].filter(Boolean))]; // 걸린 날
+      const cities = [...new Set(dates.flatMap((dt) => { const d = days0.find((v) => v.date === dt) || {}; return [d.cityId, d.intercityFrom]; }).filter(Boolean))]; // 걸린 날의 여행지와 떠나는 곳(D-165)
+      const need = () => [...(x ? [x] : []), ...dates.flatMap((dt) => idsOf(prev.days.find((d) => d.date === dt))), ...(prev.overflow || []).map((o) => o.id)];
       if (need().some((id) => !getPlace(id))) for (const cid of cities) { try { await loaderWithCache.tier2(cid); } catch {} } // 식당·카페처럼 도시 파일에 있는 장소
       const destOf = makeDestOf(data.cities, plan1.trip.cities); // 장소의 지자체 → 여행지(섬 포함)
       const travelFns = {};
