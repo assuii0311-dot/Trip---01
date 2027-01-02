@@ -14,6 +14,8 @@
 실행: python -I pipeline/run.py e5.destinations <내용 JSONL> <cities.json.gz> <wv_en/pages.jsonl> --out <data/e5/destinations.json.gz> [--food <대표 음식 JSONL>] [--food-sections <food_sections.jsonl>] [--stamp] [--stamp-food]
   --stamp: 현재 출처 문서의 해시를 내용 파일에 적는다(새로 생성했거나 출처와 다시 대조한 뒤에만 쓴다).
   --stamp-food: 대표 음식 내용 파일에 먹거리 절의 해시를 적는다(같은 조건).
+  --reuse <이미 내보낸 파일>: 더하기만 하는 내보내기(4절 8항, D-164). 그 파일의 항목은 그대로 두고 없는 여행지의 줄만 검증해 더한다. pages.jsonl에는 새 줄의 문서만 있으면 된다.
+    이미 내보낸 여행지의 줄이 내보낸 값과 다르거나 빠진 여행지가 있으면 쓰지 않고 종료 코드 1. --stamp와 --stamp-food는 새 줄에만 적는다.
 """
 import argparse
 import gzip
@@ -131,21 +133,32 @@ def validate_food(rec, page=None):
     return out
 
 
-def build(content, cities, pages, generated=None, food=None, sections=None):
+def build(content, cities, pages, generated=None, food=None, sections=None, reuse=None):
     """내보낼 객체와 보고서를 만든다.
 
     sections: {(여행지 ID, 출처 종류): {title, text}}. 영문 가이드가 아닌 출처의 음식 관련 절(E1 food_sections의 출력, D-062).
 
     content: 내용 파일의 레코드 목록. cities: cities.json.gz의 레코드. pages: {문서 제목: {lead, understand}}.
     여행지(dest가 있는 레코드)이고 검증을 통과하며 출처 해시가 맞는 것만 내보낸다. 한국어 이름이 이미 있는 여행지의 name_ko는 쓰지 않는다.
+
+    reuse: 이미 내보낸 파일의 items(더하기만 하는 내보내기, 4절 8항, D-164). 주면 그 안의 여행지는 다시 검증하지 않고 항목을 그대로 쓰고, 없는 여행지의 줄만 검증해 더한다.
+      그대로 쓰는 항목은 내용 파일의 줄(요약, 이름, 출처 문서, 생성일)과 음식 줄이 내보낸 값과 같아야 한다. 다르면 보고서의 changed에 넣고 내보내지 않는다(고친 줄은 출처 문서 전체로 검증해야 한다).
+      reuse에는 있는데 결과에 들지 못한 여행지는 dropped에 넣는다(줄이 없어졌거나 이제 여행지가 아니다). changed나 dropped가 있으면 부른 쪽이 쓰지 않는다.
     """
     by_id = {c["id"]: c for c in cities}
     dest_ids = [c["id"] for c in cities if c.get("dest")]
-    items, report = {}, {"invalid": {}, "stale": [], "not_destination": [], "name_ignored": []}
+    items, report = {}, {"invalid": {}, "stale": [], "not_destination": [], "name_ignored": [], "changed": [], "dropped": []}
+    kept = set()  # reuse에서 그대로 쓴 여행지
     for rec in sorted(content, key=lambda r: r["id"]):
         c = by_id.get(rec["id"])
         if not c or not c.get("dest"):
             report["not_destination"].append(rec["id"]); continue
+        if reuse is not None and rec["id"] in reuse:
+            old = reuse[rec["id"]]
+            want = (rec.get("summary_ko"), None if (c.get("n") or {}).get("ko") else (rec.get("name_ko") or None), rec.get("page"), rec.get("generated"))
+            if rec["id"] in kept or (old.get("summary"), old.get("name_ko"), ((old.get("sources") or [{}])[0]).get("title"), old.get("generated")) != want:
+                report["changed"].append(rec["id"])
+            items[rec["id"]] = old; kept.add(rec["id"]); continue
         problems = validate(rec)
         if problems:
             report["invalid"][rec["id"]] = problems; continue
@@ -159,9 +172,14 @@ def build(content, cities, pages, generated=None, food=None, sections=None):
                             "sources": [{"title": rec["page"], "lang": "en", "url": "https://en.wikivoyage.org/wiki/" + rec["page"].replace(" ", "_"), "license": LICENSE}],
                             "generated": rec.get("generated")}
     report.update({"food_invalid": {}, "food_stale": [], "food_orphan": []})
+    kept_food = set()
     for rec in sorted(food or [], key=lambda r: r["id"]):
         if rec["id"] not in items:
             report["food_orphan"].append(rec["id"]); continue
+        if rec["id"] in kept:  # 그대로 쓰는 항목의 음식 줄은 내보낸 값과 같은지만 본다
+            if rec["id"] in kept_food or items[rec["id"]].get("food") != rec.get("food_ko"):
+                report["changed"].append(rec["id"])
+            kept_food.add(rec["id"]); continue
         if "food" in items[rec["id"]]:
             report["food_invalid"][rec["id"]] = ["한 여행지에 대표 음식이 두 줄"]; continue
         page = food_page(rec, pages, sections)
@@ -175,6 +193,10 @@ def build(content, cities, pages, generated=None, food=None, sections=None):
         if src != "wv_en":  # 소개의 출처(영문 가이드)와 다른 문서에서 뽑은 음식은 그 문서를 출처 목록에 더한다
             lang, base = FOOD_SOURCES[src]
             items[rec["id"]]["sources"].append({"title": rec["page"], "lang": lang, "url": base + rec["page"].replace(" ", "_"), "license": LICENSE, "for": "food"})
+    report["changed"] = sorted(set(report["changed"]) | {i for i in kept if items[i].get("food") and i not in kept_food})  # 음식이 든 항목인데 음식 줄이 없다
+    report["dropped"] = sorted(i for i in (reuse or {}) if i not in items)
+    report["kept"] = len(kept)
+    items = {i: items[i] for i in sorted(items)}  # 항목은 ID 순(출처 문서 전체로 돌린 내보내기와 같은 차례)
     report["food"] = sum(1 for v in items.values() if v.get("food"))
     report["missing"] = sorted(i for i in dest_ids if i not in items)
     report["count"] = len(items); report["names"] = sum(1 for v in items.values() if v["name_ko"]); report["destinations"] = len(dest_ids)
@@ -188,7 +210,9 @@ def build(content, cities, pages, generated=None, food=None, sections=None):
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("content"); ap.add_argument("cities"); ap.add_argument("pages"); ap.add_argument("--out", required=True); ap.add_argument("--stamp", action="store_true")
     ap.add_argument("--food"); ap.add_argument("--stamp-food", action="store_true"); ap.add_argument("--food-sections")
+    ap.add_argument("--reuse", help="이미 내보낸 파일. 그 안의 항목은 그대로 두고 없는 여행지의 줄만 검증해 더한다(pages에는 새 줄의 문서만 있으면 된다)")
     a = ap.parse_args()
+    reuse = json.load(gzip.open(a.reuse, "rt", encoding="utf-8"))["items"] if a.reuse else None
     content = [json.loads(l) for l in open(a.content, encoding="utf-8") if l.strip()]
     cities = json.load(gzip.open(a.cities, "rt", encoding="utf-8"))
     pages = {}
@@ -196,7 +220,7 @@ def main():
         r = json.loads(l); pages[r["title"]] = r
     if a.stamp:
         for rec in content:
-            if rec.get("page") in pages:
+            if rec.get("page") in pages and rec["id"] not in (reuse or {}):  # 더하기만 할 때는 새 줄에만 적는다
                 rec["src_md5"] = source_md5(pages[rec["page"]])
         with open(a.content, "w", encoding="utf-8") as f:
             for rec in content:
@@ -209,16 +233,19 @@ def main():
     if a.stamp_food:
         for rec in food:
             page = food_page(rec, pages, sections)
-            if page:
+            if page and rec["id"] not in (reuse or {}):
                 rec["src_md5"] = food_md5(page)
         with open(a.food, "w", encoding="utf-8") as f:
             for rec in food:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-    out, report = build(content, cities, pages, generated=max((r.get("generated") or "" for r in content), default=None), food=food, sections=sections)
+    out, report = build(content, cities, pages, generated=max((r.get("generated") or "" for r in content), default=None), food=food, sections=sections, reuse=reuse)
+    if report["changed"] or report["dropped"]:  # 더하기만 하는 내보내기로는 할 수 없는 변경. 쓰지 않는다
+        print(f"이미 내보낸 항목과 다르다(쓰지 않는다). 고친 줄 changed: {report['changed']}, 빠진 여행지 dropped: {report['dropped']}. 출처 문서 전체로 내보내야 한다")
+        sys.exit(1)
     p = pathlib.Path(a.out); p.parent.mkdir(parents=True, exist_ok=True)
     with open(p, "wb") as raw, gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as f:  # 시각과 파일 이름을 머리에 넣지 않아 같은 입력에 같은 바이트가 나온다
         f.write(json.dumps(out, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
-    print(f"여행지 소개 {report['count']}/{report['destinations']}건(이름 생성 {report['names']}건), 대표 음식 {report['food']}건 → {a.out}")
+    print(f"여행지 소개 {report['count']}/{report['destinations']}건(이름 생성 {report['names']}건), 대표 음식 {report['food']}건 → {a.out}" + (f" (그대로 둔 항목 {report['kept']}건)" if reuse is not None else ""))
     for k in ("invalid", "stale", "not_destination", "name_ignored", "missing", "food_invalid", "food_stale", "food_orphan"):
         if report[k]:
             print(f"  {k}: {report[k]}")

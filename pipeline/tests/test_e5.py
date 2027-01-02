@@ -53,6 +53,53 @@ def test_build_reports_stale_invalid_and_ignores_existing_names():
     assert rep["stale"] == ["Q8810"]
 
 
+# --- 더하기만 하는 내보내기(4절 8항, D-164). 고정 입력은 2027-01-02 프리힐리아나 한 줄을 더할 때의 모양을 축약한 것.
+FRI_PAGE = {"lead": "Frigiliana is a mountain town in Andalucia, Spain.", "understand": "It is also known as the village of three cultures. It lies at 425m."}
+FRI = {"id": "Q944137", "page": "Frigiliana", "summary_ko": "프리힐리아나는 안달루시아의 산간 마을로, 해발 425m에 있다. '세 문화의 마을'로 불린다.", "name_ko": "프리힐리아나",
+       "src_md5": e5.source_md5(FRI_PAGE), "generated": "2027-01-02"}
+CITIES3 = CITIES + [{"id": "Q944137", "n": {"ko": None, "en": "Frigiliana"}, "dest": {"tier": 3, "rank": 212, "via": "manual"}}]
+FUEN = {"id": "Q492735", "page": "Fuengirola", "summary_ko": "푸엔히롤라는 스페인 남부 코스타델솔(Costa del Sol)의 도시다.", "name_ko": "푸엔히롤라", "src_md5": e5.source_md5(PAGE), "generated": "2026-11-14"}
+
+
+def test_build_reuse_adds_only_the_new_row_and_equals_the_full_export():
+    import json
+    old, _ = e5.build([GOOD, FUEN], CITIES, {"Granada": PAGE, "Fuengirola": PAGE}, generated="2026-11-14")
+    full, rep_full = e5.build([GOOD, FRI, FUEN], CITIES3, {"Granada": PAGE, "Fuengirola": PAGE, "Frigiliana": FRI_PAGE}, generated="2027-01-02")
+    out, rep = e5.build([GOOD, FRI, FUEN], CITIES3, {"Frigiliana": FRI_PAGE}, generated="2027-01-02", reuse=old["items"])  # 출처는 새 줄의 문서 한 건뿐
+    assert json.dumps(out, ensure_ascii=False) == json.dumps(full, ensure_ascii=False)  # 출처 문서 전체로 돌린 내보내기와 같다(항목 차례까지)
+    assert list(out["items"]) == ["Q492735", "Q8810", "Q944137"] and out["items"]["Q944137"]["name_ko"] == "프리힐리아나" and out["items"]["Q8810"] is old["items"]["Q8810"]
+    assert rep["kept"] == 2 and rep["count"] == 3 and rep["changed"] == [] and rep["dropped"] == [] and rep["stale"] == [] and rep["missing"] == []
+    # 새 줄은 보통 때처럼 검증한다: 출처 해시가 다르거나 금지어가 있으면 내보내지 않는다
+    _, rep = e5.build([GOOD, {**FRI, "src_md5": "0" * 32}, FUEN], CITIES3, {"Frigiliana": FRI_PAGE}, reuse=old["items"])
+    assert rep["stale"] == ["Q944137"] and rep["missing"] == ["Q944137"] and rep["changed"] == []
+    _, rep = e5.build([GOOD, {**FRI, "summary_ko": "프리힐리아나는 아름다운 마을이다."}, FUEN], CITIES3, {"Frigiliana": FRI_PAGE}, reuse=old["items"])
+    assert "금지어 '아름다'" in rep["invalid"]["Q944137"]
+    # 이미 내보낸 파일에 새 줄까지 들어 있으면 그대로 둔다(다시 돌려도 같은 결과)
+    again, rep = e5.build([GOOD, FRI, FUEN], CITIES3, {}, generated="2027-01-02", reuse=out["items"])
+    assert json.dumps(again, ensure_ascii=False) == json.dumps(full, ensure_ascii=False) and rep["kept"] == 3
+
+
+def test_build_reuse_refuses_changed_or_dropped_rows():
+    old, _ = e5.build([GOOD, FUEN], CITIES, {"Granada": PAGE, "Fuengirola": PAGE}, generated="2026-11-14")
+    # 이미 내보낸 여행지의 줄을 고쳤다(요약, 이름, 출처 문서, 생성일): 다시 검증할 출처가 없으므로 알린다
+    for changed in ({**GOOD, "summary_ko": "그라나다는 안달루시아의 도시다."}, {**GOOD, "page": "Granada (Spain)"}, {**GOOD, "generated": "2027-01-02"}):
+        _, rep = e5.build([changed, FUEN, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, reuse=old["items"])
+        assert rep["changed"] == ["Q8810"], changed
+    _, rep = e5.build([GOOD, {**FUEN, "name_ko": "푸엔히롤라시"}, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, reuse=old["items"])
+    assert rep["changed"] == ["Q492735"]
+    _, rep = e5.build([{**GOOD, "name_ko": "그라나다시"}, FUEN, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, reuse=old["items"])
+    assert rep["changed"] == []  # 한국어 이름이 이미 있는 여행지의 name_ko는 쓰지 않으므로 바뀐 것이 아니다
+    # 줄이 없어졌거나 이제 여행지가 아닌 곳
+    _, rep = e5.build([GOOD, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, reuse=old["items"])
+    assert rep["dropped"] == ["Q492735"]
+    gone = [c for c in CITIES3 if c["id"] != "Q492735"] + [{"id": "Q492735", "n": {"ko": None}, "dest": None}]
+    _, rep = e5.build([GOOD, FUEN, FRI], gone, {"Frigiliana": FRI_PAGE}, reuse=old["items"])
+    assert rep["dropped"] == ["Q492735"] and rep["not_destination"] == ["Q492735"]
+    # 같은 여행지의 줄이 둘이면 알린다
+    _, rep = e5.build([GOOD, GOOD, FUEN, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, reuse=old["items"])
+    assert rep["changed"] == ["Q8810"]
+
+
 # --- 여행지 대표 음식(E5 4절 12항, D-046). 고정 입력은 2026-11-16 생성본(그라나다, 말라가)의 모양을 축약한 것.
 EAT_PAGE = {**PAGE, "eat": "Granada is notable as most of its bars will serve free tapas with each drink. The most typical thing to eat is espetos, sardines grilled over a fire; and pescaíto frito."}
 FOOD = {"id": "Q8810", "page": "Granada", "food_ko": "에스페토(정어리 꼬치구이), 페스카이토 프리토(생선 튀김)", "terms": ["espetos", "Pescaíto frito"], "src_md5": e5.food_md5(EAT_PAGE), "generated": "2026-11-16"}
@@ -89,6 +136,20 @@ def test_build_attaches_food_and_holds_back_stale_or_ungrounded_lines():
 
 
 # --- 장소 설명(E5 4절 9항, D-033). 고정 입력은 2026-11-14 대표 모수(카사 바트요, 하우메 1세 기념비)의 모양을 축약한 것.
+def test_build_reuse_keeps_food_and_notices_changed_food_lines():
+    good = {**GOOD, "src_md5": e5.source_md5(EAT_PAGE)}
+    old, _ = e5.build([good, FUEN], CITIES, {"Granada": EAT_PAGE, "Fuengirola": PAGE}, food=[FOOD])
+    assert old["items"]["Q8810"]["food"] == FOOD["food_ko"]
+    out, rep = e5.build([good, FUEN, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, food=[FOOD], reuse=old["items"])
+    assert out["items"]["Q8810"]["food"] == FOOD["food_ko"] and "food" not in out["items"]["Q944137"] and rep["changed"] == [] and rep["food"] == 1
+    _, rep = e5.build([good, FUEN, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, food=[{**FOOD, "food_ko": "에스페토(정어리 꼬치구이)"}], reuse=old["items"])
+    assert rep["changed"] == ["Q8810"]  # 음식 줄을 고쳤다
+    _, rep = e5.build([good, FUEN, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, food=[], reuse=old["items"])
+    assert rep["changed"] == ["Q8810"]  # 음식이 든 항목인데 음식 줄이 없다
+    _, rep = e5.build([good, FUEN, FRI], CITIES3, {"Frigiliana": FRI_PAGE}, food=[FOOD, FOOD], reuse=old["items"])
+    assert rep["changed"] == ["Q8810"]  # 한 여행지에 음식 줄이 둘
+
+
 from pipeline.e1 import wikipedia_extracts as wx  # noqa: E402
 from pipeline.e5 import places as pl  # noqa: E402
 from pipeline.e5 import sample as sm  # noqa: E402

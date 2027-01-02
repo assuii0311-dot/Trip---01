@@ -103,7 +103,8 @@ MAX_FILE_MB = 10
 # 여행지 목록(E1 4절 14~16항, D-030). 등급은 정렬과 참고 표시용이며 값은 제안값(추정)이다
 DEST_TIER_SIZES = (20, 30, 50)  # 순위 1~20위 1등급, 21~50위 2등급, 51~100위 3등급
 # 사용자 검수로 채우는 수동 보정표. exclude: 목록에서 뺄 ID, include: {ID: 등급} 100위 밖이어도 넣을 것, tier: {ID: 등급} 등급 고정
-DEST_OVERRIDES = {"exclude": [], "include": {}, "tier": {}}
+# 포함: 프리힐리아나(Q944137, 2027-01-02, D-164. 규칙의 순위는 212위. 네르하와 함께 다녀오는 곳으로 알려져 있어 사용자 요청으로 넣었다)
+DEST_OVERRIDES = {"exclude": [], "include": {"Q944137": 3}, "tier": {}}
 # 취향 중심 표기: 대표 장소 상위 N곳의 범주 비중이 후보 전체의 기준 비중보다 뚜렷이 높은 범주(숙박 제외)
 DEST_FOCUS_CATS = ("heritage", "religious", "museum", "nature", "park", "beach", "square", "market", "restaurant", "cafe", "activity")
 DEST_FOCUS_TOP_N = 12        # 추정값

@@ -130,6 +130,57 @@ def competition_ranks(items, key):
     return ranks
 
 
+def signals(c):
+    """여행지 순위의 세 신호(4절 15항): 해외 대표 명소 수, 가이드 목록 수, 영문 월평균 조회수"""
+    return {"foreign": (c.get("places") or {}).get("foreign") or 0, "listings": (c.get("wv") or {}).get("listings") or 0, "pv_en": (c.get("pv") or {}).get("en") or 0}
+
+
+def rank_pool(pool):
+    """후보를 순위 순으로 늘어놓은 새 목록(4절 15항): 세 신호의 순위 평균이 작은 순, 같으면 인구 많은 순, ID 순. 목록에서의 자리(1부터)가 순위다."""
+    rk = [competition_ranks(pool, lambda c, k=k: signals(c)[k]) for k in ("foreign", "listings", "pv_en")]
+    score = {c["id"]: sum(r[c["id"]] for r in rk) / 3 for c in pool}
+    return sorted(pool, key=lambda c: (score[c["id"]], -(c.get("pop") or 0), c["id"]))
+
+
+def include_destinations(cities, places_by_city, overrides=None):
+    """수동 보정표의 포함(include)을 이미 만든 도시 레코드에 적용한다(통합 생성을 다시 돌리지 않는다. 4절 15항, D-164).
+
+    cities: cities.json.gz의 레코드(제자리에서 고친다). places_by_city: {지자체 ID: [1등급 장소...]}(넣는 곳의 유네스코 수를 센다).
+    순위는 build_destinations와 같은 규칙으로 레코드의 값에서 다시 매긴다. 후보는 가이드 문서가 있는 레코드(섬 레코드 포함) 가운데 섬에 속하지 않는 곳이다.
+    넣는 곳의 dest는 통합 생성이 만드는 값과 같다: {tier: 보정표의 등급, rank: 다시 매긴 순위, via: "manual", unesco, signals}.
+    반환: 보고서 {added, already, unknown, not_candidate, mismatch, unsupported, via, tiers, destinations}.
+      mismatch: 이미 여행지인 곳 가운데 다시 매긴 순위가 레코드의 값과 다른 곳([ID, 레코드의 순위, 다시 매긴 순위]). 하나라도 있으면 아무것도 고치지 않는다(도시 파일이 이 규칙으로 만든 것이 아니다).
+      unsupported: 보정표에 제외나 등급 고정이 있다(순위를 매기기 전에 빼거나 등급을 바꿔야 하므로 통합 생성을 돌려야 한다). 있으면 아무것도 고치지 않는다.
+      unknown: 도시 파일에 없는 ID, not_candidate: 후보가 아닌 곳(가이드 문서가 없거나 섬에 속한다), already: 이미 여행지인 곳.
+    """
+    ov = overrides if overrides is not None else C.DEST_OVERRIDES
+    by_id = {c["id"]: c for c in cities}
+    report = {"added": [], "already": [], "unknown": [], "not_candidate": [], "mismatch": [], "unsupported": []}
+    if ov.get("exclude"):
+        report["unsupported"].append("exclude")
+    if ov.get("tier"):
+        report["unsupported"].append("tier")
+    pool = rank_pool([c for c in cities if (c.get("wv") or {}).get("en") and not c.get("island")])
+    rank = {c["id"]: i for i, c in enumerate(pool, 1)}
+    report["mismatch"] = sorted([c["id"], c["dest"].get("rank"), rank.get(c["id"])] for c in cities if c.get("dest") and c["dest"].get("rank") != rank.get(c["id"]))
+    if not report["unsupported"] and not report["mismatch"]:
+        for cid, tier in sorted((ov.get("include") or {}).items()):
+            c = by_id.get(cid)
+            if not c:
+                report["unknown"].append(cid); continue
+            if c.get("dest"):
+                report["already"].append(cid); continue
+            if cid not in rank:
+                report["not_candidate"].append(cid); continue
+            unesco = sum(1 for p in places_by_city.get(cid, []) if p.get("tier") == 1 and C.WD_WORLD_HERITAGE in (p.get("her") or []))
+            c["dest"] = {"tier": tier, "rank": rank[cid], "via": "manual", "unesco": unesco, "signals": signals(c)}
+            report["added"].append(cid)
+    dests = [c["dest"] for c in pool if c.get("dest")]  # 순위 순으로 센다(통합 생성의 보고서와 같은 차례로 적힌다)
+    report["via"] = dict(collections.Counter(d["via"] for d in dests)); report["tiers"] = dict(collections.Counter(str(d["tier"]) for d in dests))
+    report["destinations"] = sum(1 for c in cities if c.get("dest"))
+    return report
+
+
 def build_destinations(cities, places_by_city, islands, overrides=None):
     """도시 레코드에 여행지 필드를 붙이고 섬 레코드를 더한다.
 
@@ -164,11 +215,8 @@ def build_destinations(cities, places_by_city, islands, overrides=None):
         c["focus"] = taste_focus(w, n, base)
         c["hl"] = highlights(t1)
     # 순위: 세 신호의 순위 평균
-    pool = [c for c in cands if c["id"] not in member_of and c["id"] not in set(ov.get("exclude") or [])]
-    sig = lambda c: {"foreign": (c.get("places") or {}).get("foreign") or 0, "listings": (c.get("wv") or {}).get("listings") or 0, "pv_en": (c.get("pv") or {}).get("en") or 0}
-    rk = [competition_ranks(pool, lambda c, k=k: sig(c)[k]) for k in ("foreign", "listings", "pv_en")]
-    score = {c["id"]: sum(r[c["id"]] for r in rk) / 3 for c in pool}
-    pool.sort(key=lambda c: (score[c["id"]], -(c.get("pop") or 0), c["id"]))
+    pool = rank_pool([c for c in cands if c["id"] not in member_of and c["id"] not in set(ov.get("exclude") or [])])
+    sig = signals
     s1, s2, s3 = C.DEST_TIER_SIZES
     report = {"candidates": len(pool), "islands": len(island_recs), "island_members": len(member_of), "via": collections.Counter(), "tiers": collections.Counter()}
     for i, c in enumerate(pool, 1):
