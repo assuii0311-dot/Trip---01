@@ -1,7 +1,7 @@
 // 2판 하루 안 순서 바꾸기·끌어 놓기의 순수 함수(T-078 9단계). 1판 S4의 위로·아래로(state/plan.js moveInDay)와 결과 계획을 견준다
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { moveItem, stepTarget, dropIndex, dropAction, reorderPinned, mergeDay, pinnedDate, unpinView, editNotice, outWhy } from "../../app/src/ui2/ordermodel.js";
+import { moveItem, stepTarget, dropIndex, dropAction, reorderPinned, mergeDay, pinnedDate, unpinView, editNotice, outWhy, crossesMove } from "../../app/src/ui2/ordermodel.js";
 import { moveInDay, assignDay } from "../../app/src/state/plan.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행(T-078 2단계 plan.json)의 2일차 장소 ID
@@ -138,4 +138,17 @@ test("ui2 order: 끼니 칸이 모자라 빠진 식당은 알림 글에 그 이�
   assert.equal(editNotice("옮겼습니다.", { ...none, lost: ["P1", "R1", "R2"] }, o), "옮겼습니다. 데보드 신전은 시간이 모자라 날짜에 들지 못한 장소로 갔습니다. 보틴, 카사 루시오는 그날의 끼니 칸이 차서 날짜에 들지 못한 장소로 갔습니다.");
   // whyOf를 주지 않으면 전과 같다
   assert.equal(editNotice("옮겼습니다.", { ...none, lost: ["R1"] }, { nameOf: o.nameOf, dayNo: o.dayNo }), "옮겼습니다. 보틴은 시간이 모자라 날짜에 들지 못한 장소로 갔습니다.");
+});
+
+test("crossesMove: 떠나기 전 구간이 있는 날은 이동 블록을 건너는 순서 바꾸기를 가려낸다(D-165)", () => {
+  const pl = (id) => ({ kind: "place", id }), meal = { kind: "meal", meal: "lunch" };
+  // 이동 블록 앞에 장소 2곳과 점심(lead 3), 뒤에 장소 2곳
+  const day = { move: { start: 870, end: 1112, lead: 3 }, items: [pl("a1"), meal, pl("a2"), pl("b1"), pl("b2")] };
+  assert.equal(crossesMove(day, 0, 1), false); assert.equal(crossesMove(day, 2, 3), false); // 같은 쪽 안에서
+  assert.equal(crossesMove(day, 1, 2), true); assert.equal(crossesMove(day, 2, 0), true); assert.equal(crossesMove(day, 3, 1), true); // 건넌다
+  // 그런 구간이 없는 날은 늘 false
+  assert.equal(crossesMove({ move: { start: 540, end: 782 }, items: day.items }, 0, 3), false);
+  assert.equal(crossesMove({ items: day.items }, 0, 3), false); assert.equal(crossesMove(null, 0, 1), false);
+  assert.equal(crossesMove({ move: { lead: 1 }, items: [meal, pl("b1"), pl("b2")] }, 0, 1), false); // 앞에 장소가 없다
+  assert.equal(crossesMove(day, 0, null), false);
 });

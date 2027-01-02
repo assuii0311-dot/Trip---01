@@ -1,7 +1,7 @@
 // 2판 일정 모드의 순수 함수(T-078 3단계): 타임라인 구간과 높이 배치, 확인 필요, 대표 장소 이름, 하루 요약, 이동 글자, 도시 사이 이동 카드, 비용 막대
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hhmm, hhmmStart, hhmmSpan, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, edgeNote, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, longTravel, longTravelText, LONG_TRAVEL_DAY_MIN, LONG_TRAVEL_LEG_MIN, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx, backOf, dayTripView, DAYTRIP_SHORT_MIN, BACK_NOTE, MOVE_NOTE, BUS_NOTE, GAP_NOTE_BUS, retSubLines } from "../../app/src/ui2/daymodel.js";
+import { hhmm, hhmmStart, hhmmSpan, dur, dist, eur, eurRange, FLAG_REASON, checkReasons, softReasons, itinerarySoft, genSummary, dayLoad, placementMap, placementText, FLAG_REASON_DAYLIGHT, flagReason, reasonKo, REASON_DARK, daylightText, CAR_NOTE, GAP_NOTE, edgeNote, mealMark, MEAL_MARK, itineraryChecks, placeLocal, placeTitle, pickNames, dayPlaceIds, dayTitle, cityLine, dayStats, longTravel, longTravelText, LONG_TRAVEL_DAY_MIN, LONG_TRAVEL_LEG_MIN, dayEndMin, daySegments, timelineScale, layoutTimeline, confTag, legView, intercityView, moveOf, moveView, MOVE_ALLOW_KO, costRows, costSummary, hhmmEnd, fixedReasons, dayEdge, ARRIVE_ALLOW_MIN, legSubLines, legMinPx, backOf, dayTripView, DAYTRIP_SHORT_MIN, BACK_NOTE, MOVE_NOTE, BUS_NOTE, GAP_NOTE_BUS, retSubLines, freeLabel, legLimits, snapDepart, DEPART_STEP_MIN, MOVE_NOTE_SET, moveLeadNote, backSetNote } from "../../app/src/ui2/daymodel.js";
 
 // 고정 입력: 1판으로 만든 마드리드 여행의 2일차(2027-05-02) 일정 생성 결과에서 옮겼다(T-078 2단계 plan.json). 장소 이름·사이트링크 수는 data/places_tier1(2026-11-25 기준)
 const P = {
@@ -218,7 +218,7 @@ test("ui2 day: 이동일의 이동 블록(타임라인 맨 앞의 구간, 머리
   assert.equal(L.segs[0].h, 120); assert.equal(L.segs[1].y, 120);
   // 블록과 이동 카드의 글
   const v = moveView(day, nameOf);
-  assert.deepEqual(v, { mode: "train", from: "마드리드", to: "바르셀로나", route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02", parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 242, tag: "추정", via: "" });
+  assert.deepEqual(v, { mode: "train", from: "마드리드", to: "바르셀로나", route: "마드리드 → 바르셀로나", depart: "09:00", arrive: "13:02", range: "09:00–13:02", parts: "기차 3시간 2분 + 역을 오가는 여유 1시간", total: 242, tag: "추정", set: false, lead: 0, via: "" }); // set·lead: 떠나는 시각을 정했는가, 떠나기 전 구간의 항목 수(D-165)
   assert.deepEqual(MOVE_ALLOW_KO, { train: "역을 오가는 여유", flight: "공항을 오가는 여유", ferry: "항구를 오가는 여유", bus: "정류장을 오가는 여유" });
   assert.equal(moveView({ ...day, move: { ...mv, mode: "bus", min: 99, end: 699 } }, nameOf).parts, "버스 등 1시간 39분 + 정류장을 오가는 여유 1시간"); // 차 없는 여행의 도로 구간(D-146)
   assert.ok(MOVE_NOTE.includes("1시간까지 늦춥니다") && MOVE_NOTE.includes("도착한 뒤에 시작")); // 이동일은 떠나는 시각을 1시간까지만 늦춘다(D-145)
@@ -584,4 +584,51 @@ test("들렀다 가는 날(D-163): 머리 글, 다음 숙박지로 가는 이동
   assert.equal(dayStats(day).end, dn.end);
   // 이동 카드의 안내 글: 개발용 문구 없이, 돌아오는 날의 글과 다르다
   assert.notEqual(ONWARD_NOTE, BACK_NOTE_TEXT); assert.ok(ONWARD_NOTE.includes("다음 숙박지")); assert.doesNotMatch(ONWARD_NOTE, /E4|D-1|onward/);
+});
+
+test("ui2 day: 떠나기 전 구간이 있는 이동일(move.lead)은 그 항목들 뒤에 이동 블록을 둔다. 떠나기 전 빈 시간과 출발 자리 이름(D-165)", () => {
+  // 고정 입력의 하루에서 첫 장소를 떠나는 곳(마드리드)의 장소로 두고, 14:30에 떠나 18:32에 도착하는 날로 바꾼다. 도착한 뒤의 두 곳은 360분 민다
+  const sh = 360, mv = { start: 870, end: 1112, mode: "train", min: 182, allow: 60, set: true, lead: 2, origin: { lat: 40.4169, lon: -3.7033, name: "솔 근처 숙소" } };
+  const items = [DAY2.items[0], DAY2.items[1], ...DAY2.items.slice(2).map((it) => ({ ...it, start: it.start + sh, end: it.end + sh }))];
+  const day = { ...DAY2, cityId: "Q1492", origin: { lat: 41.38, lon: 2.17, name: "바르셀로나" }, move: mv, items, intercity: { from: "Q2807", to: "Q1492", leg: { best: { mode: "train", min: 182, confidence: "computed" } } }, summary: { ...DAY2.summary, start: 540 } };
+  const segs = daySegments(day, { end: 1320 + sh });
+  assert.deepEqual(segs.map((g) => g.type).slice(0, 7), ["leg", "wait", "place", "meal", "wait", "move", "leg"]);
+  assert.equal(segs[0].first, true); assert.equal(segs[0].origin, "솔 근처 숙소"); // 떠나기 전 구간의 첫 이동은 떠나는 곳의 출발 자리에서
+  const w = segs[4]; assert.deepEqual([w.t0, w.t1, w.depart], [855, 870, true]); assert.equal(freeLabel(w), "떠나기 전 빈 시간 15분");
+  const m = segs[5]; assert.deepEqual([m.t0, m.t1], [870, 1112]); assert.equal(m.move, mv);
+  assert.equal(segs[6].first, true); assert.equal("origin" in segs[6], false); // 도착한 뒤의 첫 이동은 그날의 시작점(도착한 곳)에서
+  assert.deepEqual(segs.filter((g) => g.type === "place").map((g) => g.no), [1, 2, 3]); // 장소 번호는 하루를 이어서 센다
+  const v = moveView(day, (id) => ({ Q2807: "마드리드", Q1492: "바르셀로나" })[id] || id);
+  assert.equal(v.set, true); assert.equal(v.lead, 2); assert.equal(v.range, "14:30–18:32");
+  // 모든 항목이 떠나기 전에 있으면 이동 블록은 그 뒤에 오고, 도착한 뒤 마감까지는 자유 시간이다
+  const only = daySegments({ ...day, items: items.slice(0, 2), move: { ...mv, lead: 2 } }, { end: 1320 }).map((g) => g.type);
+  assert.deepEqual(only.slice(-3), ["wait", "move", "free"]);
+  // lead가 없으면 전처럼 맨 앞이다
+  assert.equal(daySegments({ ...day, move: { start: 540, end: 782, mode: "train", min: 182, allow: 60 }, items: DAY2.items.map((it) => ({ ...it, start: it.start + 242, end: it.end + 242 })) })[0].type, "move");
+});
+
+test("ui2 day: 떠나는 시각을 옮길 수 있는 범위(legLimits)와 끌어 놓은 시각 맞추기(snapDepart). 돌아오는 시각을 정한 날의 빈 시간(D-165)", () => {
+  const mv = { start: 540, end: 838, mode: "train", min: 238, allow: 60 };
+  assert.deepEqual(legLimits({ move: mv }, { end: 1320 }), { go: { min: 300, max: 1022, cur: 540, set: false }, back: null });
+  assert.deepEqual(legLimits({ items: [] }, { end: 1320 }), { go: null, back: null });
+  // 당일치기 날: 가는 이동은 돌아오는 이동이 마감까지 끝나는 시각까지, 돌아오는 이동은 도착한 시각부터 늦어도 떠나야 하는 시각까지
+  const trip = { move: { start: 540, end: 630, mode: "train", min: 60, allow: 30 }, back: { start: 1110, end: 1200, mode: "train", min: 60, allow: 30, latest: 1230, room: 600 } };
+  assert.deepEqual(legLimits(trip, { end: 1320 }), { go: { min: 300, max: 1140, cur: 540, set: false }, back: { min: 630, max: 1230, cur: 1110, set: false } });
+  assert.equal(legLimits({ ...trip, back: { ...trip.back, start: 960, end: 1050, set: true } }, { end: 1320 }).back.set, true);
+  // 마감이 이른 날(출국하는 날)처럼 옮길 자리가 없으면 null
+  assert.equal(legLimits({ move: { start: 540, end: 838, mode: "train", min: 238, allow: 60 } }, { end: 800 }).go.max, 540);
+  assert.equal(legLimits({ move: { start: 300, end: 598, mode: "train", min: 238, allow: 60 } }, { end: 598 }).go, null);
+  const lim = { min: 300, max: 1022, cur: 540, set: false };
+  assert.equal(DEPART_STEP_MIN, 15);
+  assert.equal(snapDepart(667, lim), 660); assert.equal(snapDepart(668, lim), 675); assert.equal(snapDepart(100, lim), 300); assert.equal(snapDepart(2000, lim), 1020); // 15분 단위, 범위 안
+  assert.equal(snapDepart(NaN, lim), null); assert.equal(snapDepart(600, null), null);
+  assert.equal(snapDepart(700, { min: 631, max: 640 }), 640); // 단위에 맞는 시각이 범위에 없으면 범위 끝으로
+  // 돌아오는 시각을 정한 날: 마지막 항목과 돌아오는 이동 사이는 빈 시간으로 적는다
+  const d = { ...DAY2, cityId: "Q5836", base: "Q2807", move: { start: 480, end: 570, mode: "train", min: 30, allow: 60 }, back: { start: 1260, end: 1350, mode: "train", min: 30, allow: 60, latest: 1290, room: 690, set: true } };
+  const segs = daySegments(d, { end: 1320 }), i = segs.findIndex((g) => g.type === "back");
+  assert.deepEqual([segs[i - 1].type, segs[i - 1].t0, segs[i - 1].t1], ["free", 1198, 1260]); assert.equal(segs[i].t0, 1260);
+  assert.equal(moveView(d, (id) => id, { back: true }).set, true); assert.equal(moveView(d, (id) => id, { back: true }).lead, 0);
+  // 안내 글
+  assert.ok(MOVE_NOTE_SET.includes("직접 정한")); assert.ok(moveLeadNote(false).includes("마지막 곳이 끝나는 시각에")); assert.ok(moveLeadNote(true).includes("그 시각 전에"));
+  assert.ok(backSetNote(false).includes("돌아온 뒤")); assert.ok(backSetNote(true).includes("도착한 뒤"));
 });

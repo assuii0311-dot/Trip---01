@@ -668,6 +668,14 @@ a { color: #1E63D6; }
 .ui2 .u2-mv small { grid-column: 1 / -1; min-width: 0; display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-label); line-height: 18px; color: var(--ink-2); }
 .ui2 .u2-mv small > span { min-width: 0; } /* 좁은 화면에서는 두 줄로 넘긴다(글이 잘리지 않게) */
 .ui2 .u2-mv .u2-tag { flex: none; height: 18px; line-height: 18px; padding: 0 6px; }
+/* 떠나는 시각을 옮길 수 있는 이동 블록(D-165): 누르면 메뉴, 누른 채 움직이면 끌기. 모양은 그대로 두고 단추의 기본 모양만 지운다 */
+.ui2 button.u2-mv { margin: 0; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.ui2 button.u2-mv:disabled { cursor: default; }
+.ui2 .u2-mv.is-lift { z-index: 3; transform: scale(1.02); transition: transform .2s var(--spring); }
+.ui2 .u2-mv.is-dragging { opacity: .45; }
+.ui2 .u2-mv-set { flex: none; font-weight: 600; color: var(--blue); white-space: nowrap; }
+.ui2 .u2-xc-act { margin: 8px 0 0 28px; }
+.ui2 .u2-leg-step { margin-top: 8px; }
 /* 움직임(문서 04 7절): 처음 한 번 블록이 위에서 아래로 자라고 막대가 이어진다. 날짜를 바꾸면 옆에서 밀려 들어온다 */
 .ui2 .u2-tl.is-grow .u2-tb::before { animation: u2-growY .55s var(--spring-s) both; animation-delay: calc(var(--i) * 70ms + 100ms); }
 .ui2 .u2-tl.is-grow .u2-tb > button { animation: u2-fade .4s ease-out both; animation-delay: calc(var(--i) * 70ms + 260ms); }

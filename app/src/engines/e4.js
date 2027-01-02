@@ -268,11 +268,11 @@ export function assumesHours(p) {
 }
 export const HOURS_PULL_MAX = 3; // 영업이 끝난 뒤에 닿는 곳을 한 날에 앞자리로 옮겨 보는 횟수의 상한(4절 6항, D-110. 추정)
 
-/** 그날에 둘 수 있는 끼니 칸(4절 2항): 점심은 점심 시간대 안에 시작해 마감 전에 끝낼 수 있을 때, 저녁은 저녁 범위와 마감 안에 들 때. start·end는 HHMM. noDinner가 참이면(당일치기 날, D-162) 저녁 칸을 두지 않는다 */
-export function mealRoom({ start, end, meals = [], noDinner = false }) {
+/** 그날에 둘 수 있는 끼니 칸(4절 2항): 점심은 점심 시간대 안에 시작해 마감 전에 끝낼 수 있을 때, 저녁은 저녁 범위와 마감 안에 들 때. start·end는 HHMM. noDinner가 참이면(당일치기 날, D-162) 저녁 칸을 두지 않는다. noLunch가 참이면(떠나기 전 구간에서 점심을 먹은 날, D-165) 점심 칸을 두지 않는다 */
+export function mealRoom({ start, end, meals = [], noDinner = false, noLunch = false }) {
   const s0 = toMin(start), e0 = toMin(end); const slots = mealSlots(meals);
   const lun = slots.find((sl) => sl.kind === "lunch"), din = slots.find((sl) => sl.kind === "dinner");
-  return { lunch: Math.min(lun.to, e0 - lun.min) >= Math.max(lun.from, s0), dinner: !noDinner && Math.min(din.until, e0) - din.min >= Math.max(Math.min(din.from, DINNER_EARLY), s0) }; // 저녁은 당길 수 있는 시각(18:00)부터 범위의 끝까지 들 자리가 있으면 둔다(D-143)
+  return { lunch: !noLunch && Math.min(lun.to, e0 - lun.min) >= Math.max(lun.from, s0), dinner: !noDinner && Math.min(din.until, e0) - din.min >= Math.max(Math.min(din.from, DINNER_EARLY), s0) }; // 저녁은 당길 수 있는 시각(18:00)부터 범위의 끝까지 들 자리가 있으면 둔다(D-143)
 }
 
 /**
@@ -289,13 +289,14 @@ export function mealRoom({ start, end, meals = [], noDinner = false }) {
  * 순서가 고정된 날에는 하지 않는다). 그래도 들지 못하면 그날에 들지 못한 장소로 돌려주고 afterHours에도 적는다. keep인 장소는 놓고 closed_then을 붙인다.
  * 영업시간 참고값이 없는 자연·해변은 해가 떠 있는 동안을 영업시간처럼 쓴다(hoursFor, D-114). 그렇게 놓인 항목에는 daylight: true가 붙는다.
  * noDinner가 참이면(당일치기 날, 4절 3항·D-162) 그날에 저녁 칸을 두지 않고, 예약 시각을 정하지 않은 식당은 저녁이 되지 못한다(점심만 된다). 저녁은 본거지에 돌아와서 먹는다.
+ * noLunch가 참이면(떠나기 전 구간에서 점심을 먹은 날의 도착한 뒤 구간, 4절 3항·D-165) 점심 칸을 두지 않고, 예약 시각을 정하지 않은 식당은 점심이 되지 못한다.
  * 반환 {items:[...], overflow:[placeIds], afterHours:[overflow 가운데 영업이 끝난 뒤에 닿아 들지 못한 곳], summary}. items[].flag: null | "no_hours" | "closed_or_short" | "closed_then" | "closed_day". 끼니가 된 식당 항목에는 meal이 붙는다
  */
-export function placeDay({ start, end, date = null, places, origin, travel, meals = [], hoursOf = (p) => hoursFor(p, date), order, noDinner = false }) {
+export function placeDay({ start, end, date = null, places, origin, travel, meals = [], hoursOf = (p) => hoursFor(p, date), order, noDinner = false, noLunch = false }) {
   const s0 = toMin(start), e0 = toMin(end);
   const slots = mealSlots(meals); const lun = slots.find((sl) => sl.kind === "lunch"), din = slots.find((sl) => sl.kind === "dinner"); const others = slots.filter((sl) => sl !== lun && sl !== din);
   // 점심 칸은 lFrom 이후에 시작하고 lLast까지는 시작해야 점심 시간대와 하루 마감 안에 든다. 저녁 칸은 dFrom 이후, dLast까지. 그럴 수 없는 날에는 그 칸을 두지 않는다(2항)
-  const lFrom = Math.max(lun.from, s0), lLast = Math.min(lun.to, e0 - lun.min); const lunchDay = lLast >= lFrom;
+  const lFrom = Math.max(lun.from, s0), lLast = Math.min(lun.to, e0 - lun.min); const lunchDay = !noLunch && lLast >= lFrom;
   // 저녁은 dFrom(보통 20:00. 마감이 이른 날은 당긴 시각, D-143) 이후에 시작한다. 그렇게는 저녁이 들지 못하는 날에만 dFromEarly(18:00)부터 둔다(이른 저녁, solve의 둘째 살핌)
   const dLast = Math.min(din.until, e0) - din.min, dFrom = Math.max(dinnerFrom(din, e0), s0), dFromEarly = Math.max(Math.min(din.from, DINNER_EARLY), s0); const dinnerDay = !noDinner && dLast >= dFromEarly;
   const mid = (lun.to + din.from) / 2; // 예약 시각을 정한 식당이 점심인지 저녁인지 가르는 시각(17:30)
@@ -437,9 +438,11 @@ export function placeDay({ start, end, date = null, places, origin, travel, meal
 
 /**
  * 그날의 창(4절 3항): 하루 시작·마감에 첫날의 도착 시각, 마지막 날의 출발 여유, 이동일의 이동 블록을 반영한다. 일정 만들기(generate)와 추천 수(E2 4절 4항, D-116)가 같은 값을 쓴다.
- * d: {edge?, arriveAt?, departAt?, departMode?, move?: {mode, min, allow}, back?: {mode, min, allow}}, dayStart·dayEnd: "HH:MM"
+ * d: {edge?, arriveAt?, departAt?, departMode?, move?: {mode, min, allow, at?, set?}, back?: {mode, min, allow, at?, set?}}, dayStart·dayEnd: "HH:MM"
+ * 떠나는 시각(4절 3항, D-165): move.at(분)이 있으면 그날의 시작 시각이 아니라 그 시각에 떠난다(하루 시작보다 이르게 닿으면 하루 시작부터 놓는다). back.at(분)이 있으면 그 시각에 돌아오는 이동을 떠난다
+ * (늦어도 떠나야 하는 시각보다 늦은 값은 그 시각으로, 도착보다 이른 값은 도착 시각으로 읽는다). set이 참이면 사용자가 정한 시각이고 돌려주는 블록에 set: true가 붙는다.
  * 당일치기 날(4절 3항, D-131)은 돌아오는 이동(back)이 있다: 그 이동(시간 + 여유)이 그날의 마감까지 끝나도록 마감을 그만큼 당긴다. 당긴 마감이 시작보다 이르면 그날은 빈다.
- * 반환 {start, end("HH:MM"), len(분. 이동 블록 뒤부터 마감까지), move: {start, end, mode, min, allow} | null, back: {min, allow, mode, latest(분. 늦어도 떠나야 하는 시각)} | null}
+ * 반환 {start, end("HH:MM"), len(분. 이동 블록 뒤부터 마감까지), move: {start, end, mode, min, allow, set?} | null, back: {min, allow, mode, latest(분. 늦어도 떠나야 하는 시각), at?(분. 정한 떠나는 시각), set?} | null}
  */
 export function dayWindow(d, dayStart, dayEnd) {
   let start = dayStart, end = dayEnd, move = null, back = null;
@@ -451,20 +454,36 @@ export function dayWindow(d, dayStart, dayEnd) {
   const mm = d.move ? Math.round(Number(d.move.min)) : NaN;
   if (Number.isFinite(mm) && mm > 0) {
     const al = Number(d.move.allow) > 0 ? Math.round(Number(d.move.allow)) : 0, s0 = toMin(start), e0 = toMin(end);
-    move = { start: s0, end: s0 + mm + al, mode: d.move.mode, min: mm, allow: al };
-    if (e0 >= s0) start = move.end >= e0 ? end : toHHMM(move.end);
+    const at = Number.isFinite(d.move.at) ? Math.round(d.move.at) : null, dep = at != null ? at : s0; // 떠나는 시각을 정한 날(D-165)은 그 시각에 떠난다
+    move = { start: dep, end: dep + mm + al, mode: d.move.mode, min: mm, allow: al, ...(at != null && d.move.set ? { set: true } : {}) };
+    if (e0 >= s0) start = move.end >= e0 ? end : toHHMM(Math.max(move.end, s0));
   }
   // 당일치기 날의 돌아오는 이동(D-131): 마감에서 이동 시간과 여유를 뺀 시각까지만 그 여행지에 머문다
   const bm = d.back ? Math.round(Number(d.back.min)) : NaN;
   if (Number.isFinite(bm) && bm > 0) {
     const al = Number(d.back.allow) > 0 ? Math.round(Number(d.back.allow)) : 0, s0 = toMin(start), e0 = toMin(end);
     const latest = Math.max(s0, e0 - bm - al);
-    back = { min: bm, allow: al, mode: d.back.mode, latest };
-    if (e0 >= s0) end = toHHMM(latest);
+    const at = Number.isFinite(d.back.at) ? Math.max(s0, Math.min(latest, Math.round(d.back.at))) : null; // 돌아오는 시각을 정한 날(D-165): 도착한 뒤부터 늦어도 떠나야 하는 시각까지
+    back = { min: bm, allow: al, mode: d.back.mode, latest, ...(at != null ? { at, ...(d.back.set ? { set: true } : {}) } : {}) };
+    if (e0 >= s0) end = toHHMM(at != null ? at : latest);
   }
   return { start, end, len: toMin(end) - toMin(start), move, back };
 }
 
+/** 가는 이동 블록의 떠나는 시각으로 받는 가장 이른 시각(분, 추정. 4절 3항, D-165): 05:00 */
+export const DEPART_EARLIEST = 300;
+/**
+ * 가는 이동 블록의 떠나는 시각이 들 수 있는 범위(4절 3항, D-165). d·dayStart·dayEnd는 dayWindow와 같다(d.move가 있어야 한다).
+ * 반환 {start: 이동을 빼고 본 그날의 시작(분), min: 받는 가장 이른 시각(DEPART_EARLIEST와 그날의 시작 가운데 이른 쪽), max: 도착이 그날의 마감(돌아오는 이동이 있으면 늦어도 떠나야 하는 시각)을
+ *   넘지 않는 가장 늦은 출발 시각, len: 이동 블록의 길이(이동 시간 + 여유)}. 이동 블록이 없으면 null. max가 min보다 이르면 옮길 자리가 없는 날이다
+ */
+export function departLimits(d, dayStart, dayEnd) {
+  const mm = d && d.move ? Math.round(Number(d.move.min)) : NaN; if (!(Number.isFinite(mm) && mm > 0)) return null;
+  const { move: _m, back: _b, ...rest } = d; const w = dayWindow(rest, dayStart, dayEnd), s0 = toMin(w.start), e0 = toMin(w.end);
+  const len = mm + (Number(d.move.allow) > 0 ? Math.round(Number(d.move.allow)) : 0);
+  const bm = d.back ? Math.round(Number(d.back.min)) : NaN, bl = Number.isFinite(bm) && bm > 0 ? bm + (Number(d.back.allow) > 0 ? Math.round(Number(d.back.allow)) : 0) : 0;
+  return { start: s0, min: Math.min(DEPART_EARLIEST, s0), max: e0 - bl - len, len };
+}
 /** 당일치기 여행지에 머무는 시간이 이보다 짧으면 알린다(D-131, 추정): 4시간 */
 export const DAYTRIP_MIN_STAY = 240;
 /**
@@ -482,12 +501,14 @@ export function backDinner(arrive, dayStart, dayEnd, meals = []) {
  * room은 그 여행지에 머물 수 있는 시간(도착한 뒤부터 늦어도 떠나야 하는 시각까지, 분)이다.
  * 돌아온 뒤의 저녁(backDinner, D-162): 그날 현지에서 저녁을 먹지 않았고(예약 시각을 정한 식당이 저녁이 된 날이 아니다) 그날 출국하지 않으면 적는다. dayStart·dayEnd·meals: 여행의 하루 시작·마감과 끼니 설정.
  * 들렀다 가는 날(D-163): 본거지 대신 그날 밤을 묵는 다음 숙박지(onward)를 적는다. back은 다음 숙박지로 가는 이동, backDinner는 다음 숙박지에 닿아서 먹는 저녁이다(계산은 같다)
+ * 돌아오는 시각을 정한 날(win.back.at, D-165)은 마지막 항목이 일찍 끝나도 그 시각에 떠나고, room은 그 시각까지로 센다. 사용자가 정한 시각이면 back에 set: true가 붙는다
  */
 function backOf(d, win, res, { dayStart, dayEnd, meals } = {}) {
   const out = d.base ? { base: d.base } : d.onward ? { onward: d.onward } : {};
   if (!win.back) return out;
-  const s0 = toMin(win.start), end = res && res.summary && Number.isFinite(res.summary.end) ? Math.max(s0, res.summary.end) : s0, start = Math.min(end, Math.max(s0, win.back.latest));
-  const back = { start, end: start + win.back.min + win.back.allow, mode: win.back.mode, min: win.back.min, allow: win.back.allow, latest: win.back.latest, room: Math.max(0, win.back.latest - s0) };
+  const at = Number.isFinite(win.back.at) ? win.back.at : null;
+  const s0 = toMin(win.start), end = res && res.summary && Number.isFinite(res.summary.end) ? Math.max(s0, res.summary.end) : s0, start = at != null ? Math.max(s0, at) : Math.min(end, Math.max(s0, win.back.latest));
+  const back = { start, end: start + win.back.min + win.back.allow, mode: win.back.mode, min: win.back.min, allow: win.back.allow, latest: win.back.latest, room: Math.max(0, (at != null ? at : win.back.latest) - s0), ...(win.back.set ? { set: true } : {}) };
   const ate = ((res && res.items) || []).some((it) => it && it.meal === "dinner"), leaves = d.edge === "depart" || d.edge === "both";
   const dinner = !ate && !leaves && dayStart && dayEnd ? backDinner(back.end, dayStart, dayEnd, meals) : null;
   return { ...out, back, ...(dinner ? { backDinner: dinner } : {}) };
@@ -512,10 +533,14 @@ function backOf(d, win, res, { dayStart, dayEnd, meals } = {}) {
  * 영업이 끝난 뒤에 닿는 곳(4절 6항, D-110): 하루 배치가 놓지 않고 들지 못한 장소로 돌려주므로 시간이 모자란 곳과 같이 위의 날 고르기를 거친다. 끝내 들지 못한 곳은, 마지막 일정의 어느 열린 날에 더해도
  * 그날 영업이 끝난 뒤에 닿으면 이유가 "영업시간에 맞는 자리 없음"이고 아니면 "시간 부족"이다.
  * 날짜를 받지 못한 여행지(4절 8항, D-108): placesByCity에는 있는데 days에 그 여행지의 날이 하나도 없으면, 사용자가 다른 날에 두지 않은 그 여행지의 곳은 모두 초과분("여행지에 날짜 없음")이 된다.
- * 반환 {days:[{date, cityId, origin, items, overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary, move?:{start, end(분), mode, min, allow},
- *   base?: 본거지 id, onward?: 들렀다 가는 날에 그날 밤을 묵는 다음 숙박지 id(D-163), back?:{start, end(분), mode, min, allow, latest, room}, backDinner?:{start, end(분)}}], overflow:[{id, reason}]}
+ * 떠나는 시각(4절 3항, D-165): move.at(분)·back.at(분)과 set이 있는 날은 그 시각에 떠난다(dayWindow). 그런 날과 떠나기 전 구간이 있는 날은 늦은 출발(lateStart)을 하지 않는다.
+ * 떠나기 전 구간(4절 3항, D-165): move.from(떠나는 곳의 여행지 id)이 있는 날에 사용자가 둔 장소 가운데 destOf(p)가 떠나는 곳인 장소는 이동 블록 앞에 놓는다(출발 자리 move.origin, 이동은 travelFor(move.from). 없으면 그날의 값).
+ * 시각을 정하지 않은 날은 마지막 떠나기 전 장소가 끝나면 떠난다. 창에 들지 못한 곳은 초과분("시간 부족")이 된다. 이 구간에서 먹은 끼니는 도착한 뒤에 다시 두지 않는다.
+ * destOf(p): 장소의 여행지 id(기본은 p.city).
+ * 반환 {days:[{date, cityId, origin, items(떠나기 전 구간의 항목이 앞에 온다), overflow:[그날에 두려다 다른 날이나 초과분으로 간 장소 id], summary, move?:{start, end(분), mode, min, allow, set?, lead?(앞에 오는 항목 수), origin?(떠나는 곳의 출발 자리)},
+ *   base?: 본거지 id, onward?: 들렀다 가는 날에 그날 밤을 묵는 다음 숙박지 id(D-163), back?:{start, end(분), mode, min, allow, latest, room, set?}, backDinner?:{start, end(분)}}], overflow:[{id, reason}]}
  */
-export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0, lateStart = 0 }) {
+export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {}, fixed = {}, travelFor, meals, dayStart, dayEnd, scoreOf = () => 0, lateStart = 0, destOf = (p) => p.city }) {
   const memo = {}; const tf = (cid) => (memo[cid] ||= memoTravel(travelFor(cid))); // 날 고르기가 같은 날을 여러 번 다시 배치하며 같은 구간을 다시 묻는다(T-052)
   const all = placesByCity.__all;
   const byCityDays = {}; days.forEach((d, i) => { (byCityDays[d.cityId] ||= []).push(i); });
@@ -530,10 +555,33 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   const auto = days.map(() => []); // 자동 배정 장소
   const listOf = (di) => pinned[di].concat(auto[di]);
   const forced = new Set(); // 쉬는 날이어도 그 날에 두는 자동 배정 장소(예약 시각을 정했고 여는 날이 없다)
-  const run = (di, list, w = win[di]) => { const d = days[di]; const pin = new Set(pinned[di].map((p) => p.id)); return placeDay({ start: w.start, end: w.end, date: d.date, places: list.map((p) => ({ p, dwell: dwell(p), fixedAt: fixed[p.id] ? toMin(fixed[p.id]) : null, keep: pin.has(p.id) || forced.has(p.id) })), origin: d.origin, travel: tf(d.cityId), meals, noDinner: !!w.back, order: d.lockedOrder ? d.lockedOrder.map((id) => list.findIndex((p) => p.id === id)).filter((i) => i >= 0) : undefined }); };
+  // 떠나기 전 구간(4절 3항, D-165): 이동 블록이 있는 날에 사용자가 둔 장소 가운데 떠나는 곳(move.from)의 장소를 먼저 이동 블록 앞에 놓고, 그날의 나머지(pinned)에서 뺀다.
+  // 창은 하루 시작부터, 떠나는 시각을 정한 날은 그 시각까지, 정하지 않은 날은 도착이 마감을 넘지 않는 가장 늦은 출발 시각까지(departLimits). 정하지 않은 날은 마지막 장소가 끝나면 떠난다(그 뒤의 끼니 칸은 버린다).
+  // 들지 못한 곳은 초과분이 된다(preLost). 이 구간에서 먹은 끼니(ate)는 도착한 뒤의 구간에 다시 두지 않는다. 그날의 창(win)은 정해진 떠나는 시각으로 다시 잡는다
+  const pre = days.map(() => null), ate = days.map(() => ({ lunch: false, dinner: false })), preLost = [];
+  days.forEach((d, di) => {
+    const mv = d.move, lim = mv && mv.from ? departLimits(d, dayStart, dayEnd) : null; if (!lim) return;
+    const list = pinned[di].filter((p) => (destOf(p) || p.city) === mv.from); if (!list.length) return;
+    pinned[di] = pinned[di].filter((p) => !list.includes(p));
+    const set = !!mv.set && Number.isFinite(mv.at), until = set ? Math.round(mv.at) : lim.max;
+    const r = until > lim.start
+      ? placeDay({ start: toHHMM(lim.start), end: toHHMM(until), date: d.date, places: list.map((p) => ({ p, dwell: dwell(p), fixedAt: fixed[p.id] ? toMin(fixed[p.id]) : null, keep: true })), origin: mv.origin || d.origin, travel: travelFor(mv.from) ? tf(mv.from) : tf(d.cityId), meals,
+        order: d.lockedOrder ? d.lockedOrder.map((id) => list.findIndex((p) => p.id === id)).filter((i) => i >= 0) : undefined })
+      : { items: [], overflow: list.map((p) => p.id), afterHours: [], summary: { places: 0, travelMin: 0, walkM: 0 } };
+    let items = r.items;
+    if (!set) { let k = items.length; while (k > 0 && items[k - 1].kind !== "place") k--; items = items.slice(0, k); }
+    const put = new Set(items.filter((it) => it.kind === "place").map((it) => it.id)), late = new Set(r.afterHours || []);
+    const lost = list.filter((p) => !put.has(p.id)).map((p) => p.id);
+    for (const id of lost) preLost.push({ id, reason: late.has(id) ? REASON_HOURS : "시간 부족" });
+    const dep = set ? Math.round(mv.at) : items.length ? items[items.length - 1].end : null; // 떠나는 시각. 놓인 곳이 없고 시각도 정하지 않았으면 그날의 시작에 떠난다
+    ate[di] = { lunch: items.some((it) => it.meal === "lunch"), dinner: items.some((it) => it.meal === "dinner") };
+    pre[di] = { items, lost, start: lim.start, dep: dep != null ? dep : lim.start, places: put.size, travelMin: r.summary.travelMin || 0, walkM: r.summary.walkM || 0 };
+    if (dep != null) win[di] = dayWindow({ ...d, move: { ...mv, at: dep } }, dayStart, dayEnd);
+  });
+  const run = (di, list, w = win[di]) => { const d = days[di]; const pin = new Set(pinned[di].map((p) => p.id)); return placeDay({ start: w.start, end: w.end, date: d.date, places: list.map((p) => ({ p, dwell: dwell(p), fixedAt: fixed[p.id] ? toMin(fixed[p.id]) : null, keep: pin.has(p.id) || forced.has(p.id) })), origin: d.origin, travel: tf(d.cityId), meals, noDinner: !!w.back || ate[di].dinner, noLunch: ate[di].lunch, order: d.lockedOrder ? d.lockedOrder.map((id) => list.findIndex((p) => p.id === id)).filter((i) => i >= 0) : undefined }); };
   const res = new Array(days.length); const first = new Array(days.length); const overflow = [];
   const room = (di) => win[di].len - res[di].items.reduce((sum, it) => sum + (it.end - it.start), 0); // 남은 시간(식사 슬롯 포함 항목 길이를 뺀 값)
-  const slotsOf = (di) => { const m = mealRoom({ start: win[di].start, end: win[di].end, meals, noDinner: !!win[di].back }); return (m.lunch ? 1 : 0) + (m.dinner ? 1 : 0); }; // 그날의 끼니 칸 수(4절 2항)
+  const slotsOf = (di) => { const m = mealRoom({ start: win[di].start, end: win[di].end, meals, noDinner: !!win[di].back || ate[di].dinner, noLunch: ate[di].lunch }); return (m.lunch ? 1 : 0) + (m.dinner ? 1 : 0); }; // 그날의 끼니 칸 수(4절 2항)
   const center = (di) => { const l = listOf(di); return l.length ? [l.reduce((sum, q) => sum + q.lat, 0) / l.length, l.reduce((sum, q) => sum + q.lon, 0) / l.length] : [days[di].origin.lat, days[di].origin.lon]; };
   for (const [cityId, idxs] of Object.entries(byCityDays)) {
     const free = (placesByCity[cityId] || []).filter((p) => !planned.has(p.id));
@@ -682,6 +730,7 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
     const mealFree = open.some((di) => slotsOf(di) > res[di].items.filter((it) => it.kind === "place" && it.meal).length); // 식당이 차지하지 않은 끼니 칸이 남은 열린 날이 있다
     overflow.push(...rest.sort(rank).map((p) => ({ id: p.id, reason: shutAll(p) ? "쉬는 날" : isEatery(p) && open.length > 0 && !mealFree ? "끼니 칸이 모자람" : lateAll(p) ? REASON_HOURS : "시간 부족" })));
   }
+  overflow.push(...preLost); // 떠나기 전 구간에 들지 못한 곳(D-165): 날이 있는 여행지의 초과분 뒤에, 날짜 순으로
   // 날짜를 받지 못한 여행지의 고른 곳(4절 8항, D-108): 놓을 날이 없으므로 초과분에 이유와 함께 남긴다. 날이 있는 여행지의 초과분 뒤에, 입력의 여행지 순서대로, 여행지 안에서는 점수가 높은 순
   for (const [cityId, list] of Object.entries(placesByCity)) {
     if (cityId === "__all" || byCityDays[cityId] || !Array.isArray(list)) continue;
@@ -692,7 +741,7 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
   // 뜬 시간이 늘지 않으면서 저녁 시작이 선호 시각(20:00, D-143)에 더 가까워지는 시작이 있으면 그쪽을 쓴다.
   // 영업시간을 모르는 실내 장소(assumesHours, D-147)가 10:00 전에 시작하는 날도 늦춰 본다: 그런 곳이 줄고 뜬 시간이 늘지 않으면 쓴다. 19:00을 넘겨 끝나는 그런 곳이 늘면 쓰지 않는다.
   // 이동일은 떠나는 시각이 늦어질수록 도착이 늦어지므로 LATE_START_MOVE_MAX분까지만 늦춘다(D-145).
-  // 도착 시각이 시작을 정하는 첫날은 늦추지 않는다. lateStart가 0이면(기본값) 하지 않는다
+  // 도착 시각이 시작을 정하는 첫날은 늦추지 않는다. 사용자가 떠나는 시각이나 돌아오는 시각을 정한 날과 떠나기 전 구간이 있는 날도 늦추지 않는다(D-165). lateStart가 0이면(기본값) 하지 않는다
   if (lateStart > 0) {
     const gapsOf = (r, w) => { let g = 0, t = toMin(w.start); for (const it of r.items) { g += Math.max(0, it.start - t - ((it.kind === "place" && it.travel && it.travel.min) || 0)); t = it.end; } return g; }; // 시작부터 항목 사이에 뜬 시간(이동 시간은 뺀다)
     const dinPrefer = mealSlots(meals || []).find((sl) => sl.kind === "dinner").prefer;
@@ -702,8 +751,10 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
       return { ids: r.items.filter((it) => it.kind === "place").map((it) => it.id).sort().join(","), meals: r.items.filter((it) => it.kind === "meal" || it.meal).length,
         closed: r.items.filter((it) => it.flag === "closed_or_short" || it.flag === "closed_then").length, late: r.items.reduce((a, it) => a + (it.lateMin || 0) + (it.overMin || 0), 0),
         early: sp.filter((it) => it.start < ASSUME_OPEN[0]).length, after: sp.filter((it) => it.end > ASSUME_OPEN[1]).length }; };
+    const legSet = (x) => !!(x && x.set && Number.isFinite(x.at));
     for (let di = 0; di < days.length; di++) {
       if (!res[di].items.length) continue;
+      if (pre[di] || legSet(days[di].move) || legSet(days[di].back)) continue;
       const sf = softIds(di), a = shape(res[di], sf); let bestG = gapsOf(res[di], win[di]), bestD = dinnerOff(res[di]), bestE = a.early;
       if (bestG < LATE_START_STEP && !bestE) continue;
       let pick = null;
@@ -731,7 +782,12 @@ export function generate({ days, placesByCity, assigned = {}, dwellOverrides = {
     const start = r.items[r.items.length - 1].end;
     return { ret: { start, end: start + min, from: p.id, travel: tr } }; // travel: 그 구간의 E3 값(항목의 travel과 같은 꼴)
   };
-  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); const { afterHours: _a, ...r0 } = res[di]; return { date: d.date, cityId: d.cityId, origin: d.origin, ...r0, overflow: first[di].filter((id) => !now.has(id)), ...(win[di].move ? { move: win[di].move } : {}), ...backOf(d, win[di], r0, { dayStart, dayEnd, meals }), ...retOf(d, di, r0) }; });
+  // 떠나기 전 구간이 있는 날(D-165): 그 구간의 항목을 앞에 두고 하루 요약을 두 구간의 합으로 적는다. 이동 블록에 앞에 오는 항목 수(lead)와 떠나는 곳의 출발 자리(origin)를 적는다
+  const joined = (pr, r0, w) => { const b = r0.summary, travelMin = pr.travelMin + b.travelMin, len = Math.max(1, Math.max(0, pr.dep - pr.start) + Math.max(0, toMin(w.end) - toMin(w.start)));
+    return { ...r0, items: pr.items.concat(r0.items), summary: { ...b, places: pr.places + b.places, travelMin, walkM: pr.walkM + b.walkM, start: pr.start, travelShare: Math.round(travelMin / len * 100) / 100, warn: travelMin / len > TRAVEL_SHARE_MAX } }; };
+  const out = days.map((d, di) => { const now = new Set(listOf(di).map((p) => p.id)); const { afterHours: _a, ...r0 } = res[di]; const pr = pre[di], lead = pr ? pr.items.length : 0, r1 = lead ? joined(pr, r0, win[di]) : r0;
+    const mv = win[di].move ? { move: lead ? { ...win[di].move, lead, ...(d.move.origin ? { origin: d.move.origin } : {}) } : win[di].move } : {};
+    return { date: d.date, cityId: d.cityId, origin: d.origin, ...r1, overflow: (pr ? pr.lost : []).concat(first[di].filter((id) => !now.has(id))), ...mv, ...backOf(d, win[di], { summary: r0.summary, items: r1.items }, { dayStart, dayEnd, meals }), ...retOf(d, di, r0) }; });
   return { days: out, overflow };
 }
 
@@ -753,14 +809,16 @@ const KEEP_TRIES = 64; // 머무는 시간을 늘려 넘친 날에서 뺄 곳의
 
 /**
  * 수정 뒤 걸린 날만 다시 계산한다(E4 4절 9항 "수정 뒤 다시 계산의 세부 규칙", D-094). 지난 일정(prev)의 다른 날은 항목과 시각을 그대로 둔다.
- * edit: {kind: "remove"|"dwell"|"fixed", id} | {kind: "move", id, date}. 수정을 반영한 뒤의 계획 값을 넘긴다.
+ * edit: {kind: "remove"|"dwell"|"fixed", id} | {kind: "move", id, date} | {kind: "leg", date}(그 날의 떠나는 시각을 바꿨다, D-165. 바꾼 값은 days의 move.at·back.at으로 넘긴다). 수정을 반영한 뒤의 계획 값을 넘긴다.
  *  - prev: 지난 일정 {days, overflow}. days: 지금의 날 목록(generate의 days와 같은 꼴. 걸린 날의 도시·출발지·시작과 마감, 이동일의 이동 블록(move)을 여기서 읽는다)
  *  - selection: 고른 장소 id. assigned: 사용자가 날짜를 정한 장소 {날짜: [id]}(잠근 장소는 있던 날에 더해서 넘긴다). getPlace(id), destOf(p) → 여행지 id
  *  - dwellOverrides, fixed, travelFor, meals, dayStart, dayEnd, scoreOf: generate와 같다
- * 걸린 날: 빼기·머무는 시간·예약 시각은 그 장소가 있던 날, 옮기기는 받는 날과 보내는 날. 그 장소가 날짜에 없었으면(초과분, 새로 담은 곳) 옮기기의 받는 날 말고는 걸린 날이 없다.
+ * 걸린 날: 빼기·머무는 시간·예약 시각은 그 장소가 있던 날, 옮기기는 받는 날과 보내는 날, 떠나는 시각은 그 날. 그 장소가 날짜에 없었으면(초과분, 새로 담은 곳) 옮기기의 받는 날 말고는 걸린 날이 없다.
  * 반환 {itinerary, changed: [다시 계산한 날짜], entered: [{id, date}], moved: [{id, from, to}], lost: [id], landed}
  *  - entered: 지난 초과분에서 날짜에 든 곳, moved: 다른 날로 옮겨진 곳, lost: 날짜에 있다가 초과분으로 간 곳. 셋 다 수정한 곳 자신은 뺀다
  *  - landed: 옮기기에서는 옮긴 곳이 받는 날에 들었는가. 머무는 시간·예약 시각에서는 바꾼 곳이 그 날에 남았는가(들지 못해 초과분으로 가면 false). 빼기와 날짜에 없던 곳은 null
+ * 떠나는 시각(D-165): 그 날에 있던 곳만으로 다시 놓는다. 창이 줄어 들지 못하는 곳은 자동 배정 장소부터 빠진다. 빠진 곳이 없으면 그 도시의 지난 초과분을 넣어 본다(그 날에 있던 곳이 모두 남을 때만 쓴다).
+ * 떠나는 곳(days의 move.from)의 장소는 어느 수정에서나 그 날의 곳으로 지킨다(떠나기 전 구간에 놓인다).
  * 머무는 시간은 그 날의 순서를 지킨다. 늘려서 넘치면 바꾼 곳을 두고 자동 배정된 다른 곳을 가장 적게, 점수가 낮은 것부터 뺀다(D-095, 아래 keepOrder)
  * 새로 빠진 곳의 이유는 "시간 부족"이고, 걸린 날의 끼니 칸이 모자라 들지 못한 식당만 "끼니 칸이 모자람"(D-100), 걸린 날에서 영업이 끝난 뒤에 닿아 들지 못한 곳만 "영업시간에 맞는 자리 없음"이다(D-110)
  */
@@ -778,7 +836,8 @@ export function regenerateEdit(edit, { prev, days, selection, assigned = {}, get
     const d0 = days.find((d) => d.date === date); if (!d0) throw new Error(`날짜를 찾지 못했습니다: ${date}`);
     const places = ids.map((id) => getPlace(id)); if (places.some((p) => !p)) throw new Error("장소 정보를 읽지 못했습니다");
     const day = { ...d0 }; delete day.lockedOrder; if (order) day.lockedOrder = order;
-    const r = generate({ days: [day], placesByCity: { __all: new Map(places.map((p) => [p.id, p])), [d0.cityId]: places }, assigned: { [date]: order || pins }, dwellOverrides, fixed, travelFor, meals, dayStart, dayEnd, scoreOf, lateStart });
+    const fromId = d0.move && d0.move.from, lead = fromId ? places.filter((p) => (destOf(p) || p.city) === fromId).map((p) => p.id) : []; // 떠나는 곳의 장소(D-165)
+    const r = generate({ days: [day], placesByCity: { __all: new Map(places.map((p) => [p.id, p])), [d0.cityId]: places }, assigned: { [date]: order || [...new Set(pins.concat(lead))] }, dwellOverrides, fixed, travelFor, meals, dayStart, dayEnd, scoreOf, lateStart, destOf });
     return { day: r.days[0], kept: idsOf(r.days[0]), why: r.overflow };
   };
   /** 빈 시간이 생긴 날: 남은 곳(keep)은 지키고 후보(cands)를 점수가 높은 것부터 넣어 본다. 들어온 곳이 없거나 남은 곳이 빠지면 남은 곳의 순서를 그대로 둔 결과를 쓴다 */
@@ -822,6 +881,15 @@ export function regenerateEdit(edit, { prev, days, selection, assigned = {}, get
       const mem = members(t); const rt = runDay(t, mem.concat([x]), { pins: [...new Set((assigned[t] || []).filter((id) => mem.includes(id)).concat([x]))] });
       put(t, rt); landed = rt.kept.includes(x);
       if (s) put(s, refill(s, members(s), candOf(mem.filter((id) => !rt.kept.includes(id)).concat(prevOver), cityOf(s)))); // 받는 날에서 밀려난 곳을 보내는 날의 빈 시간에 넣어 본다
+    }
+  } else if (edit.kind === "leg") {
+    const t = edit.date, was0 = t ? prevDay(t) : null;
+    if (was0) {
+      const mem = idsOf(was0).filter((id) => sel.has(id));
+      const r1 = runDay(t, mem, { pins: (assigned[t] || []).filter((id) => mem.includes(id)) });
+      const cands = r1.kept.length === mem.length ? candOf(prevOver, cityOf(t)) : [];
+      const r2 = cands.length ? runDay(t, r1.kept.concat(cands), { pins: r1.kept }) : null;
+      put(t, r2 && r2.kept.length > r1.kept.length && r1.kept.every((id) => r2.kept.includes(id)) ? r2 : r1);
     }
   } else throw new Error(`모르는 수정 종류: ${edit.kind}`);
   const newDays = prev.days.map((d) => { const nd = replaced.get(d.date); return nd ? { ...nd, ...keepLegs(d) } : d; });
