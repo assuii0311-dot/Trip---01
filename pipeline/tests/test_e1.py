@@ -307,6 +307,113 @@ def test_build_destinations_tiers_islands_unesco_overrides(monkeypatch):
     assert "dest" not in by2["A"] and by2["B"]["dest"]["tier"] == 2 and by2["B"]["dest"]["via"] == "manual" and by2["G"]["dest"]["via"] == "manual" and rep2["destinations"] == 4
 
 
+# --- 수동 보정표의 포함을 재빌드 없이 적용(4절 15항, D-164). 고정 입력은 위 여행지 목록 테스트의 축약 자료 ---
+def _dest_fixture():
+    cities = [_city("A", "Alpha", 900000, foreign=9, listings=90, pv=900), _city("B", "Beta", 500000, foreign=5, listings=50, pv=500), _city("Cc", "Gamma", 100000, foreign=3, listings=30, pv=300),
+              _city("D", "Delta", 50000, foreign=0, listings=9, pv=90), _city("E", "Epsilon", 40000, foreign=0, listings=8, pv=80), _city("N", "NoGuide", 800000, foreign=8, listings=0, pv=999, guide=False),
+              _city("P", "Palma", 430000, foreign=4, listings=40, pv=400, ko="팔마"), _city("S", "Soller", 14000, foreign=0, listings=5, pv=50)]
+    places = {"D": [_place("d1", ["heritage"], sl=20, her=["Q9259"]), _place("d2", ["heritage"], sl=3)], "E": [_place("e1", ["park"], sl=2)],
+              "P": [_place("p1", ["museum"], sl=30, en_share=0.8), _place("p2", ["beach"], sl=6)], "S": [_place("s1", ["nature"], sl=12, en_share=0.6)], "A": [_place("a1", ["heritage"], sl=50)]}
+    islands = [{"id": "ISL", "members": ["S", "P"], "n": {"local": "Mallorca", "es": "Mallorca", "en": "Mallorca", "ko": "마요르카섬"},
+                "wv": {"en": "Mallorca", "lead": "Mallorca is an island.", "understand": "u", "listings": 2}, "wiki": {"en": "Mallorca"}, "pv": {"en": 50}}]
+    return cities, places, islands
+
+
+def _built(include):
+    """통합 생성이 만드는 도시 파일의 레코드(지자체 뒤에 섬)와 보고서"""
+    cities, places, islands = _dest_fixture()
+    recs, rep = dest.build_destinations(cities, places, islands, overrides={"exclude": [], "include": include, "tier": {}})
+    return cities + recs, places, rep
+
+
+def test_include_destinations_equals_full_build(monkeypatch):
+    import copy
+    monkeypatch.setattr(C, "DEST_TIER_SIZES", (1, 1, 1))
+    recs, places, rep0 = _built({})
+    assert next(c for c in recs if c["id"] == "E")["dest"] is None and rep0["destinations"] == 5
+    before = copy.deepcopy(recs)
+    rep = dest.include_destinations(recs, places, overrides={"exclude": [], "include": {"E": 3}, "tier": {}})
+    full, _, rep_full = _built({"E": 3})
+    assert recs == full  # 보정표를 넣고 통합 생성을 돌린 것과 모든 레코드가 같다
+    assert rep["added"] == ["E"] and rep["destinations"] == rep_full["destinations"] == 6 and rep["via"] == rep_full["via"] and rep["tiers"] == rep_full["tiers"]
+    assert list(rep["via"]) == list(rep_full["via"]) and list(rep["tiers"]) == list(rep_full["tiers"])  # 보고서에 적히는 차례도 같다
+    assert [c["id"] for c, b in zip(recs, before) if c != b] == ["E"]  # 다른 레코드는 그대로
+    e = next(c for c in recs if c["id"] == "E")
+    assert e["dest"] == {"tier": 3, "rank": e["dest"]["rank"], "via": "manual", "unesco": 0, "signals": {"foreign": 0, "listings": 8, "pv_en": 80}} and e["dest"]["rank"] > 3
+    again = copy.deepcopy(recs)  # 이미 적용된 자료에 다시 돌리면 바뀌는 것이 없다
+    rep2 = dest.include_destinations(recs, places, overrides={"exclude": [], "include": {"E": 3}, "tier": {}})
+    assert recs == again and rep2["added"] == [] and rep2["already"] == ["E"] and rep2["destinations"] == 6
+
+
+def test_include_destinations_refuses_what_it_cannot_do(monkeypatch):
+    import copy
+    monkeypatch.setattr(C, "DEST_TIER_SIZES", (1, 1, 1))
+    recs, places, _ = _built({})
+    before = copy.deepcopy(recs)
+    # 이미 여행지인 곳(순위·유네스코·섬으로 든 곳)은 그대로 둔다. 가이드 문서가 없는 곳, 섬에 속한 곳, 없는 ID는 넣지 않고 알린다
+    rep = dest.include_destinations(recs, places, overrides={"exclude": [], "include": {"A": 3, "D": 2, "N": 3, "S": 3, "Zz": 3}, "tier": {}})
+    assert recs == before and rep["added"] == [] and rep["already"] == ["A", "D"] and rep["not_candidate"] == ["N", "S"] and rep["unknown"] == ["Zz"]
+    # 제외나 등급 고정은 순위를 매기기 전에 적용해야 하므로 이 단계로는 하지 않는다(아무것도 고치지 않는다)
+    rep = dest.include_destinations(recs, places, overrides={"exclude": ["A"], "include": {"E": 3}, "tier": {"B": 1}})
+    assert recs == before and rep["unsupported"] == ["exclude", "tier"] and rep["added"] == []
+    # 이미 여행지인 곳의 순위가 다시 매긴 값과 다르면(이 규칙으로 만든 자료가 아니다) 아무것도 고치지 않는다
+    a = next(c for c in recs if c["id"] == "A"); a["dest"]["rank"] = 2
+    rep = dest.include_destinations(recs, places, overrides={"exclude": [], "include": {"E": 3}, "tier": {}})
+    assert rep["mismatch"] == [["A", 2, 1]] and rep["added"] == [] and next(c for c in recs if c["id"] == "E")["dest"] is None
+
+
+def test_destpatch_pack_is_deterministic_and_matches_build_serialization():
+    import gzip
+    from pipeline.e1 import destpatch
+    obj = [{"id": "Q1", "n": {"ko": "가나"}, "dest": None}, {"id": "Q2", "lat": 36.5}]
+    raw, gz = destpatch.pack(obj)
+    assert raw == '[{"id":"Q1","n":{"ko":"가나"},"dest":null},{"id":"Q2","lat":36.5}]'.encode("utf-8")
+    assert gzip.decompress(gz) == raw and destpatch.pack(obj)[1] == gz and gz[4:8] == bytes(4)  # 시각을 머리에 넣지 않는다
+
+
+def test_config_include_override_lists_frigiliana():
+    assert C.DEST_OVERRIDES["include"] == {"Q944137": 3} and C.DEST_OVERRIDES["exclude"] == [] and C.DEST_OVERRIDES["tier"] == {}
+
+
+# --- 문서 한 건 모드(E5 4절 8항, D-164): 덤프에서 뽑을 때와 같은 계산. 고정 입력은 영문 가이드 Frigiliana 문서(판 5256325)의 모양을 축약한 것 ---
+WV_PAGE = "\n".join([
+    "{{pagebanner|Frigiliana banner.jpg}}",
+    "'''Frigiliana''' is a mountain town in [[Andalucia]], [[Spain]]. A white village only 5 miles inland.__NOTOC__",
+    "",
+    "==Understand==",
+    "Frigiliana is known as the ''village of three cultures''.<ref>source</ref> It lies at 425m.",
+    "",
+    "==Get in==",
+    "By bus from [[Nerja]].",
+    "",
+    "==Eat==",
+    "* {{eat | name=Restaurante Uno | content=Terrace.}}",
+    "Local dishes include choto (kid goat).",
+    "",
+    "{{IsPartOf|Costa del Sol}}",
+    ""])
+
+
+def test_page_texts_lead_understand_eat():
+    from pipeline.e1.wikivoyage import page_texts
+    t = page_texts("en", WV_PAGE)
+    assert t["lead"] == "Frigiliana is a mountain town in Andalucia, Spain. A white village only 5 miles inland."
+    assert t["understand"] == "Frigiliana is known as the village of three cultures. It lies at 425m."
+    assert t["eat"] == "Local dishes include choto (kid goat)."
+    assert page_texts("en", "No sections here.") == {"lead": "No sections here.", "understand": "", "eat": ""}
+
+
+def test_wikivoyage_page_fetch_url_and_response():
+    import wikivoyage_page as wp  # poc/(수집 스크립트). 주소 만들기와 응답 읽기만 본다(네트워크를 쓰지 않는다)
+    u = wp.api_url("en", "Frigiliana", "2026-10-01")
+    assert u.startswith("https://en.wikivoyage.org/w/api.php?") and "titles=Frigiliana" in u and "rvstart=2026-10-01T00%3A00%3A00Z" in u and "rvdir=older" in u and "rvlimit=1" in u
+    assert "rvstart" not in wp.api_url("es", "Granada")
+    body = {"query": {"pages": [{"pageid": 1, "title": "Frigiliana", "revisions": [{"revid": 5256325, "timestamp": "2026-04-07T00:44:40Z", "slots": {"main": {"content": WV_PAGE}}}]}]}}
+    assert wp.parse_response(body, "en") == {"lang": "en", "title": "Frigiliana", "revid": 5256325, "timestamp": "2026-04-07T00:44:40Z", "text": WV_PAGE}
+    assert wp.parse_response({"query": {"pages": [{"title": "Nope", "missing": True}]}}, "en") is None and wp.parse_response({}, "en") is None
+    assert "place-data-pipeline" in wp.UA and "@" not in wp.UA  # 식별 UA에 개인 정보를 넣지 않는다
+
+
 # --- 카나리아 추출본 병합과 결정성(D-031) ---
 def test_load_osm_multiple_extracts_skip_duplicate_ids(tmp_path):
     a, b = tmp_path / "spain.jsonl", tmp_path / "canarias.jsonl"

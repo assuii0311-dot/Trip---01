@@ -41,6 +41,10 @@
 #    압축 파일은 머리말의 시각을 고정해 쓴다. 같은 입력이면 파일의 바이트까지 같다
 # 7) 여행지 목록 검수표(D-030). 검수 결과는 pipeline/e1/config.py의 DEST_OVERRIDES에 반영하고 6)을 다시 돌린다
 python3 -I scripts/destinations_report.py data/cities.json.gz data/regions.json.gz data/airports.json.gz <출력.md> [data/e5/destinations.json.gz]
+#    원시 데이터가 없어 6)을 다시 돌릴 수 없을 때(D-164): 보정표의 포함(include)만 이미 만든 도시 파일에 적용한다. 순위를 같은 규칙으로 다시 매겨 넣고, 다른 레코드는 바이트까지 그대로 둔다
+#    이미 여행지인 곳의 순위가 다시 매긴 값과 다르거나, 보정표에 제외·등급 고정이 있거나, 넣을 수 없는 ID(가이드 문서 없음, 섬 소속, 없는 ID)가 있으면 쓰지 않고 종료 코드 1로 끝난다
+#    보고서(crossval_report.json)의 여행지 수와 도시 파일 크기도 고친다. --check는 쓰지 않고 무엇이 바뀔지만 알린다
+<venv>/bin/python -I pipeline/run.py e1.destpatch [--cities data/cities.json.gz] [--tier1 data/places_tier1.json.gz] [--report data/crossval_report.json] [--check]
 # 8) 추천 제외 표(pipeline/e1/norec.json, E1 4절 18항, D-090). 표를 고친 뒤 이것만 돌린다. 6)을 다시 돌리지 않는다
 #    표의 줄을 data/norec.json으로 내보낸다(ID 순, 같은 표면 같은 파일). 1등급 자료에 없는 ID는 건너뛰어 알리고, 잘못된 줄이나 겹친 ID가 있으면 종료 코드 1로 끝난다
 #    대표 명소에 제외 장소가 든 도시는 같은 규칙으로 대표 명소를 다시 골라 같은 파일의 hl에 적는다(D-092. 도시 파일은 바꾸지 않는다). 규칙을 다시 돌린 결과가 도시 파일과 다른 도시가 있으면 hl_mismatch로 알리고 종료 코드 1로 끝난다
@@ -133,6 +137,17 @@ node scripts/boost_scope.mjs [--list]
 ```
 
 `--skip`은 영문 가이드 출처의 줄이 이미 있는 여행지를 대상에서 뺀다. 가이드 중간 파일(`pages.jsonl`)은 2026-10-01자 enwikivoyage 덤프로 만든 것이어야 저장소의 내용 파일과 출처 해시가 맞는다(2026-11-01자 덤프로는 소개 4건과 대표 음식 1건이 "낡음"으로 걸린다. 2026-11-22 확인).
+
+가이드 중간 파일이 없을 때 여행지 한 곳의 소개만 더하기(E5 4절 8항, D-164). 이미 내보낸 항목은 그대로 두고 새 줄만 검증한다. 이미 내보낸 여행지의 줄을 고쳤으면 이 방식으로는 내보내지 않는다(종료 코드 1).
+
+```
+# 1) 문서 한 건의 원문 받기(식별 UA, 요청 1회). --before로 그 날짜 이전의 마지막 판을 받는다(저장소의 다른 줄은 2026-10-01자 덤프가 출처다)
+<venv>/bin/python -I poc/wikivoyage_page.py en Frigiliana <루트>/e1/wv_page/Frigiliana.json --before 2026-10-01
+# 2) 덤프에서 뽑을 때와 같은 계산으로 머리글·Understand 절·먹거리 절을 만든다(한 줄짜리 pages.jsonl)
+<venv>/bin/python -I pipeline/run.py e1.wikivoyage page en <루트>/e1/wv_page/Frigiliana.json <루트>/e1/wv_page/pages.jsonl
+# 3) 새 줄만 검증해 더한다. --stamp는 새 줄에만 출처 해시를 적는다
+<venv>/bin/python -I pipeline/run.py e5.destinations pipeline/e5/content/destinations_ko.jsonl data/cities.json.gz <루트>/e1/wv_page/pages.jsonl --out data/e5/destinations.json.gz --reuse data/e5/destinations.json.gz [--stamp]
+```
 
 ## 실행 순서 (E5 장소 한국어 설명)
 

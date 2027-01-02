@@ -4,6 +4,7 @@
       eat는 먹거리 절(Eat/Comer)에서 목록 틀을 뺀 줄글(여행지 대표 음식 한 줄의 출처, E5 4절 12항)
       listings.jsonl {lang, page, idx, type, raw_type, section, tier, name, alt, lat, lon, wikidata, content, price, hours, url, phone, address}
 실행: python -I -m pipeline.e1.wikivoyage <lang> <덤프.bz2> <출력 디렉터리>
+      python -I pipeline/run.py e1.wikivoyage page <lang> <poc/wikivoyage_page.py가 받은 문서.json> <출력 pages.jsonl>  # 문서 한 건(E5 4절 8항, D-164)
 """
 import json
 import pathlib
@@ -94,7 +95,26 @@ def parse_coord(v):
         return None
 
 
+def page_texts(lang, text):
+    """문서 원문에서 머리글(lead), Understand 절, 먹거리 절의 평문을 만든다. 덤프에서 뽑을 때와 문서 한 건을 받았을 때(page 모드)가 같은 계산을 쓴다."""
+    h2 = [(m.start(), m.group(1).strip().lower()) for m in W.H2_RE.finditer(text)]
+    return {"lead": plain(EXTLINK_RE.sub(r"\1", MAGIC_RE.sub("", text[:h2[0][0]] if h2 else text)), 800).replace("\u200b", ""),
+            "understand": plain(section_text(text, UNDERSTAND[lang])), "eat": plain(section_text(text, EAT[lang]), EAT_LIMIT)}
+
+
+def main_page(lang, src, out):
+    """page 모드(E5 4절 8항, D-164): poc/wikivoyage_page.py가 받은 문서 한 건({title, revid, timestamp, text})으로 한 줄짜리 pages.jsonl을 만든다.
+    목록(listings)과 가격대 절 표시는 만들지 않는다(여행지 소개의 출처로만 쓴다)."""
+    rec = json.loads(pathlib.Path(src).read_text(encoding="utf-8"))
+    row = {"lang": lang, "title": rec["title"], "revid": rec.get("revid"), "timestamp": rec.get("timestamp"), **page_texts(lang, rec["text"])}
+    out = pathlib.Path(out); out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(row, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"  {lang}: {row['title']}(판 {row['revid']}) 머리글 {len(row['lead'])}자, Understand {len(row['understand'])}자, 먹거리 {len(row['eat'])}자 → {out}", flush=True)
+
+
 def main():
+    if sys.argv[1] == "page":
+        return main_page(*sys.argv[2:5])
     lang, dump, out = sys.argv[1], sys.argv[2], pathlib.Path(sys.argv[3])
     out.mkdir(parents=True, exist_ok=True)
     W.CFG = W.LANG[lang]
@@ -124,10 +144,9 @@ def main():
             if text is None:
                 continue
             kind = (W.page_status(text) or ("", ""))[1] if hasattr(W, "page_status") else ""
-            und = plain(section_text(text, UNDERSTAND[lang]))
-            eat = plain(section_text(text, EAT[lang]), EAT_LIMIT)
+            t3 = page_texts(lang, text)
+            und, eat, lead = t3["understand"], t3["eat"], t3["lead"]
             h2 = [(m.start(), m.group(1).strip().lower()) for m in W.H2_RE.finditer(text)]
-            lead = plain(EXTLINK_RE.sub(r"\1", MAGIC_RE.sub("", text[:h2[0][0]] if h2 else text)), 800).replace("\u200b", "")
             h3 = [(m.start(), m.group(1).strip().lower()) for m in W.H3_RE.finditer(text)]
             tiers = {"sleep": False, "eat": False}
             pos = idx = 0
